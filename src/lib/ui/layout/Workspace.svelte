@@ -89,6 +89,8 @@
 	const placeholderEditor = untrack(() => controller.editor);
 	let editorHandle = $state<EditorHandle>(placeholderEditor);
 	let editorExpanded = $state(false);
+	let editorActionsWidth = $state(0);
+	let editorActionsHeight = $state(0);
 	let workspaceElement = $state<HTMLElement>();
 	let entranceReadySession = $state<number>();
 	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
@@ -1466,6 +1468,8 @@
 
 	<section
 		class="editor-region"
+		style:--editor-actions-width="{editorActionsWidth}px"
+		style:--editor-actions-height="{editorActionsHeight}px"
 		aria-label="Lyrics workspace"
 		aria-hidden={editorHidden}
 		inert={editorHidden}
@@ -1476,6 +1480,8 @@
 		<EditorActions
 			{controller}
 			{editorExpanded}
+			bind:width={editorActionsWidth}
+			bind:height={editorActionsHeight}
 			onToggleEditor={toggleEditor}
 			openMediaPicker={controller.media ? openMediaPicker : undefined}
 		/>
@@ -1678,12 +1684,7 @@
 	 * `EditorActions.svelte`.
 	 */
 	.editor-region {
-		/* What the find bar keeps clear so the tray never covers its way out. It is a
-		   constant because the tray is a fixed set of glyphs, and it is asserted
-		   against the tray's measured width rather than trusted. */
-		--editor-actions-reserve: calc(
-			11rem + var(--control-height-sm) + var(--space-1) + var(--editor-actions-inset)
-		);
+		--find-padding-inline-end: calc(var(--editor-actions-width) + 2 * var(--editor-actions-inset));
 
 		position: relative;
 		display: grid;
@@ -1694,6 +1695,15 @@
 		margin-left: var(--space-4);
 		border-radius: var(--radius-panel);
 		background: transparent;
+	}
+
+	@media (max-width: 40rem) {
+		.editor-region {
+			--find-padding-inline-end: var(--space-2);
+			--find-padding-block-start: calc(
+				var(--editor-actions-height) + 2 * var(--editor-actions-inset)
+			);
+		}
 	}
 
 	/* The document is the window's one sheet: a ring for its edge, so it reads
@@ -1883,7 +1893,8 @@
 		}
 
 		.workspace .editor-region {
-			--editor-actions-reserve: 0px;
+			--find-padding-inline-end: var(--space-2);
+			--find-padding-block-start: var(--space-2);
 			display: flex;
 			flex-direction: column;
 			grid-column: 1;

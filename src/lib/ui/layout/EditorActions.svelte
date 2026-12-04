@@ -14,12 +14,16 @@
 		controller,
 		openMediaPicker,
 		editorExpanded = false,
-		onToggleEditor
+		onToggleEditor,
+		width = $bindable(0),
+		height = $bindable(0)
 	}: {
 		controller: WorkbenchController;
 		editorExpanded?: boolean;
 		onToggleEditor?: () => void;
 		openMediaPicker?: (source: HTMLButtonElement) => void;
+		width?: number;
+		height?: number;
 	} = $props();
 
 	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
@@ -98,6 +102,8 @@
      the section and search commands directly, and offer assignment for a valid
      retained selection; the phone navigation owns returning to tools. -->
 <div
+	bind:offsetWidth={width}
+	bind:offsetHeight={height}
 	class:editor-actions--phone={phone.current}
 	class="editor-actions"
 	role="group"

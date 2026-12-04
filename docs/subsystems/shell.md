@@ -304,12 +304,13 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   precede the icon-only expand/restore control at the right edge. The audio note
   stays in that row as the source changes. `Workspace.svelte.test.ts` measures its width
   and right edge.
-- Find/replace runs under the tray: CodeMirror panels get `--layer-editor-panel` (never
-  `isolation: isolate` on the host), the row reserves `--editor-actions-reserve`, and the
-  magnifier is the visible exit, and its pressed state comes from `onSearchOpenChange`, never
-  from the press. Closing with the magnifier focuses that visible control, including after
-  the last replacement removes the focused Replace command. Escape returns to the editor.
-  `e2e/search-focus.spec.ts` pins both exits with native input at desktop and phone widths.
+- Find and replace reserves space for the measured action tray, including Selection language.
+  Each group wraps within the available width. In narrow desktop windows the controls use
+  the full width below the tray. CodeMirror panels use `--layer-editor-panel`.
+  The magnifier is the visible exit, and `onSearchOpenChange` sets its pressed state.
+  Closing with the magnifier focuses that control, including after the last replacement
+  removes the focused Replace command. Escape returns to the editor.
+  `e2e/search-focus.spec.ts` covers the tray clearance and both exits with native input.
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.
@@ -559,9 +560,8 @@ a reference search. The assistant dialog and guide browser tests cover these ent
 
 The in-flow phone command tray leaves search its full width. Search groups wrap their
 controls within the editor, fields use editor-sized text, and every search action has a
-44px touch target. The editor theme mirrors the phone workspace query without importing
-shell code. `keyboard-commands.svelte.test.ts` checks multiple-match search and replacement
-at 320px, including field type size and the bounds of every visible action.
+44px touch target. `keyboard-commands.svelte.test.ts` checks multiple-match search and
+replacement at 320px, including field type size and the bounds of every visible action.
 
 ### Phone commands preserve the selected lyrics
 
@@ -900,23 +900,21 @@ tray now floats directly over the document.
 `width: 100%` or a lost `justify-self` restores the band silently, and both halves have to hold or
 the tray is back to belonging to nothing.
 
-**Find and replace runs under the tray, not below it.** Stacked, the two were 44px of tray over 74px
-of find bar for one job, which is what the overlay exists to stop, so the bar occupies the same band
-and the tray floats over its right end. Three things follow, and the first is the one that will be
-re-broken:
+**Find and replace shares a row with the tray when the editor has room.** The tray floats
+over the right end of the bar to save vertical space in the editor.
 
 - **CodeMirror panels default to `z-index: 300`**, above every tier in this application's scale, so
   the bar painted over the very glyph that toggles it and the second press landed on the panel.
   `--layer-editor-panel` is that panel brought into the scale, below `--layer-toolbar`. The tempting
   fix, `isolation: isolate` on the editor host, is wrong: it would cap the editor's own pickers and
   popovers below `--layer-panel`, which is a worse bug than the one it fixes.
-- **The row keeps the tray's width clear** (`--editor-actions-reserve`), or its right end sits under
-  a surface that is painted over it. `Workspace.svelte.test.ts` measures the tray against that
-  number rather than trusting the two to stay in step.
+- **The search bar uses the tray's measured size.** A fixed width stopped working when
+  Selection language widened the tray. In narrow desktop windows the bar clears the tray
+  vertically so both groups can use the full editor width.
 - **The bar has no close button, and the magnifier is the visible exit that replaces it.** The rule
   under _Every transient surface dismisses on an outside press_ allows dropping a closing control
   only by naming what stands in for it, and this one names three things at once: the glyph toggles,
-  it sits directly over the row's own right end, and it draws `--color-accent` while the bar is open.
+  it stays at the editor's top edge, and it draws `--color-accent` while the bar is open.
   An `✕` beside that would be a second control for a press the user already has, in the row with the
   least space for one. `Escape` is the third way out, as it is everywhere else here.
 

@@ -1,4 +1,3 @@
-import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import {
 	SearchQuery,
 	findNext,
@@ -141,9 +140,7 @@ function command(className: string, label: string, run: () => void): HTMLButtonE
 }
 
 /**
- * The find bar, and it is one row split by what a control acts on: the left
- * group moves the reader through the document and changes nothing, the right
- * group changes the document, and the way out sits at the far end.
+ * The find bar groups match navigation separately from replacement.
  *
  * Nothing here draws while it has nothing to do: no step controls under one
  * match, no `Replace all 1` beside the press that already does that, no count
@@ -206,11 +203,8 @@ class FindPanel implements Panel {
 
 		this.dom.className = 'll-find';
 		this.dom.addEventListener('keydown', (event) => this.keydown(event));
-		// No close button. The action tray's magnifier is this bar's visible way out
-		// (it toggles, it sits directly above the row's own right end, and it draws
-		// accent while the bar is open), so an `✕` here would be a second control
-		// for a press the user already has, in the row with least space for one.
-		// `Escape` is the third way, as it is for every surface in the workbench.
+		// The tray's magnifier closes the bar and shows whether it is open.
+		// Escape closes the bar and returns focus to the editor.
 		this.dom.append(finding, ...(view.state.readOnly ? [] : [replacing]));
 		this.render(view.state);
 	}
@@ -299,24 +293,14 @@ const searchReplaceTheme = EditorView.theme({
 	'.cm-panels': {
 		zIndex: 'var(--layer-editor-panel)'
 	},
-	/*
-	 * The bar runs *under* the action tray rather than below it: the tray floats
-	 * over the document's top-right corner and costs no height, so stacking this
-	 * beneath it would charge the document for both, which is what it did, and
-	 * what made the pair look like two bands of chrome for one job.
-	 *
-	 * What that means here is that the tray covers the right end of this row, so
-	 * the row keeps that width clear: `--editor-actions-reserve` in `Workspace.svelte` is
-	 * the number, and `Workspace.svelte.test.ts` measures the tray against it
-	 * rather than trusting the two to stay in step.
-	 */
 	'.ll-find': {
 		display: 'flex',
 		flexWrap: 'wrap',
 		alignItems: 'center',
 		gap: 'var(--space-2) var(--space-3)',
 		padding: 'var(--space-2)',
-		paddingInlineEnd: 'var(--editor-actions-reserve)',
+		paddingInlineEnd: 'var(--find-padding-inline-end, var(--space-2))',
+		paddingBlockStart: 'var(--find-padding-block-start, var(--space-2))',
 		borderBottom: 'var(--border-width) solid var(--color-border)',
 		background: 'var(--color-chrome)',
 		color: 'var(--color-text)',
@@ -330,11 +314,14 @@ const searchReplaceTheme = EditorView.theme({
 	},
 	'.ll-find__group': {
 		display: 'flex',
+		flexWrap: 'wrap',
+		maxWidth: '100%',
 		alignItems: 'center',
 		gap: 'var(--space-1-5)'
 	},
 	'.ll-find__field': {
 		width: 'min(12rem, 40vw)',
+		maxWidth: '100%',
 		height: 'var(--control-height-md)',
 		margin: '0',
 		padding: 'var(--control-padding-block) var(--control-padding-inline)',
@@ -423,12 +410,6 @@ const searchReplaceTheme = EditorView.theme({
 		textDecoration: 'line-through',
 		textDecorationColor: 'var(--color-danger)',
 		textDecorationThickness: '2px'
-	},
-	// Phone actions occupy their own row, so search can use the complete width.
-	// Matches PHONE_WORKSPACE_QUERY without making the editor depend on the shell.
-	[`@media ${PHONE_LAYOUT_QUERY}`]: {
-		'.ll-find': { paddingInlineEnd: 'var(--space-2)' },
-		'.ll-find__group': { flexWrap: 'wrap', maxWidth: '100%' }
 	},
 	'@media (pointer: coarse)': {
 		'.ll-find input, .ll-find button': {
