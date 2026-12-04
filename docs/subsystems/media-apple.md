@@ -43,7 +43,7 @@ Touches: `src/lib/ui/state/media-apple.ts`, `scripts/apple-music-token.mjs`
   `DOMException`'s `name`) from `mediaPlaybackError` and a rejected `setQueue`, `play()` or `seekToTime`,
   gives a sentence to the codes a user can act on (`DEVICE_LIMIT` first), and appends any other
   code in parentheses. MusicKit's logger is silent by default, so the strip is the only place the
-  reason shows.
+  reason shows. `CONTENT_RESTRICTED` names the playback refusal and keeps the code for reporting.
 - Unverified: whether `playbackRate` holds on DRM-protected full tracks. If not, `rates`
   narrows to `[1]` in the `apple()` factory and the picker gains the third fact.
 
@@ -329,3 +329,5 @@ when the account is streaming on another device, `SUBSCRIPTION_ERROR`, `GEO_BLOC
 sentence; the rest keep the old sentence with the code appended, so a report names the cause.
 The sign-in codes say the sign-in was not accepted without promising that reconnecting fixes it,
 because `load` skips `authorize()` while MusicKit still reports `isAuthorized`.
+MusicKit can use a cached restriction flag when it builds the queue, so `CONTENT_RESTRICTED`
+can appear even when the listener's current Apple Music settings allow the song.

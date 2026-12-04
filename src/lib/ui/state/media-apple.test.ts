@@ -728,7 +728,7 @@ describe('createAppleMusicSource', () => {
 		await source.load(songId);
 
 		expect(events.log).toContain(
-			'failed:This song is explicit, and your Apple ID blocks explicit content.'
+			'failed:Apple Music restricted playback of this song (CONTENT_RESTRICTED).'
 		);
 	});
 
