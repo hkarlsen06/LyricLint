@@ -253,68 +253,20 @@ The browser suite disables the runner UI because its scaled iframe places some
 component controls under the runner's resize divider, intercepting native clicks.
 Tests still use Playwright and the same desktop and phone browser instances.
 
+The checked-in Bun patch for SvelteKit 3.1.1 fixes its preload traversal when a dependency is
+first visited through a dynamic import and later through a static import. Previously the first
+visit suppressed the static preload, introducing an avoidable network dependency at startup.
+The traversal tracks both the file and whether JavaScript is being collected; dynamic-only
+JavaScript stays deferred and dynamic CSS discovery remains intact. Focused graph tests cover
+shared dependencies and cycles. Bump SvelteKit with the patch in view and verify that a clean
+frozen Bun install still applies it.
+
+The editor preload helper reads the emitted chunk graph and inserts only missing hints into
+the prerendered workbench, after Kit's hints and before inline styles. It does not hard-code
+hashed filenames or preload optional dynamic dependencies.
+
 `browserKitDefines` in `vite.config.ts` decodes SvelteKit's JSON literals in
 Vitest's browser runtime globals while preserving Vite's compile-time expressions.
 Vitest 5 otherwise assigns encoded strings directly: the empty base path becomes
 quote characters and the `false` hash-routing flag becomes truthy. The existing
 navigation assertions exercise the correct URLs.
-
-## Measurements
-
-### Earlier lint-cache work
-
-The completed baseline inspected for the earlier lint-cache change was
-[33970952837](https://github.com/hkarlsen06/LyricLint/actions/runs/33970952837).
-Its `checks` job took 157 seconds, including 7 seconds for type checking,
-49 seconds for lint, 29 seconds for browser installation, and 59 seconds for unit
-tests. E2E took 105 seconds. The checks job also waited 69 seconds to start, which
-is why this change does not add more jobs simply to parallelize its commands.
-
-For that change, a quiet local `bun run lint` passed in 45.202 seconds.
-After priming the workflow's result caches, three complete runs of its Prettier,
-oxlint, and ESLint commands passed in 4.008, 3.889, and 3.965 seconds: a median of
-3.965 seconds, saving 41.237 seconds (91.2%, 11.4× faster). The warm runs and the
-uncached baseline ran without the unit suite or performance benchmarks competing
-for CPU. An earlier overlapped baseline was discarded. `bun run check` also passed
-in 4.873 seconds. Cold caches still run all checks; the speedup is for repeated
-linting with reusable results, not an initial checkout without a cache.
-
-Lint cache invalidation was checked by warming both caches with a clean JavaScript
-file, changing its contents to contain formatting and ESLint errors, and restoring
-its original modification timestamp. Both tools rejected the changed file. Cache
-hits therefore do not depend on checkout timestamps and do not suppress errors
-in changed files.
-
-To reproduce the local comparison, time `bun run lint`, run the workflow's
-three `Lint` commands once to populate the caches, then time those same three
-commands again with unchanged sources. Run these sequentially on an otherwise
-idle machine; do not overlap them with the unit or browser suites.
-
-Actual GitHub cache restore/save overhead and total workflow improvement must be
-measured after the changed workflow runs. Local warm-cache timing is not a claim
-about the duration of a hosted GitHub runner or a cold-cache run.
-
-
-### September 6 build and E2E work
-
-The newer audit baseline, [34040000520](https://github.com/hkarlsen06/LyricLint/actions/runs/34040000520),
-took 209 seconds through the deployment hook, followed by about 148 seconds until
-Pages reported completion. E2E was the critical path at 199 seconds. Across eleven
-recent runs, median initial queue time was 3–4 seconds; the earlier long queue was
-an outlier. The [audit and implementation record](ci-build-audit.md) contains the
-individual experiments and their limitations.
-
-Direct icon imports reduced the median of three local builds per variant from
-15.685 to 10.495 seconds. Separate full-suite comparisons supported first-retry
-tracing, reduced motion for functional cases, and four E2E workers on four CPUs.
-A cold local image pull plus startup took 17.392 seconds; hosted image setup still
-needs measurement. Blocking service workers was slower and introduced retries,
-so every E2E case retains them.
-
-The final CI/build patch passed type checking, full uncached lint, all 2,680 unit
-and 145 assistant tests, and a production-configured build. All 60 E2E cases then
-passed without retries in the official Playwright image on four CPUs. Validation
-used an isolated copy of the original revision with this patch, separating it from
-concurrent application changes in the shared working tree. The production variables
-and deployment-secret presence were verified. The next hosted run must establish
-actual pipeline savings and confirm the token's deployment permissions.

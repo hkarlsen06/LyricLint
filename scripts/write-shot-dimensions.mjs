@@ -1,4 +1,4 @@
-/** Decision record: docs/subsystems/site.md
+/** Rules: docs/subsystems/site.md
  * Refresh the landing page's intrinsic sizes from encoded assets, not crop estimates.
  * node scripts/write-shot-dimensions.mjs also refreshes existing captures without filming.
  */

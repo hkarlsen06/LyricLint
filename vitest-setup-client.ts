@@ -16,10 +16,14 @@ import './src/lib/ui/styles/site.css';
 import { configure } from '@testing-library/dom';
 import { flushSync, tick } from 'svelte';
 
-// The browser renderer owns mounting and cleanup. DOM Testing Library remains
-// the query/event layer for tests whose assertions intentionally inspect real
-// elements; teach it Svelte's flush boundaries without reinstating a second
-// component renderer.
+// The browser renderer (`vitest-browser-svelte`) is the only component renderer and
+// owns mounting and cleanup. Its `render`, `rerender` and `unmount` are
+// asynchronous: await them, including in shared setup helpers. DOM Testing
+// Library remains the query/event layer for tests whose assertions inspect real
+// elements (`within(view.container)` scoping has no browser-locator equivalent);
+// teach it Svelte's flush boundaries without reinstating a second component
+// renderer. Adding a DOM query helper is fine; adding a second renderer is the
+// drift this split prevents.
 configure({
 	// Cold lazy imports can outlast Testing Library's one-second default in CI.
 	asyncUtilTimeout: 5000,

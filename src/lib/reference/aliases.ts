@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/reference.md
+// Rules: docs/subsystems/reference.md
 /** Editorial query vocabulary belongs to the convention that answers it, never every row in a topic. */
 const intents = [
 	{

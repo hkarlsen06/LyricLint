@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Decision record: docs/subsystems/section-links.md.
+	// Rules: docs/subsystems/section-links.md.
 	import { tick, untrack } from 'svelte';
 	import LinkSimpleHorizontalIcon from 'phosphor-svelte/lib/LinkSimpleHorizontalIcon';
 	import { lineNumberAt } from '#lib/core/line-numbers.js';

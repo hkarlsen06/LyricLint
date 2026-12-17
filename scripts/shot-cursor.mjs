@@ -1,4 +1,4 @@
-/** Shared drawn pointer for Playwright capture scripts. Decision record: docs/subsystems/site.md. */
+/** Shared drawn pointer for Playwright capture scripts. Rules: docs/subsystems/site.md. */
 
 /*
  * The pointer. Playwright's mouse moves the page and draws nothing, so the

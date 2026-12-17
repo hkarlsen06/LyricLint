@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
- * AGENTS.md bans em dashes in prose. The glyph is data in a handful of files
+ * Prose may not contain em dashes (U+2014). The glyph is data in a handful of files
  * (rules that inspect or propose one, lyric fixtures, song metadata, a duration placeholder),
  * and those are listed here; everything else must spell the sentence out.
  */
@@ -19,7 +19,6 @@ const allowed = {
 	'src/lib/profiles/policy-cases.ts': 1,
 	'src/lib/rules/musixmatch.test.ts': 1,
 	'src/lib/rules/musixmatch.ts': 1,
-	'docs/subsystems/media-apple.md': 1,
 	'services/rules-assistant/generated/rules-context-data.ts': 2,
 	'services/rules-assistant/generated/rules-context.json': 2,
 	'src/lib/core/link-passages.test.ts': 2,

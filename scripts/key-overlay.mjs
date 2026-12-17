@@ -1,4 +1,4 @@
-/** Shared keyboard overlay for Playwright capture scripts. Decision record: docs/subsystems/site.md.
+/** Shared keyboard overlay for Playwright capture scripts. Rules: docs/subsystems/site.md.
  * Times are filmed seconds, independent of the browser clock or playback speed.
  * Call press() for real input, render() before each screenshot, and dispose() when done.
  */

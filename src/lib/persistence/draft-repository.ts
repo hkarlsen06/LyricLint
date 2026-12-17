@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/drafts.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/drafts.md. Read it before changing this file, and update it with any behavior change.
 import { createDraftSummaryReader } from './draft-summary-cache.js';
 import { randomId } from '../core/random-id.js';
 import { assistantDraftAccessKey } from '../assistant/permissions.js';

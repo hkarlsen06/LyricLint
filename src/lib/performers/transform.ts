@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/performers.md and docs/subsystems/section-links.md. Read both before changing this file; `narrowEdit` is load-bearing for the link mirror.
+// Rules: docs/subsystems/performers.md and docs/subsystems/section-links.md. Read both before changing this file; `narrowEdit` is load-bearing for the link mirror.
 import type {
 	AssignmentBlockReason,
 	AssignmentRequest,

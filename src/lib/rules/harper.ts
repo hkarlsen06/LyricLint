@@ -1,5 +1,5 @@
 import { languageOwnership } from './language-ownership.js';
-// Decision record: docs/subsystems/rules-catalog.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/rules-catalog.md. Read it before changing this file, and update it with any behavior change.
 import type {
 	Diagnostic,
 	DiagnosticFix,

@@ -58,3 +58,7 @@ rest is tiered, and the tools say so when you reach them:
 directly. Search, easing generation, the transition editor and the audit
 methodology need the server. If it is missing, tell the user the Motion MCP
 server is not connected and point them at https://motion.dev/docs/ai-kit.
+
+## Updating this kit
+
+To update, run `bunx motion-ai@latest` with the same scope and agent, review the resulting diff to retain the local integration choices above, then format with `bunx prettier --write .agents/skills/motion`.

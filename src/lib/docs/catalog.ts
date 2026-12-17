@@ -1,4 +1,4 @@
-/** Decision record: docs/subsystems/docs.md
+/** Rules: docs/subsystems/docs.md
  * The product documentation's table of contents. The sidebar, the index, the
  * search dialog, the pager, the sitemap and the prerendered routes all read
  * this list, so its order is the reading order everywhere.

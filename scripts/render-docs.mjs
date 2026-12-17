@@ -1,6 +1,6 @@
 /*
  * The product docs' pictures: the real workbench, driven by a real browser.
- * Decision record: docs/subsystems/site.md.
+ * Rules: docs/subsystems/site.md.
  *
  *     bun run render:all                                # capture build, owned preview, every figure
  *     bun run render:all render:docs --scene audio      # one scene, same build and preview

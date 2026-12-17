@@ -3,7 +3,7 @@
 Status: revived on current main, October 28, 2026; local release validation recorded in the audit artifacts. Companion to the
 [implementation specification](platform-conversion-implementation.md) and
 [product guarantees](platform-conversion-plan.md). The controls below describe the implemented
-workflow and its acceptance requirements. All eight reviewed languages share the same workflow.
+workflow and its acceptance requirements. All reviewed languages share the same workflow.
 The [guideline comparison](platform-guidelines-comparison.md) defines the evidence and open
 policy questions these controls must respect.
 
@@ -44,49 +44,6 @@ language-independent conversion explanation. Focus remains on the activated butt
 On phones, Document sits beside the truncated title in the identity row. Its commands
 open below that trigger, while both formats and Copy remain on the existing command row.
 Escape returns focus to Document; outside press and the trigger also close its surface.
-
-### Layout sketches
-
-These show placement and ownership; production styling uses existing tokens and control tiers.
-
-```text
-Desktop
-Song title ▾    [✓ Genius] [  Musixmatch] [English ▾]    Undo  Redo  Compare with Genius  Copy lyrics
-Editor actions…                         Review Genius lyrics
-Lyrics…                                 Current-profile findings…
-
-Phone
-Song title ▾                      [Document]
-[✓ Genius] [  Musixmatch]          [Copy lyrics]
-Active task…
-[Write]                    [Review]    [Tools]    ← existing bottom navigation
-```
-
-The phone format row exists in both modes and stays visible in Write, Review, and Tools.
-Document keeps the existing language/history/Compare/new-draft disclosure. The format must
-not disappear inside that disclosure: the reader needs to know what Copy lyrics will emit.
-At narrow widths and larger text sizes, reserve wrapping rows from the full control content;
-changing the selected profile must not introduce a new toolbar row or truncate its name.
-Keep the established bottom task navigation position and keyboard-hide behavior.
-
-### Successful switch
-
-1. The user selects the other profile.
-2. After any active composition commits, the engine plans from current state.
-3. One transaction updates the text, format, metadata, selection and history. Old-profile
-   findings/previews become inactive before new findings are exposed.
-4. The trigger shows the committed format. Announce once: `Musixmatch format` and, if relevant,
-   `Two decisions need review`. Checker loading uses the existing checking state.
-5. Keep the mapped lyric passage in view. The workspace, editor and player stay mounted.
-
-No per-switch modal or mandatory preview appears for authorized mechanical conversions.
-Uncertain changes stay unresolved with contextual Review actions. Correctly retained details
-are normal state and do not produce a warning count.
-
-Keyboard activation returns focus to the format trigger. Pointer activation does not force
-editor focus or summon the phone keyboard. Preserve the editor selection logically in either
-case. Undo/redo keeps focus at its invoking control and restores format, lyrics and metadata
-together. Switching never replays draft-opening animations or seeks playback.
 
 ## 2. Structure and retained details
 
@@ -246,7 +203,7 @@ The Musixmatch Hook needs a Genius section name.
 ```
 
 Available alternatives come from the reviewed language/policy case; the example is not a
-universal mapping for all eight languages. Radio selection previews its precise text and metadata
+universal mapping for all reviewed languages. Radio selection previews its precise text and metadata
 effect within the existing decision surface; the reserved action becomes `Use Chorus` or
 `Use Refrain`. Before a choice it is disabled with a visible instruction to choose a name.
 Pressing the named action commits one model transaction. Preview/choice changes never move

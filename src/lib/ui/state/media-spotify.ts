@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/media-spotify.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/media-spotify.md. Read it before changing this file, and update it with any behavior change.
 import type { MediaSource, MediaSourceEvents, SongDetails } from './media-player.svelte.js';
 import type { PollScheduler } from './media-youtube.js';
 import {

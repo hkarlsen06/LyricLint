@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/section-links.md.
+// Rules: docs/subsystems/section-links.md.
 import { lineNumberAt } from '#lib/core/line-numbers.js';
 import type { LanguagePack, ParsedDocument, SectionLink } from '#lib/core/types.js';
 import { linkOccurrences, type LinkOccurrence } from '#lib/editor/section-links.js';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Decision record: docs/subsystems/diagnostics.md. Read it before changing
+	// Rules: docs/subsystems/diagnostics.md. Read it before changing
 	// this file, and update it with any behavior change.
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';

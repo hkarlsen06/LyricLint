@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/reference.md
+// Rules: docs/subsystems/reference.md
 // Derivation stays server-only: importing the rule registry in a finder would ship the engine.
 import { guidanceEntries } from '#lib/guidance/entries.js';
 import {

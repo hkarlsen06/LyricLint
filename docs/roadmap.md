@@ -2,7 +2,7 @@
 
 This is the optimistic reading of the next year: what LyricLint looks like if the pace of the
 first weeks holds and nothing external refuses us. It is written against what is actually in the
-tree in August 2026: 60 enabled rules, 8 reviewed language packs,
+tree in August 2026: 60 enabled rules, 12 reviewed language packs,
 four audio sources, a rule reference derived from the linter, and a workbench that already syncs,
 anchors, and links.
 
@@ -35,8 +35,8 @@ hand back.
 - **Timed import.** An `.lrc` dropped on the editor is a document and a set of anchors in one
   edit, which is how a transcriber brings work in from elsewhere and picks up where sync mode
   left off.
-- **Language packs 8 → 20.** `docs/genius-language-source-inventory.md` holds 63 annotation IDs
-  and each one is its own review unit. The next twelve are chosen by where transcription volume
+- **Language packs 12 → 20.** `src/lib/languages/inventory.ts` holds 63 annotation IDs
+  and each one is its own review unit. The twelve targets are chosen by where transcription volume
   actually is: Portuguese, Italian, Dutch, Russian, Turkish, Polish, Swedish, Danish, Finnish,
   Indonesian, Hindi, Chinese. Portuguese, Italian, Swedish, and Danish shipped on 2026-11-11,
   which makes 12.
@@ -75,11 +75,9 @@ one.
   Genius page, exactly as `line.prose-density` does now.
 - **Rule reference reaches 80 pages** and gains the one thing it cannot derive: a short
   worked example per rule family, in the language pack the reader has selected.
-- **The phone stops apologizing.** The touch notice says a desktop will be quicker, and for
-  editing that is true, but timing a song is one finger tapping in rhythm, which the phone is
-  *better* at than a trackpad. Sync mode gets a phone-first pass: the tap target takes the row, the
-  reading line holds, and the notice's wording changes from "quicker on a desktop" to naming the
-  one job the phone is best at.
+- **The phone gets a first-class sync mode.** Editing is quicker on a desktop, but timing a song
+  is one finger tapping in rhythm, which the phone is *better* at than a trackpad. Sync mode gets
+  a phone-first pass: the tap target takes the row and the reading line holds.
 
 **Gate:** an eleven-track collection where renaming a performer in track three offers the same
 spelling in track nine, and `workbench.test.ts` proves no draft's own roster was written to.

@@ -12,7 +12,7 @@
 	//
 	// Prose on the canvas: no border, no fill, no card. The message is the whole
 	// page, so it has nothing to be separated from. See "A card has to earn its
-	// border" in AGENTS.md, and `.error-page` in `overlays.css`, which is the same
+	// border" in the `lyriclint-ui` skill, and `.error-page` in `overlays.css`, which is the same
 	// shape for the same reason.
 	import AppWordmark from './AppWordmark.svelte';
 </script>

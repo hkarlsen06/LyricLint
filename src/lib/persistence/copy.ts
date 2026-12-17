@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/drafts.md and docs/subsystems/section-links.md. Read both before changing this file, and update them with any behavior change.
+// Rules: docs/subsystems/drafts.md and docs/subsystems/section-links.md. Read both before changing this file, and update them with any behavior change.
 import type { CompareBaselineRecord, SectionLink } from '../core/types.js';
 import { validateLinkPassages } from '../core/link-record.js';
 import {

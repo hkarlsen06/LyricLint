@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/section-links.md.
+// Rules: docs/subsystems/section-links.md.
 interface ChangeMapping {
 	mapPos(position: number, association?: number): number;
 }

@@ -13,7 +13,7 @@ export const LIMITS = {
 	/** Requests per day per browser session (exact, Durable Object). Testing-
 	 * phase allowance: an agent turn is several requests, and the owner burned
 	 * the earlier 25 in one afternoon of testing. The spend caps below are the
-	 * real ceiling; tighten these counts again at launch. See ../LAUNCH.md. */
+	 * real ceiling; tighten these counts again at launch. See the Rollout section of ../README.md. */
 	sessionPerDay: 100,
 	/** Requests per day per hashed IP (exact, Durable Object). */
 	ipPerDay: 300,

@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
 import type { EditorState, Extension } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';

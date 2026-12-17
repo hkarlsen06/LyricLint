@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/reference.md
+// Rules: docs/subsystems/reference.md
 import type { Severity, Fixability } from '#lib/core/types.js';
 import { foldForSearch } from '#lib/rules/reference-search.js';
 import type { ReferenceTopic } from './topics.js';

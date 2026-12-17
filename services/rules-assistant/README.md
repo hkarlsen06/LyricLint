@@ -41,32 +41,6 @@ replaces that block's assembled text with it. A provider or validation
 failure after streaming starts is an in-stream `error` event, and no `done`
 event follows it.
 
-## Layout
-
-- `src/index.ts`: router, CORS, the layered checks, and the answer pipeline.
-- `src/schema.ts`: request validation and the structured-answer gate (unknown
-  rule ids, duplicate or excessive citations, scope/citation combinations).
-- `src/quota-do.ts`: the `QuotaCounter` Durable Object, with exact daily counts,
-  concurrency slots, and spend accounting per hashed identifier.
-- `src/identity.ts`: Turnstile verification, the signed anonymous session
-  cookie, and the HMAC hashing that keeps raw IPs out of storage and metrics.
-- `src/provider.ts`: the Anthropic Messages call through the Gateway (Claude
-  Opus 5.5, pinned in `src/config.ts` with its thinking and output settings; strict JSON schema output
-  and strict tool schemas; a one-hour prompt cache on the tools and system
-  prompt).
-- `generated/rules-context.json` and `generated/rules-context-data.ts`: the
-  knowledge corpus and its cast-free TypeScript loading form. The producer owns
-  their dependency-free contract in `src/lib/rules/assistant-corpus-types.ts`;
-  `bun run assistant:corpus` at the repository root copies that contract here
-  as `generated/rules-context.ts` and writes both artifacts deterministically.
-  Parity tests in `src/lib/rules/assistant-corpus.test.ts` (root suite) fail
-  when the copy or corpus is stale.
-- `eval/`: the versioned release-gate evaluation set and its runner.
-- Browser side (outside this package): `src/lib/assistant/` (API client, permissions,
-  the draft bridge) and `src/lib/ui/assistant/` (`AssistantConversation.svelte` is shared by the
-  `/rules/` modal and the workbench panel). Provider disclosure copy also lives in
-  `src/routes/(site)/privacy/+page.svelte` and `src/lib/docs/content/assistant.svelte`.
-
 ## What the corpus is, and what it is deliberately not
 
 A rule also carries its reviewed `ambiguousExample`, the case its check deliberately
@@ -132,8 +106,7 @@ showed Luna switching to German on `Korrekturles`, even without the reviewed
 corpus and despite stronger language instructions. Sol handled both the short
 Norwegian command and a German control with the original prompt. The provider
 therefore moved to `gpt-5.6-sol` at medium reasoning, with matching
-spend-accounting rates. The [incident record](eval/language-incident.md) contains
-the controls, results, limits, and reason for retaining reasoning replay.
+spend-accounting rates.
 
 The provider has since moved from OpenAI to the newest Claude Sonnet (today
 Claude Sonnet 5.5, `claude-sonnet-5-5`) with adaptive thinking at `medium`
@@ -200,50 +173,14 @@ copies is unchanged.
 
 ## Commands
 
-```bash
-bun install
-bun run check     # tsc
-bun run test      # vitest: validation, quotas, sessions, structured output
-bun run dev       # wrangler dev (see below)
-bun run deploy    # request a retry of the coordinated CI deployment
-```
+Scripts are in this package's `package.json`. From the repository root, `bun run assistant:test` does install + check + test.
 
-From the repository root, `bun run assistant:test` does install + check + test.
-
-Production Worker and Pages publication share one serialized CI deployment after
-`checks`, `assistant`, and `e2e` succeed. CI reads the live site's
-`/assistant-release.json`, loads that exact revision's reviewed corpus from Git,
-and prepares the Worker with both the new and actual live corpus. Worker checks
-and tests run against that final bundle. After Worker publication, health must
-confirm both version/hash pairs before CI publishes the site artifact that passed
-E2E and verifies its live metadata. A failed Pages publication therefore leaves
-the previous site's assistant working.
-
-The release manifest records the `answersUrl` built into the browser. Production
-accepts only `https://api.lyriclint.com/v1/answers` and verifies that endpoint,
-even if repository variables change after the artifact is built. Health and
-release metadata return `Cache-Control: no-store`; deployment probes also use
-unique query strings and explicit `no-cache` request headers. Bounded retries
-allow publication to propagate without accepting stale or incompatible metadata.
-Retrying an already published revision verifies it without redeploying the Worker
-or removing compatibility for earlier clients.
-
-Requests select a known bundled corpus using `profile`, `clientRuleSetVersion` and
-`clientCorpusHash`; prompts, prompt-cache keys, and citation validation use that
-same selection. Legacy hashless requests are accepted only for an explicitly
-retained legacy corpus. Unknown pairs fail before provider work. Compatibility
-covers every advertised profile in the new and actual previous live site, not arbitrary historical
-tabs. Website manifests retain the top-level Genius identity for older rollout clients and also
-list `profileCorpora`. Release preparation reads each allowlisted artifact from the exact published
-revision, verifies its content hash, and refuses to drop a missing profile. The health gate checks
-both Genius and Musixmatch before publishing Pages.
-
-Push a release to `main` to start the pipeline. Both the root
-`bun run assistant:deploy` and this package's `bun run deploy` request a CI
-deployment retry through authenticated `gh`; neither publishes local Worker code.
-Do not use raw Wrangler to bypass the production sequence. Local development and
-separate staging are still supported. See [CI and deployment](../../docs/ci.md)
-for credential setup, the exact bootstrap exception, and recovery limits.
+Production Worker and Pages publication share one serialized CI deployment, described in
+[CI and deployment](../../docs/ci.md) with its credential setup, the bootstrap exception,
+and recovery limits. Push a release to `main` to start it. Both the root
+`bun run assistant:deploy` and this package's `bun run deploy` request a CI retry through
+authenticated `gh`; neither publishes local Worker code, and raw Wrangler bypasses the
+compatibility protocol.
 
 ## Configuration
 
@@ -278,8 +215,8 @@ endpoint, and every Anthropic call goes through the Gateway. The Worker also sen
 authenticate to the Gateway, disable payload collection, and skip response
 caching because Gateway caching buffers the provider stream. Request, daily,
 concurrency, and spend allowances live in
-`src/config.ts`; operational launch values and dashboard checks live in
-`LAUNCH.md`.
+`src/config.ts`; launch values and dashboard checks are in
+[Rollout](#rollout).
 
 `SESSION_RULES.requestsPerChallenge` is the one allowance that is advisory
 rather than enforced: the count lives in the signed cookie, so replaying the
@@ -373,3 +310,28 @@ fails.
    `rules_assistant_metrics`); alert at 50/80/100% of the daily budget.
 6. The kill switch is the answer to provider instability, unexpected spend, or
    abuse, and it needs no deploy in either direction.
+
+### Launch quotas
+
+Change the testing values in `src/config.ts` before launch:
+
+| Limit                  | Testing | Launch |
+| ---------------------- | ------: | -----: |
+| `sessionPerDay`        |     100 |     25 |
+| `ipPerDay`             |     300 |     75 |
+| `sessionDailySpendUsd` |      $2 |  $0.50 |
+| `ipDailySpendUsd`      |      $4 |     $1 |
+
+Keep the global Worker ceiling at $15/day and confirm global concurrency and
+per-request spend reservations remain enabled.
+
+### Cloudflare dashboard checklist
+
+- AI Gateway payload logging is off.
+- AI Gateway authentication is on.
+- AI Gateway response caching is off.
+- `ANTHROPIC_API_KEY` is provisioned and the base route ends in `/anthropic`.
+- The Gateway has a $15/day spend cap.
+- Budget alerts are configured at 50%, 80%, and 100%.
+- The production Pages environment contains the real Turnstile site key as
+  `PUBLIC_TURNSTILE_SITE_KEY`, not Cloudflare's testing key.

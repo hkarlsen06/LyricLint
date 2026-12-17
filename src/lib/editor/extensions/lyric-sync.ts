@@ -1,5 +1,5 @@
 import { profileForState } from './conversion-state.js';
-// Decision record: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
 import { profileProjection } from './conversion-effects.js';
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import type { Extension, Line, TransactionSpec } from '@codemirror/state';

@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
- * AGENTS.md routes agents to current contracts in docs/subsystems/, and the
- * split only works while the routing is honest. A doc nothing routes to is
+ * The lyriclint-subsystems skill routes agents to current contracts in
+ * docs/subsystems/, and the split only works while the routing is honest. A doc nothing routes to is
  * never read, a routed doc that does not exist is a dead pointer, and a
  * `Touches:` path or current-rules filename that no longer exists sends its
  * reader to code that moved.
@@ -15,14 +15,17 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const subsystemsDir = join(root, 'docs', 'subsystems');
-const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+const skill = readFileSync(
+	join(root, '.agents', 'skills', 'lyriclint-subsystems', 'SKILL.md'),
+	'utf8'
+);
 const docs = readdirSync(subsystemsDir).filter((name) => name.endsWith('.md'));
 
 describe('subsystem docs routing', () => {
-	it('routes every doc from the AGENTS.md table', () => {
-		// A prose mention elsewhere in AGENTS.md must not stand in for a table row:
+	it('routes every doc from the lyriclint-subsystems table', () => {
+		// A prose mention elsewhere in the skill must not stand in for a table row:
 		// the table is the routing mechanism, so the check reads only its rows.
-		const tableRows = agents.split('\n').filter((line) => line.startsWith('|'));
+		const tableRows = skill.split('\n').filter((line) => line.startsWith('|'));
 		expect(tableRows.length).toBeGreaterThan(0);
 		const unrouted = docs.filter(
 			(name) => !tableRows.some((row) => row.includes(`docs/subsystems/${name}`))
@@ -31,7 +34,7 @@ describe('subsystem docs routing', () => {
 	});
 
 	it('references only docs that exist', () => {
-		const referenced = [...agents.matchAll(/docs\/subsystems\/([\w-]+\.md)/g)].map(
+		const referenced = [...skill.matchAll(/docs\/subsystems\/([\w-]+\.md)/g)].map(
 			(match) => match[1]
 		);
 		expect(referenced.length).toBeGreaterThan(0);
@@ -61,19 +64,16 @@ describe('subsystem docs routing', () => {
 		}
 	});
 
-	it('names only files that exist above the decision record', () => {
-		// The decision record names deleted files on purpose; everything above it
-		// is current, so a path or bare filename there must still resolve.
-		// Placeholders such as `<slug>` and globs are skipped.
+	it('names only files that exist', () => {
+		// Every path or bare filename in a subsystem doc is current, so it must
+		// still resolve. Placeholders such as `<slug>` and globs are skipped.
 		const files = execSync('git ls-files --cached --others --exclude-standard', {
 			cwd: root,
 			encoding: 'utf8'
 		}).split('\n');
 		const basenames = new Set(files.map((file) => file.slice(file.lastIndexOf('/') + 1)));
 		for (const name of docs) {
-			const current = readFileSync(join(subsystemsDir, name), 'utf8').split(
-				'\n## Decision record'
-			)[0];
+			const current = readFileSync(join(subsystemsDir, name), 'utf8');
 			const missing = [...current.matchAll(/`([^`\s]+)`/g)]
 				.map((match) => match[1].replace(/[:#].*$/, ''))
 				.filter((token) => !/[<*{]/.test(token))

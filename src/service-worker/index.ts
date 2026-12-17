@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/service-worker.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/service-worker.md. Read it before changing this file, and update it with any behavior change.
 import { version } from '$app/env';
 import { assets, immutable, prerendered } from '$app/manifest';
 import { self as worker } from '$app/service-worker';

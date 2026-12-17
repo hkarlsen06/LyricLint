@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/section-links.md.
+// Rules: docs/subsystems/section-links.md.
 import { EditorView, WidgetType } from '@codemirror/view';
 import { mount, unmount } from 'svelte';
 import LinkIcon from 'phosphor-svelte/lib/LinkIcon';

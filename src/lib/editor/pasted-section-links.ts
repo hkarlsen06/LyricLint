@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/section-links.md.
+// Rules: docs/subsystems/section-links.md.
 import { ChangeSet } from '@codemirror/state';
 import { alignPassages } from '#lib/core/link-passages.js';
 import { bodiesAreSimilarEnoughToLink } from '#lib/core/link-shape.js';

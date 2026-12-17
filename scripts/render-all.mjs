@@ -1,4 +1,4 @@
-/** Decision record: docs/subsystems/site.md
+/** Rules: docs/subsystems/site.md
  * Build once, capture against an owned preview server, and always close it.
  *
  *     bun run render:all                                # every capture

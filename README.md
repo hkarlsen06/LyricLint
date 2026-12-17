@@ -78,7 +78,7 @@ timestamp jumps the audio there.
 ### Headers in the language you are transcribing
 
 Section headers are checked against reviewed vocabulary for English, Norwegian,
-Arabic, German, Spanish, French, Japanese, and Korean, so `[Refreng]` and
+Arabic, German, Spanish, French, Japanese, Korean, Danish, Italian, Portuguese, and Swedish, so `[Refreng]` and
 `[코러스]` are both recognised as a chorus.
 
 **A repeated chorus can be linked** so a fix lands in every copy at once, while
@@ -168,7 +168,7 @@ transcription, because it ships in the bundle and on every social card.
 - [`docs/architecture.md`](docs/architecture.md) explains how the pieces fit together
 - [`docs/performer-tagging.md`](docs/performer-tagging.md) documents the markup model
 - [`docs/roadmap.md`](docs/roadmap.md) covers what is planned
-- [`AGENTS.md`](AGENTS.md) holds conventions for working in this repository
+- [`AGENTS.md`](AGENTS.md) points coding agents at the skills for working in this repository
 
 ## Security
 

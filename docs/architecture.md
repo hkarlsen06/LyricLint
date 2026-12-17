@@ -10,45 +10,7 @@ Build LyricLint as a statically generated SvelteKit application using Svelte 5, 
 
 The lyric document, parser, rules, transformations, and source metadata are framework-independent TypeScript. Svelte owns the product interface. CodeMirror owns editing state.
 
-## Stack
-
-| Concern | Choice |
-| --- | --- |
-| Application | SvelteKit and Svelte 5 |
-| Language | TypeScript with strict checking |
-| Deployment | `@sveltejs/adapter-static`, prerendered routes |
-| Editor | CodeMirror 6, integrated directly |
-| Local database | IndexedDB through Dexie |
-| Accessible primitives | Bits UI, used selectively |
-| Styling | Scoped Svelte CSS and global CSS custom properties |
-| Unit tests | Vitest |
-| Component tests | Vitest browser mode through `vitest-browser-svelte` |
-| Browser tests | Playwright |
-
 Do not disable SSR globally. Prerender the application shell and create the CodeMirror view during `onMount`.
-
-## Product layout
-
-The primary workspace uses two structural regions:
-
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│ Document toolbar                                                        │
-├───────────────────────────────────────────────┬─────────────────────────┤
-│ Editor commands                                │ Panel tabs              │
-├───────────────────────────────────────────────┤ Linter                  │
-│                                               │ Performers              │
-│ Lyrics editor                                 │ Song                    │
-│                                               │ Preferences             │
-│                                               │ Assistant (when enabled)│
-│                                               │                         │
-│ Inline marks, clustered badges,               │ Issue list, sources,    │
-│ selection performer picker                    │ roster, ignored issues  │
-│                                               │                         │
-└───────────────────────────────────────────────┴─────────────────────────┘
-```
-
-The right panel can collapse on narrower screens. The editor is the primary surface and must not become narrower than a readable lyric column.
 
 ## State ownership
 
@@ -300,4 +262,3 @@ the consent boundary described above.
 - Collaborative editing
 - Hidden-markup or WYSIWYM editing
 - Authorized guideline synchronization
-- Mobile-first editing

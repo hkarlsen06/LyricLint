@@ -9,7 +9,17 @@ interface LanguageSourceInventoryEntry extends LanguageInventoryEntry {
 const englishPreferred =
 	'The source policy prefers English section headers; the annotation vocabulary remains unreviewed.';
 
-/** Exact untrusted language-to-annotation inventory from the multilingual source page. */
+/**
+ * Exact untrusted language-to-annotation inventory from the multilingual source page
+ * ("Song Headers in Different Languages", reviewed 2026-07-24). The page is
+ * community-maintained and mutable. Some entries retain English headers, vary by genre,
+ * distinguish originals from translations, or give terms without a clear semantic
+ * mapping, so each annotation is reviewed on its own before it ships as a pack.
+ * Portuguese, Italian, Swedish and Danish were captured 2026-11-11 from operator
+ * screenshots with the rosters collapsed, so they stay at the community tier until a
+ * roster check. Portuguese `Saída` is the annotation's Brazilian Outro, and Danish `Bro`
+ * is Pre-Chorus where Norwegian `Bro` is Bridge.
+ */
 export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = [
 	{ language: 'Afrikaans', tag: 'af', annotationId: 18733201, policy: 'unreviewed' },
 	{ language: 'Albanian', tag: 'sq', annotationId: 13453350, policy: 'unreviewed' },

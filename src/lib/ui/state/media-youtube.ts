@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/media-youtube.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/media-youtube.md. Read it before changing this file, and update it with any behavior change.
 import type { MediaSource, MediaSourceEvents } from './media-player.svelte.js';
 import {
 	remoteLoadTimeoutMs,

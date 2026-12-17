@@ -1,5 +1,5 @@
 import { nativeEditorFocus } from './extensions/native-focus.js';
-// Decision record: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
 import { redo as redoCommand, history, undo as undoCommand } from '@codemirror/commands';
 import {
 	closeSearchPanel,

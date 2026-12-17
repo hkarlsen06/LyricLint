@@ -55,7 +55,7 @@ const handoffScriptSource = ((): `sha256-${string}` => {
 // later desktop test can inherit that input state. Phone-only files explicitly
 // enable touch before each test and can share an instance. Each mixed-input
 // file gets its own instance so it always begins with a real fine pointer.
-// Decision record: docs/subsystems/responsive.md
+// Rules: docs/subsystems/responsive.md
 const phoneTestFiles = [
 	'src/lib/ui/layout/MobileCommands.svelte.test.ts',
 	'src/lib/ui/layout/MobileMedia.svelte.test.ts',
@@ -98,8 +98,7 @@ function devHttps(): { key: Buffer; cert: Buffer } | undefined {
  * The URL in the terminal is the one that gets clicked, so it has to be the one
  * that works, and `https://localhost:5173/` does not, for the one thing in this
  * application that leaves the origin. Spotify rejects the *name* `localhost` in
- * a redirect URI at any scheme (see "Spotify refuses the name `localhost`" in
- * AGENTS.md), so a dev session started from the printed URL fails its sign-in
+ * a redirect URI at any scheme (see `docs/subsystems/media-spotify.md`), so a dev session started from the printed URL fails its sign-in
  * with an error that blames TLS.
  *
  * Rewriting the printed URL rather than setting `server.host` is deliberate:

@@ -2,29 +2,12 @@
 
 Status: implementation and focused verification recorded September 16, 2026; complete release
 validation remains in progress. This plan establishes acceptance requirements. The
-[implementation status](platform-conversion-implementation.md#implementation-status-and-policy-limits)
+[implementation specification](platform-conversion-implementation.md)
 records the actual modules, ownership and current limits. Production deployment is separate.
 
-Planning expanded September 16, 2026:
-
-- [Guideline evidence and comparison](platform-guidelines-comparison.md): actual Musixmatch
-  requirements, Genius differences, language qualifications, source conflicts and open decisions.
-  The [source manifest](platform-guidelines-sources.json) records retrieval provenance.
-- [Implementation specification](platform-conversion-implementation.md): concrete model, APIs,
-  transaction order, policy coverage, storage migration, recovery, and implementation batches.
-- [UI and edge cases](platform-conversion-ui.md): format picker, desktop/phone layouts, section
-  and retained-detail controls, Review actions, and interaction/lexical case tables.
-
-These companions now distinguish implemented behavior, source limits and remaining evidence
-gates. Their acceptance requirements are not a claim that an unrun test or benchmark passed.
-
-The working implementation includes exact local switching/editing, retained metadata, profile
-checks/reference/assistant, persistence/recovery and desktop/phone controls. Automatic lexical
-representation is deliberately narrow: French question spacing and unambiguous Japanese mark
-widths. Other policy-sensitive changes use explicit previews, authored choices or validated
-facts. All 111 researched claims have a coverage record; this is traceability, not a claim that
-every clause can be verified from text. Arabic/Korean dedicated-source gaps, French time
-ambiguity, Japanese spacing/case conflicts and native submission limits remain visible.
+Companions: [guideline evidence](platform-guidelines-comparison.md) (source manifest in
+[platform-guidelines-sources.json](platform-guidelines-sources.json)) and
+[UI and edge cases](platform-conversion-ui.md).
 
 ## Outcome and scope
 
@@ -505,7 +488,7 @@ benchmark environment before claiming this performance gate has passed:
 - No work proportional to the number of times a user has switched profiles. Retained variants
   and metadata are bounded by current content/explicit retained records, not a conversion log.
 - Baseline existing native lint and input/render latency before integration; report regressions
-  separately from conversion CPU. Reuse `scripts/performance/` and `docs/performance.md`.
+  separately from conversion CPU. Reuse `scripts/performance/`.
 - Establish explicit text/span/work limits from adversarial fixtures. Above a conversion limit,
   preserve editing/export of the exact saved text and explain which conversion is unavailable.
   Do not silently skip content to meet a benchmark.
@@ -513,64 +496,3 @@ benchmark environment before claiming this performance gate has passed:
 Start with the main-thread pure core. Add worker execution or incremental caching only if
 measurements require it; these must preserve identical output and revision rejection. If targets
 fail, fix the implementation or review the target explicitly before release.
-
-## 11. Implementation sequence and exit criteria
-
-| Step | Deliverable | Exit criterion |
-| --- | --- | --- |
-| 0. Policy and representation decisions | Resolve the comparison's decision register; complete reviewed per-language coverage and fixtures; verify any offered Musixmatch handoff; agree malformed/boundary semantics | No automatic operation relies on an unreviewed or inferred policy; every claim has a disposition and both-direction language fixtures |
-| 1. Profile isolation | Profile registries, provenance, explicit cache/provider keys, diagnostic/ignore isolation | Same text yields the correct independent findings; existing Genius fixtures remain unchanged |
-| 2. Lossless model and maps | Genius/Musixmatch import, authored variants, stable IDs, pure rendering, opaque fragments | Exact untouched round trips and deterministic mappings across the adversarial corpus |
-| 3. Conversion planner | Shared policy primitives, reviewed automatic operations, review items, conflict validation | Expected outputs, idempotence, and no content fabrication in every reviewed conversion case |
-| 4. Editable projections | Reconciliation, section/performer operations, link/timing mapping, one history | Both-direction edits match the specified text, ownership, attachment, and unresolved-boundary outcomes; undo/redo is exact |
-| 5. Durable drafts | Migration, all copiers, compatible backup/clipboard/interchange, corruption/stale-writer guards | Reopen/duplicate/export/import tests preserve all metadata and pending decisions |
-| 6. Complete workspace | Profile control, source-aware Review/reference/assistant, retained-detail access, correct output | Desktop/phone interaction and copy tests pass; no Genius-only capability leaks into Musixmatch |
-| 7. Release validation | Full suites, benchmark evidence, offline/version behavior, reviewed documentation | All guarantees and release scenarios above pass; no unresolved data-loss or policy correctness issue |
-
-Steps 1 and the policy fixture work can proceed independently once step 0 establishes the
-contracts. Steps 2–4 depend on one agreed model/mapping contract. Persistence can be developed
-against those fixtures, but editable switching is not exposed as complete before steps 4–6 pass.
-Do not produce calendar estimates before the model/reconciliation spike and policy inventory
-establish the real workload.
-
-After the policy contracts are established, an early slice across steps 2–5 should prove the
-hardest claim: one invented two-section song, with one linked passage, a performer span, an
-annotation, and a timestamp, switching both
-ways and accepting an edit in Musixmatch before returning to an independently specified exact
-Genius result. Use the production model and transaction path for that slice, then expand the
-same implementation through the policy inventory. A throwaway string-replacement demo does not
-validate the design.
-
-### Concrete fixture for that first slice
-
-Invented Genius input (the annotation number is test data):
-
-```text
-[Chorus: Mira & <i>Noor</i>]
-We follow the [moon](123456)
-<i>Stay beside me</i>
-
-[Chorus: Mira & <i>Noor</i>]
-We follow the moon
-<i>Stay beside me</i>
-```
-
-The fixture explicitly links the two occurrences of `follow`, assigns the voices shown, and
-attaches 12.5 seconds and 42 seconds to the respective `We follow…` lines. Expected Musixmatch
-text, with sections/performers available through metadata controls:
-
-```text
-We follow the moon
-Stay beside me
-
-We follow the moon
-Stay beside me
-```
-
-Replace `follow` with `chase` in the second occurrence. Both occurrences change because of the
-stored link, not because their text matches. Save and reload in Musixmatch mode, then return to
-Genius. The expected Genius result is exactly the original sample with its two `follow` strings
-replaced by `chase`; all other characters remain identical. The single annotation remains on the
-first occurrence only, performers retain their assignments, and both timestamps remain attached
-to their original lines. No-op switching adds no model IDs or retained records. A separate
-within-session run verifies undo/redo across the edit and both switches.

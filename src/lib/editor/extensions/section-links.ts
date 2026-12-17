@@ -1,7 +1,7 @@
 import { describeLinkDifferences } from '#lib/core/link-differences.js';
 import { profileProjection } from './conversion-effects.js';
 import { profileForState } from './conversion-state.js';
-// Decision record: docs/subsystems/section-links.md, read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/section-links.md, read it before changing this file, and update it with any behavior change.
 import { invertedEffects } from '@codemirror/commands';
 import {
 	Annotation,

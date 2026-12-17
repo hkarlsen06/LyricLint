@@ -1,4 +1,4 @@
-// Decision record: docs/subsystems/rules-catalog.md, read it before changing this file, and update it with any behavior change.
+// Rules: docs/subsystems/rules-catalog.md, read it before changing this file, and update it with any behavior change.
 import { unaccountedStyledSlots } from '#lib/performers/legend-cleanup.js';
 import { sourceRegistry } from '#lib/rules/data/sources.js';
 import { languageOwnership } from '#lib/rules/language-ownership.js';
