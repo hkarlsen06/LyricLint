@@ -62,10 +62,19 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   snaps back the moment playback resumes, and a paused seek re-lights it on the line the tape
   landed on. The shell passes `playing` alongside the position (`setMediaPlayhead(time,
   playing)`; omitted reads as running). `line-anchoring.svelte.test.ts` pins all three.
-- Sync mode: the editor owns the mode, the shell reacts (`onLyricSyncChange`); typing ends
-  the run (read off the document changing, via a `transactionExtender`); pausing holds the
-  run and a tap against a paused tape is refused out loud; no `preventDefault: true` on any
-  sync binding (it swallows keys when the command returns false, cost a green suite once).
+- Sync mode: the editor owns the mode, the shell reacts (`onLyricSyncChange`); pausing holds
+  the run and a tap against a paused tape is refused out loud; no `preventDefault: true` on
+  any sync binding (it swallows keys when the command returns false, cost a green suite once).
+- A run does not take typing. A `transactionFilter` refuses every edit the hands make straight
+  into the lyric (`directEdit`: read off CodeMirror's user event, so a letter, a dead key, an
+  IME composition, a paste, a cut, a drop and a delete key are all covered on any layout):
+  no character, no moved caret, no history step, and the run and the tape carry on. The
+  refusal is said on both channels (`announce` and `onLyricSyncNotice`), once per burst of
+  keys (`refusalRestMs`): `Stop syncing to type.` for a character, `Stop syncing to edit.` for
+  the rest. Any other change to the document (a fix applied from a panel, an undo that takes
+  text back) still ends the run in its own transaction, via a `transactionExtender`, and says
+  `Sync stopped: the document changed.` on both channels. The shell draws every sync notice
+  for `NOTICE_TOAST_DURATION`. Pinned in `line-anchoring.svelte.test.ts`.
 - A run stopped before its last line that replaced or cleared a time standing at entry leaves
   a question, and the answer is the user's. The sync field holds the entry set
   (`startedFrom`, carried through edits like the live set), `lyricSyncRetime` counts the held

@@ -1619,13 +1619,11 @@ describe('sync mode', () => {
 		expect(syncChanges.at(-1)?.active).toBe(true);
 	});
 
-	// Typing is the fourth way out, and the only one that arrives without having
-	// been asked for. A mode that answered a mis-keyed letter with nothing at all
-	// left the user typing at a line they could see was wrong, with no sign of why
-	// it would not take, so the keystroke ends the run and then lands, exactly
-	// where it was typed.
-	it('ends the run on a typed character, and takes the character', async () => {
-		const { handle, syncChanges, announcements } = await mount({
+	// A run is rhythmic pressing on the space bar, so the keys beside it get
+	// hit. The character is refused, the run and its work carry on, and the
+	// refusal is said where it can be seen and heard, naming the way out.
+	it('refuses a typed character, keeps the run, and says how to type', async () => {
+		const { handle, syncChanges, announcements, notices } = await mount({
 			text: song,
 			mediaTime: () => 30
 		});
@@ -1634,11 +1632,102 @@ describe('sync mode', () => {
 
 		await userEvent.keyboard(' x');
 
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		expect(announcements.at(-1)).toBe('Stop syncing to type.');
+		expect(notices).toEqual(['Stop syncing to type.']);
+		// The browser had already drawn the letter. The line reads as the
+		// document does once the refusal has gone through.
+		expect(document.querySelector('.cm-content')?.textContent).not.toContain('xfirst');
+		// The caret is where the tap left it, and the next tap carries on from it.
+		expect(handle.getSnapshot().selection.head).toBe(song.indexOf('first line'));
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+	});
+
+	// A fumble is rarely one key. A word typed at a run is one mistake and is
+	// answered once, not a notice a letter.
+	it('says a burst of refused keys once', async () => {
+		const { handle, notices } = await mount({ text: song, mediaTime: () => 30 });
+		handle.setLyricSync?.(true);
+		handle.focus();
+
+		await userEvent.keyboard(' word');
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(notices).toEqual(['Stop syncing to type.']);
+	});
+
+	// A refused key is not a step: there is nothing of it for undo to find, so
+	// the next undo takes back the tap before it.
+	it('leaves nothing of a refused key in the undo history', async () => {
+		const { handle } = await mount({ text: song, mediaTime: () => 30 });
+		handle.setLyricSync?.(true);
+		handle.focus();
+
+		await userEvent.keyboard(' x');
+		handle.undo?.();
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(handle.getLineAnchors?.()).toEqual([]);
+	});
+
+	// The delete key, a paste and a cut write into the lyric as surely as a
+	// letter does. They are refused the same way, with the sentence that fits.
+	it('refuses a delete key and a paste the same way', async () => {
+		const { handle, syncChanges, notices } = await mount({ text: song, mediaTime: () => 30 });
+		handle.setLyricSync?.(true);
+		handle.focus();
+
+		await userEvent.keyboard(' {Delete}');
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		expect(notices).toEqual(['Stop syncing to edit.']);
+
+		const paste = () => {
+			const pasted = new DataTransfer();
+			pasted.setData('text/plain', 'pasted words');
+			document
+				.querySelector('.cm-content')
+				?.dispatchEvent(
+					new ClipboardEvent('paste', { clipboardData: pasted, bubbles: true, cancelable: true })
+				);
+		};
+		paste();
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+
+		// The same paste lands once the run is over, which is what makes the
+		// refusal above the run's doing and not the event's.
+		handle.setLyricSync?.(false);
+		paste();
+		expect(handle.getSnapshot().text).toContain('pasted words');
+	});
+
+	// An edit made from somewhere else is a deliberate press, and it moves the
+	// lines the run was counting through. It lands, the run ends, and the exit
+	// is said on both channels because nobody asked for it by name.
+	it('ends the run when a fix is applied from outside the lyric, and says so', async () => {
+		const { handle, syncChanges, announcements, notices } = await mount({
+			text: song,
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard(' ');
+
+		const from = song.indexOf('first line');
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from, to: from, insert: 'The ' }]
+		});
+
 		expect(syncChanges.at(-1)?.active).toBe(false);
-		// The caret is on the line the tap just timed, which is where the character
-		// belongs: the user is fixing the line they are hearing.
-		expect(handle.getSnapshot().text).toBe(song.replace('first line', 'xfirst line'));
+		expect(handle.getSnapshot().text).toBe(song.replace('first line', 'The first line'));
 		expect(announcements.at(-1)).toBe('Sync stopped: the document changed.');
+		expect(notices.at(-1)).toBe('Sync stopped: the document changed.');
 		// The run's work survives it. Ending is not undoing.
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
 	});

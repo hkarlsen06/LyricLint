@@ -286,16 +286,19 @@ interface EditorOverlayCallbacks {
 	 */
 	onLyricSyncRetimeChange?(retime: { changed: number } | undefined): void;
 	/**
-	 * A run did something on its own that the user has to be able to see.
+	 * A run did something, or refused something, that the user has to be able
+	 * to see.
 	 *
-	 * There are two of these. Walking into a linked section whose earlier copy is
-	 * already timed writes the whole section from that copy's intervals and moves
-	 * the tape past it. That one dates lines nobody tapped, so it says what it
-	 * did and how to refuse it. And a tap made while the tape is paused is
-	 * refused rather than spent, which changes nothing on screen at all. The
-	 * sentence saying why is the whole of the feedback for the press. Every other
-	 * thing a run does is announced and drawn (the caret, the rail, the times)
-	 * and needs no toast.
+	 * Walking into a linked section whose earlier copy is already timed writes
+	 * the whole section from that copy's intervals and moves the tape past it.
+	 * That one dates lines nobody tapped, so it says what it did and how to
+	 * refuse it. The rest are refusals and exits that change nothing else on
+	 * screen: a tap made while the tape is paused is refused rather than spent,
+	 * a character typed (or a paste, a cut, a delete key) into the lyric during
+	 * a run is refused rather than written, and a change made to the text from
+	 * outside the lyric ends the run. The sentence saying why is the whole of
+	 * the feedback for the press. Every other thing a run does is announced and
+	 * drawn (the caret, the rail, the times) and needs no toast.
 	 *
 	 * The editor announces the same sentence itself, so a shell that leaves this
 	 * hook off loses the toast and not the message. The shell draws it and does

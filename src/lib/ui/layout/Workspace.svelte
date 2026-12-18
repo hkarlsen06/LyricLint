@@ -1208,8 +1208,12 @@
 		},
 		// A toast and nothing else. The editor has already announced the same
 		// sentence (it owns the run and the message is its own) so announcing here
-		// as well would read it into the live region twice for one event.
-		onLyricSyncNotice: (message) => void controller.feedback.addToast({ message })
+		// as well would read it into the live region twice for one event. Every
+		// one of these is a refusal or an instruction, a sentence the user has not
+		// read before, so it gets the notice's reading time and not a
+		// confirmation's.
+		onLyricSyncNotice: (message) =>
+			void controller.feedback.addToast({ message, duration: NOTICE_TOAST_DURATION })
 	};
 
 	let syncing = $state(false);

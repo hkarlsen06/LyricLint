@@ -2,7 +2,7 @@ import { profileForState } from './conversion-state.js';
 // Rules: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
 import { profileProjection } from './conversion-effects.js';
 import { invertedEffects } from '@codemirror/commands';
-import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
+import { EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
 import type { Extension, Line, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import type { Section } from '#lib/core/types.js';
@@ -95,6 +95,45 @@ const scopeEffect = StateEffect.define<number>();
  * to the question a run stopped early leaves behind.
  */
 const settleRetimeEffect = StateEffect.define<null>();
+
+/**
+ * Internal: a run refused an edit made straight into the lyric. `type` is a
+ * character from the keyboard, `edit` anything else the hands can do to the
+ * text (a paste, a cut, a drop, a delete key).
+ */
+const refuseEditEffect = StateEffect.define<'type' | 'edit'>();
+
+/**
+ * How long a refusal stays said. A fumbled key is rarely one key: a word typed
+ * at a run would otherwise raise a notice a letter, each read out in turn.
+ */
+const refusalRestMs = 2000;
+
+/**
+ * Whether a transaction is the hands writing straight into the lyric, and how.
+ *
+ * Read off the user event CodeMirror gives every direct edit, never off a list
+ * of keys: a dead key, an IME composition, a paste, a cut, a drop and a delete
+ * key are all named there, on any keyboard layout. An edit the app makes on
+ * the user's behalf (a fix applied from a panel is `input.atomic`, a format
+ * switch `input.profile`) is a deliberate press somewhere else and is not one
+ * of these, and neither is undo or redo.
+ */
+function directEdit(transaction: Transaction): 'type' | 'edit' | undefined {
+	if (!transaction.docChanged) return undefined;
+	if (transaction.isUserEvent('input.type')) return 'type';
+	if (
+		transaction.annotation(Transaction.userEvent) === 'input' ||
+		transaction.isUserEvent('input.paste') ||
+		transaction.isUserEvent('input.drop') ||
+		transaction.isUserEvent('input.indent') ||
+		transaction.isUserEvent('input.complete') ||
+		transaction.isUserEvent('delete') ||
+		transaction.isUserEvent('move')
+	)
+		return 'edit';
+	return undefined;
+}
 
 interface LyricSyncState {
 	active: boolean;
@@ -831,6 +870,8 @@ export function syncMoveTo(view: EditorView, pos: number): boolean {
 }
 
 export function lyricSync(options: LyricSyncOptions): Extension {
+	// When this editor last said a refused edit out loud. See `refusalRestMs`.
+	let lastRefusal = Number.NEGATIVE_INFINITY;
 	return [
 		lyricSyncField,
 		// A tap and a step back are steps of the editor's history (the anchors
@@ -860,28 +901,34 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 			const sync = state.field(lyricSyncField);
 			return sync.active && sync.until !== undefined;
 		}),
-		// **Typing ends the run, and the character lands where it was typed.**
+		// **A run does not take typing, and says so where it can be seen.**
 		//
-		// The mode used to hold the document `EditorState.readOnly`, on the
-		// reasoning that a document not taking typing is what frees `Space` to be
-		// the tap. What that actually bought was a mis-keyed letter doing nothing
-		// at all: the user typed at a line they could see was wrong, nothing
-		// happened, and they had to work out that they were in a mode before they
-		// could fix it. `Space` is freed by the run's own keymap, at the highest
-		// precedence, which is where it was always being freed.
+		// A run is rhythmic pressing on the space bar with the eyes on the lyric,
+		// so the keys beside it get hit. Taking the character ended the run,
+		// paused the tape and left a stray letter at a line start, all on a press
+		// nobody meant; ignoring it in silence, which is what holding the document
+		// `EditorState.readOnly` once did, left the user typing at a line that
+		// would not take it with no sign of why. So the edit is refused, the run
+		// and the tape carry on, and the refusal is a sentence on both channels
+		// naming the control that ends the mode (`refuseEditEffect`, below).
 		//
-		// So a keystroke that would write something is read as what it plainly is
-		// (the user has stopped tapping and started transcribing), and the run gets
-		// out of the way. The shell pauses the tape on the way out, as it does for
-		// every other exit.
-		//
-		// **It is read off the document actually changing, never off a guess about
-		// which keys mean typing.** That is what keeps it one rule rather than a
-		// list: a dead key, an IME composition, a paste, a drop, and a fix applied
-		// from the panel are all edits, and every one of them ends the run. Nothing
-		// has to be excluded either, because the keys the run owns (`Space`,
-		// `Enter`, `Backspace`, `ArrowUp`) are taken at the highest precedence and
-		// change no text, so they never reach here.
+		// A filter, because the edit must not happen at all: no character, no
+		// moved caret, no history step. The transaction is replaced by one that
+		// carries only the refusal, and CodeMirror redraws the line the browser
+		// had already typed into.
+		EditorState.transactionFilter.of((transaction) => {
+			if (!transaction.startState.field(lyricSyncField).active) return transaction;
+			const kind = directEdit(transaction);
+			if (!kind) return transaction;
+			return {
+				effects: refuseEditEffect.of(kind),
+				annotations: Transaction.addToHistory.of(false)
+			};
+		}),
+		// **Any other change to the document ends the run.** A fix applied from
+		// a panel, an undo that takes text back, a format switch: each is a
+		// deliberate press somewhere other than the lyric, and each moves the
+		// lines the run was counting through.
 		//
 		// An extender rather than a filter, because the effect has to ride the very
 		// transaction that carried the edit: one undo step, one snapshot, and no
@@ -924,6 +971,24 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 				}
 			])
 		),
+		// The refusal, said. Once per burst: the first refused key speaks and the
+		// ones that follow it within `refusalRestMs` are the same mistake.
+		EditorView.updateListener.of((update) => {
+			let kind: 'type' | 'edit' | undefined;
+			for (const transaction of update.transactions) {
+				for (const effect of transaction.effects) {
+					if (effect.is(refuseEditEffect)) kind = effect.value;
+				}
+			}
+			if (!kind) return;
+			const now = Date.now();
+			const resting = now - lastRefusal < refusalRestMs;
+			lastRefusal = now;
+			if (resting) return;
+			const message = kind === 'type' ? 'Stop syncing to type.' : 'Stop syncing to edit.';
+			options.announce(message);
+			options.notify(message);
+		}),
 		// The question a run stopped early leaves behind, reported whenever its
 		// answer on screen would change. It is asked out loud once, when it first
 		// appears: the strip draws it, and a screen reader has no other way to
@@ -950,12 +1015,15 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 				const changedProfile = profileForState(update.startState) !== profileForState(update.state);
 				if (changedProfile) options.onChange(false, undefined, undefined, 'profile');
 				else options.onChange(false);
-				// The one exit that arrives without having been asked for. `end`
-				// speaks for the three deliberate ones, and this is the transaction
-				// the user typed, which is loud on screen and silent to a screen
-				// reader, so it is the one that needs saying out loud.
-				if (update.docChanged && !changedProfile)
-					options.announce('Sync stopped: the document changed.');
+				// The one exit that was not asked for by name. `end` speaks for the
+				// deliberate ones; this is a change made to the text from somewhere
+				// else, and the run stopping is its side effect, so it is said on
+				// both channels like every other thing a run does unasked.
+				if (update.docChanged && !changedProfile) {
+					const message = 'Sync stopped: the document changed.';
+					options.announce(message);
+					options.notify(message);
+				}
 				return;
 			}
 
