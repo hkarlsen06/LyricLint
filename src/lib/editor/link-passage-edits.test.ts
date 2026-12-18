@@ -809,6 +809,13 @@ function linkedChoruses(lines: string[]) {
 				);
 			}
 		},
+		/** Backspace over the selection. */
+		erase() {
+			const { from, to } = state.selection.main;
+			target.dispatch(
+				state.update({ changes: { from, to }, selection: { anchor: from }, userEvent: 'delete' })
+			);
+		},
 		/** Words added to one copy alone, as `Edit this section only` records them. */
 		typeOnlyHere(at: number, words: string) {
 			target.dispatch(
@@ -882,5 +889,32 @@ describe('the typing run across undo and redo', () => {
 		expect(editor.lines()).toEqual(['Go ', 'Go ', 'Go  (Oh-oh)']);
 		editor.type('on');
 		expect(editor.lines()).toEqual(['Go on', 'Go on', 'Go on (Oh-oh)']);
+	});
+});
+
+describe('a line typed where a blank line ended a copy’s body', () => {
+	it('keeps a line retyped among a copy’s own trailing lines out of the other copies', () => {
+		const editor = linkedChoruses([
+			'To the start\nla la la',
+			'To the start\nla la la\nOne more time\nOwn last line'
+		]);
+		const before = editor.text();
+		const line = before.indexOf('One more time');
+		editor.select(line, line + 'One more time'.length);
+		editor.erase();
+		// The emptied line ends the second chorus's body above lines only it holds.
+		editor.type('x');
+		expect(editor.text()).toBe(before.replace('One more time', 'x'));
+		editor.type('yz');
+		expect(editor.text()).toBe(before.replace('One more time', 'xyz'));
+	});
+
+	it('still extends every copy with a line typed below the last one', () => {
+		const editor = linkedChoruses(['To the start\nla la la', 'To the start\nla la la']);
+		editor.select(editor.text().length);
+		editor.type('\nNew');
+		expect(editor.text()).toBe(
+			'[Chorus 1]\nTo the start\nla la la\nNew\n\n[Chorus 2]\nTo the start\nla la la\nNew'
+		);
 	});
 });

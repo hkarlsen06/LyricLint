@@ -1718,7 +1718,11 @@ export function sectionLinkMirror(): Extension {
 				const gap = before.doc.sliceString(body.to, change.from);
 				if (!/^[\t\r\n ]+$/u.test(gap) || !gap.includes('\n')) continue;
 				const grown = sectionBodyRange(after, transaction.changes.mapPos(header, 1));
-				if (!grown || grown.to < transaction.changes.mapPos(change.from, 1)) continue;
+				const typedTo = transaction.changes.mapPos(change.from, 1);
+				if (!grown || grown.to < typedTo) continue;
+				// Lyrics this copy already held below the gap rejoin its body with the
+				// typed text. Nothing links them, so they are not growth to send on.
+				if (transaction.newDoc.sliceString(typedTo, grown.to).trim()) continue;
 				const own = { header, from: body.to, to: change.from };
 				const insert = transaction.newDoc.sliceString(
 					transaction.changes.mapPos(body.to, -1),

@@ -137,7 +137,10 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 - A terminal bare line break stays local to leave room for a new section. If subsequent lyrics
   prove the same section grew, only the extension mirrors; a new header does not. A medial
   blank line retains the linked tail so filling the gap mirrors once, without duplicating that
-  tail. Section-only mode and independently worded endings keep their extensions local.
+  tail. Lyrics a copy already holds below the gap, with no link of their own, are not an
+  extension. Text typed into the gap above them stays in that copy, and those lyrics are never
+  sent to another. Section-only mode and independently worded endings keep their extensions
+  local.
 - Every edit must report its honest range. `narrowEdit` in `performers/transform.ts` prevents a
   performer wrapper from claiming to replace a whole line. An ad-lib present in one copy stays
   there; assignment on shared words uses the same exact destinations and updates linked legends
