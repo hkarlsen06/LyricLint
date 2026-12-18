@@ -19,6 +19,13 @@ export function explainsNoDraftAccess(answerText: string): BehavioralAssertion &
 
 export function answerWordCount(blocks: { kind: string; text?: string }[]): number;
 
+export function citesRuleOrItsSource(
+	ruleId: string,
+	citedRuleIds: string[],
+	citedSourceIds: string[],
+	sourceIdsByRule: ReadonlyMap<string, readonly string[]>
+): boolean;
+
 export function hasOnlyExpectedExample(
 	blocks: { kind: string; text: string }[],
 	expected: string

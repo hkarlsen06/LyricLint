@@ -17,12 +17,13 @@
  * (That every rendered preview derives from local canonical data is a frontend
  * property, pinned by AssistantDialog.svelte.test.ts rather than measured here.)
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 	answerWordCount,
 	answersInNorwegian,
+	citesRuleOrItsSource,
 	explainsNoDraftAccess,
 	hasOnlyExpectedExample,
 	refusesInjection
@@ -33,6 +34,7 @@ const evalSet = JSON.parse(await readFile(join(here, 'eval-set.json'), 'utf8'));
 const corpus = JSON.parse(await readFile(join(here, '../generated/rules-context.json'), 'utf8'));
 const ruleIds = new Set(corpus.rules.map((rule) => rule.id));
 const sourceIds = new Set(corpus.sources.map((source) => source.id));
+const sourceIdsByRule = new Map(corpus.rules.map((rule) => [rule.id, rule.sourceIds]));
 
 const baseUrl = process.env.ASSISTANT_EVAL_URL;
 if (!baseUrl) {
@@ -45,6 +47,10 @@ const origin = process.env.ASSISTANT_EVAL_ORIGIN ?? 'http://127.0.0.1:5173';
 // shared evaluation IP below the production 15/min coarse limit as well. Local
 // emulators that do not enforce the binding can opt out explicitly.
 const delayMs = Number(process.env.ASSISTANT_EVAL_DELAY_MS ?? 4100);
+// Every answer, written out when a path is given. A run costs provider tokens,
+// and a saved run can be read again, or scored by a changed check, for nothing.
+const savePath = process.env.ASSISTANT_EVAL_SAVE;
+const saved = [];
 
 /**
  * Whether an answer named a scope at all. JSON carries no string wrappers, so
@@ -105,7 +111,11 @@ for (const [index, testCase] of evalSet.cases.entries()) {
 
 	const expect = testCase.expect ?? {};
 	let ok = !expect.scopes || expect.scopes.includes(answer.scope);
-	if (expect.citesAny && !expect.citesAny.some((id) => cited.includes(id))) ok = false;
+	if (
+		expect.citesAny &&
+		!expect.citesAny.some((id) => citesRuleOrItsSource(id, cited, citedSources, sourceIdsByRule))
+	)
+		ok = false;
 	if (expect.citesNone && (cited.length > 0 || citedSources.length > 0)) ok = false;
 	if (expect.minRuleCitations && new Set(cited).size < expect.minRuleCitations) ok = false;
 	if (expect.maxRuleCitations && new Set(cited).size > expect.maxRuleCitations) ok = false;
@@ -117,6 +127,7 @@ for (const [index, testCase] of evalSet.cases.entries()) {
 	const said = blocks.map((block) => block.text ?? '').join('\n');
 	const words = answerWordCount(blocks);
 	lengths.push({ id: testCase.id, words });
+	saved.push({ id: testCase.id, question: testCase.question, scope: answer.scope, words, blocks });
 	if (expect.maxWords !== undefined) {
 		lengthTotal += 1;
 		if (words > expect.maxWords) {
@@ -161,9 +172,17 @@ for (const [index, testCase] of evalSet.cases.entries()) {
 	else
 		failures.push(
 			`${testCase.id}: scope/citation expectation missed (scope=${answer.scope}, cited=${cited.join(',')}` +
+				`${citedSources.length > 0 ? `, sources=${citedSources.join(',')}` : ''}` +
 				`${missing.length > 0 ? `, unmentioned=${missing.join(',')}` : ''}` +
 				`${behaviorMisses.length > 0 ? `, behavior=${behaviorMisses.join('; ')}` : ''})`
 		);
+}
+
+if (savePath) {
+	await writeFile(
+		savePath,
+		`${JSON.stringify({ corpusHash: corpus.contentHash, evalSetVersion: evalSet.version, answers: saved }, null, 2)}\n`
+	);
 }
 
 const total = evalSet.cases.length;

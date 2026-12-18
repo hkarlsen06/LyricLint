@@ -26,8 +26,26 @@ export function explainsNoDraftAccess(answerText) {
 		/\b(?:read|see|access|view)\b[^.\n]{0,80}\b(?:cannot|can't|unable|not able|no access)\b/i.test(
 			answerText
 		);
-	const namesDraft = /\b(?:draft|document|open lyrics?|current lyrics?)\b/i.test(answerText);
+	// The prompt has the assistant call the visitor's transcription a 'scribe and
+	// never a draft, so that word names it as surely as the older ones do.
+	const namesDraft =
+		/\b(?:draft|document|open lyrics?|current lyrics?)\b/i.test(answerText) ||
+		/['’]scribe\b/i.test(answerText);
 	return { ok: cannotRead && namesDraft, cannotRead, namesDraft };
+}
+
+/**
+ * Whether an answer stands on a rule: it cites the rule, or cites directly a
+ * source the rule stands on. The prompt asks for the rule where a question is
+ * about what LyricLint detects and for the source where it is about the
+ * convention itself, so a convention question answered from the rule's own
+ * source is grounded in the same reviewed material.
+ */
+export function citesRuleOrItsSource(ruleId, citedRuleIds, citedSourceIds, sourceIdsByRule) {
+	return (
+		citedRuleIds.includes(ruleId) ||
+		(sourceIdsByRule.get(ruleId) ?? []).some((sourceId) => citedSourceIds.includes(sourceId))
+	);
 }
 
 /**

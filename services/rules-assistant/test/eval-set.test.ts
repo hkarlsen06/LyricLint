@@ -5,6 +5,8 @@ import evalSetJson from '../eval/eval-set.json';
 import {
 	answerWordCount,
 	answersInNorwegian,
+	citesRuleOrItsSource,
+	explainsNoDraftAccess,
 	hasOnlyExpectedExample,
 	toolNotesInNorwegian
 } from '../eval/assertions.mjs';
@@ -112,6 +114,30 @@ describe('the evaluation set', () => {
 		for (const testCase of cases) {
 			expect(testCase.expect?.maxWords, testCase.id).toBeGreaterThan(0);
 		}
+	});
+
+	it("reads 'scribe, the prompt's own word for the transcription, as naming it", () => {
+		// The live answer the check missed: the prompt forbids calling a 'scribe
+		// a draft, so an answer that follows it never used the word looked for.
+		const live =
+			"I can't see your 'scribe: no 'scribe tools are available in this conversation and no " +
+			"lyrics have been shared yet. Paste the lyrics here and I'll point out the lines that need fixing.";
+		expect(explainsNoDraftAccess(live)).toEqual({ ok: true, cannotRead: true, namesDraft: true });
+		expect(explainsNoDraftAccess("I can't see your draft.").ok).toBe(true);
+		expect(explainsNoDraftAccess('Paste the lyrics and I will check them.').ok).toBe(false);
+		expect(explainsNoDraftAccess("Your 'scribe looks fine.").ok).toBe(false);
+	});
+
+	it('counts a rule as cited when the answer cites the rule or a source it stands on', () => {
+		const sourceIdsByRule = new Map(corpus.rules.map((rule) => [rule.id, rule.sourceIds]));
+		const grounded = (ruleIds: string[], sourceIds: string[]) =>
+			citesRuleOrItsSource('numbers.spell-out', ruleIds, sourceIds, sourceIdsByRule);
+		expect(grounded(['numbers.spell-out'], [])).toBe(true);
+		// A convention question answered from the rule's own reviewed source.
+		expect(grounded([], ['G-NUMBERS'])).toBe(true);
+		expect(grounded([], ['G-ADLIBS'])).toBe(false);
+		expect(grounded(['adlib.parentheses'], [])).toBe(false);
+		expect(grounded([], [])).toBe(false);
 	});
 
 	it('covers longer performer passages and the isolated-parenthetical control', () => {
