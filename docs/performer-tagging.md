@@ -71,12 +71,13 @@ If inline styling has no resolvable header mapping, preserve it and add nothing 
 
 When a non-whitespace selection settles inside one section:
 
-1. Show an anchored toolbar near the selection.
-2. Display roster performer chips.
-3. Toggling multiple chips creates one pending joint voice group.
-4. Enter or Apply commits the group.
-5. Escape cancels.
-6. Focus returns to the editor after commit or cancel.
+1. Show an anchored card near the selection.
+2. Display roster performer chips, with the passage's current singers pressed.
+3. One press on a chip picks that performer and replaces whoever was pressed.
+4. `Together`, or a Shift press on a chip, makes presses add up to one joint voice group.
+5. Enter or Apply commits the group.
+6. Escape cancels.
+7. Focus returns to the editor after commit or cancel.
 
 The permanent roster in the right panel exposes the same actions. Hover is never the only way to assign performers.
 
@@ -208,7 +209,7 @@ Proposed defaults, subject to platform-conflict testing:
 Inside the performer picker:
 
 - Arrow keys move.
-- Space toggles a performer.
+- Space picks a performer. Shift+Space adds one to a joint voice.
 - Enter applies.
 - Escape cancels.
 

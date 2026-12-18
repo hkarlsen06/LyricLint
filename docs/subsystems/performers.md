@@ -121,12 +121,22 @@ format itself: `docs/performer-tagging.md`
   (`takesFocus`), and Escape there closes the card, since the field is its resting state and not
   a level to back out of. Pinned in `EditorPane.svelte.test.ts`.
 - The roster never scrolls: chips wrap onto further rows in stable roster order, so no chip
-  (above all no *pre-selected* chip, which is part of what Apply writes) is ever off screen.
-  The pre-selection stays: it is the voice groups overlapping the selection, read against
-  `assignmentSelectionRange` (the transform's own reading of what the assignment would
-  rewrite, never the raw range), and it is what keeps Apply from silently stripping a covered
-  voice and what the deselect-everyone route to `Remove formatting` runs on. Pinned in
-  `PerformerPicker.svelte.test.ts` and `transform-boundaries.test.ts`.
+  (above all no pressed chip, which is what Apply writes) is ever off screen.
+- The chips lit on open say who sings the passage now. They are the voice groups overlapping the
+  selection, read against `assignmentSelectionRange` (the transform's own reading of what the
+  assignment would rewrite, never the raw range). Apply stays disabled until the pressed set
+  differs from them.
+- One press on a performer is the answer: it replaces every pressed chip, the ones lit on open
+  included (`press` in `PerformerPicker.svelte`). Pressing the one chosen performer again leaves
+  nobody, which is the route to `Remove formatting`. A voice added from the name field follows
+  the same rule.
+- A joint voice is a deliberate gesture. `Together` is a switch after the named chips, off on
+  every open; while it is on, a press adds a performer to the answer or takes one out. A Shift,
+  Ctrl or Command press on a chip, and Shift+Space, turn it on and add that performer, so the
+  switch always shows what the next press does. It is in the roving tab order, and Space or
+  Enter flips it without applying. It draws only where a second name exists to join: two
+  performers, or one and the name field. Pinned in `PerformerPicker.svelte.test.ts` (*one press,
+  one singer*) and `transform-boundaries.test.ts`.
 - The question heads the card over an `aria-hidden` step bar spanning its width, with a
   `sr-only` `Step 2 of 2` carrying the fact; the roster and the action column share the row
   beneath, so the card is only as wide as those two.

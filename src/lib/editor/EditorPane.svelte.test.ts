@@ -2466,7 +2466,7 @@ describe('EditorPane', () => {
 });
 
 describe('PerformerPicker keyboard flow', () => {
-	it('toggles a joint group with Space, applies with Enter, and returns focus', async () => {
+	it('picks with Space, joins with Shift+Space, applies with Enter, and returns focus', async () => {
 		const focusTarget = document.createElement('button');
 		focusTarget.dataset.testFocusReturn = 'true';
 		focusTarget.textContent = 'Editor focus target';
@@ -2484,7 +2484,8 @@ describe('PerformerPicker keyboard flow', () => {
 
 		await userEvent.keyboard(' ');
 		await userEvent.keyboard('{ArrowRight}');
-		await userEvent.keyboard(' ');
+		// A plain Space here would pick Blair alone. Shift says "with Avery".
+		await userEvent.keyboard('{Shift>} {/Shift}');
 		await userEvent.keyboard('{Enter}');
 
 		expect(onApply).toHaveBeenCalledWith(['avery', 'blair']);

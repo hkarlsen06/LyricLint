@@ -57,7 +57,10 @@
 	<Tabs.Content value="pointer">
 		<ol>
 			<li>Select the words with the mouse. The performer picker opens beside the selection.</li>
-			<li>Press the performer who sings them. Press more than one for a passage sung together.</li>
+			<li>
+				Press the performer who sings them. One press is enough, even when another name was
+				already lit.
+			</li>
 			<li>Press <strong>Apply</strong>.</li>
 		</ol>
 	</Tabs.Content>
@@ -66,8 +69,7 @@
 			<li>Select the words, for example with <Keys combo="Shift-ArrowRight" />.</li>
 			<li>Press <Keys combo="Ctrl-Alt-p" /> to open the performer picker.</li>
 			<li>
-				Move between performers with the arrow keys and press <Keys combo="Space" /> to pick one. Pick
-				more than one for a passage sung together.
+				Move between performers with the arrow keys and press <Keys combo="Space" /> to pick one.
 			</li>
 			<li>Press <Keys combo="Enter" /> to apply, or <Keys combo="Escape" /> to cancel.</li>
 		</ol>
@@ -94,12 +96,24 @@
 	<strong>Apply</strong>, or press <strong>Skip</strong> to name the rest later.
 </p>
 
+<p>
+	The names lit when the picker opens are who sings the passage now. Pressing another name replaces
+	them.
+</p>
+
+<p>
+	For a passage two or more people sing together, turn on <strong>Together</strong> and press each
+	name. Holding <Keys combo="Shift" /> while you press a name does the same, and so does
+	<Keys combo="Shift-Space" /> from the keyboard. The header then joins the names with
+	<code>&amp;</code>, as in <code>[Chorus: Avery &amp; Blair]</code>.
+</p>
+
 <p>A few more things the picker does:</p>
 
 <ul>
 	<li>
-		<strong>Add voice</strong> adds a new performer to the roster without leaving the picker. With
-		no performers yet, the name field is already open.
+		<strong>Add voice</strong> adds a new performer to the roster without leaving the picker and
+		picks them. With no performers yet, the name field is already open.
 	</li>
 	<li>
 		Unpicking everyone turns the button into <strong>Remove formatting</strong>, which takes the
