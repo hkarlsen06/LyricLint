@@ -262,14 +262,21 @@ export function mapPassageState(
 		if (length === 0) insertions.add(0);
 		for (const offset of insertions) {
 			groupEqual(
-				passage.members.map((member) => {
+				passage.members.flatMap((member) => {
 					const at = member.from + offset;
-					if (length === 0 && mapEmpty) return mapEmpty(member);
-					return {
-						header: changes.mapPos(member.header, 1),
-						from: changes.mapPos(at, -1),
-						to: changes.mapPos(at, 1)
-					};
+					if (length === 0 && mapEmpty) return [mapEmpty(member)];
+					// A stored empty position follows the text before it. An edit that
+					// removes or replaces that text ends the position in this copy.
+					// Mapped on, it would stand at the caret of a rewrite only this
+					// copy received and hand the rest of that run to the other copies.
+					if (length === 0 && edits.some((edit) => edit.from < at && at <= edit.to)) return [];
+					return [
+						{
+							header: changes.mapPos(member.header, 1),
+							from: changes.mapPos(at, -1),
+							to: changes.mapPos(at, 1)
+						}
+					];
 				})
 			);
 		}

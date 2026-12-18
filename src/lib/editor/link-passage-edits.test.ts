@@ -159,6 +159,20 @@ function chorusesWithLocalAdLib(words = ' (Oh-oh)', atLineStart = false): Fixtur
 	return typedOnlyHere(linked, 2, atLineStart ? line : line + AFTERGLOW.length, words);
 }
 
+const OWN_LINE = 'Yeah, Oh oh oh';
+
+/**
+ * Linked choruses ending `Oh oh oh`. The first opens that line with a word of its own, and
+ * the third then trails it with words typed only there, which leaves the others a stored
+ * empty position at their own line ends.
+ */
+function chorusesWithOwnOpening(copies = 3): Fixture {
+	const shared = 'la la la\nOh oh oh';
+	const linked = fixture([`la la la\n${OWN_LINE}`, ...Array<string>(copies - 1).fill(shared)]);
+	const end = linked.text.indexOf('Oh oh oh', linked.headers[2]) + 'Oh oh oh'.length;
+	return typedOnlyHere(linked, 2, end, ' (Hey)');
+}
+
 function body(state: Fixture, index: number): string {
 	const from = state.text.indexOf('\n', state.headers[index]) + 1;
 	return state.text.slice(from, state.headers[index + 1] ?? state.text.length).trimEnd();
@@ -667,6 +681,62 @@ describe('stored passage edits', () => {
 			)
 		).toEqual([begun.state.headers[1]]);
 		expect(localWords(begun.state)).toEqual(['']);
+	});
+
+	it('keeps every key of a rewrite in the one copy whose own words its first key replaced', () => {
+		let state = chorusesWithOwnOpening();
+		const line = state.text.indexOf(OWN_LINE);
+		let at = { from: line, to: line + OWN_LINE.length };
+		// The selection holds a word only this copy has, so the first key stays here.
+		expect(passageTargets(state.links, state.text, state.headers[0]!, at)).toEqual([]);
+		let typed = '';
+		for (const key of 'New line') {
+			const pressed = type(state, 0, at, key);
+			state = pressed.state;
+			at = { from: pressed.caret, to: pressed.caret };
+			typed += key;
+			// The selection ended on the position the first two copies stored. The
+			// rewrite took it, so no later key follows it into the second copy.
+			expect(body(state, 0), typed).toBe(`la la la\n${typed}`.trimEnd());
+			expect(body(state, 1), typed).toBe('la la la\nOh oh oh');
+			expect(body(state, 2), typed).toBe('la la la\nOh oh oh (Hey)');
+		}
+	});
+
+	it('keeps a line retyped after its deletion in the copy that deleted it', () => {
+		let state = chorusesWithOwnOpening();
+		const line = state.text.indexOf(OWN_LINE);
+		state = apply(state, [{ from: line, to: line + OWN_LINE.length, insert: '' }]);
+		({ state } = type(state, 0, { from: line, to: line }, 'New line'));
+		expect(body(state, 0)).toBe('la la la\nNew line');
+		expect(body(state, 1)).toBe('la la la\nOh oh oh');
+		expect(body(state, 2)).toBe('la la la\nOh oh oh (Hey)');
+	});
+
+	it('leaves the other copies paired where one copy rewrote its line alone', () => {
+		let state = chorusesWithOwnOpening(4);
+		const line = state.text.indexOf(OWN_LINE);
+		({ state } = type(state, 0, { from: line, to: line + OWN_LINE.length }, 'New line'));
+		// The second and fourth copies still hold the position the first gave up.
+		const end = state.text.indexOf('Oh oh oh', state.headers[1]) + 'Oh oh oh'.length;
+		({ state } = type(caretMoved(state), 1, { from: end, to: end }, ' yeah'));
+		expect(body(state, 0)).toBe('la la la\nNew line');
+		expect(body(state, 1)).toBe('la la la\nOh oh oh yeah');
+		expect(body(state, 2)).toBe('la la la\nOh oh oh (Hey)');
+		expect(body(state, 3)).toBe('la la la\nOh oh oh yeah');
+	});
+
+	it('still gives the retype to every copy a Backspace at a stored empty position reached', () => {
+		let state = chorusesWithOwnOpening();
+		let caret = state.text.indexOf(OWN_LINE) + OWN_LINE.length;
+		({ state, caret } = backspace(state, 0, caret, 2));
+		expect(body(state, 0)).toBe('la la la\nYeah, Oh oh');
+		expect(body(state, 2)).toBe('la la la\nOh oh  (Hey)');
+		// The mirrored Backspace replaced the stored position with one all three hold.
+		({ state } = type(state, 0, { from: caret, to: caret }, 'ah'));
+		expect(body(state, 0)).toBe('la la la\nYeah, Oh oh ah');
+		expect(body(state, 1)).toBe('la la la\nOh oh ah');
+		expect(body(state, 2)).toBe('la la la\nOh oh ah (Hey)');
 	});
 
 	it('does not reconnect an explicitly detached occurrence when its words happen to agree again', () => {

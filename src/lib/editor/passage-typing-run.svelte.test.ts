@@ -73,6 +73,13 @@ async function setup(song = SONG) {
 			.split('\n')
 			.slice(1);
 	};
+	/** One chorus exactly as the document holds it, trailing spaces included. */
+	const section = (number: number): string => {
+		const text = editor.getSnapshot().text;
+		const from = text.indexOf(`[Chorus ${number}]`);
+		const next = text.indexOf('\n\n[', from);
+		return text.slice(from, next < 0 ? text.length : next);
+	};
 	/** The scope readout beside the header of the chorus being typed in. */
 	const scope = (number = 1) =>
 		view.container
@@ -106,7 +113,7 @@ async function setup(song = SONG) {
 			return selected.join('\n');
 		});
 	};
-	return { handle: editor, lines, scope, select, typeOnlyHere, localWords, view };
+	return { handle: editor, lines, section, scope, select, typeOnlyHere, localWords, view };
 }
 
 const EVERY_COPY = 'Typing also edits Chorus 2 and Chorus 3';
@@ -595,5 +602,56 @@ describe('a typing run beside local words that open the line', () => {
 			expect(lines(3)[1], typed).toBe(`${HEY}${LINE}`);
 		}
 		expect(localWords()).toEqual([HEY]);
+	});
+});
+
+describe('a typing run over a line that holds the chorus’s own words', () => {
+	const OWN_LINE = 'Yeah, Oh oh oh';
+	/** Three linked choruses; the first opens its last line with a word of its own. */
+	const OWN_OPENING = [
+		`[Chorus 1]\nla la la\n${OWN_LINE}`,
+		'[Chorus 2]\nla la la\nOh oh oh',
+		'[Chorus 3]\nla la la\nOh oh oh'
+	].join('\n\n');
+
+	it('keeps every key of the rewrite in that chorus after another gained words of its own', async () => {
+		const { section, scope, select, typeOnlyHere, localWords } = await setup(OWN_OPENING);
+		// Words typed only in the third chorus leave the first two a stored position
+		// at their own line ends, where the selection below ends.
+		await typeOnlyHere(OWN_OPENING.length, 'Hey ');
+		expect(section(3)).toBe('[Chorus 3]\nla la la\nOh oh ohHey ');
+		expect(localWords()).toEqual(['Hey ']);
+		const line = OWN_OPENING.indexOf(OWN_LINE);
+		await select(line, line + OWN_LINE.length);
+		await waitFor(() => expect(scope()).toBe('Only this section'));
+		let typed = '';
+		for (const key of 'New line') {
+			await userEvent.keyboard(key);
+			typed += key;
+			expect(section(1), typed).toBe(`[Chorus 1]\nla la la\n${typed}`);
+			expect(section(2), typed).toBe('[Chorus 2]\nla la la\nOh oh oh');
+			expect(section(3), typed).toBe('[Chorus 3]\nla la la\nOh oh ohHey ');
+			// The readout names no other chorus before any key of the run.
+			await waitFor(() => expect(scope(), typed).toBe('Only this section'));
+		}
+	});
+
+	it('retypes in every chorus what Backspace removed at the stored position', async () => {
+		const { section, scope, select, typeOnlyHere } = await setup(OWN_OPENING);
+		await typeOnlyHere(OWN_OPENING.length, 'Hey ');
+		await select(OWN_OPENING.indexOf(OWN_LINE) + OWN_LINE.length);
+		await waitFor(() => expect(scope()).toBe('Typing also edits Chorus 2'));
+		for (const left of ['Oh oh o', 'Oh oh ']) {
+			await userEvent.keyboard('{Backspace}');
+			expect(section(1), left).toBe(`[Chorus 1]\nla la la\nYeah, ${left}`);
+			expect(section(2), left).toBe(`[Chorus 2]\nla la la\n${left}`);
+			expect(section(3), left).toBe(`[Chorus 3]\nla la la\n${left}Hey `);
+		}
+		for (const typed of ['a', 'ah']) {
+			await userEvent.keyboard(typed.at(-1)!);
+			expect(section(1), typed).toBe(`[Chorus 1]\nla la la\nYeah, Oh oh ${typed}`);
+			expect(section(2), typed).toBe(`[Chorus 2]\nla la la\nOh oh ${typed}`);
+			expect(section(3), typed).toBe(`[Chorus 3]\nla la la\nOh oh ${typed}Hey `);
+		}
 	});
 });

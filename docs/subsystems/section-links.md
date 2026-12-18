@@ -118,6 +118,14 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   local range stays paired with every copy that emptied it; only a position on a zero-width
   local point is excluded. Identical collapsed connections have one stored owner.
   Mapping splits only touched relationships; peers left unchanged remain connected to each other.
+- A stored empty position follows the text before it. An edit that removes or replaces that
+  text ends the position in the copy it edits (`mapPassageState`), and the copies it leaves
+  untouched stay paired with each other. A mirrored edit then installs its own passage, or the
+  position it emptied, in every copy it reached, so a mirrored Backspace still leaves a position
+  that owns the retype. An edit one copy makes alone leaves that copy with no position there, so
+  a line typed over a selection that ended on one stays in that copy for the whole run. An edit
+  that begins at the position leaves it in place. The Musixmatch reconciler maps its empty
+  occurrences by identity (`mapEmpty`), and this rule does not apply to it.
 - Mirroring is a `transactionFilter` with `sequential: true`: all destinations are planned from
   one pre-edit snapshot and applied atomically with link changes. Reject overlapping destination
   edits. Multiple edits in one linked source can mirror; edits spanning sections or headers do
