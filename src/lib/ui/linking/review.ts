@@ -447,9 +447,18 @@ export function reviewState(
 		edits: !dissolves && (unify.length > 0 || filled.length > 0)
 	};
 
+	// One link the review is not managing, ticked on its own with no wording
+	// chosen: its sections are linked already and a press would change nothing.
+	const already =
+		!managing &&
+		selected.length > 1 &&
+		changing === 0 &&
+		filled.length === 0 &&
+		selected[0]!.group !== undefined &&
+		selected.every((section) => section.group === selected[0]!.group);
 	const valid = dissolves
 		? removed.length > 0
-		: selected.length > 1 && (sung.length > 0 || !managing);
+		: selected.length > 1 && (sung.length > 0 || !managing) && !already;
 	const idle =
 		managing && !dissolves && added.length + removed.length + changing + filled.length === 0;
 	const names = (sections: readonly ReviewSection[]): string =>
@@ -488,6 +497,8 @@ export function reviewState(
 		);
 	} else if (selected.length < 2) {
 		sentences.push('Select at least 2 sections to link.');
+	} else if (already) {
+		sentences.push(`These ${noun(selected)} are already linked. Select another section to add.`);
 	} else if (!comparison.comparable) {
 		sentences.push(
 			'These sections are too long to compare here. Every difference stays as written.'

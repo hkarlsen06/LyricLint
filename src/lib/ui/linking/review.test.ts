@@ -214,6 +214,24 @@ describe('reviewState', () => {
 		expect(state.summary).toBe('Select at least 2 sections to link.');
 	});
 
+	it('refuses another link ticked on its own, because it is linked already', () => {
+		const song = `${SONG}\n\n[Chorus]\n${CHORUS.join('\n')}`;
+		const linked = [1, 2].map((nth) => header(song, 'Chorus', nth));
+		const opened = model(song, header(song, 'Chorus', 3), [link(song, linked)]);
+		const other = opened.units.find((unit) => unit.elsewhere)!;
+		const alone = reviewState(opened, [other.key]);
+		expect(alone.selected.map((section) => section.id)).toEqual(linked);
+		expect(alone.valid).toBe(false);
+		expect(alone.summary).toBe(
+			'These 2 choruses are already linked. Select another section to add.'
+		);
+		// With the opened section beside it there is a link to make again.
+		const own = opened.units.find((unit) => unit.label === 'Chorus 3')!;
+		const joined = reviewState(opened, [other.key, own.key]);
+		expect(joined.valid).toBe(true);
+		expect(joined.action).toBe('Link 3 choruses');
+	});
+
 	it('fills an empty chorus from the copies that agree', () => {
 		const song = [
 			'[Chorus]',

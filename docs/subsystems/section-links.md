@@ -194,7 +194,8 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   `Done` when a managed link has nothing pending), the outcome sentence, and the `ReviewPlan`
   the press commits. The component draws those and decides nothing, which is also what lets the
   Musixmatch projection feed the same dialog. The label always states the whole action, and a
-  press that would link fewer than two sections is disabled with the reason beside it.
+  press that would change nothing is disabled with the reason beside it: fewer than two
+  sections, or another link ticked on its own with no wording chosen, which is linked already.
 - **One press is one transaction.** The plan goes to `linkSections` as `headers`, `unify`
   (per line: the text every copy will read and each member's range, addressed on whole lexical
   words), `fills` and `unlink`. The engine validates every range against its member's body and
