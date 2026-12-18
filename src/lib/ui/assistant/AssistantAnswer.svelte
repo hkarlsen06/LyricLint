@@ -1,18 +1,30 @@
 <script lang="ts">
 	/**
 	 * One assistant answer, structured for reading: the typed blocks flow
-	 * uninterrupted (a card after every paragraph chopped the answer into
-	 * fragments), and every citation is collected once at the foot, deduplicated,
-	 * under one label. Each passage carries superscript citation numbers, and
-	 * the foot's cards answer to them, so the tie between a claim and its rule
-	 * survives the citations moving out of the prose. A rule id the local
-	 * corpus cannot resolve renders nothing: canonical facts come from the
-	 * corpus or not at all.
+	 * uninterrupted, and every citation is collected once at the foot,
+	 * deduplicated, under one label. Each passage carries superscript citation
+	 * numbers, and the foot's rows answer to them.
+	 *
+	 * The foot is one quiet line per citation, the provenance idiom the
+	 * diagnostic card already uses (`DESIGN.md`: provenance is a link on a line,
+	 * not a footer of block citations). It was a run of cards, each a bold title
+	 * over a meta line of severity and fix behavior, and a one-sentence answer
+	 * carried a foot more than twice its own height. The severity and the fix
+	 * label were also the linter's facts about the rule's one worked example
+	 * (`Replace with I'ma` under a question about `'cause`), so they answered a
+	 * question nobody had asked. A row is now the rule's title, which opens its
+	 * reference page, and the reviewed sources it stands on, drawn by
+	 * `SourceCitation` so the section cited and the verified date are the
+	 * link's tooltip here as everywhere else.
+	 *
+	 * A rule id the local corpus cannot resolve renders nothing: canonical facts
+	 * come from the corpus or not at all.
 	 */
+	import ArrowSquareOutIcon from 'phosphor-svelte/lib/ArrowSquareOutIcon';
+	import { resolve } from '$app/paths';
 	import type { StructuredAssistantAnswer } from '#lib/assistant/types.js';
-	import { safeExternalUrl } from '#lib/diagnostics/source-url.js';
+	import SourceCitation from '#lib/diagnostics/SourceCitation.svelte';
 	import type { RulePreview, RulePreviewSource } from '#lib/assistant/rule-previews.js';
-	import AssistantRulePreview from './AssistantRulePreview.svelte';
 
 	let {
 		answer,
@@ -33,7 +45,7 @@
 			return rule ? [rule] : [];
 		})
 	);
-	// A source already on a cited rule's card is not cited a second time.
+	// A source already on a cited rule's row is not cited a second time.
 	const citedRuleSourceIds = $derived(
 		new Set(citedRules.flatMap((rule) => rule.sources.map((source) => source.id)))
 	);
@@ -43,8 +55,8 @@
 			return source && !citedRuleSourceIds.has(sourceId) ? [source] : [];
 		})
 	);
-	// One numbering over everything the foot lists: the rule cards first, then
-	// the direct sources, so a number in the prose is a position in the foot.
+	// One numbering over everything the foot lists: the rules first, then the
+	// direct sources, so a number in the prose is a position in the foot.
 	// Rule ids and source ids live in different namespaces, so one map holds both.
 	const citationNumbers = $derived(
 		new Map<string, number>([
@@ -52,13 +64,14 @@
 			...directSources.map((source, index) => [source.id, citedRules.length + index + 1] as const)
 		])
 	);
+	const labelId = $props.id();
 	const citesAnything = $derived(
 		answer.blocks.some((block) => block.ruleIds.length > 0 || block.sourceIds.length > 0)
 	);
 
 	/** The numbers a block cites, deduplicated and in reading order. An id the
-	 * numbering does not know (an unresolved rule, a source already covered by
-	 * a card) simply contributes no mark. */
+	 * numbering does not know (an unresolved rule, a source already on a rule's
+	 * row) simply contributes no mark. */
 	function blockRefs(block: StructuredAssistantAnswer['blocks'][number]): number[] {
 		const numbers = [...block.ruleIds, ...block.sourceIds].flatMap((id) => {
 			const number = citationNumbers.get(id);
@@ -101,37 +114,37 @@
 {/each}
 {#if citedRules.length > 0 || directSources.length > 0}
 	<div class="assistant-citations">
-		<span class="assistant-citations__label">Cited rules</span>
-		{#if citedRules.length > 0}
-			<div class="assistant-rule-run">
-				{#each citedRules as rule, index (rule.id)}
-					<AssistantRulePreview {rule} number={index + 1} />
-				{/each}
-			</div>
-		{/if}
-		{#if directSources.length > 0}
-			<ul class="assistant-block__sources" aria-label="Reviewed sources">
-				{#each directSources as source (source.id)}
-					{@const url = safeExternalUrl(source.url)}
-					<li>
-						<span class="assistant-citation-number">{citationNumbers.get(source.id)}</span>
-						{#if url}
-							<!-- The tab is what a citation always opens here. The answer is
-							     the thing being read, and a source is a lookup beside it, so
-							     the note joins the link's name, as it does on every other
-							     external link in the application. -->
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- safeExternalUrl has validated this external citation. -->
-							<a href={url} target="_blank" rel="noopener noreferrer"
-								>{source.pageTitle}<span class="sr-only">(opens in a new tab)</span></a
-							>
-						{:else}
-							{source.pageTitle}
-						{/if}
-						· {source.sectionTitle} · verified {source.lastVerifiedAt}
-					</li>
-				{/each}
-			</ul>
-		{/if}
+		<span class="assistant-citations__label" id={labelId}>Sources</span>
+		<ol class="assistant-citations__list" aria-labelledby={labelId}>
+			{#each citedRules as rule, index (rule.id)}
+				<li class="assistant-citation">
+					<span class="assistant-citation-number">{index + 1}</span>
+					<span class="assistant-citation__body">
+						<!-- The answer is the thing being read and the reference is a
+						     lookup beside it, so the rule's page opens a tab; the note
+						     joins the link's name, as on every other link that leaves. -->
+						<a
+							class="assistant-citation__rule"
+							href="{resolve('/(site)/guidelines/checks/[rule]', { rule: rule.slug })}/"
+							target="_blank"
+							rel="noopener noreferrer"
+							>{rule.title}<ArrowSquareOutIcon aria-hidden="true" size={11} weight="bold" /><span
+								class="sr-only">(opens in a new tab)</span
+							></a
+						>
+						{#each rule.sources as source (source.id)}
+							<SourceCitation {source} />
+						{/each}
+					</span>
+				</li>
+			{/each}
+			{#each directSources as source (source.id)}
+				<li class="assistant-citation">
+					<span class="assistant-citation-number">{citationNumbers.get(source.id)}</span>
+					<span class="assistant-citation__body"><SourceCitation {source} /></span>
+				</li>
+			{/each}
+		</ol>
 	</div>
 {/if}
 {#if referencesFailedToLoad && citesAnything}
@@ -156,26 +169,6 @@
 		font-size: var(--font-size-sm);
 	}
 
-	.assistant-block__sources {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		color: var(--color-text-muted);
-		font-size: var(--font-size-xs);
-	}
-
-	.assistant-block__sources .assistant-citation-number {
-		margin-inline-end: var(--space-0-5);
-	}
-
-	.assistant-block__sources a {
-		color: inherit;
-	}
-
-	.assistant-block__sources a:hover {
-		color: var(--color-text);
-	}
-
 	.assistant-general {
 		display: inline-block;
 		margin-block-end: var(--space-1);
@@ -196,15 +189,14 @@
 		font-size: var(--font-size-xs);
 	}
 
-	/* The answer's citations, collected once at its foot. Cards after every
-	 * paragraph chopped the answer into fragments, and the same source was cited
-	 * three times down one reply. The references form a quiet run separated
-	 * by space, matching the review list, and each is a title over one meta
-	 * line: severity, fix behavior, source. */
+	/* The answer's citations, collected once at its foot as one quiet line
+	 * each. The numbers hang at the answer's own left edge and the titles share
+	 * the edge after them, so the foot reads as a column under the prose. */
 	.assistant-citations {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1-5);
 		margin-block: var(--space-4) var(--space-3);
+		font-size: var(--font-size-sm);
 	}
 
 	.assistant-citations__label {
@@ -213,9 +205,68 @@
 		font-weight: var(--font-weight-medium);
 	}
 
-	.assistant-rule-run {
+	.assistant-citations__list {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1-5);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* `start`, with the number centered in a box one row line tall: a source
+	 * citation is an inline-flex led by its favicon, which has no text baseline,
+	 * so a baseline row seated the number low beside a row that starts with one
+	 * and seated the citation high beside a title. */
+	.assistant-citation {
+		--citation-line: calc(var(--font-size-sm) * var(--line-height-body));
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: var(--space-2);
+		align-items: start;
+		line-height: var(--line-height-body);
+	}
+
+	.assistant-citation > .assistant-citation-number {
+		display: flex;
+		min-width: 1ch;
+		height: var(--citation-line);
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	/* A rule's title and its sources share the row and wrap as whole links: a
+	 * gap separates them, never a dot, because a dot left hanging at the end of
+	 * a wrapped line was the row's one stray mark. */
+	.assistant-citation__body {
+		display: flex;
+		min-width: 0;
+		flex-wrap: wrap;
+		gap: var(--space-0-5) var(--space-3);
+		align-items: center;
+	}
+
+	/* The title rests in the text color, where the sources beside it are muted,
+	 * so the row leads with what was cited; the underline arrives with the
+	 * pointer or focus, and the muted arrow says the press leaves. */
+	.assistant-citation__rule {
+		display: inline-flex;
+		min-width: 0;
+		gap: var(--space-1);
+		align-items: center;
+		color: var(--color-text);
+		font-weight: var(--font-weight-medium);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	.assistant-citation__rule:is(:hover, :focus-visible) {
+		text-decoration: underline;
+		text-decoration-thickness: var(--border-width);
+	}
+
+	.assistant-citation__rule :global(svg) {
+		flex: none;
+		color: var(--color-text-muted);
 	}
 
 	.assistant-block__refs {

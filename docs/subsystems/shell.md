@@ -28,7 +28,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 | Review tab                                                                                 | `src/lib/ui/linter/LinterPanel.svelte` (cards: `docs/subsystems/diagnostics.md`)                      |
 | Performers, Linking tabs (`performers.md`, `section-links.md`)                             | `PerformersPanel.svelte`, `LinkingPanel.svelte`                                                       |
 | Song, Preferences tabs                                                                     | `src/lib/ui/tools/SongPanel.svelte`, `PreferencesPanel.svelte`                                        |
-| Assistant: tab, site dialog, transcript                                                    | `AssistantPanel.svelte`, `AssistantHost.svelte` + `AssistantDialog.svelte`, `AssistantConversation.svelte` |
+| Assistant: tab, site dialog, transcript                                                    | `AssistantPanel.svelte`, `AssistantHost.svelte` + `AssistantDialog.svelte`, `AssistantConversation.svelte`, `AssistantAnswer.svelte` |
 | Empty document guidance (`Paste or type your lyrics here`)                                 | `src/lib/editor/extensions/document-placeholder.ts`                                                   |
 | New-draft format choice (`Choose a format`)                                                | `src/lib/ui/layout/DraftStart.svelte`                                                                 |
 | Tooltips and shortcut disclosure                                                           | `ControlTooltip.svelte`, `src/lib/ui/state/control-tooltip.svelte.ts`                                 |
@@ -360,6 +360,15 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - The assistant transcript follows its own foot via `stickToBottom()`: unpinned only by an
   upward move (or wheel/touch intent), re-pinned only at the foot; instant scroll, deferred to
   `requestAnimationFrame`. No `Jump to latest` control.
+- An assistant answer's citations collect once at its foot under `Sources`, one line each: the
+  rule's title, which opens its reference page in a new tab, and its reviewed sources drawn by
+  `SourceCitation` (section and verified date in the tooltip). No card, severity, fix behavior or
+  explanation: those describe the rule's one worked example, and the foot must stay shorter than
+  the answer it follows. Citation numbers are plain marks, never pressable. A change to what a
+  row shows also changes the citation bullets of `services/rules-assistant/src/prompt.ts`.
+- `SourceCitation`'s tooltip is `position: fixed` and corrects itself against its measured box,
+  because a transformed or contained ancestor (the assistant dialog is both) captures fixed
+  positioning. Keep the measurement when changing where the tooltip sits.
 - Moving to a different 'scribe starts the assistant on a blank chat without deleting history;
   loading an earlier conversation is the explicit cross-'scribe path.
 - The dev tab title (`PUBLIC_DEV_TAB_TITLE`) replaces the whole title, is gated on

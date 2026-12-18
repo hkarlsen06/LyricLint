@@ -50,12 +50,11 @@
 	color: var(--color-text);
 }
 
-/* One mark for a citation everywhere it appears: superscript in the prose, the
- * rail of a card, the head of a direct-source line. A plain footnote number,
- * not a boxed chip: a filled box around a digit is a keycap drawn for nothing,
- * and it read as a control. Never pressable. Drawn by `AssistantAnswer` and
- * `AssistantRulePreview`; each places it with its own scoped rule, which
- * outranks this one. */
+/* One mark for a citation everywhere it appears: superscript in the prose and
+ * the head of its row at the answer's foot. A plain footnote number, not a
+ * boxed chip: a filled box around a digit is a keycap drawn for nothing, and
+ * it read as a control. Never pressable. Drawn by `AssistantAnswer`, which
+ * places it with its own scoped rules, which outrank this one. */
 .assistant-citation-number {
 	color: var(--color-text-muted);
 	font-size: var(--font-size-2xs);

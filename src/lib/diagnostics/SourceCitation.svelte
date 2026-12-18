@@ -14,8 +14,14 @@
 	 * component may not reach for the marker itself because the linter's popover
 	 * draws it too. The surfaces that know no query simply get the text.
 	 */
-	let { source, text }: { source: SourceReference; text?: Snippet<[string]> | undefined } =
-		$props();
+	/** The five fields a citation draws. The assistant's corpus sources carry
+	 * exactly these, so its answers cite through this component too. */
+	type CitedSource = Pick<
+		SourceReference,
+		'id' | 'url' | 'pageTitle' | 'sectionTitle' | 'lastVerifiedAt'
+	>;
+
+	let { source, text }: { source: CitedSource; text?: Snippet<[string]> | undefined } = $props();
 
 	const safeUrl = $derived(safeExternalUrl(source.url));
 	const favicon = $derived(sourceFavicon(source.url));
@@ -39,14 +45,38 @@
 	// where by construction there is nothing stacked under it to hide.
 	const clearanceAbove = 96;
 
+	// Where the box was asked to sit, in viewport coordinates: its left edge, and
+	// the edge that faces the link (its bottom when above, its top when below).
+	let wanted: { left: number; edge: number; above: boolean } | undefined;
+
 	function place(): void {
 		const rect = anchor?.getBoundingClientRect();
 		if (!rect) return;
 		const left = Math.max(8, Math.min(rect.left, window.innerWidth - 8 - 260));
-		position =
-			rect.top < clearanceAbove
-				? `left: ${left}px; top: ${rect.bottom + 6}px;`
-				: `left: ${left}px; top: ${rect.top - 6}px; translate: 0 -100%;`;
+		const above = rect.top >= clearanceAbove;
+		wanted = { left, above, edge: above ? rect.top - 6 : rect.bottom + 6 };
+		position = above
+			? `left: ${left}px; top: ${wanted.edge}px; translate: 0 -100%;`
+			: `left: ${left}px; top: ${wanted.edge}px;`;
+	}
+
+	/**
+	 * `position: fixed` measures from the viewport only while no ancestor is
+	 * transformed or contained, and the assistant dialog is both: its citations'
+	 * tooltips landed a dialog's offset down and to the right, over the rows
+	 * below. Naming the properties that capture a fixed box is a list that
+	 * grows with CSS, so the box is measured once it exists and moved by however
+	 * far it missed. The attachment runs before the first paint, so nothing is
+	 * seen to jump, and where the viewport is the origin the miss is zero.
+	 */
+	function settle(node: HTMLElement): void {
+		if (!wanted) return;
+		const box = node.getBoundingClientRect();
+		const missedX = wanted.left - box.left;
+		const missedY = wanted.edge - (wanted.above ? box.bottom : box.top);
+		if (Math.abs(missedX) < 0.5 && Math.abs(missedY) < 0.5) return;
+		node.style.left = `${wanted.left + missedX}px`;
+		node.style.top = `${wanted.edge + missedY}px`;
 	}
 
 	function show(): void {
@@ -145,6 +175,7 @@
 			style={position}
 			aria-hidden="true"
 			{@attach dismissOnOutside(hide)}
+			{@attach settle}
 		>
 			<span class="source-tooltip__section">{source.sectionTitle}</span>
 			<span class="source-tooltip__verified">

@@ -77,47 +77,56 @@ describe('the assistant dialog', () => {
 		expect(screen.getByRole('dialog', { name: 'Ask LyricLint' })).not.toBeNull();
 	});
 
-	test('citations collect once at the foot of the answer as compact rule cards', async () => {
+	test('citations collect once at the foot of the answer, one quiet row each', async () => {
 		const assistant = makeAssistant();
 		const { container } = await render(AssistantDialog, { assistant });
 		await assistant.open();
 		await assistant.send('Why does my header need a closing bracket?');
 
 		await waitFor(() => {
-			expect(container.querySelector('.assistant-rule')).not.toBeNull();
+			expect(container.querySelector('.assistant-citation')).not.toBeNull();
 		});
 
-		// The card is a title over one meta line: severity, fix behavior, and the
-		// reviewed source, all resolved from the local corpus, never from model
-		// output. The raw rule id and the corpus explanation are deliberately
-		// absent: both are the linter's voice, not an answer.
-		const preview = container.querySelector('.assistant-rule')!;
-		expect(preview.querySelector('.assistant-rule__title')!.textContent?.trim()).toBe(RULE.title);
-		expect(preview.querySelector('.severity')).not.toBeNull();
-		expect(preview.textContent).toContain('Fixed automatically');
-		expect(preview.textContent).not.toContain(RULE.id);
-		expect(preview.textContent).not.toContain(RULE.explanation);
-		expect(preview.textContent).not.toContain('Attached rule');
-		expect(preview.querySelector('pre')).toBeNull();
-		const rulePage = preview.querySelector('a');
-		expect(rulePage?.getAttribute('href')?.endsWith(`/${RULE.slug}/`)).toBe(true);
-		expect(rulePage?.getAttribute('target')).toBe('_blank');
-		expect(rulePage?.getAttribute('rel')).toBe('noopener noreferrer');
+		// A row is the rule's title and the reviewed sources it stands on, all
+		// resolved from the local corpus, never from model output. The raw rule
+		// id and the corpus explanation are the linter's voice, not an answer.
+		// Severity and fix behavior are absent too: they described the rule's one
+		// worked example (`Replace with I'ma` under a question about `'cause`).
+		const row = container.querySelector('.assistant-citation')!;
+		const rulePage = row.querySelector('a.assistant-citation__rule')!;
+		expect(rulePage.childNodes[0]!.textContent?.trim()).toBe(RULE.title);
+		expect(row.querySelector('.severity')).toBeNull();
+		expect(row.textContent).not.toContain('Fixed automatically');
+		expect(row.textContent).not.toContain(RULE.fixLabel);
+		expect(row.textContent).not.toContain(RULE.id);
+		expect(row.textContent).not.toContain(RULE.explanation);
+		expect(row.querySelector('pre')).toBeNull();
+		expect(rulePage.getAttribute('href')?.endsWith(`/${RULE.slug}/`)).toBe(true);
+		expect(rulePage.getAttribute('target')).toBe('_blank');
+		expect(rulePage.getAttribute('rel')).toBe('noopener noreferrer');
+		expect(rulePage.querySelector('.sr-only')?.textContent).toBe('(opens in a new tab)');
 
-		// The rule's reviewed source rides the meta line, linked, with the cited
-		// section and its verified date in the link's tooltip, the citation
-		// idiom the diagnostic card uses.
-		const sourceLink = preview.querySelector('a.assistant-rule__source');
-		expect(sourceLink?.textContent).toContain('Use song part headers');
-		expect(sourceLink?.getAttribute('title')).toContain('verified');
+		// The rule's reviewed source rides the same row through the citation
+		// idiom the diagnostic card uses: a link, with the cited section and its
+		// verified date as the link's description rather than text on the row.
+		const sourceLink = row.querySelector('.source-citation a')!;
+		expect(sourceLink.textContent).toContain('Use song part headers');
+		const description = container.ownerDocument.getElementById(
+			sourceLink.getAttribute('aria-describedby')!
+		);
+		expect(description?.textContent).toContain('Verified');
 
-		// Two rules cited across three blocks, one of them twice, and the
-		// collected section draws each once, after the whole answer: a card
-		// after every paragraph chopped the answer into fragments.
-		expect(container.querySelectorAll('.assistant-rule')).toHaveLength(2);
-		expect(container.textContent).toContain('Cited rules');
-		const blocks = [...container.querySelectorAll('.assistant-block, .assistant-rule')];
-		expect(blocks.map((node) => node.className.includes('assistant-rule'))).toEqual([
+		// Two rules cited across three blocks, one of them twice, and the foot
+		// draws each once, after the whole answer, under a label that names the
+		// list it heads.
+		const rows = container.querySelectorAll('.assistant-citation');
+		expect(rows).toHaveLength(2);
+		const list = container.querySelector('.assistant-citations__list')!;
+		expect(
+			container.ownerDocument.getElementById(list.getAttribute('aria-labelledby')!)?.textContent
+		).toBe('Sources');
+		const blocks = [...container.querySelectorAll('.assistant-block, .assistant-citation')];
+		expect(blocks.map((node) => node.classList.contains('assistant-citation'))).toEqual([
 			false,
 			false,
 			false,
@@ -135,10 +144,39 @@ describe('the assistant dialog', () => {
 		expect(refs[1]!.textContent).toBe('2');
 		expect(refs[2]!.textContent).toBe('1');
 		expect(container.querySelector('.assistant-example .assistant-block__refs')).toBe(refs[1]);
-		const cardNumbers = [...container.querySelectorAll('.assistant-rule')].map(
-			(card) => card.querySelector('.assistant-citation-number')?.textContent
+		const rowNumbers = [...rows].map(
+			(node) => node.querySelector('.assistant-citation-number')?.textContent
 		);
-		expect(cardNumbers).toEqual(['1', '2']);
+		expect(rowNumbers).toEqual(['1', '2']);
+	});
+
+	test('a source tooltip opens against its own link inside the dialog', async () => {
+		const assistant = makeAssistant();
+		const { container } = await render(AssistantDialog, { assistant });
+		await assistant.open();
+		await assistant.send('Why does my header need a closing bracket?');
+		await waitFor(() => expect(container.querySelector('.source-citation a')).not.toBeNull());
+
+		// The dialog is transformed and contained, so it captures `position:
+		// fixed`: the tooltip was placed in viewport coordinates and drawn a
+		// dialog's offset away from the link it describes.
+		const dialog = container.querySelector<HTMLElement>('.assistant-dialog')!;
+		expect(getComputedStyle(dialog).transform).not.toBe('none');
+
+		const link = container.querySelector<HTMLElement>('.source-citation a')!;
+		link.focus();
+		await waitFor(() => expect(container.querySelector('.source-tooltip')).not.toBeNull());
+		const tooltip = container.querySelector('.source-tooltip')!.getBoundingClientRect();
+		const anchor = link.closest('.source-citation')!.getBoundingClientRect();
+		const above = anchor.top >= 96;
+		expect(
+			Math.abs(tooltip.left - Math.max(8, Math.min(anchor.left, innerWidth - 268)))
+		).toBeLessThan(1);
+		expect(
+			Math.abs(
+				(above ? tooltip.bottom : tooltip.top) - (above ? anchor.top - 6 : anchor.bottom + 6)
+			)
+		).toBeLessThan(1);
 	});
 
 	test('a pending answer shows the shared loading mark, labelled Answering', async () => {
@@ -211,7 +249,7 @@ describe('the assistant dialog', () => {
 		await waitFor(() => {
 			expect(container.textContent).toContain('General language guidance');
 		});
-		expect(container.querySelector('.assistant-rule')).toBeNull();
+		expect(container.querySelector('.assistant-citation')).toBeNull();
 	});
 
 	test('a direct reviewed-source citation resolves to local canonical metadata', async () => {
@@ -234,15 +272,21 @@ describe('the assistant dialog', () => {
 		const { container } = await render(AssistantDialog, { assistant });
 		await assistant.open();
 		await assistant.send('What does the source say?');
-		await waitFor(() =>
-			expect(container.querySelector('.assistant-block__sources')).not.toBeNull()
-		);
-		const citation = container.querySelector('.assistant-block__sources')!;
-		expect(citation.textContent).toContain(source.pageTitle);
-		expect(citation.textContent).toContain(source.sectionTitle);
-		expect(citation.textContent).toContain(source.lastVerifiedAt);
+		await waitFor(() => expect(container.querySelector('.assistant-citation')).not.toBeNull());
+		// A source cited with no rule carrying it takes a numbered row of its
+		// own, drawn by the same citation component as a rule's sources: the page
+		// title is the link, and the section and verified date describe it.
+		const citation = container.querySelector('.assistant-citation')!;
+		expect(citation.querySelector('.assistant-citation-number')!.textContent).toBe('1');
+		expect(citation.querySelector('.assistant-citation__rule')).toBeNull();
 		const link = citation.querySelector('a')!;
+		expect(link.textContent).toContain(source.pageTitle);
 		expect(link.getAttribute('href')).toBe(source.url);
+		const description = container.ownerDocument.getElementById(
+			link.getAttribute('aria-describedby')!
+		)!;
+		expect(description.textContent).toContain(source.sectionTitle);
+		expect(description.textContent).toContain(source.lastVerifiedAt);
 
 		// A source is a lookup beside the answer being read, so it opens a tab,
 		// and the note saying so rides the link's own name, as it does on every
@@ -265,7 +309,7 @@ describe('the assistant dialog', () => {
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 		await waitFor(() => {
-			expect(container.querySelector('.assistant-rule')).not.toBeNull();
+			expect(container.querySelector('.assistant-citation')).not.toBeNull();
 		});
 	});
 
@@ -278,7 +322,7 @@ describe('the assistant dialog', () => {
 		await fireEvent.submit(container.querySelector('form.assistant-composer')!);
 		await waitFor(() => {
 			expect(container.textContent).toContain('How do I mark a chorus?');
-			expect(container.querySelector('.assistant-rule')).not.toBeNull();
+			expect(container.querySelector('.assistant-citation')).not.toBeNull();
 		});
 		expect((screen.getByRole('button', { name: 'Ask' }) as HTMLButtonElement).disabled).toBe(true);
 	});
@@ -351,7 +395,7 @@ describe('the assistant dialog', () => {
 		await assistant.open();
 		await assistant.send('How do I mark a chorus?');
 		await waitFor(() => {
-			expect(container.querySelector('.assistant-rule')).not.toBeNull();
+			expect(container.querySelector('.assistant-citation')).not.toBeNull();
 		});
 
 		// Whose turn it is is carried by layout, not by a printed "You"/"Assistant"
