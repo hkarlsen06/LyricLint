@@ -97,12 +97,54 @@ function caretMoved(state: Fixture): Fixture {
 	return { ...state, links: { passages: state.links.passages, detached: state.links.detached } };
 }
 
+/** Backspace from `caret`, as the mirror plans it. The caret keeps the run. */
+function backspace(state: Fixture, index: number, caret: number, presses = 1) {
+	for (let press = 0; press < presses; press++) {
+		const header = state.headers[index]!;
+		const typed = { from: caret - 1, to: caret };
+		const targets = passageTargets(state.links, state.text, header, typed);
+		const offset = typed.from - header;
+		state = apply(
+			state,
+			[{ ...typed, insert: '' }, ...targets.map((target) => ({ ...target, insert: '' }))],
+			targets.length > 0 ? [{ header, ...typed }, ...targets] : undefined
+		);
+		caret = state.headers[index]! + offset;
+		state.links = { ...state.links, run: caret };
+	}
+	return { state, caret };
+}
+
+/** Words typed into one copy with `Edit this section only` on: local text and its exclusion. */
+function typedOnlyHere(state: Fixture, index: number, at: number, words: string): Fixture {
+	const typed = apply(state, [{ from: at, to: at, insert: words }]);
+	typed.links = detachPassageRange(typed.links, {
+		header: typed.headers[index]!,
+		from: at,
+		to: at + words.length
+	});
+	return typed;
+}
+
+/** The text of every explicit local range, in document order. */
+function localWords(state: Fixture): string[] {
+	return state.links.detached.map((member) => state.text.slice(member.from, member.to));
+}
+
 const AFTERGLOW = 'Carry me home through the afterglow';
 
 /** Three linked choruses; only the third trails one line with its own ad-lib. */
 function choruses(): Fixture {
 	const shared = `First line\n${AFTERGLOW}\nLast line`;
 	return fixture([shared, shared, `First line\n${AFTERGLOW} (Oh-oh)\nLast line`]);
+}
+
+/** Three identical linked choruses; the third then gains an ad-lib typed only there. */
+function chorusesWithLocalAdLib(words = ' (Oh-oh)', atLineStart = false): Fixture {
+	const shared = `First line\n${AFTERGLOW}\nLast line`;
+	const linked = fixture([shared, shared, shared]);
+	const line = linked.text.indexOf(AFTERGLOW, linked.headers[2]);
+	return typedOnlyHere(linked, 2, atLineStart ? line : line + AFTERGLOW.length, words);
 }
 
 function body(state: Fixture, index: number): string {
@@ -393,6 +435,130 @@ describe('stored passage edits', () => {
 			to: peerPoint
 		});
 		expect(peers.map((peer) => peer.header)).toEqual([state.headers[2]]);
+	});
+
+	it('carries a typed rewrite past the edge of an ad-lib typed only in one copy', () => {
+		let state = chorusesWithLocalAdLib();
+		const from = state.text.indexOf(AFTERGLOW);
+		({ state } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Take me back'));
+		expect(body(state, 0)).toBe('First line\nTake me back\nLast line');
+		expect(body(state, 1)).toBe('First line\nTake me back\nLast line');
+		// The first key replaces words all three share. The rest arrive where the
+		// third copy's local words begin, and land before them.
+		expect(body(state, 2)).toBe('First line\nTake me back (Oh-oh)\nLast line');
+		// The local range took none of the run: it still holds the ad-lib alone.
+		expect(localWords(state)).toEqual([' (Oh-oh)']);
+	});
+
+	it('keeps the ad-lib copy through Backspace to its edge and the key typed after', () => {
+		let state = chorusesWithLocalAdLib();
+		const from = state.text.indexOf(AFTERGLOW);
+		let caret: number;
+		({ state, caret } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Ta'));
+		({ state, caret } = backspace(state, 0, caret));
+		expect(body(state, 2)).toBe('First line\nT (Oh-oh)\nLast line');
+		({ state, caret } = backspace(state, 0, caret));
+		// Every copy has given up the whole rewrite, and the position stays theirs.
+		expect(body(state, 0)).toBe('First line\n\nLast line');
+		expect(body(state, 2)).toBe('First line\n (Oh-oh)\nLast line');
+		({ state } = type(state, 0, { from: caret, to: caret }, 'Stay'));
+		expect(body(state, 1)).toBe('First line\nStay\nLast line');
+		expect(body(state, 2)).toBe('First line\nStay (Oh-oh)\nLast line');
+		expect(localWords(state)).toEqual([' (Oh-oh)']);
+	});
+
+	it('refills the emptied position beside the ad-lib from a caret placed there later', () => {
+		let state = chorusesWithLocalAdLib();
+		const from = state.text.indexOf(AFTERGLOW);
+		let caret: number;
+		({ state, caret } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'T'));
+		({ state, caret } = backspace(state, 0, caret));
+		({ state } = type(caretMoved(state), 0, { from: caret, to: caret }, 'Stay'));
+		expect(body(state, 2)).toBe('First line\nStay (Oh-oh)\nLast line');
+	});
+
+	it('gives the ad-lib copy none of a run that starts as an insertion at its edge', () => {
+		let state = chorusesWithLocalAdLib();
+		const before = body(state, 2);
+		const at = state.text.indexOf(AFTERGLOW) + AFTERGLOW.length;
+		({ state } = type(state, 0, { from: at, to: at }, ' tonight'));
+		// The other copies hold a position of their own where the ad-lib stands,
+		// and that position owns the run from its first key.
+		expect(body(state, 0)).toBe(`First line\n${AFTERGLOW} tonight\nLast line`);
+		expect(body(state, 1)).toBe(body(state, 0));
+		expect(body(state, 2)).toBe(before);
+	});
+
+	it('carries a rewrite, Backspace and the next key past local words that open the line', () => {
+		let state = chorusesWithLocalAdLib('(Hey) ', true);
+		const from = state.text.indexOf(AFTERGLOW);
+		let caret: number;
+		({ state, caret } = type(state, 0, { from, to: from + 'Carry'.length }, 'Ta'));
+		expect(body(state, 2)).toBe('First line\n(Hey) Ta me home through the afterglow\nLast line');
+		({ state, caret } = backspace(state, 0, caret, 2));
+		expect(body(state, 2)).toBe('First line\n(Hey)  me home through the afterglow\nLast line');
+		({ state } = type(state, 0, { from: caret, to: caret }, 'Hold'));
+		expect(body(state, 0)).toBe('First line\nHold me home through the afterglow\nLast line');
+		// The retyped word lands after the local words, where the shared ones begin.
+		expect(body(state, 2)).toBe('First line\n(Hey) Hold me home through the afterglow\nLast line');
+		expect(localWords(state)).toEqual(['(Hey) ']);
+	});
+
+	it('puts the line break of a run below the ad-lib and the next line below that', () => {
+		let state = chorusesWithLocalAdLib();
+		const from = state.text.indexOf(AFTERGLOW);
+		({ state } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Take\nNew line'));
+		expect(body(state, 0)).toBe('First line\nTake\nNew line\nLast line');
+		expect(body(state, 2)).toBe('First line\nTake (Oh-oh)\nNew line\nLast line');
+		expect(localWords(state)).toEqual([' (Oh-oh)']);
+	});
+
+	it('keeps both edges of the ad-lib local to the copy that holds it, run or not', () => {
+		let state = chorusesWithLocalAdLib();
+		const from = state.text.indexOf(AFTERGLOW);
+		({ state } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Take'));
+		const header = state.headers[2]!;
+		const edge = state.text.indexOf(' (Oh-oh)', header);
+		for (const at of [edge, edge + 3, edge + ' (Oh-oh)'.length]) {
+			expect(passageTargets(state.links, state.text, header, { from: at, to: at })).toEqual([]);
+			const running = { ...state.links, run: at };
+			expect(passageTargets(running, state.text, header, { from: at, to: at })).toEqual([]);
+		}
+		// Typed there, a letter joins the local words instead of the shared ones.
+		state = apply(state, [{ from: edge, to: edge, insert: 'n' }]);
+		expect(body(state, 0)).toBe('First line\nTake\nLast line');
+		expect(body(state, 2)).toBe('First line\nTaken (Oh-oh)\nLast line');
+		expect(localWords(state)).toEqual(['n (Oh-oh)']);
+	});
+
+	it('still refuses a newly placed caret at the edge of another copy’s ad-lib', () => {
+		const linked = chorusesWithLocalAdLib();
+		const from = linked.text.indexOf(AFTERGLOW);
+		const begun = type(linked, 0, { from, to: from + AFTERGLOW.length }, 'Take ');
+		const at = { from: begun.caret, to: begun.caret };
+		const moved = caretMoved(begun.state);
+		expect(
+			passageTargets(moved.links, moved.text, moved.headers[0]!, at).map((peer) => peer.header)
+		).toEqual([moved.headers[1]]);
+	});
+
+	it('keeps an explicit local insertion point closed to a run from another copy', () => {
+		let state = chorusesWithLocalAdLib();
+		// The ad-lib is deleted again where it was typed. Its insertion point stays local.
+		const adLib = state.text.indexOf(' (Oh-oh)');
+		state = apply(state, [{ from: adLib, to: adLib + ' (Oh-oh)'.length, insert: '' }]);
+		expect(localWords(state)).toEqual(['']);
+		const from = state.text.indexOf(AFTERGLOW);
+		const begun = type(state, 0, { from, to: from + AFTERGLOW.length }, 'T');
+		// A point has no words to land beside, and storage cannot pair an emptied
+		// position with it, so the documented precedence stands: the run stops here.
+		const next = { from: begun.caret, to: begun.caret };
+		expect(
+			passageTargets(begun.state.links, begun.state.text, begun.state.headers[0]!, next).map(
+				(peer) => peer.header
+			)
+		).toEqual([begun.state.headers[1]]);
+		expect(localWords(begun.state)).toEqual(['']);
 	});
 
 	it('does not reconnect an explicitly detached occurrence when its words happen to agree again', () => {

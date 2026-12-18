@@ -84,6 +84,13 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   that, prefer the passage starting there, then the one ending there. A copy receives all of a
   continuous typing run or none of it. The scope label reports this insertion policy, the run
   included; Backspace and Delete can have different destinations at the same caret.
+- An insertion that continues a typing run, or refills a stored empty position, also lands at
+  the outer edge of a recipient's non-empty explicit local range: before a range that follows
+  its shared words, after one that precedes them. The range is never entered and never grows
+  over that text (`applyPassageTransfer` releases what mapping added), and in the copy that holds
+  it both edges stay its own local insertion points. A newly placed caret at that edge in another
+  copy is still refused, and a zero-width explicit local insertion point still refuses every
+  insertion from another copy.
 - The run is `PassageState.run`, the caret offset, which `sectionPassageField` derives from each
   transaction. Text inserted up to the caret starts or continues it. A change that leaves the
   caret beside the same text (a Backspace, the other copies' half of an IME commit) carries it,
@@ -95,11 +102,15 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   only that copy trails on the line. `passageTargets` takes the inserted text for this; the text
   never changes who receives the edit, so the scope label omits it. The break stays at the mapped
   position when the words in between belong to a passage the source shares, or hold a stored
-  empty position or an explicit local range. A terminal extension lands the same way.
+  empty position or an explicit local insertion point. A non-empty explicit local range in
+  between holds the break only when the insertion starts fresh; a break that continues a run
+  passes it like the copy's other own words. A terminal extension lands the same way.
 - A deleted shared passage retains its paired empty positions. Coalescing must not absorb that
   insertion owner into its adjacent nonempty passages, including across membership subsets.
   Explicit local insertion points take precedence and also prevent coalescing across them; a
-  selection spanning one stays local. Identical collapsed connections have one stored owner.
+  selection spanning one stays local. A position emptied at the edge of a non-empty explicit
+  local range stays paired with every copy that emptied it; only a position on a zero-width
+  local point is excluded. Identical collapsed connections have one stored owner.
   Mapping splits only touched relationships; peers left unchanged remain connected to each other.
 - Mirroring is a `transactionFilter` with `sequential: true`: all destinations are planned from
   one pre-edit snapshot and applied atomically with link changes. Reject overlapping destination

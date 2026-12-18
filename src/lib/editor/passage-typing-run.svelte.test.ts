@@ -1,9 +1,10 @@
 import { waitFor } from '@testing-library/dom';
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { EditorHandle } from '#lib/core/types.js';
 import { englishLanguagePack } from '#lib/languages/en.js';
+import { copySectionLinks } from '#lib/persistence/copy.js';
 import EditorPane from './EditorPane.svelte';
 
 const LINE = 'Carry me home through the afterglow';
@@ -20,11 +21,21 @@ const SONG = [chorus(1), '[Verse]\nSomething else entirely', chorus(2), chorus(3
 	'\n\n'
 );
 
-async function setup() {
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+/** Three identical linked choruses, for an ad-lib typed with `Edit this section only`. */
+const SAME = [chorus(1), '[Verse]\nSomething else entirely', chorus(2), chorus(3)].join('\n\n');
+
+/** `Mod-Shift-L`, the `Edit this section only` chord. */
+const SECTION_ONLY = '{Control>}{Shift>}l{/Shift}{/Control}';
+
+async function setup(song = SONG) {
 	let handle: EditorHandle | undefined;
 	const view = await render(EditorPane, {
 		props: {
-			initialText: SONG,
+			initialText: song,
 			context: {
 				language: 'en',
 				languagePack: englishLanguagePack,
@@ -46,9 +57,9 @@ async function setup() {
 	await waitFor(() => expect(handle).toBeDefined());
 	const editor = handle!;
 	editor.linkSections?.({
-		headers: [...SONG.matchAll(/^\[Chorus \d\]/gm)].map((match) => match.index)
+		headers: [...song.matchAll(/^\[Chorus \d\]/gm)].map((match) => match.index)
 	});
-	expect(editor.getSnapshot().text).toBe(SONG);
+	expect(editor.getSnapshot().text).toBe(song);
 	await waitFor(() =>
 		expect(view.container.querySelectorAll('.ll-section-link-marker')).toHaveLength(3)
 	);
@@ -75,7 +86,28 @@ async function setup() {
 		editor.setSelection({ anchor: from, head: to });
 		await expect.element(page.getByRole('textbox', { name: 'Lyrics editor' })).toHaveFocus();
 	};
-	return { handle: editor, lines, scope, select };
+	/** Types words into the copy at `at` alone, with the mode on, then turns it off. */
+	const typeOnlyHere = async (at: number, words: string) => {
+		await select(at);
+		await userEvent.keyboard(SECTION_ONLY);
+		await waitFor(() =>
+			expect(view.container.querySelector('.ll-section-only-header')).toBeTruthy()
+		);
+		for (const key of words) await userEvent.keyboard(key);
+		await userEvent.keyboard(SECTION_ONLY);
+		await waitFor(() => expect(view.container.querySelector('.ll-section-only-header')).toBeNull());
+	};
+	/** The words stored as typed only in one copy, read back from the saved link. */
+	const localWords = (): string[] => {
+		const rows = editor.getSnapshot().text.split('\n');
+		return (editor.getSectionLinks?.()[0]?.detached ?? []).map((range) => {
+			const selected = rows.slice(range.line - 1, range.endLine);
+			selected[selected.length - 1] = selected.at(-1)!.slice(0, range.endColumn);
+			selected[0] = selected[0]!.slice(range.column);
+			return selected.join('\n');
+		});
+	};
+	return { handle: editor, lines, scope, select, typeOnlyHere, localWords, view };
 }
 
 const EVERY_COPY = 'Typing also edits Chorus 2 and Chorus 3';
@@ -189,5 +221,229 @@ describe('a typing run through linked choruses, one key at a time', () => {
 			'New',
 			'Never let me go'
 		]);
+	});
+});
+
+const EVERY_SHARED_COPY = 'Also edits Chorus 2 and Chorus 3';
+
+describe('a typing run beside an ad-lib typed with Edit this section only', () => {
+	/** The third chorus gains ` (Oh-oh)` after the shared line, typed there alone. */
+	async function withLocalAdLib() {
+		const editor = await setup(SAME);
+		await editor.typeOnlyHere(SAME.lastIndexOf(LINE) + LINE.length, AD_LIB);
+		expect(editor.lines(3)[1]).toBe(`${LINE}${AD_LIB}`);
+		expect(editor.localWords()).toEqual([AD_LIB]);
+		// History groups by timestamp within 500ms, and the run's first key touches
+		// the ad-lib's line. Move only Date on, so the run is an undo event of its own.
+		vi.setSystemTime(Date.now() + 600);
+		return editor;
+	}
+
+	it('rewrites the line in every copy and leaves the ad-lib local, key by key', async () => {
+		const { handle, lines, scope, select, localWords, view } = await withLocalAdLib();
+		const from = SAME.indexOf(LINE);
+		await select(from, from + LINE.length);
+		await waitFor(() => expect(scope()).toBe(EVERY_SHARED_COPY));
+		let typed = '';
+		for (const key of 'Take me back') {
+			await userEvent.keyboard(key);
+			typed += key;
+			// No key leaves the third chorus with part of what the others hold.
+			expect(lines(1)[1], typed).toBe(typed);
+			expect(lines(2)[1], typed).toBe(typed);
+			expect(lines(3)[1], typed).toBe(`${typed}${AD_LIB}`);
+			expect(localWords(), typed).toEqual([AD_LIB]);
+			await waitFor(() => expect(scope(), typed).toBe(EVERY_SHARED_COPY));
+		}
+		// Only the ad-lib is drawn as this copy's own wording.
+		await waitFor(() =>
+			expect(
+				[...view.container.querySelectorAll('.ll-link-divergent')].map((mark) => mark.textContent)
+			).toEqual([AD_LIB])
+		);
+		// A letter typed inside it later still stays in the third chorus.
+		const text = handle.getSnapshot().text;
+		await select(text.indexOf('(Oh') + '(Oh'.length);
+		await userEvent.keyboard('h');
+		expect(lines(1)[1]).toBe('Take me back');
+		expect(lines(2)[1]).toBe('Take me back');
+		expect(lines(3)[1]).toBe('Take me back (Ohh-oh)');
+		expect(localWords()).toEqual([' (Ohh-oh)']);
+	});
+
+	it('keeps the copies together through Backspace to the ad-lib and the words typed after', async () => {
+		const { handle, lines, select, localWords } = await withLocalAdLib();
+		const from = SAME.indexOf(LINE);
+		await select(from, from + LINE.length);
+		const together = (label: string) => {
+			expect(lines(2)[1], label).toBe(lines(1)[1]);
+			expect(lines(3)[1], label).toBe(`${lines(1)[1]}${AD_LIB}`);
+			expect(localWords(), label).toEqual([AD_LIB]);
+		};
+		for (const key of 'Take me') {
+			await userEvent.keyboard(key);
+			together(`typed ${key}`);
+		}
+		for (let press = 1; press <= 'Take me'.length; press++) {
+			await userEvent.keyboard('{Backspace}');
+			together(`Backspace ${press}`);
+		}
+		expect(lines(1)[1]).toBe('');
+		expect(lines(3)[1]).toBe(AD_LIB);
+		// The position emptied beside the ad-lib is a link the autosave copier keeps whole.
+		const stored = handle.getSectionLinks?.() ?? [];
+		expect(stored[0]?.passages?.length).toBeGreaterThan(0);
+		expect(copySectionLinks(stored)).toEqual(stored);
+		for (const key of 'Stay here') {
+			await userEvent.keyboard(key);
+			together(`retyped ${key}`);
+		}
+		expect(lines(3)[1]).toBe(`Stay here${AD_LIB}`);
+	});
+
+	it('gives the ad-lib copy none of a run that starts as an insertion at its edge', async () => {
+		const { lines, scope, select, localWords } = await withLocalAdLib();
+		await select(SAME.indexOf(LINE) + LINE.length);
+		// The readout leaves the third chorus out before the first key, and for each one.
+		await waitFor(() => expect(scope()).toBe('Typing also edits Chorus 2'));
+		let typed = '';
+		for (const key of ' tonight') {
+			await userEvent.keyboard(key);
+			typed += key;
+			expect(lines(1)[1], typed).toBe(`${LINE}${typed}`);
+			expect(lines(2)[1], typed).toBe(`${LINE}${typed}`);
+			expect(lines(3)[1], typed).toBe(`${LINE}${AD_LIB}`);
+			await waitFor(() => expect(scope(), typed).toBe('Typing also edits Chorus 2'));
+		}
+		expect(localWords()).toEqual([AD_LIB]);
+	});
+
+	it('keeps typing at the ad-lib’s own edges local to the chorus that holds it', async () => {
+		const { handle, lines, select, localWords } = await withLocalAdLib();
+		const from = SAME.indexOf(LINE);
+		await select(from, from + LINE.length);
+		for (const key of 'Take') await userEvent.keyboard(key);
+		const line = () => lines(3)[1]!;
+		const text = handle.getSnapshot().text;
+		const lineStart = text.indexOf('Take', text.indexOf('[Chorus 3]'));
+		expect(line()).toBe(`Take${AD_LIB}`);
+		// Before the ad-lib, where the run's words landed from the first chorus.
+		await select(lineStart + 'Take'.length);
+		await userEvent.keyboard('n');
+		expect(line()).toBe(`Taken${AD_LIB}`);
+		// After it, at the end of the line.
+		await select(lineStart + line().length);
+		await userEvent.keyboard('!');
+		expect(line()).toBe(`Taken${AD_LIB}!`);
+		expect(lines(1)[1]).toBe('Take');
+		expect(lines(2)[1]).toBe('Take');
+		expect(localWords()).toEqual([`n${AD_LIB}!`]);
+	});
+
+	it('undoes and redoes the run with the ad-lib copy, restoring the stored link exactly', async () => {
+		const { handle, lines, select, localWords } = await withLocalAdLib();
+		const before = { text: handle.getSnapshot().text, links: handle.getSectionLinks?.() };
+		const from = SAME.indexOf(LINE);
+		await select(from, from + LINE.length);
+		for (const key of 'Take me back') await userEvent.keyboard(key);
+		const after = { text: handle.getSnapshot().text, links: handle.getSectionLinks?.() };
+		expect(lines(3)[1]).toBe(`Take me back${AD_LIB}`);
+		let undone = 0;
+		while (handle.getSnapshot().text !== before.text && undone < 20) {
+			handle.undo();
+			undone++;
+			// No undo step leaves one copy holding part of what another lost.
+			expect(lines(2)[1]).toBe(lines(1)[1]);
+			expect(lines(3)[1]).toBe(`${lines(1)[1]}${AD_LIB}`);
+			expect(localWords()).toEqual([AD_LIB]);
+		}
+		// The whole run is one undo step, as it is beside wording found at linking.
+		expect(undone).toBe(1);
+		expect(handle.getSnapshot().text).toBe(before.text);
+		expect(handle.getSectionLinks?.()).toEqual(before.links);
+		let redone = 0;
+		while (handle.getSnapshot().text !== after.text && redone < 20) {
+			handle.redo();
+			redone++;
+			expect(lines(3)[1]).toBe(`${lines(1)[1]}${AD_LIB}`);
+		}
+		// Redo walks the same steps back, to the same words and the same stored link.
+		expect(redone).toBe(undone);
+		expect(handle.getSnapshot().text).toBe(after.text);
+		expect(handle.getSectionLinks?.()).toEqual(after.links);
+	});
+
+	it('puts Enter in the run below the ad-lib and the next line below that', async () => {
+		const { lines, select, localWords } = await withLocalAdLib();
+		const from = SAME.indexOf(LINE);
+		await select(from, from + LINE.length);
+		for (const key of 'Take') await userEvent.keyboard(key);
+		await userEvent.keyboard('{Enter}');
+		expect(lines(3).slice(0, 3)).toEqual(['Hold on to the light', `Take${AD_LIB}`, '']);
+		for (const key of 'New line') await userEvent.keyboard(key);
+		expect(lines(1)).toEqual(['Hold on to the light', 'Take', 'New line', 'Never let me go']);
+		expect(lines(2)).toEqual(lines(1));
+		expect(lines(3)).toEqual([
+			'Hold on to the light',
+			`Take${AD_LIB}`,
+			'New line',
+			'Never let me go'
+		]);
+		expect(localWords()).toEqual([AD_LIB]);
+	});
+});
+
+describe('a typing run beside local words that open the line', () => {
+	const HEY = '(Hey) ';
+
+	/** The third chorus gains `(Hey) ` before the shared line, typed there alone. */
+	async function withLocalOpening() {
+		const editor = await setup(SAME);
+		await editor.typeOnlyHere(SAME.lastIndexOf(LINE), HEY);
+		expect(editor.lines(3)[1]).toBe(`${HEY}${LINE}`);
+		expect(editor.localWords()).toEqual([HEY]);
+		return editor;
+	}
+
+	it('rewrites the first word, takes it back and retypes it in every copy', async () => {
+		const { lines, scope, select, localWords } = await withLocalOpening();
+		const from = SAME.indexOf(LINE);
+		await select(from, from + 'Carry'.length);
+		const together = (label: string) => {
+			expect(lines(2)[1], label).toBe(lines(1)[1]);
+			expect(lines(3)[1], label).toBe(`${HEY}${lines(1)[1]}`);
+			expect(localWords(), label).toEqual([HEY]);
+		};
+		for (const key of 'Take') {
+			await userEvent.keyboard(key);
+			together(`typed ${key}`);
+		}
+		expect(lines(1)[1]).toBe('Take me home through the afterglow');
+		for (let press = 1; press <= 'Take'.length; press++) {
+			await userEvent.keyboard('{Backspace}');
+			together(`Backspace ${press}`);
+		}
+		// The caret now stands where the local words end in the third chorus.
+		await waitFor(() => expect(scope()).toBe(EVERY_SHARED_COPY));
+		for (const key of 'Lead') {
+			await userEvent.keyboard(key);
+			together(`retyped ${key}`);
+		}
+		expect(lines(3)[1]).toBe(`${HEY}Lead me home through the afterglow`);
+	});
+
+	it('gives that copy none of a run that starts as an insertion at the line start', async () => {
+		const { lines, scope, select, localWords } = await withLocalOpening();
+		await select(SAME.indexOf(LINE));
+		await waitFor(() => expect(scope()).toBe('Typing also edits Chorus 2'));
+		let typed = '';
+		for (const key of 'Oh, ') {
+			await userEvent.keyboard(key);
+			typed += key;
+			expect(lines(1)[1], typed).toBe(`${typed}${LINE}`);
+			expect(lines(2)[1], typed).toBe(`${typed}${LINE}`);
+			expect(lines(3)[1], typed).toBe(`${HEY}${LINE}`);
+		}
+		expect(localWords()).toEqual([HEY]);
 	});
 });

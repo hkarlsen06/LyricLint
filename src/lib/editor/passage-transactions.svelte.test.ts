@@ -208,6 +208,60 @@ describe('passage transactions', () => {
 		expect(run()).toBe(caret());
 	});
 
+	it('commits a composed character of a run past an ad-lib typed only in one copy', () => {
+		const AD_LIB = ' (oh)';
+		let state = createState(true);
+		const edge = SONG.indexOf('tight') + 5;
+		state = update(state, {
+			changes: { from: edge, insert: AD_LIB },
+			annotations: Transaction.time.of(1000)
+		});
+		state = toggleLocal(state, 0);
+		const withAdLib = SONG.replace('tight', `tight${AD_LIB}`);
+		expect(state.doc.toString()).toBe(withAdLib);
+		const linked = sectionLinksFor(state);
+		const localWords = () => {
+			const rows = state.doc.toString().split('\n');
+			return (sectionLinksFor(state)[0]?.detached ?? []).map((range) =>
+				rows[range.line - 1]!.slice(range.column, range.endColumn)
+			);
+		};
+		expect(localWords()).toEqual([AD_LIB]);
+
+		// The run starts in the chorus as a typed key over the line all three share.
+		const line = withAdLib.indexOf('Hold on tight', withAdLib.indexOf('[Chorus]'));
+		state = update(state, {
+			changes: { from: line, to: line + 'Hold on tight'.length, insert: 'S' },
+			selection: { anchor: line + 1 },
+			userEvent: 'input.type',
+			annotations: Transaction.time.of(60_000)
+		});
+		expect(state.doc.toString()).toBe(
+			'[Intro]\nS (oh)\nThrough the night\n\n[Chorus]\nS\nThrough the night\n\n[Outro]\nS\nThrough the night'
+		);
+		// Its next character arrives through the IME, where the intro's local words begin.
+		state = startComposition(state);
+		const caret = state.selection.main.head;
+		state = compose(state, caret, caret, 'e', 61_000);
+		state = compose(state, caret, caret + 1, 'é', 62_000);
+		state = commit(state, 70_000);
+		const committed = state.doc.toString();
+		expect(committed).toBe(
+			'[Intro]\nSé (oh)\nThrough the night\n\n[Chorus]\nSé\nThrough the night\n\n[Outro]\nSé\nThrough the night'
+		);
+		expect(localWords()).toEqual([AD_LIB]);
+		expectValidStorage(state, 'after a composed key beside local words');
+		const composed = sectionLinksFor(state);
+
+		// The key, the composition and the link they changed leave and return together.
+		state = historyStep(state, undo);
+		expect(state.doc.toString()).toBe(withAdLib);
+		expect(sectionLinksFor(state)).toEqual(linked);
+		state = historyStep(state, redo);
+		expect(state.doc.toString()).toBe(committed);
+		expect(sectionLinksFor(state)).toEqual(composed);
+	});
+
 	it('mirrors scattered replacements within one section and keeps their surviving text connected', () => {
 		let state = createState();
 		const first = SONG.indexOf('Hold');

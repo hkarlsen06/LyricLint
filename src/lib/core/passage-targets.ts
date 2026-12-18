@@ -89,6 +89,15 @@ export function passageTargets(
 		const passage = insertionPassage(passages, text, header, range.from, value.run);
 		const own = passage?.members.find((member) => member.header === header);
 		if (!passage || !own) return [];
+		// These copies took the previous key of this run, or emptied this position
+		// together. Each takes this key too, or one would hold part of an edit.
+		const continues = own.from === own.to || value.run === range.from;
+		// Such a key can meet a copy's explicit local words where its shared words
+		// end or begin. It lands beside them, and never inside.
+		const beside = (local: PassageMember, member: PassageMember, at: number) =>
+			continues &&
+			local.from < local.to &&
+			((at === local.from && at === member.to) || (at === local.to && at === member.from));
 		// A break typed at a line end starts a line below that line. A recipient
 		// whose version of the line trails words of its own keeps them on it.
 		const endsLine =
@@ -109,20 +118,30 @@ export function passageTargets(
 						at < member.to
 					);
 				}) ||
-				detached.some((member) => member.header === peer && member.from <= end && at <= member.to);
+				detached.some(
+					(member) =>
+						member.header === peer &&
+						member.from <= end &&
+						at <= member.to &&
+						// A continuing break passes whole local words like the copy's other own words.
+						!(continues && member.from < member.to && at <= member.from && member.to <= end)
+				);
 			return claimed ? at : end;
 		};
 		return passage.members
 			.filter((member) => member.header !== header)
-			.map((member) => ({
-				header: member.header,
-				from: member.from + range.from - own.from,
-				to: member.from + range.from - own.from
-			}))
-			.filter((member) => !crossesLocal(member.header, member))
-			.map((member) => {
-				const at = endsLine ? ownLineEnd(member.header, member.from) : member.from;
-				return { header: member.header, from: at, to: at };
+			.flatMap((member) => {
+				const mapped = member.from + range.from - own.from;
+				const refused = detached.some(
+					(local) =>
+						local.header === member.header &&
+						local.from <= mapped &&
+						mapped <= local.to &&
+						!beside(local, member, mapped)
+				);
+				if (refused) return [];
+				const at = endsLine ? ownLineEnd(member.header, mapped) : mapped;
+				return [{ header: member.header, from: at, to: at }];
 			});
 	}
 	const pieces = passages
@@ -266,7 +285,10 @@ export function mapPassageState(
 	};
 }
 
-/** An explicit local insertion point keeps ownership when nearby text is deleted. */
+/**
+ * An explicit local insertion point keeps ownership when nearby text is deleted. The edge
+ * of local words is outside them, so a position emptied there stays with its copies.
+ */
 function excludeDetachedPoints(
 	passages: readonly SharedPassage[],
 	detached: readonly PassageMember[]
@@ -278,11 +300,33 @@ function excludeDetachedPoints(
 					member.from !== member.to ||
 					!detached.some(
 						(local) =>
-							local.header === member.header && local.from <= member.from && member.to <= local.to
+							local.header === member.header &&
+							(local.from === local.to
+								? local.from === member.from
+								: local.from < member.from && member.from < local.to)
 					)
 			)
 		}))
 		.filter((passage) => passage.members.length >= 2);
+}
+
+/**
+ * Text a transfer installs is shared. A local range that grew over it in mapping, because
+ * the text landed at its edge, gives it back and keeps exactly its own words.
+ */
+function releaseTransferred(
+	detached: readonly PassageMember[],
+	installed: readonly PassageMember[]
+): PassageMember[] {
+	return detached.map((local) => {
+		let { from, to } = local;
+		for (const range of installed) {
+			if (range.header !== local.header || range.to <= from || to <= range.from) continue;
+			if (range.from <= from && range.to < to) from = range.to;
+			else if (from < range.from && to <= range.to) to = range.from;
+		}
+		return { ...local, from, to };
+	});
 }
 
 /** Remove only the addressed occurrence and retain its peers and both shared sides. */
@@ -383,10 +427,9 @@ export function applyPassageTransfer(
 			)
 		}))
 		.filter((passage) => passage.members.length >= 2);
-	let detached = value.detached;
-	if (reconnect) {
-		detached = clearPassageExclusions(detached, mapped);
-	}
+	const detached = reconnect
+		? clearPassageExclusions(value.detached, mapped)
+		: releaseTransferred(value.detached, mapped);
 	return {
 		passages: excludeDetachedPoints(
 			coalescePassages([...passages, { members: mapped }], detached),
