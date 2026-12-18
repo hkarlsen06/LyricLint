@@ -1200,28 +1200,51 @@ describe('EditorPane', () => {
 		});
 	});
 
-	it('activates a diagnostic when its inline underline is hovered', async () => {
+	// A hover owns its popover and nothing else. Review opens the row the shell
+	// is told about, so a pointer resting on its way across the lyrics would
+	// take the panel off the finding being read.
+	it('shows a hovered diagnostic in place and tells the shell only about a press', async () => {
 		const issue = testDiagnostic({ from: 0, to: 5 });
+		const other = testDiagnostic({ from: 6, to: 11, message: 'The other issue' });
 		const editorCallbacks = callbacks();
 		await mountEditor({
-			text: 'hello',
+			text: 'hello world',
 			displayContext: context({
-				diagnostics: { revision: 0, items: [issue] }
+				diagnostics: { revision: 0, items: [issue, other] }
 			}),
 			editorCallbacks
 		});
 		const underline = document.querySelector<HTMLElement>('.ll-diagnostic-range');
-		if (!underline) {
-			throw new Error('Diagnostic underline was not rendered.');
+		const badge = document.querySelector<HTMLElement>('.ll-diagnostic-badge');
+		if (!underline || !badge) {
+			throw new Error('Diagnostic underline or badge was not rendered.');
 		}
 
 		await userEvent.hover(underline);
 
 		await expect.element(page.getByText('Test issue', { exact: true })).toBeVisible();
-		expect(editorCallbacks.onDiagnosticHighlight).toHaveBeenCalledWith(issue);
-		// Highlighting, never navigation: the shell reveals a diagnostic by
-		// scrolling its line to the upper third, which under a resting pointer
-		// would drag the pointed-at text away.
+		expect(editorCallbacks.onDiagnosticHighlight).not.toHaveBeenCalled();
+		expect(editorCallbacks.onDiagnosticActivate).not.toHaveBeenCalled();
+
+		// The badge serves the same wait, and a rest on it is no more a press.
+		badge.dispatchEvent(new MouseEvent('mouseenter'));
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		expect(editorCallbacks.onDiagnosticHighlight).not.toHaveBeenCalled();
+
+		badge.click();
+		const item = [
+			...document.querySelectorAll<HTMLButtonElement>('.ll-diagnostic-cluster-item')
+		].find((candidate) => candidate.textContent === 'Warning: The other issue');
+		if (!item) {
+			throw new Error('Cluster menu item was not rendered.');
+		}
+		item.click();
+
+		await expect.element(page.getByText('The other issue', { exact: true })).toBeVisible();
+		expect(editorCallbacks.onDiagnosticHighlight).toHaveBeenCalledExactlyOnceWith(other);
+		// Opening the card, never navigation: the shell reveals a diagnostic by
+		// scrolling its line to the upper third, which would drag the text just
+		// pressed away.
 		expect(editorCallbacks.onDiagnosticActivate).not.toHaveBeenCalled();
 	});
 
@@ -1257,7 +1280,6 @@ describe('EditorPane', () => {
 		await userEvent.hover(marker!);
 
 		await expect.element(page.getByText(issue.message, { exact: true })).toBeVisible();
-		expect(editorCallbacks.onDiagnosticHighlight).toHaveBeenCalledWith(issue);
 
 		const preview = document.querySelector<HTMLElement>('.ll-fix-preview-blank-line');
 		if (!preview) {
@@ -1268,12 +1290,10 @@ describe('EditorPane', () => {
 		expect(getComputedStyle(marker!).display).toBe('inline-block');
 		expect(getComputedStyle(preview).display).toBe('none');
 
-		vi.mocked(editorCallbacks.onDiagnosticHighlight!).mockClear();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByText(issue.message, { exact: true })).not.toBeInTheDocument();
 		await userEvent.hover(marker!);
 
-		await expect
-			.poll(() => vi.mocked(editorCallbacks.onDiagnosticHighlight!).mock.calls)
-			.toContainEqual([issue]);
 		await expect.element(page.getByText(issue.message, { exact: true })).toBeVisible();
 	});
 
@@ -1375,9 +1395,7 @@ describe('EditorPane', () => {
 			})
 		);
 
-		await expect
-			.poll(() => vi.mocked(editorCallbacks.onDiagnosticHighlight!).mock.calls)
-			.toContainEqual([issue]);
+		await expect.element(page.getByText('Test issue', { exact: true })).toBeVisible();
 	});
 
 	it('waits for the pointer to settle, and drops the reveal if it moves on', async () => {
@@ -1413,7 +1431,6 @@ describe('EditorPane', () => {
 		passThrough(content, box.right + 200);
 		await new Promise((resolve) => setTimeout(resolve, 300));
 
-		expect(editorCallbacks.onDiagnosticHighlight).not.toHaveBeenCalled();
 		await expect.element(page.getByText('Test issue', { exact: true })).not.toBeInTheDocument();
 
 		// Settling on it does reveal it, without any further movement.
@@ -2394,9 +2411,7 @@ describe('EditorPane', () => {
 
 		await userEvent.hover(inserted);
 
-		await expect
-			.poll(() => vi.mocked(editorCallbacks.onDiagnosticHighlight!).mock.calls)
-			.toContainEqual([issue]);
+		await expect.element(page.getByText('Test issue', { exact: true })).toBeVisible();
 	});
 
 	it('marks a pure deletion without inventing a replacement', async () => {

@@ -520,12 +520,11 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			const editor = revealDiagnostic(diagnostic);
 			if (options?.focus !== false) editor.focus();
 		},
-		// The pointer resting on an underline in the editor. The panel follows
-		// along, but the editor stays put: the reveal in `revealDiagnostic` lifts
-		// the line to the upper third, which under a hovering pointer would pull
-		// the very text being pointed at out from under it. Whichever tab is
-		// showing also stays: a pointer crossing the lyrics may not reach over
-		// and change what panel the user chose.
+		// A badge pressed in the editor, which opened its popover there. The panel
+		// follows along, but the editor stays put: the reveal in `revealDiagnostic`
+		// lifts the line to the upper third, which would pull the text just
+		// pressed out from under the pointer. Whichever tab is showing also
+		// stays. A resting pointer never arrives here (`onDiagnosticHover`).
 		highlightDiagnostic(diagnostic) {
 			activeDiagnosticKey = diagnosticKey(diagnostic);
 		},

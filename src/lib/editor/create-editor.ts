@@ -629,6 +629,7 @@ const lyricEditorCallbackKeySet = {
 	onLyricSyncChange: true,
 	onLyricSyncNotice: true,
 	onDiagnosticHighlight: true,
+	onDiagnosticHover: true,
 	onDiagnosticDismiss: true,
 	onSectionLinkRequest: true,
 	onSectionLinksChanged: true,
@@ -703,6 +704,10 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		onLyricSyncNotice: (message) => read().onLyricSyncNotice?.(message),
 		onLineAnchorsChanged: () => read().onLineAnchorsChanged?.(),
 		onDiagnosticHighlight: (diagnostic) => read().onDiagnosticHighlight?.(diagnostic),
+		onDiagnosticHover: (diagnostic, range) => {
+			const callbacks = read();
+			(callbacks.onDiagnosticHover ?? callbacks.onDiagnosticActivate)(diagnostic, range);
+		},
 		// Same allow-list, same trap: a hook left out of here is never called, with
 		// nothing to see at either end. The link request is what the `Ctrl-Alt-L`
 		// binding fires, and the change hook is the only thing that saves an unlink,

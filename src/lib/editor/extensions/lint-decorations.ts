@@ -111,7 +111,9 @@ function diagnosticClusterKey(cluster: DiagnosticCluster): string {
 
 class DiagnosticBadge extends WidgetType {
 	/** The badge's own pending reveal, for the diagnostic it leads with. */
-	private readonly hover = new HoverIntent<Diagnostic>((diagnostic) => this.activate?.(diagnostic));
+	private readonly hover = new HoverIntent<Diagnostic>((diagnostic) =>
+		(this.rest ?? this.activate)?.(diagnostic)
+	);
 
 	/** Takes down the open cluster menu's dismissal listeners, while one is open. */
 	private stopDismissal?: () => void;
@@ -126,7 +128,9 @@ class DiagnosticBadge extends WidgetType {
 		 * caret nor puts the keyboard somewhere it has to guess its way out of.
 		 */
 		readonly activateIntent: ((diagnostic: Diagnostic) => void) | undefined,
-		readonly review: ((diagnostic: Diagnostic) => boolean) | undefined
+		readonly review: ((diagnostic: Diagnostic) => boolean) | undefined,
+		/** The pointer came to rest on the badge: a reveal that is not a press. */
+		readonly rest?: (diagnostic: Diagnostic) => void
 	) {
 		super();
 	}
@@ -441,7 +445,8 @@ function buildDecorations(
 					callbacks?.onDiagnosticActivate,
 					callbacks?.onDiagnosticActivateIntent &&
 						((diagnostic) => callbacks.onDiagnosticActivateIntent?.(diagnostic, 'navigate')),
-					callbacks?.onDiagnosticReviewRequest
+					callbacks?.onDiagnosticReviewRequest,
+					callbacks?.onDiagnosticHover
 				),
 				side: 1
 			}).range(line.to)
@@ -611,9 +616,13 @@ export function diagnosticRangeHoverHandler(): Extension {
 			constructor(view: EditorView) {
 				// Resolved when the wait elapses rather than now: a re-lint between
 				// arming and firing must not reveal through a retired callback set.
-				this.hover = new HoverIntent<Diagnostic>((diagnostic) =>
-					view.state.field(editorCallbacksField)?.onDiagnosticActivate(diagnostic, this.range)
-				);
+				this.hover = new HoverIntent<Diagnostic>((diagnostic) => {
+					const callbacks = view.state.field(editorCallbacksField);
+					(callbacks?.onDiagnosticHover ?? callbacks?.onDiagnosticActivate)?.(
+						diagnostic,
+						this.range
+					);
+				});
 			}
 
 			destroy(): void {

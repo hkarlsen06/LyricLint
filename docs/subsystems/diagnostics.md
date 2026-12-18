@@ -179,6 +179,11 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   shows another row, but the editor's selection and focus stay where the reader is typing.
   Pins: `MobileWorkspace.svelte.test.ts` (*typing away an open phone finding…*, *opening
   another finding after All findings navigates the editor once*).
+- A hover owns its popover and nothing else. A pointer resting on an underline or a count
+  badge opens that finding's popover in the lyrics (`onDiagnosticHover`); Review keeps its
+  open row and its scroll position. The editor tells the shell which card to open
+  (`onDiagnosticHighlight`) only for a pressed badge or cluster item and for the keyboard
+  reaching a badge. Pin: `EditorPane.svelte.test.ts` (*shows a hovered diagnostic in place…*).
 
 - Show, don't ask: selecting a diagnostic previews its fix in the document as a diff; the card
   carries one control labelled with the fix itself (no `Apply`, no `Preview`, no `Cancel`).

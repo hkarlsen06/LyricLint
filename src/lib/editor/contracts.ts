@@ -292,14 +292,20 @@ interface EditorOverlayCallbacks {
 	 */
 	onLyricSyncNotice?(message: string): void;
 	/**
-	 * The pointer is resting on a diagnostic's underline.
+	 * A badge or a cluster item was pressed, or the keyboard reached a badge, and
+	 * the editor opened that diagnostic's popover in place.
 	 *
-	 * Deliberately not `onDiagnosticActivate`: pointing is not navigation. The
-	 * shell may mark the matching card, but nothing here may move the caret or
-	 * scroll the document: the line has to stay exactly where the pointer
-	 * found it. Only choosing a diagnostic outright travels to it.
+	 * Deliberately not `onDiagnosticActivate`: the shell may open the matching
+	 * card, but nothing here may move the caret or scroll the document. A resting
+	 * pointer never arrives here; it has `onDiagnosticHover`.
 	 */
 	onDiagnosticHighlight?(diagnostic: Diagnostic): void;
+	/**
+	 * The pointer came to rest on an underline or a badge. The editor shows the
+	 * popover and tells nobody: a hover owns its popover and nothing else.
+	 * Absent, a rest falls back to `onDiagnosticActivate`.
+	 */
+	onDiagnosticHover?(diagnostic: Diagnostic, range?: TextRange): void;
 	onDiagnosticDismiss?(): boolean;
 	/**
 	 * Explicitly open the shell's Linking panel for a resolved section header.

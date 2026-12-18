@@ -448,14 +448,20 @@
 				session = closeOverlay(session);
 				callbacks.onSectionLinkRequest?.(request, origin);
 			},
-			// Every caller of this one is a pointer: the hovered underline and the
-			// cluster badge. It shows the card where the text already is; the shell
-			// only gets to mark the matching entry, never to travel to it.
 			onDiagnosticReviewRequest: requestDiagnosticReview,
+			// A press on a badge or a cluster item, or the keyboard reaching a
+			// badge. It shows the card where the text already is; the shell only
+			// gets to open the matching entry, never to travel to it.
 			onDiagnosticActivate(diagnostic, range) {
 				if (diagnosticsInPanel) return;
 				session = activateDiagnostic(session, diagnostic, false, range);
 				callbacks.onDiagnosticHighlight?.(diagnostic);
+			},
+			// A resting pointer shows the same card and tells the shell nothing, so
+			// crossing the lyrics cannot change which finding Review has open.
+			onDiagnosticHover(diagnostic, range) {
+				if (diagnosticsInPanel) return;
+				session = activateDiagnostic(session, diagnostic, false, range);
 			},
 			onDiagnosticActivateIntent(diagnostic) {
 				if (requestDiagnosticReview(diagnostic)) return;
