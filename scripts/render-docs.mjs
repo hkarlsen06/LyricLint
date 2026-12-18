@@ -60,6 +60,38 @@ Hold the lion, hold the line
 We were never gonna make it quietly
 Hold the line before the morning comes`;
 
+/**
+ * Three choruses that are copies but not identical: the second has a
+ * mishearing and the third an ad-lib, so the link review has a line to unify
+ * and a line worth leaving as written.
+ */
+const reviewTranscription = `[Verse 1]
+The map you drew was a coffee ring and a guess
+I keep it folded in the door where the cold gets in
+
+[Chorus]
+Hold the line, hold the line
+We were never gonna make it quietly
+Hold the line before the morning comes
+
+[Verse 2]
+We counted three exits and took none of them
+Somewhere past the bridge the signal dropped again
+
+[Chorus]
+Hold the lion, hold the line
+We were never gonna make it quietly
+Hold the line before the morning comes
+
+[Bridge]
+Leave the engine running, leave the porch light on
+Nobody is counting, nobody has gone
+
+[Chorus]
+Hold the line, hold the line
+We were never gonna make it quietly (Quietly)
+Hold the line before the morning comes`;
+
 /** An intro and a chorus with headers, then a verse that has not been given one. */
 const headerlessTranscription = `[Intro]
 I counted every streetlight on the way
@@ -400,10 +432,12 @@ const scenes = {
 	'section-links': {
 		async run(page, editor) {
 			await replaceDocument(page, editor, linkedTranscription);
-			await page.getByRole('button', { name: 'Manage linking', exact: true }).click();
-			const second = page.getByRole('checkbox', { name: /^Chorus 2/ });
-			if (!(await second.isChecked())) await second.click();
-			await page.getByRole('button', { name: /^Link (2 )?sections/ }).click();
+			// The two choruses are identical, so the Linking tab links them in one
+			// press, with no review to open and no lyric changed.
+			await page.getByRole('tab', { name: 'Linking', exact: true }).click();
+			await page.getByRole('button', { name: 'Link Chorus 1 & 2', exact: true }).click();
+			// Both headers carry their link controls once the link exists.
+			await page.locator('.ll-section-link-controls').nth(1).waitFor();
 			await page.waitForTimeout(600);
 			await dismissToasts(page);
 			await editor.focus();
@@ -459,6 +493,38 @@ const scenes = {
 				throw new Error(`the correction did not reach both choruses:\n${text}`);
 			}
 			await film.encode('docs-section-links');
+		}
+	},
+
+	/**
+	 * The link review over the lyrics: three choruses as one merged lyric, one
+	 * wording chosen and nothing written yet, so the picture holds a shared line,
+	 * two differing ones, `Use` beside `Using`, and a button that names the press.
+	 */
+	'link-review': {
+		// Short enough that the dialog, not the dimmed workbench, is the picture.
+		viewport: { width: 1280, height: 720 },
+		async run(page, editor) {
+			await replaceDocument(page, editor, reviewTranscription);
+			await page.getByRole('tab', { name: 'Linking', exact: true }).click();
+			await page
+				.getByRole('button', { name: 'Review and link Chorus 1, 2 & 3', exact: true })
+				.click();
+			// The dialog is loaded on first use, so it arrives a moment after the press.
+			const dialog = page.getByRole('dialog', { name: 'Link 3 choruses' });
+			await dialog.waitFor();
+			await dialog
+				.getByRole('button', { name: 'Use Chorus 1 & 3 wording for line 1', exact: true })
+				.click();
+			// The label is the review's own account of the press; a different one
+			// means the lyrics above no longer compare as this picture describes.
+			await dialog.getByRole('button', { name: 'Change 1 line and link', exact: true }).waitFor();
+			await blur(page);
+			// Onto the title, which answers neither hover nor a press.
+			const card = await box(dialog);
+			await page.mouse.move(card.x + 120, card.y + 28);
+			await page.waitForTimeout(600);
+			await shoot(page, 'docs-link-review', hug([card], page.viewportSize(), 40));
 		}
 	},
 

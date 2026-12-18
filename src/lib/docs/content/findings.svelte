@@ -155,7 +155,7 @@
 <ul>
 	<li><strong>Choose header</strong> opens the section header picker.</li>
 	<li><strong>Assign section performers</strong> opens the performer picker.</li>
-	<li><strong>Manage linking</strong> opens the Linking panel.</li>
+	<li><strong>Manage linking</strong> opens the link review over the lyrics.</li>
 	<li><strong>Set language to …</strong> changes the 'scribe's lyric language.</li>
 </ul>
 

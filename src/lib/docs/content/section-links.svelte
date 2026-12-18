@@ -15,28 +15,86 @@
 <ol>
 	<li>Open the <strong>Linking</strong> tab in the right panel.</li>
 	<li>
-		Under <strong>Available to link</strong>, find the repeated sections and press
-		<strong>Set up link</strong>.
+		Under <strong>Available to link</strong>, find the repeated sections. A line under them says how
+		the copies compare, such as “3 choruses, 2 lines differ”.
 	</li>
-	<li>Under <strong>Sections to link</strong>, check that every copy you want in the group is ticked.</li>
-	<li>Press <strong>Link sections</strong>. The button names how many, such as “Link 3 sections”.</li>
+	<li>Press <strong>Review and link</strong>. The link review opens over the lyrics.</li>
+	<li>
+		Press the button at the bottom of the review. It names what it will do, such as “Link 3
+		choruses”.
+	</li>
 </ol>
+
+<p>
+	When the copies are already identical there is nothing to review, so the set carries a
+	<strong>Link</strong> button instead, and one press links them.
+</p>
 
 <p>
 	LyricLint also notices repeats on its own. When the same part appears more than once, the
 	suggestion <strong>Link these repeats so one correction reaches them all.</strong> carries a
-	<strong>Manage linking</strong> button that opens the same view.
+	<strong>Manage linking</strong> button that opens the same review.
 </p>
 
 <p>
+	Only sections whose lyrics are copies of each other are offered. Two verses with different words
+	are not listed.
+</p>
+
+<h2 id="review">Review where copies differ</h2>
+
+<p>
+	The review shows the copies as one lyric. A line every copy shares appears once. A line that
+	differs lists each wording, with the sections that sing it beside it and the differing words
+	highlighted.
+</p>
+
+<DocsFigure
+	name="docs-link-review"
+	alt="The link review for three choruses, open over the lyrics. Two lines list two wordings each, with the choruses that sing them, and the line all three share appears once. One wording is marked Using, the other shows lion struck out and line put in, and the button reads Change 1 line and link."
+/>
+
+<p>
 	Linking never changes lyrics by itself. Copies that are sung a little differently keep their
-	differences, and only the words they share are tied together.
+	differences, and only the words they share are tied together. To make every copy read the same on
+	a line, press <strong>Use</strong> beside the wording you want. The button changes to
+	<strong>✓ Using</strong>, and the other wordings show what will be removed and added. Press it
+	again to take the choice back.
+</p>
+
+<p>
+	Nothing is written until you press the button at the bottom, and it always says what the press
+	will do: “Link 3 choruses” while no wording is chosen, “Change 1 line and link” once one is. The
+	sentence beside it counts the lines that differ and the ones that will change.
+	<Keys combo="Mod-Enter" /> presses the button from anywhere in the review. <strong>Cancel</strong>,
+	the close button, <Keys combo="Escape" />, or a press outside the review closes it and changes
+	nothing.
+</p>
+
+<p>
+	Each section has a tick box at the top of the review. Copies of the same part start ticked.
+	Sections that only share some of the lyrics, such as an intro that quotes the chorus, follow
+	<strong>Also similar:</strong> and start unticked.
 </p>
 
 <p>
 	You can write a chorus once, add empty <code>[Chorus]</code> headers where it repeats, and link
-	them. The button then reads <strong>Fill … and link</strong>, and copies the written chorus into
-	the empty ones.
+	them. The review says which sections have no lyrics yet, and its button reads
+	<strong>Fill … and link</strong>, such as “Fill Chorus 2 and link”. Pressing it copies the written
+	chorus into the empty ones. Where the written copies differ from each other, the review asks whose
+	lyrics to fill with.
+</p>
+
+<p>
+	After a review that changed lyrics, the <strong>Linking</strong> tab says what happened under its
+	heading, such as “Linked 3 choruses. Changed 1 line.”, with <strong>Line</strong> buttons that take
+	you to the changed lines and an <strong>Undo</strong> button. A notification says the same and has
+	its own <strong>Undo</strong>. The note in the tab stays until the lyrics change again.
+</p>
+
+<p>
+	A review is one step however much it did. One undo, from either button or with
+	<Keys combo="Mod-z" /> in the lyrics, restores the lyrics and the links together.
 </p>
 
 <h2 id="mirror">Edits reach every copy</h2>
@@ -89,8 +147,8 @@
 		<Accordion.Trigger>What if I delete a linked section's header?</Accordion.Trigger>
 		<Accordion.Content>
 			<p>
-				That section leaves the group, and its lyrics stay as they are. A group needs at least two
-				sections, so deleting one header of a pair ends the link.
+				That section leaves the link, and its lyrics stay as they are. A link needs at least two
+				sections, so deleting one header of a pair ends it.
 			</p>
 		</Accordion.Content>
 	</Accordion.Item>
@@ -132,63 +190,77 @@
 	its linked copies.
 </p>
 
-<h2 id="linking-panel">The Linking panel</h2>
+<h2 id="manage">Manage a link</h2>
 
 <p>
 	The <strong>Linking</strong> tab lists <strong>Linked sections</strong> first, then sections that are
-	<strong>Available to link</strong>. Each group names its sections, and a <strong>Line</strong> button
-	beside each one takes you to it in the lyrics.
+	<strong>Available to link</strong>. Each set names its sections, and a <strong>Line</strong> button
+	beside each one takes you to it in the lyrics. A line under each link says how its copies compare,
+	such as “Linked: 3 choruses, 2 lines differ”. Lines that differ are not a fault: each copy keeps its
+	own wording until you choose one.
 </p>
 
-<p>The button on each group says what it will do:</p>
-
-<ul>
-	<li><strong>Set up link</strong> starts a new group.</li>
-	<li><strong>Add sections</strong> adds new copies to a group that already exists.</li>
-	<li><strong>Combine groups</strong> joins groups that already exist into one.</li>
-	<li><strong>Manage</strong> opens an existing group.</li>
-</ul>
-
 <p>
-	The link button after a linked header opens that group here too. In a group, each section is
-	marked <strong>✓ Same lyrics</strong> or <strong>≠ Differs</strong>.
-</p>
-
-<h3>Choose wording where copies differ</h3>
-
-<p>
-	Differences are kept by default, and reviewing them is optional. Press <strong
-		>Review differences</strong
-	> to see each one, then pick an approach:
+	To change a link, press <strong>Manage</strong> on it, or press the link button after a linked
+	section's header. The review opens on that link:
 </p>
 
 <ul>
-	<li><strong>Choose wording per difference</strong> keeps or changes individual passages.</li>
-	<li><strong>Use one section’s full version</strong> makes the selected sections identical.</li>
+	<li>Untick a section to unlink it.</li>
+	<li>
+		Tick an unlinked section to add it. When a copy of the same part is not in the link yet, the
+		<strong>Linking</strong> tab offers it by name, such as <strong>Add Chorus 4</strong>, and opens the
+		review with it ticked.
+	</li>
+	<li>
+		Similar sections that already form another link share one tick box, marked
+		<strong>Linked together</strong>. Ticking it combines the two links.
+	</li>
+	<li><strong>Unlink all</strong> ends the link in one press.</li>
+	<li>
+		<strong>Use</strong> works as it does when you first link: it makes a line that still differs read
+		the same in every copy.
+	</li>
 </ul>
 
 <p>
-	Nothing changes until you press the button, which then counts your choices, such as “Apply 2
-	changes”. <strong>Cancel</strong> clears them.
-</p>
-
-<h3>Unlink or reconnect</h3>
-
-<p>
-	To take sections out of a group, open it, untick them, and press <strong>Update links</strong>.
-	When only the section you started from is left, the button reads <strong
-		>Unlink this section</strong
-	>. Unlinking keeps every section's lyrics as written.
+	The button at the bottom names what is pending, such as “Unlink Chorus 2”, “Add Chorus 4” or
+	“Change 1 line”, and reads <strong>Apply changes</strong> when there is more than one kind of
+	change. With nothing pending it reads <strong>Done</strong> and closes the review. Unlinking keeps
+	every section's lyrics as written.
 </p>
 
 <p>
-	If copies you edited separately match again, <strong>Link matching lyrics again</strong> appears in
-	the group. It shows the lyrics it would reconnect, and <strong>Link these lyrics again</strong> ties
-	them without changing any words.
+	If copies you edited separately match again, <strong>Link matching lyrics again</strong> appears
+	under the lyrics in the review. It shows the lyrics it would reconnect, and
+	<strong>Link these lyrics again</strong> ties them without changing any words.
 </p>
 
 <p>
-	When you open a group from the link button after its header, the view also has an <strong
-		>Edit this section only</strong
-	> switch, the same setting as the pencil button.
+	When you open a link from the link button after its header, the review also has a switch named for
+	that section, such as <strong>Edit Chorus 1 only</strong>. It is the same setting as the pencil
+	button.
 </p>
+
+<h2 id="musixmatch">Linking in a Musixmatch 'scribe</h2>
+
+<p>
+	In a Musixmatch 'scribe, the sections to link are chosen in the <strong>Linking</strong> tab
+	itself:
+</p>
+
+<ul>
+	<li>
+		Tick the sections to link and press <strong>Set up link</strong>. With a linked group ticked as
+		well, the button reads <strong>Add sections</strong>, and with two groups ticked,
+		<strong>Combine groups</strong>.
+	</li>
+	<li>
+		<strong>Manage</strong> on a group opens the same review, where <strong>Use</strong> chooses a
+		wording. The group's sections are fixed there.
+	</li>
+	<li>
+		To take one section out, open <strong>Section options</strong> under its name in the group and press
+		<strong>Unlink section</strong>.
+	</li>
+</ul>

@@ -123,11 +123,25 @@ export const docsPages: readonly DocsPage[] = [
 		summary: 'Link repeated choruses so a correction in one reaches every copy.',
 		sections: [
 			{ id: 'link', title: 'Link repeated sections' },
+			{ id: 'review', title: 'Review where copies differ' },
 			{ id: 'mirror', title: 'Edits reach every copy' },
 			{ id: 'one-copy', title: 'Change one copy only' },
-			{ id: 'linking-panel', title: 'The Linking panel' }
+			{ id: 'manage', title: 'Manage a link' },
+			{ id: 'musixmatch', title: "Linking in a Musixmatch 'scribe" }
 		],
-		keywords: ['chorus', 'repeat', 'mirror', 'sync', 'edit this section only', 'unlink', 'ad-lib']
+		keywords: [
+			'chorus',
+			'repeat',
+			'mirror',
+			'sync',
+			'edit this section only',
+			'unlink',
+			'ad-lib',
+			'wording',
+			'difference',
+			'fill',
+			'undo'
+		]
 	},
 	{
 		slug: 'performers',
