@@ -1,10 +1,10 @@
 # Adding guidance-catalog entries
 
 How to turn a Genius guideline (a screenshot, a pasted annotation, a forum
-thread) into entries in the guidance catalog behind `/guidelines/` and the
-rules assistant. This is the checklist a session follows when the user supplies
-source material; the design reasoning lives in `docs/rules.md` under "Guidance
-catalog".
+thread, or the live page read through the Genius API) into entries in the
+guidance catalog behind `/guidelines/` and the rules assistant. This is the
+checklist a session follows once it has source material; the design reasoning
+lives in `docs/rules.md` under "Guidance catalog".
 
 ## What the catalog is
 
@@ -110,11 +110,53 @@ rather than as backing, so the tier-equality rule does not apply; what
 `guidance.test.ts` requires instead is a note naming the claim as LyricLint's
 own. A Genius name never goes on a claim no source states.
 
-## Adding entries from supplied material
+## Reading Genius from a session
 
-The user supplies screenshots or pasted text, because genius.com is not
-fetchable from an agent session. **Never write an entry from memory of what a
-Genius page probably says**: no source material, no entry.
+genius.com answers `curl` when the request carries a desktop browser's
+`User-Agent`, and 403 without one. No token is needed. Use `curl` itself: the
+site also answers 403 to Bun's and Node's `fetch`, even with that header set.
+The JSON API under `/api/` is the one the site's own pages call, and it returns
+what a screenshot shows and what it hides: the full contributor roster with
+each role, who accepted the annotation, and every earlier version.
+
+```bash
+UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+curl -sS --compressed -A "$UA" 'https://genius.com/api/annotations/9250687?text_format=plain,html'
+```
+
+| To read | Path under `https://genius.com` |
+| --- | --- |
+| One annotation: body, `state`, `authors` with roles, `accepted_by` | `/api/annotations/<id>?text_format=plain,html` |
+| Its edit history, newest first, each version with its author and date | `/api/annotations/<id>/versions?text_format=plain` |
+| Every annotation on a guide page, 50 a page | `/api/referents?song_id=<id>&per_page=50&page=<n>&text_format=plain,html` |
+| A guide page's own record, with `lyrics_updated_at` for its body text | `/api/songs/<id>` |
+| A forum thread, then its posts, newest first | `/api/discussions/<id>`, `/api/discussions/<id>/forum_posts` |
+| A forum's thread list (Genius Help is group 157) | `/api/discussions?group_id=<id>` |
+| A page's `song_id`, from its title | `/api/search/song?q=<words>` |
+
+The annotation id is the number in a registered source's URL
+(`https://genius.com/9250687`), and an annotation's `referent.annotatable.id` is
+the `song_id` of the page it sits on.
+
+- Ask for `html` beside `plain`. A struck-through passage is a retired rule, and
+  the plain text drops the strike.
+- A version's `created_at` is Unix seconds. Compare the newest one with the
+  source's `lastVerifiedAt` to learn whether the annotation changed since it was
+  last read. `bun run sources:freshness` does that for every registered
+  annotation and lists the ones edited since.
+- The forum has no search: the `search` endpoints index songs, lyrics, artists,
+  albums, videos, articles and users. Find a thread by paging a group's list.
+- `/api/songs/<id>/lyrics_edits` answers 403, so a guide page's body text has no
+  readable history. Wayback Machine captures stand in for it.
+- A web search tool cannot open genius.com either.
+
+## Adding entries from source material
+
+Source material is what the user supplied (a screenshot, pasted text) or what
+the session read from the live page as above. **Never write an entry from memory
+of what a Genius page probably says**: no source material, no entry. When the
+two disagree, the live page is the newer text, and the user decides which one
+the catalog follows: a guide page can lag the convention its community works by.
 
 1. **Register or update the source** in `src/lib/rules/data/sources.ts`.
    - A guide-page annotation uses the `annotation()` helper (pass the authority
@@ -154,7 +196,9 @@ Genius page probably says**: no source material, no entry.
 
 For each Genius annotation source, two facts decide its tier per the rules
 above: the unreviewed banner, and whether staff appear in the expanded
-contributor roster. To record a verification: set the authority in
+contributor roster. The API returns both. `state` is `accepted` for a reviewed
+annotation, and each entry of `authors` carries `user.role_for_display`, which
+reads `staff` for Genius staff. To record a verification: set the authority in
 `sources.ts` (with a comment naming the evidence), mirror it in
 `sources.test.ts` (`staffAnnotations` / `editorialAnnotations`), note it in the
 `docs/rules.md` table row, and re-run the two tests plus
