@@ -300,7 +300,9 @@ sections**. Nothing else is interpreted: bracketed vocals, `[?]` and every other
 literal, and Song's **Interpret as Genius formatting** remains the previewed route for a
 selected passage.
 
-Plain-text file opening exposes a source-format field, defaulting to the current format. A rich
+Plain-text file opening exposes a source-format field, defaulting to the current format. The
+chosen format is the opened draft's fixed format, and the form says so; it offers no later
+switch, because a written draft has none (section 1). A rich
 `.lls` restores its declared profile. Missing Musixmatch structure/performer tags cannot be
 recovered from plain lyrics alone; blank-line groups are provisional untyped sections.
 

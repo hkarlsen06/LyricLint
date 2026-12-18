@@ -62,6 +62,11 @@ describe('DraftMenu', () => {
 			});
 			const source = screen.getByRole('combobox', { name: 'Source format' });
 			expect(source.textContent).toContain('Musixmatch');
+			// A written 'scribe has one fixed format and no control that changes it,
+			// so the form says the choice stays and offers no later switch.
+			const form = source.closest('form');
+			expect(form?.textContent).toContain("the 'scribe keeps this format");
+			expect(form?.textContent).not.toMatch(/switch format|convert/iu);
 			expect(trigger.getBoundingClientRect().top).toBe(before.top);
 			expect(source.getBoundingClientRect().right).toBeLessThanOrEqual(width);
 			expect(parseFloat(getComputedStyle(source).fontSize)).toBeGreaterThanOrEqual(16);

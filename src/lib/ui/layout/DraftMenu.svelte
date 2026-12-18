@@ -135,7 +135,10 @@
 						onchange={(profile) => (sourceProfile = profile)}
 						disabled={importing}
 					/>
-					<p>The lyrics open exactly as written. Switch format afterward to convert them.</p>
+					<!-- The format chosen here is the 'scribe's for good: a written draft
+					     has no control that changes it, so the form says the choice stays
+					     and promises nothing after it. -->
+					<p>The lyrics open exactly as written, and the 'scribe keeps this format.</p>
 					<div class="tool-actions">
 						<button class="button button--contrast" type="submit" disabled={importing}
 							>Open lyrics</button
