@@ -47,7 +47,7 @@ below are in `~/agent-shots/LyricLint/2026-12-18-ux-audit/`. Qualifiers such as 
 | Finding                                                 | What changed                                                                                                                                              |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | LINKEDGE-6, 7, 9, 11, 12, PHONE-1, PHONE-2              | The link review is one merged lyric in a dialog over the editor, the same from every entry and on a phone (see Section linking)                           |
-| LINKEDGE-13 and LINKEDGE-14, in part                    | Linking three choruses and fixing the typo is 7 keys, not 97; one row per link with `Add …`; `Unlink all`. Their open parts are in the linking table       |
+| LINKEDGE-13 and LINKEDGE-14, in part                    | Linking three choruses and fixing the typo is 8 keys, not 97; one row per link with `Add …`; `Unlink all`. Their open parts are in the linking table       |
 | PHONE-8, in part                                        | After a review that changed lyrics, Linking shows the sentence, a jump to each changed line and `Undo`. The clipped scope notice in Write is open         |
 | LINKEDGE-1                                              | A typing run keeps the copies its first key reached, past a copy's own ad-lib too, and a line break typed at a line end lands at each copy's own line end |
 | MEDIA-2, the rail                                       | The sync-mode rail draws. The next-line marker and the key legend are open                                                                                |
@@ -452,7 +452,7 @@ membership fixed. The contract is `docs/subsystems/section-links.md`.
 
 | The sample task: link three choruses and fix the typo | Before                                          | After                                                        |
 | ------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------ |
-| Keys                                                   | 97                                              | 7 (`Enter`, `Shift+Tab` twice, `↑` twice, `Enter`, `Ctrl+Enter`) |
+| Keys                                                   | 97                                              | 8 (`Enter`, `Shift+Tab` twice, `↑` three times, `Enter`, `Ctrl+Enter`) |
 | Pointer presses                                        | not counted                                     | 3 (`Review and link`, `Use`, `Change 1 line and link`)        |
 | Height at 1440x900                                     | 2.7 screens of a 363px panel                    | The whole review in a 832x502 dialog, no scrolling            |
 | Phone, 390x664                                         | 2575px in a 446px pane, about 9 screens scrolled | One 1149px sheet (1.7 screens) with the title and action pinned |
