@@ -12,7 +12,8 @@ Touches: `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/DocumentToolba
 `src/lib/editor/extensions/document-placeholder.ts`, `src/lib/ui/layout/workspace-entrance.ts`,
 `src/lib/ui/layout/DraftStart.svelte`, `src/lib/ui/layout/ExportDialog.svelte`,
 `src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`,
-`src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`
+`src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`,
+`src/lib/editor/extensions/search-replace.ts`, `src/lib/editor/extensions/find-matches.ts`
 
 ## Where each surface lives
 
@@ -351,6 +352,34 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   A replace command that hides itself while focused hands its focus to the Find field
   (`keepFocus`), so Escape still closes the bar; a phone is left as it was.
   `search-replace.svelte.test.ts` (*hands focus to Find…*) pins it.
+- The find bar is the editor's own (`search-replace.ts`), not CodeMirror's search extension.
+  One list of matches (`findField`'s `scan.matches`, built by `scanFind` in `find-matches.ts`)
+  feeds the count, the wash, the diff, `Replace` and `Replace all`, so none of them can describe
+  a change another would not make. The bar has no option boxes; the search text answers for
+  them.
+  A search that starts or ends on a letter or a digit is a search for whole words: the same
+  letters inside a longer word are left out of the list and stated after the count by a quiet
+  command, `Include N inside other words`. Pressing it counts them in, and it then reads
+  `Leave out N inside other words`; both labels share one cell so the press moves nothing. It
+  draws only while there is something to include or leave out. A new search text or a closed
+  bar returns to whole words.
+  Letters are Unicode letters with their marks, so an accented or non-Latin neighbour makes a
+  longer word. An apostrophe between letters joins them (`don't`, `aujourd'hui`) unless one
+  side is an English ending (`'s`, `'ll`, `'re`, `'ve`, `'d`, `'m`) or one or two elided letters
+  (`l'amour`, `qu'il`), which leave the word beside them standing. Scripts written without
+  spaces (Han, kana, Thai, Lao, Khmer, Myanmar, Tibetan) have no word edge to test. A range
+  that would cut a character in two (a base letter under a combining mark, half a ligature) is
+  never a match.
+  A search typed in lower case matches either case and writes each replacement in its match's
+  capitals (`replacementFor`): `Hold` becomes `Wait`, `HOLD` becomes `WAIT`, a one-letter
+  capital passes on an initial capital only, and capitals typed into the replacement are kept.
+  A capital in the search means that exact spelling and a replacement written as typed.
+  Reopening the bar on a selection its search already matches keeps the search and the
+  replacement; any other single-line selection of up to 100 characters starts a new search.
+  `Replace all` is one transaction, so one undo restores every match.
+  Pins: `find-matches.test.ts`, `search-replace.svelte.test.ts` (*searches for whole words…*,
+  *counts the matches inside other words in…*, *writes each replacement…*, *reopens on the
+  search…*).
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

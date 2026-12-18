@@ -1,0 +1,128 @@
+import { Text } from '@codemirror/state';
+import { describe, expect, it } from 'vitest';
+import { replacementFor, scanFind } from './find-matches.js';
+
+function found(text: string, search: string, includeInside = false) {
+	const doc = Text.of(text.split('\n'));
+	const scan = scanFind(doc, search, includeInside);
+	return {
+		words: scan.matches.map((match) => doc.sliceString(match.from, match.to)),
+		at: scan.matches.map((match) => match.from),
+		inside: scan.inside
+	};
+}
+
+describe('scanFind', () => {
+	it('finds a word and leaves out the same letters inside longer words', () => {
+		const text = 'Carry me home\nThe morning comes too soon\nplaying something old for me';
+		expect(found(text, 'me')).toEqual({ words: ['me', 'me'], at: [6, 67], inside: 3 });
+	});
+
+	it('includes the matches inside other words when asked, still counting them', () => {
+		const text = 'Carry me home\nThe morning comes too soon';
+		const scan = found(text, 'me', true);
+		expect(scan.words).toHaveLength(3);
+		expect(scan.inside).toBe(2);
+	});
+
+	it('matches either case for a lower-case search and one case for a search with a capital', () => {
+		expect(found('Hold on\nhold on\nHOLD ON', 'hold').words).toEqual(['Hold', 'hold', 'HOLD']);
+		expect(found('Hold on\nhold on\nHOLD ON', 'Hold').words).toEqual(['Hold']);
+	});
+
+	it('treats accented and non-Latin letters as letters', () => {
+		// `é`, `ø` and `я` are neighbours that make the match part of a longer word.
+		expect(found('café caf', 'caf')).toMatchObject({ at: [5], inside: 1 });
+		expect(found('søt sø', 'sø')).toMatchObject({ at: [4], inside: 1 });
+		expect(found('моя любовь, любовью', 'любовь')).toMatchObject({ at: [4], inside: 1 });
+		expect(found('ψυχή μου, ψυχής', 'ψυχή')).toMatchObject({ at: [0], inside: 1 });
+		expect(found('사랑 그리고 사랑을', '사랑')).toMatchObject({ at: [0], inside: 1 });
+	});
+
+	it('finds a word in a script that writes no spaces wherever it stands', () => {
+		expect(found('愛してる、愛の歌', '愛')).toMatchObject({ at: [0, 5], inside: 0 });
+		expect(found('รักเธอ รักนะ', 'รัก')).toMatchObject({ at: [0, 7], inside: 0 });
+		// A Latin word set directly against kana is still a whole word.
+		expect(found('Loveの歌', 'love')).toMatchObject({ at: [0], inside: 0 });
+	});
+
+	it('keeps a word joined by an apostrophe whole', () => {
+		expect(found("don't go, Don", 'don')).toMatchObject({ at: [10], inside: 1 });
+		expect(found("I can't, I can", 'can')).toMatchObject({ at: [11], inside: 1 });
+		expect(found("don't t", 't')).toMatchObject({ at: [6], inside: 1 });
+		expect(found('don’t go, don', 'don')).toMatchObject({ at: [10], inside: 1 });
+		expect(found("aujourd'hui, hui", 'hui')).toMatchObject({ at: [13], inside: 1 });
+	});
+
+	it('still finds a word beside a clitic, an elision or a quote mark', () => {
+		expect(found("the girl's girl", 'girl')).toMatchObject({ at: [4, 11], inside: 0 });
+		expect(found("you'll see you", 'you')).toMatchObject({ at: [0, 11], inside: 0 });
+		expect(found("l'amour, mon amour", 'amour')).toMatchObject({ at: [2, 13], inside: 0 });
+		expect(found("qu'il vient, il", 'il')).toMatchObject({ at: [3, 13], inside: 0 });
+		expect(found("'cause runnin' 'hold on'", 'cause')).toMatchObject({ at: [1], inside: 0 });
+		expect(found("'cause runnin' 'hold on'", 'runnin')).toMatchObject({ at: [7], inside: 0 });
+		expect(found("'cause runnin' 'hold on'", 'hold on')).toMatchObject({ at: [16], inside: 0 });
+	});
+
+	it('tests only the edges of the search that are letters or digits', () => {
+		// The search names its own edge, so nothing is left out.
+		expect(found("don't won't", "'t")).toMatchObject({ at: [3, 9], inside: 0 });
+		expect(found('me, come, some', 'me,')).toMatchObject({ at: [0], inside: 1 });
+		expect(found('24 hours, 2 days', '2')).toMatchObject({ at: [10], inside: 1 });
+	});
+
+	it('matches whole phrases at both ends', () => {
+		expect(found('uphold on, hold on, hold once', 'hold on')).toMatchObject({
+			at: [11],
+			inside: 2
+		});
+	});
+
+	it('never cuts a character in two', () => {
+		// A base letter under a combining accent, and half of a ligature.
+		expect(found('cafe\u0301 e', 'e', true)).toMatchObject({ at: [6] });
+		expect(found('ﬁre f', 'f', true)).toMatchObject({ at: [4] });
+		// Composed and decomposed spellings of one letter find each other.
+		expect(found('cafe\u0301', 'café').words).toEqual(['cafe\u0301']);
+	});
+
+	it('finds nothing for an empty search', () => {
+		expect(found('anything', '')).toEqual({ words: [], at: [], inside: 0 });
+	});
+});
+
+describe('replacementFor', () => {
+	it("carries a match's capitals to the replacement of a lower-case search", () => {
+		expect(replacementFor('hold', 'hold', 'wait')).toBe('wait');
+		expect(replacementFor('Hold', 'hold', 'wait')).toBe('Wait');
+		expect(replacementFor('HOLD', 'hold', 'wait')).toBe('WAIT');
+		expect(replacementFor('HOLD ON', 'hold on', 'wait up')).toBe('WAIT UP');
+		expect(replacementFor('Hold On', 'hold on', 'wait up')).toBe('Wait up');
+	});
+
+	it('gives a one-letter capital an initial capital, not a shout', () => {
+		expect(replacementFor('I', 'i', 'you')).toBe('You');
+		expect(replacementFor('A', 'a', 'the')).toBe('The');
+	});
+
+	it('keeps the capitals typed into the replacement', () => {
+		expect(replacementFor('mira', 'mira', 'Mira')).toBe('Mira');
+		expect(replacementFor('Mcdonald', 'mcdonald', 'McDonald')).toBe('McDonald');
+	});
+
+	it('raises the first letter past an opening apostrophe, and leaves a leading digit alone', () => {
+		expect(replacementFor('Because', 'because', "'cause")).toBe("'Cause");
+		expect(replacementFor('Two', 'two', '2 times')).toBe('2 times');
+		expect(replacementFor('Élan', 'élan', 'ånd')).toBe('Ånd');
+	});
+
+	it('writes the replacement exactly as typed when the search had a capital', () => {
+		expect(replacementFor('Hold', 'Hold', 'wait')).toBe('wait');
+		expect(replacementFor('HOLD', 'HOLD', 'wait')).toBe('wait');
+	});
+
+	it('changes nothing for text without case', () => {
+		expect(replacementFor('愛', '愛', '恋')).toBe('恋');
+		expect(replacementFor('2', '2', 'two')).toBe('two');
+	});
+});

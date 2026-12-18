@@ -194,6 +194,19 @@ export const docsPages: readonly DocsPage[] = [
 		]
 	},
 	{
+		slug: 'find-replace',
+		group: 'Editor',
+		title: 'Find and replace',
+		summary:
+			'Find a word across the song and replace it, with whole words and capitals handled for you.',
+		sections: [
+			{ id: 'find', title: 'Find a word or phrase' },
+			{ id: 'words', title: 'Whole words' },
+			{ id: 'replace', title: 'Replace' }
+		],
+		keywords: ['search', 'match', 'replace all', 'whole word', 'case', 'capital', 'count']
+	},
+	{
 		slug: 'copy-paste',
 		group: 'Editor',
 		title: 'Copy and paste',

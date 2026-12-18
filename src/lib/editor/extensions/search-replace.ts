@@ -1,73 +1,110 @@
-import {
-	SearchQuery,
-	findNext,
-	findPrevious,
-	getSearchQuery,
-	replaceAll,
-	replaceNext,
-	search,
-	searchPanelOpen,
-	setSearchQuery
-} from '@codemirror/search';
-import { EditorSelection } from '@codemirror/state';
+import { EditorSelection, Prec, StateEffect, StateField } from '@codemirror/state';
 import type { EditorState, Extension } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, runScopeHandlers } from '@codemirror/view';
-import type { DecorationSet, Panel, ViewUpdate } from '@codemirror/view';
+import {
+	Decoration,
+	EditorView,
+	ViewPlugin,
+	getPanel,
+	runScopeHandlers,
+	showPanel
+} from '@codemirror/view';
+import type { Command, DecorationSet, KeyBinding, Panel, ViewUpdate } from '@codemirror/view';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
+import { isCaseSensitive, replacementFor, scanFind } from './find-matches.js';
+import type { FindScan, MatchRange } from './find-matches.js';
 import { FixPreviewWidget } from './fix-preview.js';
 
-type MatchRange = { from: number; to: number };
-type Matches = { count: number; index: number; current?: MatchRange };
+interface FindState {
+	open: boolean;
+	search: string;
+	replace: string;
+	/** The matches inside other words were asked for, for this search. */
+	inside: boolean;
+	scan: FindScan;
+}
 
-const NO_MATCHES: Matches = { count: 0, index: 0 };
+type FindChange = Partial<Pick<FindState, 'open' | 'search' | 'replace' | 'inside'>>;
+
+const NO_SCAN: FindScan = { matches: [], inside: 0 };
+
+const setFind = StateEffect.define<FindChange>();
 
 /**
- * How many matches there are and which one the user is on, the one fact a find
- * bar owes its reader, and the thing CodeMirror's own panel never says.
+ * The find bar's whole state, and the one list of matches everything reads.
+ *
+ * The bar is this editor's own rather than CodeMirror's search extension,
+ * because that extension matches by its own rules in three places (its wash,
+ * its step commands and its replace commands), and a search for a word has to
+ * mean the same ranges in all of them: the count, the wash, the diff and both
+ * replace commands are derived from `scan.matches` and nothing else.
+ *
+ * Asking for the matches inside other words is an answer about one search, so
+ * a new search text or a closed bar goes back to whole words.
+ */
+const findField = StateField.define<FindState>({
+	create: () => ({ open: false, search: '', replace: '', inside: false, scan: NO_SCAN }),
+	update(value, transaction) {
+		let next = value;
+		for (const effect of transaction.effects) {
+			if (!effect.is(setFind)) continue;
+			const merged = { ...next, ...effect.value };
+			if (effect.value.inside === undefined && (!merged.open || merged.search !== next.search)) {
+				merged.inside = false;
+			}
+			next = merged;
+		}
+		const rescan =
+			next.open !== value.open ||
+			next.search !== value.search ||
+			next.inside !== value.inside ||
+			(next.open && transaction.docChanged);
+		if (!rescan) return next;
+		return {
+			...next,
+			scan: next.open ? scanFind(transaction.newDoc, next.search, next.inside) : NO_SCAN
+		};
+	}
+});
+
+/** Whether find and replace is on screen. */
+export function findOpen(state: EditorState): boolean {
+	return state.field(findField, false)?.open ?? false;
+}
+
+type Current = { count: number; index: number; match?: MatchRange };
+
+/**
+ * Which match the user is on, the one fact a find bar owes its reader beside
+ * the count.
  *
  * The current match is the selection where the selection *is* a match, and the
  * next match at or after the caret otherwise, wrapping to the first. That is the
  * range `Replace` acts on and the range the diff is drawn over, so both are read
  * from here rather than each deciding for itself.
  */
-function scanMatches(state: EditorState): Matches {
-	const query = getSearchQuery(state);
-	if (!searchPanelOpen(state) || !query.valid) return NO_MATCHES;
-
+function currentMatch(state: EditorState): Current {
+	const { matches } = state.field(findField).scan;
+	if (matches.length === 0) return { count: 0, index: 0 };
 	const { from, to } = state.selection.main;
-	let count = 0;
-	let first: MatchRange | undefined;
-	let after: MatchRange | undefined;
-	let afterIndex = 0;
-	let selected: MatchRange | undefined;
-	let selectedIndex = 0;
+	let index = matches.findIndex((match) => match.from === from && match.to === to);
+	if (index < 0) index = matches.findIndex((match) => match.from >= from);
+	if (index < 0) index = 0;
+	return { count: matches.length, index: index + 1, match: matches[index] };
+}
 
-	// SearchCursor reuses one `value` object, so every range is copied out.
-	const cursor = query.getCursor(state);
-	for (let match = cursor.next(); !match.done; match = cursor.next()) {
-		const range = { from: match.value.from, to: match.value.to };
-		count += 1;
-		first ??= range;
-		if (range.from === from && range.to === to) {
-			selected = range;
-			selectedIndex = count;
-		} else if (!after && range.from >= from) {
-			after = range;
-			afterIndex = count;
-		}
-	}
-
-	if (selected) return { count, index: selectedIndex, current: selected };
-	if (after) return { count, index: afterIndex, current: after };
-	return first ? { count, index: 1, current: first } : NO_MATCHES;
+/** What `Replace` writes over one match: the typed replacement in that match's capitals. */
+function replacementAt(state: EditorState, match: MatchRange): string {
+	const { search, replace } = state.field(findField);
+	return replacementFor(state.sliceDoc(match.from, match.to), search, replace);
 }
 
 /**
  * The current match previews its replacement as a diff, exactly as a diagnostic
  * fix does: the text that would go stays put, struck through, and what would
- * take its place sits beside it. The shared preview widget leaves the document
- * and plain-text clipboard output unchanged. Replacement commands stay in the
- * search panel rather than repeating a button beside each match.
+ * take its place sits beside it, in the capitals it will be written with. The
+ * shared preview widget leaves the document and plain-text clipboard output
+ * unchanged. Replacement commands stay in the search panel rather than
+ * repeating a button beside each match.
  *
  * It has its own field rather than borrowing `fixPreviewField`, because that slot
  * is handed back and forth between the diagnostic card and the popover and a
@@ -77,29 +114,29 @@ function scanMatches(state: EditorState): Matches {
  * saying where it is, and a second fill over the first is two marks for one fact.
  */
 function preview(state: EditorState): DecorationSet {
-	const query = getSearchQuery(state);
-	const { current } = scanMatches(state);
-	if (!current || !query.replace) return Decoration.none;
+	const { replace } = state.field(findField);
+	const { match } = currentMatch(state);
+	if (!match || !replace) return Decoration.none;
 
 	return Decoration.set(
 		[
 			Decoration.mark({
 				class: 'll-find-preview-remove',
 				attributes: {
-					'aria-label': `Suggested removal: ${state.doc.sliceString(current.from, current.to)}`
+					'aria-label': `Suggested removal: ${state.sliceDoc(match.from, match.to)}`
 				}
-			}).range(current.from, current.to),
-			Decoration.widget({ widget: new FixPreviewWidget(query.replace), side: 1 }).range(current.to)
+			}).range(match.from, match.to),
+			Decoration.widget({
+				widget: new FixPreviewWidget(replacementAt(state, match)),
+				side: 1
+			}).range(match.to)
 		],
 		true
 	);
 }
 
-function searchChanged(update: ViewUpdate): boolean {
-	return (
-		searchPanelOpen(update.startState) !== searchPanelOpen(update.state) ||
-		!getSearchQuery(update.startState).eq(getSearchQuery(update.state))
-	);
+function findChanged(update: ViewUpdate): boolean {
+	return update.startState.field(findField) !== update.state.field(findField);
 }
 
 const replacePreview = ViewPlugin.fromClass(
@@ -111,13 +148,209 @@ const replacePreview = ViewPlugin.fromClass(
 		}
 
 		update(update: ViewUpdate): void {
-			if (update.docChanged || update.selectionSet || searchChanged(update)) {
+			if (update.docChanged || update.selectionSet || findChanged(update)) {
 				this.decorations = preview(update.state);
 			}
 		}
 	},
 	{ decorations: (plugin) => plugin.decorations }
 );
+
+const matchMark = Decoration.mark({ class: 'cm-searchMatch' });
+const selectedMatchMark = Decoration.mark({ class: 'cm-searchMatch cm-searchMatch-selected' });
+
+/** The wash over every match the bar will act on, and over nothing else. */
+function highlight(state: EditorState): DecorationSet {
+	const { matches } = state.field(findField).scan;
+	if (matches.length === 0) return Decoration.none;
+	const { from, to } = state.selection.main;
+	return Decoration.set(
+		matches.map((match) =>
+			(match.from === from && match.to === to ? selectedMatchMark : matchMark).range(
+				match.from,
+				match.to
+			)
+		)
+	);
+}
+
+const matchHighlighter = ViewPlugin.fromClass(
+	class {
+		decorations: DecorationSet;
+
+		constructor(view: EditorView) {
+			this.decorations = highlight(view.state);
+		}
+
+		update(update: ViewUpdate): void {
+			if (update.selectionSet || findChanged(update)) {
+				this.decorations = highlight(update.state);
+			}
+		}
+	},
+	{ decorations: (plugin) => plugin.decorations }
+);
+
+function announceMatch(state: EditorState, match: MatchRange) {
+	const line = state.doc.lineAt(match.from);
+	const text = state.sliceDoc(
+		Math.max(line.from, match.from - 30),
+		Math.min(line.to, match.to + 30)
+	);
+	return EditorView.announce.of(`Current match. ${text} on line ${line.number}.`);
+}
+
+/** A stepping key leaves the typed search selected, ready to be typed over. */
+function selectFindField(view: EditorView): void {
+	const panel = findPanel(view);
+	if (panel && panel.find === view.root.activeElement) panel.find.select();
+}
+
+function step(view: EditorView, match: MatchRange | undefined): boolean {
+	if (!match) return false;
+	const selection = EditorSelection.single(match.from, match.to);
+	view.dispatch({
+		selection,
+		effects: [announceMatch(view.state, match), EditorView.scrollIntoView(selection.main)],
+		userEvent: 'select.search'
+	});
+	selectFindField(view);
+	return true;
+}
+
+/** Whether the bar has a search to step through; a stepping key opens it otherwise. */
+function searching(view: EditorView): boolean {
+	const { open, search } = view.state.field(findField);
+	if (open && search) return true;
+	openFind(view);
+	return false;
+}
+
+/** Select the next match after the selection, wrapping past the end. */
+export const findNext: Command = (view) => {
+	if (!searching(view)) return true;
+	const { matches } = view.state.field(findField).scan;
+	const { to } = view.state.selection.main;
+	return step(view, matches.find((match) => match.from >= to) ?? matches[0]);
+};
+
+/** Select the previous match before the selection, wrapping past the start. */
+export const findPrevious: Command = (view) => {
+	if (!searching(view)) return true;
+	const { matches } = view.state.field(findField).scan;
+	const { from } = view.state.selection.main;
+	return step(view, matches.findLast((match) => match.to <= from) ?? matches.at(-1));
+};
+
+/**
+ * A selection worth searching for: some text, on one line, short enough to be
+ * a phrase. A selection the current search already matches is not a new
+ * search. It is where the bar itself left the caret, so reopening there keeps
+ * the search and its replacement as typed.
+ */
+function selectedSearch(state: EditorState): string | undefined {
+	const { from, to, empty } = state.selection.main;
+	if (empty || to > from + 100) return undefined;
+	const text = state.sliceDoc(from, to);
+	if (text.includes('\n')) return undefined;
+	const { search } = state.field(findField);
+	const same = isCaseSensitive(search)
+		? text === search
+		: text.toLowerCase() === search.toLowerCase();
+	return same ? undefined : text;
+}
+
+/** Open the bar, or return to its Find field, searching for the selected text. */
+export const openFind: Command = (view) => {
+	const search = selectedSearch(view.state);
+	// A new search starts without the last one's replacement.
+	const seeded: FindChange = search === undefined ? {} : { search, replace: '' };
+	const panel = findPanel(view);
+	if (!view.state.field(findField).open || !panel) {
+		view.dispatch({ effects: setFind.of({ open: true, ...seeded }) });
+		return true;
+	}
+	if (panel.find !== view.root.activeElement) {
+		if (search !== undefined) view.dispatch({ effects: setFind.of(seeded) });
+		panel.find.focus();
+		panel.find.select();
+	}
+	return true;
+};
+
+/** Close the bar, handing the keyboard back to the lyrics when the bar held it. */
+export const closeFind: Command = (view) => {
+	if (!view.state.field(findField).open) return false;
+	const panel = findPanel(view);
+	if (panel?.dom.contains(view.root.activeElement)) view.focus();
+	view.dispatch({ effects: setFind.of({ open: false }) });
+	return true;
+};
+
+/**
+ * Replace one match and move to the one after it, as one undoable edit. The
+ * next match is read before the change and mapped through it, so a replacement
+ * that happens to contain the search text is not offered back.
+ */
+function replaceMatch(view: EditorView, index: number): void {
+	const { state } = view;
+	const { matches } = state.field(findField).scan;
+	const match = matches[index];
+	if (!match || state.readOnly) return;
+	const insert = replacementAt(state, match);
+	const changes = state.changes({ from: match.from, to: match.to, insert });
+	const next = matches.length > 1 ? matches[(index + 1) % matches.length] : undefined;
+	const line = state.doc.lineAt(match.from).number;
+	const effects: StateEffect<unknown>[] = [
+		EditorView.announce.of(`Replaced match on line ${line}.`)
+	];
+	const selection = next
+		? EditorSelection.single(next.from, next.to).map(changes)
+		: EditorSelection.single(match.from + insert.length);
+	if (next) {
+		effects.push(announceMatch(state, next), EditorView.scrollIntoView(selection.main));
+	}
+	view.dispatch({ changes, selection, effects, userEvent: 'input.replace' });
+}
+
+/** Replace every counted match in one transaction, so one undo restores them all. */
+function replaceEvery(view: EditorView): void {
+	const { state } = view;
+	const { matches } = state.field(findField).scan;
+	if (matches.length === 0 || state.readOnly) return;
+	view.dispatch({
+		changes: matches.map((match) => ({
+			from: match.from,
+			to: match.to,
+			insert: replacementAt(state, match)
+		})),
+		effects: EditorView.announce.of(`Replaced ${matches.length} matches.`),
+		userEvent: 'input.replace.all'
+	});
+}
+
+/**
+ * The find keys, in the editor and in the bar's own fields. `Mod-f` also
+ * answers from the whole window (`create-editor.ts`).
+ */
+export const findKeymap: readonly KeyBinding[] = [
+	{ key: 'Mod-f', run: openFind, scope: 'editor search-panel' },
+	{
+		key: 'F3',
+		run: findNext,
+		shift: findPrevious,
+		scope: 'editor search-panel',
+		preventDefault: true
+	},
+	{
+		key: 'Mod-g',
+		run: findNext,
+		shift: findPrevious,
+		scope: 'editor search-panel',
+		preventDefault: true
+	},
+	{ key: 'Escape', run: closeFind, scope: 'editor search-panel' }
+];
 
 function field(label: string): HTMLInputElement {
 	const input = document.createElement('input');
@@ -148,35 +381,48 @@ function command(className: string, label: string, run: () => void): HTMLButtonE
  * before there is a query. What is left in the common case, which is finding
  * without replacing, is a field and a number.
  *
- * There are no `regexp`, `by word` or `match case` boxes. A regular expression
- * over song lyrics is a control for nobody, and case is answered without a
- * control at all: a query typed in lower case matches either case, and a capital
- * in it means the user meant one.
+ * There are no `regexp`, `by word` or `match case` boxes, and each of the three
+ * questions is still answered. A regular expression over song lyrics is a
+ * control for nobody. Case is read off the search: typed in lower case it
+ * matches either case and each replacement takes its match's capitals, and a
+ * capital in it means the user meant one. Words are read off the search too: a
+ * search that starts or ends on a letter is a search for a word, so the same
+ * letters inside a longer word are left out of the count, the wash and both
+ * replace commands. What was left out is never silent. The count is followed
+ * by a command that states it (`Include 8 inside other words`), and pressing
+ * it counts them in; the same command then leaves them out again.
  */
 class FindPanel implements Panel {
 	readonly dom = document.createElement('div');
 	readonly top = true;
+	readonly find = field('Find');
 
-	private readonly find = field('Find');
 	private readonly replace = field('Replace with');
 	private readonly status = document.createElement('span');
+	private readonly inside: HTMLButtonElement;
+	private readonly include = document.createElement('span');
+	private readonly leaveOut = document.createElement('span');
 	private readonly previous: HTMLButtonElement;
 	private readonly next: HTMLButtonElement;
 	private readonly one: HTMLButtonElement;
 	private readonly every: HTMLButtonElement;
-	private query: SearchQuery;
 
 	constructor(private readonly view: EditorView) {
-		this.query = getSearchQuery(view.state);
-		this.find.value = this.query.search;
-		this.replace.value = this.query.replace;
-		// `openSearchPanel` focuses and seeds whichever field is marked as the main one.
-		this.find.setAttribute('main-field', 'true');
+		const state = view.state.field(findField);
+		this.find.value = state.search;
+		this.replace.value = state.replace;
 
 		const commit = () => this.commit();
 		this.find.addEventListener('input', commit);
 		this.replace.addEventListener('input', commit);
 
+		this.inside = command('ll-find__inside', '', () => {
+			view.dispatch({ effects: setFind.of({ inside: !view.state.field(findField).inside }) });
+			this.revealCurrent();
+		});
+		// Both labels share one cell, so the press that swaps them moves nothing
+		// after it in the row.
+		this.inside.append(this.include, this.leaveOut);
 		this.previous = command('ll-find__step', '↑', () => findPrevious(view));
 		this.previous.setAttribute('aria-label', 'Previous match');
 		this.previous.title = 'Previous match';
@@ -190,7 +436,7 @@ class FindPanel implements Panel {
 			this.keepFocus(this.one, () => this.replaceCurrent())
 		);
 		this.every = command('ll-find__button', 'Replace all', () =>
-			this.keepFocus(this.every, () => replaceAll(view))
+			this.keepFocus(this.every, () => replaceEvery(view))
 		);
 
 		this.status.className = 'll-find__status';
@@ -198,7 +444,7 @@ class FindPanel implements Panel {
 
 		const finding = document.createElement('div');
 		finding.className = 'll-find__group';
-		finding.append(this.find, this.status, this.previous, this.next);
+		finding.append(this.find, this.status, this.inside, this.previous, this.next);
 
 		const replacing = document.createElement('div');
 		replacing.className = 'll-find__group';
@@ -213,21 +459,24 @@ class FindPanel implements Panel {
 	}
 
 	private commit(): void {
-		const search = this.find.value;
-		const query = new SearchQuery({
-			search,
-			replace: this.replace.value,
-			// A lyric is text, not a pattern: `\n` in the field is a backslash and an n.
-			literal: true,
-			caseSensitive: search !== search.toLowerCase()
-		});
-		if (query.eq(this.query)) return;
-		this.query = query;
-		this.view.dispatch({ effects: setSearchQuery.of(query) });
-		// The count and the diff describe the current match, which is wherever the
-		// caret left it, so a new query or replacement brings that match into view.
-		const { current } = scanMatches(this.view.state);
-		if (current && !this.inView(current)) this.reveal(current);
+		const state = this.view.state.field(findField);
+		const change: FindChange = {};
+		if (this.find.value !== state.search) change.search = this.find.value;
+		if (this.replace.value !== state.replace) change.replace = this.replace.value;
+		if (change.search === undefined && change.replace === undefined) return;
+		this.view.dispatch({ effects: setFind.of(change) });
+		this.revealCurrent();
+	}
+
+	/**
+	 * The count and the diff describe the current match, which is wherever the
+	 * caret left it, so whatever changes what they describe (a new search, a new
+	 * replacement, the matches inside other words counted in or out) brings that
+	 * match into view.
+	 */
+	private revealCurrent(): void {
+		const { match } = currentMatch(this.view.state);
+		if (match && !this.inView(match)) this.reveal(match);
 	}
 
 	/**
@@ -267,25 +516,19 @@ class FindPanel implements Panel {
 	}
 
 	/**
-	 * The diff is drawn on the current match, so `Replace` has to act on that one,
-	 * and `replaceNext` only replaces where the selection is already the match it
-	 * found. Selecting it first is what keeps the press and the preview honest.
+	 * The diff is drawn on the current match, so `Replace` acts on that one.
 	 *
 	 * A match that is not on screen is shown first: the press that changes a line
 	 * is always made with that line and its diff in view.
 	 */
 	private replaceCurrent(): void {
-		const { current } = scanMatches(this.view.state);
-		if (!current) return;
-		if (!this.inView(current)) {
-			this.reveal(current);
+		const { match, index } = currentMatch(this.view.state);
+		if (!match) return;
+		if (!this.inView(match)) {
+			this.reveal(match);
 			return;
 		}
-		const { from, to } = this.view.state.selection.main;
-		if (from !== current.from || to !== current.to) {
-			this.view.dispatch({ selection: EditorSelection.single(current.from, current.to) });
-		}
-		replaceNext(this.view);
+		replaceMatch(this.view, index - 1);
 	}
 
 	private keydown(event: KeyboardEvent): void {
@@ -301,30 +544,33 @@ class FindPanel implements Panel {
 	}
 
 	private render(state: EditorState): void {
-		const query = getSearchQuery(state);
-		const { count, index } = scanMatches(state);
+		const { search, replace, inside, scan } = state.field(findField);
+		const { count, index } = currentMatch(state);
 
-		this.status.textContent = query.search ? (count ? `${index} of ${count}` : 'No matches') : '';
+		this.status.textContent = search ? (count ? `${index} of ${count}` : 'No matches') : '';
+		// Drawn only while a whole-word search has left something out, or has been
+		// told to count it in; pressed, it is the way back.
+		this.inside.hidden = scan.inside === 0;
+		this.include.textContent = `Include ${scan.inside} inside other words`;
+		this.leaveOut.textContent = `Leave out ${scan.inside} inside other words`;
+		this.include.setAttribute('aria-hidden', String(inside));
+		this.leaveOut.setAttribute('aria-hidden', String(!inside));
 		this.previous.hidden = this.next.hidden = count < 2;
 		// The two commands arrive with the diff that explains them, and not before:
 		// beside an empty replacement they are a pair of loud buttons offering to
 		// delete seventeen things, with nothing on screen showing what would go.
-		const replacing = count > 0 && query.replace.length > 0;
+		const replacing = count > 0 && replace.length > 0;
 		this.one.hidden = !replacing;
 		this.every.hidden = !replacing || count < 2;
 		this.every.textContent = `Replace all ${count}`;
 	}
 
 	update(update: ViewUpdate): void {
-		for (const transaction of update.transactions) {
-			for (const effect of transaction.effects) {
-				if (effect.is(setSearchQuery) && !effect.value.eq(this.query)) {
-					this.query = effect.value;
-					this.find.value = effect.value.search;
-					this.replace.value = effect.value.replace;
-				}
-			}
-		}
+		// A search set from outside the fields (the selection, on `Mod-f`) is shown
+		// in them; what the user is typing is already there.
+		const state = update.state.field(findField);
+		if (this.find.value !== state.search) this.find.value = state.search;
+		if (this.replace.value !== state.replace) this.replace.value = state.replace;
 		this.render(update.state);
 	}
 
@@ -335,6 +581,15 @@ class FindPanel implements Panel {
 	get pos(): number {
 		return 80;
 	}
+}
+
+function createFindPanel(view: EditorView): Panel {
+	return new FindPanel(view);
+}
+
+function findPanel(view: EditorView): FindPanel | null {
+	const panel = getPanel(view, createFindPanel);
+	return panel instanceof FindPanel ? panel : null;
 }
 
 const searchReplaceTheme = EditorView.theme({
@@ -392,6 +647,31 @@ const searchReplaceTheme = EditorView.theme({
 		color: 'var(--color-text-muted)',
 		fontSize: 'var(--font-size-xs)',
 		fontVariantNumeric: 'tabular-nums'
+	},
+	// The quiet tier: a reversible, secondary command beside the count it explains.
+	'.ll-find__inside': {
+		display: 'inline-grid',
+		minHeight: 'var(--control-height-md)',
+		margin: '0',
+		padding: 'var(--control-padding-block) var(--control-padding-inline)',
+		alignItems: 'center',
+		border: 'var(--border-width) solid transparent',
+		borderRadius: 'var(--radius-control)',
+		background: 'transparent',
+		color: 'var(--color-text)',
+		font: 'inherit',
+		fontWeight: 'var(--font-weight-semibold)',
+		whiteSpace: 'nowrap',
+		cursor: 'pointer'
+	},
+	'.ll-find__inside:hover': {
+		background: 'var(--color-control-hover)'
+	},
+	'.ll-find__inside > span': {
+		gridArea: '1 / 1'
+	},
+	".ll-find__inside > [aria-hidden='true']": {
+		visibility: 'hidden'
 	},
 	'.ll-find__button': {
 		minHeight: 'var(--control-height-md)',
@@ -471,7 +751,10 @@ const searchReplaceTheme = EditorView.theme({
 });
 
 export const searchReplace: Extension = [
-	search({ top: true, literal: true, createPanel: (view) => new FindPanel(view) }),
+	findField,
+	showPanel.from(findField, (value) => (value.open ? createFindPanel : null)),
+	// Under the lyric decorations, where CodeMirror's own search wash sat.
+	Prec.low(matchHighlighter),
 	replacePreview,
 	searchReplaceTheme
 ];

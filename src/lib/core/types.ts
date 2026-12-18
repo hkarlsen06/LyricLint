@@ -1027,8 +1027,8 @@ export interface EditorHandle {
 	 *
 	 * The keystroke is bound to the *window* rather than to the editor, because
 	 * the panel it opens is worth reaching from outside the document, so this is
-	 * the second way in rather than the only one, and both run CodeMirror's own
-	 * `openSearchPanel`. It focuses the find field itself, which is the one place
+	 * the second way in rather than the only one, and both run the find bar's
+	 * own `openFind`. It focuses the find field itself, which is the one place
 	 * in the workbench where a command moving focus is the whole point of it.
 	 */
 	toggleSearch?(): void;

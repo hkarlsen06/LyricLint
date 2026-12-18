@@ -93,7 +93,7 @@ describe('find and replace', () => {
 	});
 
 	// The action tray's magnifier and `Mod-F` are the same command, because the
-	// handle runs CodeMirror's own panel: the shortcut was folklore until the tray
+	// handle runs the bar's own `openFind`: the shortcut was folklore until the tray
 	// drew it, and two implementations of one command is how they come to disagree
 	// about which field ends up focused.
 	//
@@ -248,6 +248,182 @@ describe('find and replace', () => {
 
 		await page.getByRole('button', { name: 'Replace', exact: true }).click();
 		expect(handle.getSnapshot().text).toBe(text.replace('Echo early', 'Song early'));
+	});
+
+	const SONG = [
+		'Hold me close',
+		'Carry me home',
+		'The morning comes too soon',
+		'HOLD ON, hold on',
+		'playing something old for me'
+	].join('\n');
+	const status = () => document.querySelector('.ll-find__status')?.textContent;
+	const washed = () =>
+		[...document.querySelectorAll('.cm-searchMatch')].map((match) => match.textContent);
+
+	// A search for a word used to count the same letters inside longer words, and
+	// `Replace all` wrote `hoyou`, `coyous` and `soyouthing` with only the number
+	// to hint at it.
+	it('searches for whole words and says what it left out', async () => {
+		const handle = await mount({}, SONG);
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('me');
+		await expect.poll(status).toBe('1 of 3');
+		// The wash is the count: the three words, and none of the three inside others.
+		expect(washed()).toEqual(['me', 'me', 'me']);
+		const include = page.getByRole('button', { name: 'Include 3 inside other words' });
+		await expect.element(include).toBeVisible();
+
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('you');
+		await page.getByRole('button', { name: 'Replace all 3' }).click();
+		expect(handle.getSnapshot().text).toBe(
+			[
+				'Hold you close',
+				'Carry you home',
+				'The morning comes too soon',
+				'HOLD ON, hold on',
+				'playing something old for you'
+			].join('\n')
+		);
+		// What was skipped is still on offer, and nothing else is.
+		await expect.poll(status).toBe('No matches');
+		await expect.element(include).toBeVisible();
+
+		// One undo restores the whole batch.
+		handle.undo();
+		expect(handle.getSnapshot().text).toBe(SONG);
+	});
+
+	it('counts the matches inside other words in when asked, and out again', async () => {
+		const handle = await mount({}, SONG);
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('me');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('you');
+		await expect.element(page.getByRole('button', { name: 'Replace all 3' })).toBeVisible();
+
+		await page.getByRole('button', { name: 'Include 3 inside other words' }).click();
+		await expect.poll(status).toBe('1 of 6');
+		expect(washed()).toHaveLength(6);
+		await expect.element(page.getByRole('button', { name: 'Replace all 6' })).toBeVisible();
+
+		// The same command is the way back, and the count follows it.
+		await page.getByRole('button', { name: 'Leave out 3 inside other words' }).click();
+		await expect.poll(status).toBe('1 of 3');
+		expect(washed()).toHaveLength(3);
+
+		// Counted in, `Replace all` changes exactly what the wash covered.
+		await page.getByRole('button', { name: 'Include 3 inside other words' }).click();
+		await page.getByRole('button', { name: 'Replace all 6' }).click();
+		expect(handle.getSnapshot().text).toBe(
+			[
+				'Hold you close',
+				'Carry you hoyou',
+				'The morning coyous too soon',
+				'HOLD ON, hold on',
+				'playing soyouthing old for you'
+			].join('\n')
+		);
+	});
+
+	it('goes back to whole words for a new search', async () => {
+		await mount({}, SONG);
+		openFind();
+		const find = page.getByRole('textbox', { name: 'Find' });
+		await find.fill('me');
+		await page.getByRole('button', { name: 'Include 3 inside other words' }).click();
+		await expect.poll(status).toBe('1 of 6');
+
+		await find.fill('old');
+		// `Hold`, `HOLD` and `hold` hold the letters; only the last line has the word.
+		await expect.poll(status).toBe('1 of 1');
+		await expect
+			.element(page.getByRole('button', { name: 'Include 3 inside other words' }))
+			.toBeVisible();
+		// A search that names its own edge leaves nothing out, so nothing is offered.
+		await find.fill('me ');
+		await expect.poll(status).toBe('1 of 2');
+		expect(page.getByRole('button', { name: /inside other words/u }).elements()).toHaveLength(0);
+	});
+
+	// Every line that began `Hold` used to begin lower-case `wait` afterwards.
+	it("writes each replacement in its match's capitals, and previews it that way", async () => {
+		const handle = await mount({}, SONG);
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('hold');
+		await expect.poll(status).toBe('1 of 3');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('wait');
+		// The diff shows what the press will write, capital included.
+		await expect
+			.poll(() => document.querySelector('.ll-fix-preview-insert')?.textContent)
+			.toBe('Wait');
+
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		expect(handle.getSnapshot().text.split('\n')[0]).toBe('Wait me close');
+		await expect
+			.poll(() => document.querySelector('.ll-fix-preview-insert')?.textContent)
+			.toBe('WAIT');
+
+		await page.getByRole('button', { name: 'Replace all 2' }).click();
+		expect(handle.getSnapshot().text.split('\n')[3]).toBe('WAIT ON, wait on');
+	});
+
+	it('writes the replacement as typed when the search has a capital', async () => {
+		const handle = await mount({}, SONG);
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('Hold');
+		await expect.poll(status).toBe('1 of 1');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('wait');
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		expect(handle.getSnapshot().text.split('\n')[0]).toBe('wait me close');
+	});
+
+	// Escape leaves the match selected, so the next `Mod-f` used to search for
+	// that match as written, capital and all, and drop the typed replacement.
+	it('reopens on the search and replacement it was closed with', async () => {
+		await mount({}, SONG);
+		openFind();
+		const find = page.getByRole('textbox', { name: 'Find' });
+		await find.fill('hold');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('wait');
+		await page.getByRole('button', { name: 'Next match' }).click();
+		(find.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Escape}');
+		await expect.poll(() => document.querySelectorAll('.ll-find').length).toBe(0);
+
+		openFind();
+		await expect.element(page.getByRole('textbox', { name: 'Find' })).toHaveValue('hold');
+		await expect.element(page.getByRole('textbox', { name: 'Replace with' })).toHaveValue('wait');
+		await expect.poll(status).toBe('1 of 3');
+	});
+
+	it('reveals the current match when the matches inside other words are counted in', async () => {
+		const lines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1}`);
+		lines[1] = 'Come home';
+		lines[118] = 'Carry me';
+		const text = lines.join('\n');
+		const handle = await mount({}, text);
+		const editor = document.querySelector<HTMLElement>('[data-testid="lyric-editor"]');
+		const scroller = editor?.querySelector<HTMLElement>('.cm-scroller');
+		if (!editor || !scroller) throw new Error('Editor host was not mounted.');
+		editor.style.height = '400px';
+		const frames = () =>
+			new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+			);
+		await frames();
+		handle.setSelection({ anchor: text.length, head: text.length });
+		scroller.scrollTop = scroller.scrollHeight;
+		await frames();
+
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('me');
+		await expect.poll(status).toBe('1 of 1');
+		expect(scroller.scrollTop).toBeGreaterThan(1000);
+
+		// Counted in, the current match is the one on line 2, screens above.
+		await page.getByRole('button', { name: 'Include 2 inside other words' }).click();
+		await expect.poll(status).toBe('1 of 3');
+		await expect.poll(() => scroller.scrollTop).toBeLessThan(400);
 	});
 
 	// The shortcut is bound to the window in the capture phase, so over the audio

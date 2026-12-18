@@ -1,12 +1,7 @@
 import { nativeEditorFocus } from './extensions/native-focus.js';
 // Rules: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
 import { redo as redoCommand, history, undo as undoCommand, undoDepth } from '@codemirror/commands';
-import {
-	closeSearchPanel,
-	openSearchPanel,
-	searchKeymap,
-	searchPanelOpen
-} from '@codemirror/search';
+import { searchKeymap } from '@codemirror/search';
 import {
 	EditorSelection,
 	EditorState,
@@ -137,7 +132,13 @@ import {
 	readGeniusFormatting
 } from './extensions/clipboard-metadata.js';
 import { selectionAnchorPlugin } from './extensions/selection-anchor.js';
-import { searchReplace } from './extensions/search-replace.js';
+import {
+	closeFind,
+	findKeymap,
+	findOpen,
+	openFind as openFindBar,
+	searchReplace
+} from './extensions/search-replace.js';
 import { createUpdateListener, snapshotFromState } from './extensions/update-bridge.js';
 import {
 	assignPerformers,
@@ -929,8 +930,8 @@ export function createLyricEditor(
 		// Three things open and close this panel and only one is the shell's own
 		// control, so the panel reports rather than being asked.
 		EditorView.updateListener.of((update) => {
-			const open = searchPanelOpen(update.state);
-			if (open !== searchPanelOpen(update.startState)) {
+			const open = findOpen(update.state);
+			if (open !== findOpen(update.startState)) {
 				callbackProxy.onSearchOpenChange?.(open);
 			}
 		}),
@@ -963,10 +964,14 @@ export function createLyricEditor(
 		sectionLinkTheme,
 		lyricSync(syncOptions),
 		lyricSyncTheme,
-		// Search's `Mod-Shift-l` (select every match) is dropped: it came first and
-		// took the chord from `Edit this section only` whenever text was selected.
+		// The find keys are the bar's own. CodeMirror's search keymap is kept for
+		// the two commands that need no search state, go to line and select next
+		// occurrence. Its `Mod-Shift-l` (select every match) stays dropped: it
+		// came first and took the chord from `Edit this section only` whenever
+		// text was selected.
 		keymap.of([
-			...searchKeymap.filter((binding) => binding.key !== 'Mod-Shift-l'),
+			...findKeymap,
+			...searchKeymap.filter((binding) => binding.key === 'Mod-Alt-g' || binding.key === 'Mod-d'),
 			...lyricLintKeymap(callbackProxy, options.keymapOverrides)
 		]),
 		selectionAnchorPlugin(
@@ -1046,7 +1051,7 @@ export function createLyricEditor(
 		}
 		event.preventDefault();
 		event.stopPropagation();
-		openSearchPanel(view);
+		openFindBar(view);
 	};
 	if (windowFind) window.addEventListener('keydown', openFind, true);
 	// `Mod-.` reaches this editor from the whole window for `openFind`'s reason,
@@ -1347,12 +1352,12 @@ export function createLyricEditor(
 			requestSectionLink(view, callbackProxy);
 		},
 		toggleSearch() {
-			if (searchPanelOpen(view.state)) {
-				closeSearchPanel(view);
+			if (findOpen(view.state)) {
+				closeFind(view);
 				// Escape returns to the document. The tray owns focus on its visible exit.
 				return;
 			}
-			openSearchPanel(view);
+			openFindBar(view);
 		},
 		getSectionLinks() {
 			return sectionLinksFor(view.state);

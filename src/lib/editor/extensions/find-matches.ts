@@ -1,0 +1,205 @@
+import { SearchCursor } from '@codemirror/search';
+import type { Text } from '@codemirror/state';
+
+export interface MatchRange {
+	from: number;
+	to: number;
+}
+
+export interface FindScan {
+	/**
+	 * Every range the bar acts on, in document order. The count, the wash, the
+	 * diff, `Replace` and `Replace all` all read this one list, so none of them
+	 * can describe a change another would not make.
+	 */
+	matches: readonly MatchRange[];
+	/**
+	 * How many matches sit inside other words. They are left out of `matches`
+	 * unless `includeInside` asked for them, and counted here either way, so the
+	 * bar can say what a whole-word search skipped and offer the way back.
+	 */
+	inside: number;
+}
+
+const NO_MATCHES: FindScan = { matches: [], inside: 0 };
+
+/** A query typed in lower case matches either case; a capital in it means the user meant one. */
+export function isCaseSensitive(search: string): boolean {
+	return search !== search.toLowerCase();
+}
+
+const WORD = /[\p{L}\p{M}\p{N}]/u;
+const MARK = /\p{M}/u;
+/*
+ * Scripts written without spaces between words. A word there has no typed
+ * edge to test, so each of their characters counts as a boundary: `愛` is found
+ * wherever it is written, and a Latin word set against kana is still a word.
+ */
+const UNSPACED =
+	/[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\p{scx=Tibetan}]/u;
+const APOSTROPHE = /['\u2019\u02bc\uff07]/u;
+/** The English endings an apostrophe attaches to a whole word: `girl's`, `you'll`, `we've`. */
+const ENCLITIC = /^(?:s|d|m|ll|re|ve)$/iu;
+
+function isWordChar(char: string): boolean {
+	return char !== '' && WORD.test(char) && !UNSPACED.test(char);
+}
+
+function firstChar(text: string): string {
+	const point = text.codePointAt(0);
+	return point === undefined ? '' : String.fromCodePoint(point);
+}
+
+function lastChar(text: string): string {
+	if (text.length > 1) {
+		const pair = text.slice(-2);
+		if (pair.codePointAt(0)! > 0xffff) return pair;
+	}
+	return text.slice(-1);
+}
+
+/** The unbroken run of word characters that ends at `text`'s end. */
+function wordRunBefore(text: string): string {
+	let run = '';
+	let rest = text;
+	for (let char = lastChar(rest); isWordChar(char); char = lastChar(rest)) {
+		run = char + run;
+		rest = rest.slice(0, rest.length - char.length);
+	}
+	return run;
+}
+
+/** The unbroken run of word characters that starts `text`. */
+function wordRunAfter(text: string): string {
+	let run = '';
+	for (let char = firstChar(text); isWordChar(char); char = firstChar(text.slice(run.length))) {
+		run += char;
+	}
+	return run;
+}
+
+/**
+ * Whether the apostrophe between two runs of letters makes one word of them.
+ *
+ * It does (`don't`, `can't`, `aujourd'hui`), so `don` is not a word in `don't`,
+ * unless one side is a clitic the language attaches to a whole word: one of the
+ * English endings after it (`girl's`, `you'll`), or the one or two elided
+ * letters French, Italian and Catalan put in front (`l'amour`, `qu'il`,
+ * `un'altra`). Those leave the word beside them standing as a word.
+ */
+function apostropheJoins(before: string, after: string): boolean {
+	if (!before || !after) return false;
+	return [...before].length > 2 && !ENCLITIC.test(after);
+}
+
+/** How far the edge tests read around a match: an apostrophe and the word beside it. */
+const CONTEXT = 32;
+
+/**
+ * Whether a match is a whole word (or whole words) where it stands.
+ *
+ * Only an edge of the query that is itself a letter or a digit is tested: a
+ * search for `'t` or `me,` already says where its own edge is.
+ */
+function standsAlone(doc: Text, match: MatchRange): boolean {
+	const found = doc.sliceString(match.from, match.to);
+	if (isWordChar(firstChar(found))) {
+		const lead = doc.sliceString(Math.max(0, match.from - CONTEXT), match.from);
+		const previous = lastChar(lead);
+		if (isWordChar(previous)) return false;
+		if (
+			APOSTROPHE.test(previous) &&
+			apostropheJoins(wordRunBefore(lead.slice(0, -previous.length)), wordRunAfter(found))
+		) {
+			return false;
+		}
+	}
+	if (isWordChar(lastChar(found))) {
+		const tail = doc.sliceString(match.to, Math.min(doc.length, match.to + CONTEXT));
+		const next = firstChar(tail);
+		if (isWordChar(next)) return false;
+		if (
+			APOSTROPHE.test(next) &&
+			apostropheJoins(wordRunBefore(found), wordRunAfter(tail.slice(next.length)))
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Every place the search text occurs, as the find bar counts them.
+ *
+ * A search that starts or ends on a letter or a digit is a search for a word,
+ * and a word is not found inside a longer one: `me` skips `come` and
+ * `something`. Those are counted in `inside` and join `matches` only when
+ * `includeInside` asks. Letters are Unicode letters with their marks, so an
+ * accented or non-Latin neighbour is a letter like any other.
+ *
+ * A range that would cut a character in two is never a match: the base letter
+ * under a combining accent, or half of a ligature.
+ */
+export function scanFind(doc: Text, search: string, includeInside = false): FindScan {
+	if (!search) return NO_MATCHES;
+	const fold = isCaseSensitive(search) ? undefined : (text: string) => text.toLowerCase();
+	const matches: MatchRange[] = [];
+	let inside = 0;
+	// SearchCursor reuses one `value` object, so every range is copied out.
+	const cursor = new SearchCursor(doc, search, 0, doc.length, fold);
+	for (let step = cursor.next(); !step.done; step = cursor.next()) {
+		const { from, to, precise } = step.value;
+		if (!precise || from === to) continue;
+		if (MARK.test(firstChar(doc.sliceString(to, Math.min(doc.length, to + 2))))) continue;
+		const range = { from, to };
+		if (standsAlone(doc, range)) {
+			matches.push(range);
+		} else {
+			inside += 1;
+			if (includeInside) matches.push(range);
+		}
+	}
+	return { matches, inside };
+}
+
+function isUpper(char: string): boolean {
+	return char !== char.toLowerCase() && char === char.toUpperCase();
+}
+
+function isLower(char: string): boolean {
+	return char !== char.toUpperCase() && char === char.toLowerCase();
+}
+
+/** Raise the first letter, unless a digit comes before any letter does. */
+function capitalize(text: string): string {
+	let index = 0;
+	for (const char of text) {
+		if (WORD.test(char) && !MARK.test(char)) {
+			return isLower(char)
+				? text.slice(0, index) + char.toUpperCase() + text.slice(index + char.length)
+				: text;
+		}
+		index += char.length;
+	}
+	return text;
+}
+
+/**
+ * What one match is replaced with.
+ *
+ * A search typed in lower case finds `hold`, `Hold` and `HOLD` alike, so the
+ * replacement takes the capitals of the match it lands on: `wait`, `Wait`,
+ * `WAIT`. Without that, every line that began with the word would begin in
+ * lower case afterwards. A match counts as all capitals only with two or more
+ * letters, so the pronoun `I` passes on an initial capital and not a shout.
+ *
+ * A search with a capital in it matched only that exact spelling, so its
+ * replacement is written exactly as typed.
+ */
+export function replacementFor(found: string, search: string, replace: string): string {
+	if (isCaseSensitive(search)) return replace;
+	const cased = [...found].filter((char) => isUpper(char) || isLower(char));
+	if (cased.length === 0 || !isUpper(cased[0]!)) return replace;
+	if (cased.length > 1 && cased.every(isUpper)) return replace.toUpperCase();
+	return capitalize(replace);
+}
