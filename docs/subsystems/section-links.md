@@ -208,8 +208,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   with `Undo`.
 - **A changed lyric is never only a toast.** While the lyrics still read as the review left
   them, the Linking tab shows the outcome sentence, a jump per changed line and `Undo`
-  (`Last link change`). Undo in the editor removes it; redo brings it back; any other edit
-  retires it. A link that wrote nothing only announces.
+  (`Last link change`). Undo in the editor removes it and redo brings it back. Any later undo
+  step retires it for as long as that step stands, a link-only one and a letter typed and
+  deleted included: the receipt holds the editor's undo depth (`getUndoDepth`) beside the text,
+  so its `Undo` only ever takes back the review. The Musixmatch toast guards the same way. A
+  link that wrote nothing only announces.
 - **The Linking tab is an overview of sets, and each row is the review it opens.**
   `linkingOverview` builds every row from `reviewModel` and `reviewFact`, so the members and
   the count of differing lines a row states are the ones its review shows. Existing links come

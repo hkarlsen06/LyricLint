@@ -1,6 +1,6 @@
 import { nativeEditorFocus } from './extensions/native-focus.js';
 // Rules: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
-import { redo as redoCommand, history, undo as undoCommand } from '@codemirror/commands';
+import { redo as redoCommand, history, undo as undoCommand, undoDepth } from '@codemirror/commands';
 import {
 	closeSearchPanel,
 	openSearchPanel,
@@ -1233,6 +1233,9 @@ export function createLyricEditor(
 		},
 		redo() {
 			redoCommand(view);
+		},
+		getUndoDepth() {
+			return undoDepth(view.state);
 		},
 		revealRange(range) {
 			assertRange(range, view.state.doc.length);

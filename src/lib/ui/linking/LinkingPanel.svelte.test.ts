@@ -273,6 +273,42 @@ describe('the link review over the editor', () => {
 		);
 	});
 
+	it('retires the receipt once a later step would be the one its Undo takes back', async () => {
+		const { panel, handle, host, controller, feedback } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
+		const { review } = openDialog(host);
+		await fireEvent.click(review.getByRole('button', { name: 'Use Chorus 2 wording for line 2' }));
+		await fireEvent.click(review.getByRole('button', { name: 'Change 1 line and link' }));
+		const written = handle.getSnapshot().text;
+		const undoToast = feedback.toasts.at(-1)!.action!;
+		await waitFor(() => panel.getByRole('group', { name: 'Last link change' }));
+
+		// Unlinking writes no lyric, so the text still reads as the review left it,
+		// but the next undo step is now the unlink and not the review.
+		handle.linkSections!({ headers: [0] });
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
+		expect(handle.getSnapshot().text).toBe(written);
+		await waitFor(() =>
+			expect(panel.queryByRole('group', { name: 'Last link change' })).toBeNull()
+		);
+		expect(controller.linkOutcome).toBeUndefined();
+		undoToast();
+		expect(handle.getSnapshot().text).toBe(written);
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
+		expect(feedback.announcement).toBe(
+			'The lyrics or links changed since. Use Undo in the editor instead.'
+		);
+
+		// Taking the unlink back in the editor puts the review on top again.
+		handle.undo();
+		const outcome = within(
+			await waitFor(() => panel.getByRole('group', { name: 'Last link change' }))
+		);
+		await fireEvent.click(outcome.getByRole('button', { name: 'Undo' }));
+		expect(handle.getSnapshot().text).toBe(SONG);
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
+	});
+
 	it('closes on Escape, on its own control and on a press outside, changing nothing', async () => {
 		const { panel, handle, host, controller } = await setup();
 		const opener = panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' });

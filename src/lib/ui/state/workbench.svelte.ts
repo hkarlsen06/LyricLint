@@ -144,6 +144,8 @@ export interface LinkOutcome {
 	lines: number[];
 	/** The lyrics as the review left them. */
 	text: string;
+	/** The editor's undo depth once the review was written, where the editor reports one. */
+	depth?: number;
 }
 
 export interface WorkbenchController {
@@ -1498,7 +1500,12 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		},
 		get linkOutcome() {
 			// Undo takes the lyrics back and this with them; redo brings both back.
-			return linkOutcome?.text === editorSession.snapshot.text ? linkOutcome : undefined;
+			// A later step retires it even when the lyrics read the same again (a
+			// letter typed and deleted, a link made or removed): its Undo would
+			// take that step back and leave the review's rewrite standing.
+			void knownSectionLinks;
+			if (linkOutcome?.text !== editorSession.snapshot.text) return undefined;
+			return editorSession.editor.getUndoDepth?.() === linkOutcome.depth ? linkOutcome : undefined;
 		},
 		setLinkOutcome(outcome) {
 			linkOutcome = outcome;

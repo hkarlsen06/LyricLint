@@ -1034,6 +1034,11 @@ export interface EditorHandle {
 	toggleSearch?(): void;
 	/** Open the guided performer-legend assignment for an inline mismatch. */
 	requestPerformerLegendAssignment?(diagnostic: Diagnostic): void;
+	/**
+	 * How many steps the undo history holds. A receipt that offers to take one
+	 * action back compares it, so its Undo never takes back a later step instead.
+	 */
+	getUndoDepth?(): number;
 	/** Every section link, for the shell to write down. */
 	getSectionLinks?(): SectionLink[];
 	/** Replace every section link, for a draft being opened. */

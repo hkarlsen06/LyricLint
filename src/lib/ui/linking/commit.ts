@@ -77,7 +77,7 @@ function report(controller: WorkbenchController, message: string): void {
 /** Takes the last link review back, if nothing has been written since. */
 export function undoLinkOutcome(controller: WorkbenchController): void {
 	if (!controller.linkOutcome) {
-		report(controller, 'The lyrics changed since. Use Undo in the editor instead.');
+		report(controller, 'The lyrics or links changed since. Use Undo in the editor instead.');
 		return;
 	}
 	// The editor reports a restored link itself, which is what saves it.
@@ -91,13 +91,17 @@ export function undoLinkOutcome(controller: WorkbenchController): void {
  */
 export function reportLinkEdit(controller: WorkbenchController, outcome: string): void {
 	const written = controller.editor.getSnapshot().text;
+	const depth = controller.editor.getUndoDepth?.();
 	controller.feedback.announce(outcome);
 	controller.feedback.addToast({
 		message: outcome,
 		actionLabel: 'Undo',
 		action: () => {
-			if (controller.editor.getSnapshot().text !== written) {
-				report(controller, 'The lyrics changed since. Use Undo in the editor instead.');
+			if (
+				controller.editor.getSnapshot().text !== written ||
+				controller.editor.getUndoDepth?.() !== depth
+			) {
+				report(controller, 'The lyrics or links changed since. Use Undo in the editor instead.');
 				return;
 			}
 			controller.editor.undo();
@@ -157,7 +161,8 @@ export function commitLinkReview(
 	controller.setLinkOutcome({
 		message: outcome,
 		lines: changedLineStarts(current.text, after.text),
-		text: after.text
+		text: after.text,
+		depth: editor.getUndoDepth?.()
 	});
 	controller.feedback.addToast({
 		message: outcome,
