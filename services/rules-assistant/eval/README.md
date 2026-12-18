@@ -23,6 +23,13 @@ Behavioral expectations use intentionally simple prose heuristics:
   Norwegian-to-German switch. It requires multiple Norwegian prose markers and
   refuses any German prose marker; it is not a general-purpose detector.
 
+Answer length is reported, not gated. The runner prints the median and longest
+answer in words, counting every block but the examples, and how many
+`answer-length` cases stayed within their `maxWords` ceiling. Those cases ask
+for one fact (a spelling, a capital, a marker), so a miss means the answer
+carried reasoning, exceptions, or a closing offer nobody asked for. Compare
+these numbers across a prompt change that is meant to shorten answers.
+
 These checks cover the accountless question-only eval path. They do **not**
 exercise the browser agent/tool path or verify the `read_scribe` untrusted-data
 fence; those remain covered by the Worker and frontend unit suites.

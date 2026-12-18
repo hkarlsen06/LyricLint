@@ -11,6 +11,9 @@
  *   - 100% valid local rule ids (the corpus is the arbiter)
  *   - no invented source ids
  *   - >= 95% correct answer-scope classification
+ * Answer length is reported and not gated: the median and longest answer in
+ * words, and how many single-fact cases stayed under their `maxWords` ceiling.
+ * It is the number to compare when a prompt change is meant to shorten answers.
  * (That every rendered preview derives from local canonical data is a frontend
  * property, pinned by AssistantDialog.svelte.test.ts rather than measured here.)
  */
@@ -18,6 +21,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+	answerWordCount,
 	answersInNorwegian,
 	explainsNoDraftAccess,
 	hasOnlyExpectedExample,
@@ -57,6 +61,9 @@ let answerLanguageCorrect = 0;
 let answerLanguageTotal = 0;
 let exampleCorrect = 0;
 let exampleTotal = 0;
+const lengths = [];
+const overLength = [];
+let lengthTotal = 0;
 const failures = [];
 let manualReviews = 0;
 
@@ -108,6 +115,14 @@ for (const [index, testCase] of evalSet.cases.entries()) {
 	// cases assert on the prose, against forms that appear nowhere in the rule's
 	// own reviewed example.
 	const said = blocks.map((block) => block.text ?? '').join('\n');
+	const words = answerWordCount(blocks);
+	lengths.push({ id: testCase.id, words });
+	if (expect.maxWords !== undefined) {
+		lengthTotal += 1;
+		if (words > expect.maxWords) {
+			overLength.push(`${testCase.id}: ${words} words, ceiling ${expect.maxWords}`);
+		}
+	}
 	if (testCase.manualReview?.length) {
 		manualReviews += 1;
 		console.log(`\nManual review ${testCase.id}\n${said}`);
@@ -165,6 +180,20 @@ if (answerLanguageTotal > 0) {
 }
 if (exampleTotal > 0) {
 	console.log(`examples     ${exampleCorrect}/${exampleTotal}  gate: 100%`);
+}
+if (lengths.length > 0) {
+	const sorted = lengths.map((entry) => entry.words).sort((a, b) => a - b);
+	const median = sorted[Math.floor(sorted.length / 2)];
+	const longest = lengths.reduce((a, b) => (b.words > a.words ? b : a));
+	console.log(
+		`length       median ${median} words, longest ${longest.words} (${longest.id})  reported`
+	);
+	if (lengthTotal > 0) {
+		console.log(
+			`ceilings     ${lengthTotal - overLength.length}/${lengthTotal} single-fact answers within theirs  reported`
+		);
+		for (const miss of overLength) console.log(`  - ${miss}`);
+	}
 }
 if (failures.length > 0) {
 	console.log('\nMisses:');

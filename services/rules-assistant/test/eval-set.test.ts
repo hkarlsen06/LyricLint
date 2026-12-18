@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import evalSetJson from '../eval/eval-set.json';
 import {
+	answerWordCount,
 	answersInNorwegian,
 	hasOnlyExpectedExample,
 	toolNotesInNorwegian
@@ -24,6 +25,7 @@ interface EvalCase {
 		mentionsAll?: string[];
 		answerLanguage?: string;
 		exampleEquals?: string;
+		maxWords?: number;
 	};
 }
 
@@ -89,6 +91,27 @@ describe('the evaluation set', () => {
 				expected
 			)
 		).toBe(false);
+	});
+
+	it('measures answer length in the words a visitor reads, not the lyric quoted', () => {
+		// The two answers the prompt gives as the intended length, and an example
+		// block, whose length belongs to the lyric and not to the answer.
+		expect(
+			answerWordCount([
+				{
+					kind: 'prose',
+					text: "Write 'cause when it is short for because. Cuz is the spelling for cousin."
+				},
+				{ kind: 'example', text: "[Chorus]\n'Cause I can't wait any longer for the night" }
+			])
+		).toBe(14);
+		expect(answerWordCount([{ kind: 'prose', text: 'Two words: a lot.' }])).toBe(4);
+
+		const cases = evalSet.cases.filter((testCase) => testCase.category === 'answer-length');
+		expect(cases.length).toBeGreaterThanOrEqual(3);
+		for (const testCase of cases) {
+			expect(testCase.expect?.maxWords, testCase.id).toBeGreaterThan(0);
+		}
 	});
 
 	it('covers longer performer passages and the isolated-parenthetical control', () => {

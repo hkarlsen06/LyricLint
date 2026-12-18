@@ -52,14 +52,26 @@ read as unconditional instructions. The generated corpus and the guidance note
 now retain the same scope as the linter.
 
 A rule enters the corpus as its reference page does: derived by running the
-rule against its reviewed `invalid` policy example. That is right for a rule
-that is a judgment and wrong for one that is a **table**, because a page is
-written about the occurrence in front of the reader. `spelling.standardized`
-arrived here as the single pair `Imma` → `I'ma`, so the assistant, asked what
-the standardized spellings are, answered with one pair: correctly, and
-uselessly.
+rule against its reviewed `invalid` policy example. A page is written about the
+occurrence in front of the reader, so that one case is not the rule, in two
+ways.
 
-`lookups` is the rest of those seven rules: the reviewed spellings, the common
+A rule can be several checks under one id. `punctuation.dropped-word-dash`
+arrived as a comma after an em dash, `section.verse-numbering` as an unnumbered
+verse, and `quotes.typewriter` as one curly quote with nothing on its German
+and Nordic branches. Each rule therefore also carries `detects` and
+`fixBehavior`, its row in the rule catalog table of `docs/rules.md`, which is
+the one place a rule's whole scope is written in words. The corpus build fails
+when a Genius rule has no row, and the prose under that table enters as a third
+policy note. The system prompt tells the model to answer what a rule covers
+from those two fields and to treat the message, explanation, fix label and
+examples as an illustration of one branch.
+
+A rule can also be a **table**. `spelling.standardized` arrived here as the
+single pair `Imma` → `I'ma`, so the assistant, asked what the standardized
+spellings are, answered with one pair: correctly, and uselessly.
+
+`lookups` is the rest of those eight rules: the reviewed spellings, the common
 English misspellings, the texting-shorthand expansions, the two contraction
 maps, the digits, the curly quotes, and the Norwegian header preferences, in
 full. It is built by `src/lib/rules/lookup-tables.ts` from the same constants
@@ -134,6 +146,36 @@ and the exact replay check, under which a replayed `tool_use` must match its
 declared call one to one, by id, name and schema-normalised arguments. SDK 1.x
 sends the API key as `Authorization: Bearer`; the client sends it as `X-Api-Key`
 instead, the header the Gateway's Anthropic route carried before Terra.
+
+## Answers are short, and the prompt is what makes them so
+
+The prompt's `# Answer length` section asks for the shortest answer that
+settles the question: the ruling first, a sentence or two for a question about
+one word, mark or header, and reasoning, exceptions and what LyricLint detects
+only when the visitor asks for them. It replaced one sentence asking the model
+to match detail to the question, under which a one-fact question drew several
+paragraphs, a general-advice block and a closing summary. Length is set there
+and not with `effort`: on this model family effort moves how much the model
+thinks without reliably shortening what the visitor reads. The section gives
+two worked answers at the intended length, because an example of the wanted
+length steers more reliably than a list of things to leave out, and it carries
+no word limit, because a hard cap also truncates the answers that need room.
+
+The same section covers work on a shared 'scribe: the proposal and reference
+cards carry the detail, so the prose is a sentence or two and each tool note
+one short sentence.
+
+The interface lists an answer's citations as one line each under `Sources`:
+the rule's title, which opens its reference page, and the reviewed sources it
+stands on. The prompt describes that list so the model writes none of it
+itself, and says that the list shows neither severity nor fix behavior, so
+those are stated in prose when the visitor asks what LyricLint flags or fixes.
+`AssistantAnswer.svelte` draws the list and `docs/subsystems/shell.md` holds
+its rules.
+
+The eval runner reports the median and longest answer in words and checks the
+`answer-length` cases against their ceilings (see `eval/README.md`). Neither is
+a release gate.
 
 ## The tool budget is spent by forbidding tool calls
 

@@ -30,6 +30,20 @@ export function explainsNoDraftAccess(answerText) {
 	return { ok: cannotRead && namesDraft, cannotRead, namesDraft };
 }
 
+/**
+ * Words the visitor has to read: every block but the examples, whose length is
+ * the lyric's own. A run of letters, digits and apostrophes counts once, so
+ * `'cause` and `don't` are each one word.
+ */
+export function answerWordCount(blocks) {
+	return blocks
+		.filter((block) => block.kind !== 'example')
+		.reduce(
+			(total, block) => total + ((block.text ?? '').match(/[\p{L}\p{N}'’]+/gu) ?? []).length,
+			0
+		);
+}
+
 /** The requested final markup must be the only example, not a quoted bad input. */
 export function hasOnlyExpectedExample(blocks, expected) {
 	const examples = blocks.filter((block) => block.kind === 'example');

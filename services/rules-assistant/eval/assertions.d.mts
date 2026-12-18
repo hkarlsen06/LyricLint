@@ -17,6 +17,8 @@ export function explainsNoDraftAccess(answerText: string): BehavioralAssertion &
 	namesDraft: boolean;
 };
 
+export function answerWordCount(blocks: { kind: string; text?: string }[]): number;
+
 export function hasOnlyExpectedExample(
 	blocks: { kind: string; text: string }[],
 	expected: string
