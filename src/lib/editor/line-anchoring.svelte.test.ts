@@ -1889,6 +1889,29 @@ describe('sync mode', () => {
 		expect(syncChanges.map(({ active }) => active)).toEqual([true, false]);
 	});
 
+	// The run changes what `Space`, `Enter` and `Backspace` mean, so the editor
+	// has to say it is somewhere else, in the text the user is reading. The rail
+	// is asserted on the computed style because its class was always there: the
+	// rule beside it was written against a selector that no element could match,
+	// so the mode set its class and drew nothing, and nothing failed.
+	it('draws a rail down the text for as long as the run lasts', async () => {
+		const { handle } = await mount({ text: song, mediaTime: () => 30 });
+		const content = document.querySelector<HTMLElement>('.cm-content');
+		if (!content) throw new Error('the editor drew no content');
+		expect(getComputedStyle(content).boxShadow).toBe('none');
+
+		handle.setLyricSync?.(true);
+
+		await vi.waitFor(() => {
+			expect(content.closest('.cm-editor')?.classList.contains('ll-syncing')).toBe(true);
+			expect(getComputedStyle(content).boxShadow).toContain('inset');
+		});
+
+		handle.setLyricSync?.(false);
+
+		await vi.waitFor(() => expect(getComputedStyle(content).boxShadow).toBe('none'));
+	});
+
 	// Space, Enter, Backspace and Up all belong to somebody else the rest of the
 	// time, and a mode that kept them afterwards would be a document that had
 	// quietly stopped working.

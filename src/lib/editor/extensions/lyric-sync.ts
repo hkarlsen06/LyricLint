@@ -994,7 +994,12 @@ export const lyricSyncTheme = EditorView.baseTheme({
 	// to look like somewhere else. Typing still lands, and ends the run as it
 	// does. A rail down the text's own edge, not a tint over it: the words are
 	// what the user is reading against the music.
-	'.cm-editor.ll-syncing .cm-content': {
+	//
+	// `&` is the editor root, which is the element `editorAttributes` puts the
+	// class on. Spelled as `.cm-editor.ll-syncing`, CodeMirror scopes the rule
+	// under its own root class and asks for an editor inside the editor, which
+	// matches nothing and draws nothing.
+	'&.ll-syncing .cm-content': {
 		boxShadow: 'inset 2px 0 0 0 var(--color-accent)'
 	}
 });

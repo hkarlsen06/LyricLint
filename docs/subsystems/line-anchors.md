@@ -51,6 +51,11 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   the run (read off the document changing, via a `transactionExtender`); pausing holds the
   run and a tap against a paused tape is refused out loud; no `preventDefault: true` on any
   sync binding (it swallows keys when the command returns false, cost a green suite once).
+- A run draws an accent rail down the text's leading edge (`lyricSyncTheme`), keyed on the
+  `ll-syncing` class that `editorAttributes` sets on the editor root. A theme rule for a root
+  class starts with `&`: naming `.cm-editor` asks for an editor inside the editor and matches
+  nothing. `line-anchoring.svelte.test.ts` reads the computed style, since the class alone
+  proves nothing.
 - Switching lyric profiles ends a sync run in the profile transaction, including when both
   profiles show identical text. The callback carries the explicit `profile` exit reason so the
   shell preserves playback and playhead; the format announcement says that sync ended. Metadata
