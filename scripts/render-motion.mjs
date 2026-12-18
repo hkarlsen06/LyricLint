@@ -490,26 +490,28 @@ async function main() {
 			await observe();
 
 			/*
-			 * ── 5. `Who sings the rest? · 2 of 2`, the section's general voice, and
-			 *       **both** performers are pressed for it.
+			 * ── 5. `Who sings the rest of Verse 2? · 2 of 2`, the section's general
+			 *       voice, and **both** performers are pressed for it.
 			 *
 			 * The obvious cut picks one name here and one there, which reads as a
 			 * radio group: a viewer comes away thinking a passage belongs to exactly
-			 * one voice. The roster is a multiple selection, and two performers
-			 * singing the same line together is ordinary in the songs this tool is
-			 * used on, so the loop spends one extra press answering the question the
-			 * shorter version left open. The first step took one name and this one
-			 * takes two, which shows both shapes in the same eleven seconds without
+			 * one voice. Two performers singing the same line together is ordinary
+			 * in the songs this tool is used on, so the loop spends two extra
+			 * presses answering the question the shorter version left open:
+			 * `Together`, then the second name. The first step took one name and
+			 * this one takes two, which shows both shapes in the same loop without
 			 * either needing a caption.
 			 *
-			 * The two presses are one decision, and the tempo has to say so. "Both of
+			 * The presses are one decision, and the tempo has to say so. "Both of
 			 * them" was decided before the pointer moved (nobody reads the roster
 			 * again between Avery and Blair), so a dwell between the presses reads as
-			 * the hand hesitating over a question it already answered. The second
-			 * press is a flick to the adjacent chip with no pause on the first, and
-			 * the pointer continues directly to Apply once both are selected.
+			 * the hand hesitating over a question it already answered. Each press
+			 * after the first is a flick to the next control with no pause, and the
+			 * pointer continues directly to Apply once both are selected.
 			 */
-			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Avery'), 9);
+			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Together'), 9);
+			await clickHere(0, true);
+			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Avery'), 5);
 			await clickHere(0, true);
 			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Blair'), 5);
 			await clickHere(0, true);
