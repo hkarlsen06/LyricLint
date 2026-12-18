@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { LanguagePack } from '#lib/core/types.js';
 	import { dismissOnOutside } from '#lib/interaction/dismiss.js';
 	import type { ScreenRect, SectionHeaderChoice } from '../contracts.js';
@@ -10,6 +10,8 @@
 		languagePack: LanguagePack;
 		existingHeaders?: readonly string[];
 		headersBefore?: readonly string[];
+		/** The name of a section worded exactly like this stanza: the row the keys start on. */
+		suggested?: string;
 		range: { from: number; to: number };
 		anchor?: ScreenRect;
 		onChoose: (choice: SectionHeaderChoice) => void | Promise<void>;
@@ -21,25 +23,71 @@
 		languagePack,
 		existingHeaders = [],
 		headersBefore,
+		suggested,
 		range,
 		anchor,
 		onChoose,
 		onCancel,
 		returnFocus
 	}: Props = $props();
+	// Held here because the compiler trims a space that leads an element's text.
+	const SUGGESTED = ' · suggested';
 	let query = $state('');
-	let activeIndex = $state(0);
 	let input: HTMLInputElement;
+	let list: HTMLUListElement;
 	const options = $derived(
-		sectionHeaderOptions(languagePack, existingHeaders, query, headersBefore)
+		sectionHeaderOptions(languagePack, existingHeaders, query, headersBefore, suggested)
 	);
 	const position = $derived(anchor ? anchoredPosition(anchor) : undefined);
+
+	// Where Enter goes before an arrow or the pointer says otherwise: the best
+	// match of what was typed, which the ranking puts first, and with nothing
+	// typed the suggested header, or the top of the song's progression.
+	function startIndex(): number {
+		return query.trim()
+			? 0
+			: Math.max(
+					0,
+					options.findIndex((option) => option.suggested)
+				);
+	}
+	let activeIndex = $state(untrack(startIndex));
+	// The list keeps the height it opened at. A card that hangs above its stanza
+	// is pinned by its bottom edge, so a list that shrank with each letter moved
+	// the field being typed into, and slid other rows under a resting pointer.
+	let listHeight = $state<number>();
 
 	$effect(() => {
 		if (activeIndex >= options.length) {
 			activeIndex = Math.max(0, options.length - 1);
 		}
 	});
+
+	// The row the keys act on stays in view: at opening, after each arrow and
+	// after each letter. Only the list scrolls, never the page behind the card.
+	$effect(() => {
+		void options;
+		const row = list?.querySelector<HTMLElement>(`#ll-section-option-${activeIndex}`);
+		if (!row) return;
+		const frame = list.getBoundingClientRect();
+		const box = row.getBoundingClientRect();
+		if (box.top < frame.top) list.scrollTop -= frame.top - box.top;
+		else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom;
+	});
+
+	// Every letter starts over from the best match. A row reached by arrow or
+	// pointer under the earlier letters is a row of a list that no longer exists.
+	function search(event: Event & { currentTarget: HTMLInputElement }): void {
+		query = event.currentTarget.value;
+		activeIndex = startIndex();
+	}
+
+	// Only a pointer that moves chooses a row. The browser also reports a row
+	// that the list slid under a resting pointer, and that must not move Enter.
+	function point(event: PointerEvent, index: number): void {
+		if (event.pointerType === 'touch' || (!event.movementX && !event.movementY)) return;
+		activeIndex = index;
+	}
 
 	// Choosing is what closes this card, so the `finally` runs after the component
 	// is destroyed and a prop read there is a read of a derived belonging to a
@@ -109,7 +157,18 @@
 		}
 	}
 
-	onMount(() => input.focus());
+	onMount(() => {
+		const frame = list.getBoundingClientRect();
+		listHeight = frame.height;
+		// A suggested row further down opens in the middle of the list, with the
+		// song parts either side of it in view, not cut off against an edge.
+		const row = list.querySelector<HTMLElement>(`#ll-section-option-${activeIndex}`);
+		if (row && activeIndex > 0) {
+			const box = row.getBoundingClientRect();
+			list.scrollTop += box.top - frame.top - (frame.height - box.height) / 2;
+		}
+		input.focus();
+	});
 </script>
 
 <div
@@ -126,22 +185,29 @@
 	<input
 		bind:this={input}
 		id="ll-section-search"
-		bind:value={query}
+		value={query}
+		oninput={search}
 		type="search"
 		autocomplete="off"
 		aria-controls="ll-section-results"
 		aria-activedescendant={options[activeIndex] ? `ll-section-option-${activeIndex}` : undefined}
 	/>
-	<ul id="ll-section-results" role="listbox" aria-label={`${languagePack.displayName} headers`}>
+	<ul
+		bind:this={list}
+		id="ll-section-results"
+		role="listbox"
+		aria-label={`${languagePack.displayName} headers`}
+		style:min-height={listHeight === undefined ? undefined : `${listHeight}px`}
+	>
 		{#each options as option, index (`${option.headerName}:${option.ordinal ?? ''}:${option.custom ?? false}`)}
 			<li
 				id={`ll-section-option-${index}`}
 				role="option"
 				aria-selected={index === activeIndex}
-				onmouseenter={() => (activeIndex = index)}
+				onpointermove={(event) => point(event, index)}
 			>
 				<button type="button" tabindex="-1" onclick={() => choose(index)}>
-					{option.label}
+					{option.label}{#if option.suggested}<span class="hint">{SUGGESTED}</span>{/if}
 				</button>
 			</li>
 		{/each}
@@ -167,12 +233,24 @@
 		line-height: var(--line-height-tight);
 	}
 
-	/* `--ll-anchor-space` is the room on the side the card landed on; the list
-	   inside is already capped, so this only bites on a very short viewport. */
+	/* `--ll-anchor-space` is the room on the side the card landed on. The card is
+	   a column so that the list is what gives way when the room is short: the
+	   field and Cancel stay whole, and the list scrolls as it already does. */
 	.anchored {
+		display: flex;
 		max-height: var(--ll-anchor-space, none);
 		overflow-y: auto;
 		position: fixed;
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.anchored > :is(label, input, ul) {
+		align-self: stretch;
+	}
+
+	.anchored > :is(label, input, .button) {
+		flex: none;
 	}
 
 	label {
@@ -189,6 +267,8 @@
 
 	ul {
 		max-height: 13rem;
+		/* Three rows is the least a list can show and still read as a list. */
+		min-height: calc(3 * var(--control-height-md));
 		margin: var(--space-2) 0;
 		padding: 0;
 		overflow-y: auto;
@@ -217,8 +297,15 @@
 		text-align: start;
 	}
 
-	li button:hover {
-		background: var(--color-control-hover);
+	.hint {
+		color: var(--color-text-muted);
+		font-weight: var(--font-weight-regular);
+	}
+
+	@media (pointer: coarse) {
+		li button {
+			min-height: var(--control-height-touch);
+		}
 	}
 
 	@media (prefers-reduced-motion: no-preference) {

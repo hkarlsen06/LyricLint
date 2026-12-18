@@ -59,6 +59,7 @@
 	import type { ConversionAction } from '#lib/conversion/index.js';
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
 	import PendingEditorOverlay from './overlays/PendingEditorOverlay.svelte';
+	import { repeatedSectionName } from './overlays/section-picker.js';
 
 	/** What `createPerformerEdit` takes, read off the contract rather than restated here. */
 	type PerformerChoice = Parameters<NonNullable<LyricEditorCallbacks['createPerformerEdit']>>[0];
@@ -980,6 +981,10 @@
 			languagePack={fallbackLanguagePack}
 			existingHeaders={existingHeaders()}
 			headersBefore={sectionHeadersBefore(sectionOverlay.range)}
+			suggested={repeatedSectionName(
+				editor?.handle.getSnapshot().parsed.sections ?? [],
+				sectionOverlay.range
+			)}
 			range={sectionOverlay.range}
 			anchor={overlayAnchor}
 			onChoose={chooseSection}

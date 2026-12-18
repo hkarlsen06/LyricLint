@@ -1,4 +1,4 @@
-import type { HeaderVocabulary, LanguagePack } from '#lib/core/types.js';
+import type { HeaderVocabulary, LanguagePack, Section, TextRange } from '#lib/core/types.js';
 import { escapeRegExp, headerSemanticKey, semanticPartKey } from '#lib/languages/registry.js';
 
 interface SectionHeaderOption {
@@ -7,6 +7,8 @@ interface SectionHeaderOption {
 	ordinal?: number;
 	numberedHeaderTerms?: readonly string[];
 	custom?: boolean;
+	/** The header of a section worded exactly like the stanza being named. */
+	suggested?: boolean;
 }
 
 interface HeaderCandidate {
@@ -18,7 +20,8 @@ interface HeaderCandidate {
 /**
  * Fixed song progression, with more common section types first at the same stage.
  * Flexible labels live with the intermediate passages. Aliases retain the language
- * pack's preferred order; neither draft contents nor search changes this sequence.
+ * pack's preferred order, and draft contents never change this sequence. A search
+ * ranks its matches (`matchRank`) and keeps this sequence inside each rank.
  */
 const SECTION_ORDER: ReadonlyMap<string, number> = new Map(
 	[
@@ -110,13 +113,78 @@ function isNumberedVocabulary(vocabulary: HeaderVocabulary): boolean {
 	return semantic.includes('verse') || semantic.includes('part') || semantic.includes('section');
 }
 
+/** Letters and digits only, so `prechorus` and `pre chorus` both spell `Pre-Chorus`. */
+function compact(text: string): string {
+	return text.replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/**
+ * How well a header answers what was typed, best first: the whole name, the
+ * start of the name, the start of a later word in it, then anywhere inside it.
+ * `undefined` is no match. Both arguments are already lowercased.
+ *
+ * Enter takes the first row, so the first row has to be the header that was
+ * typed: `chorus` names `Chorus` before the `Pre-Chorus` it is also found in.
+ */
+function matchRank(label: string, query: string): number | undefined {
+	const letters = compact(query);
+	const name = compact(label);
+	if (label === query || (letters && name === letters)) return 0;
+	if (label.startsWith(query) || (letters && name.startsWith(letters))) return 1;
+	if (letters) {
+		for (const word of label.matchAll(/[\p{L}\p{N}]+/gu)) {
+			if (word.index > 0 && compact(label.slice(word.index)).startsWith(letters)) return 2;
+		}
+	}
+	return label.includes(query) || (letters && name.includes(letters)) ? 3 : undefined;
+}
+
+/** A stanza's words as compared between sections: case and spacing set aside. */
+function wording(lines: readonly { text: string }[]): string {
+	return lines
+		.map((line) => line.text.trim().replace(/\s+/gu, ' ').toLocaleLowerCase())
+		.filter((line) => line.length > 0)
+		.join('\n');
+}
+
+/**
+ * The name of a headed section worded exactly like the stanza a header is being
+ * chosen for, as the Musixmatch tag card suggests a repeated stanza's tag
+ * (`stanzaOutline`): a repeated chorus is the same decision made twice. `range`
+ * is the request's, a line of the stanza or the section's own empty header.
+ */
+export function repeatedSectionName(
+	sections: readonly Section[],
+	range: TextRange
+): string | undefined {
+	const target = sections.find(
+		(section) =>
+			(section.from <= range.from && range.from < section.to) ||
+			section.lines.some((line) => line.from === range.from)
+	);
+	if (!target) return undefined;
+	// A request inside a headed section splits it: the new header names the
+	// lines from there on.
+	const splits = target.header !== undefined && range.from > target.header.to;
+	const words = wording(
+		splits ? target.lines.filter((line) => line.from >= range.from) : target.lines
+	);
+	if (!words) return undefined;
+	return sections.find(
+		(section) =>
+			section !== target && section.header?.namePart.trim() && wording(section.lines) === words
+	)?.header?.namePart;
+}
+
 export function sectionHeaderOptions(
 	pack: LanguagePack,
 	existingHeaders: readonly string[],
 	query: string,
-	headersBefore?: readonly string[]
+	headersBefore?: readonly string[],
+	suggested?: string
 ): SectionHeaderOption[] {
 	const normalizedQuery = query.trim().toLocaleLowerCase(pack.tag);
+	const suggestedName = suggested?.trim().toLocaleLowerCase(pack.tag);
 	const numberedTerms = new Set(
 		pack.headers
 			.filter(isNumberedVocabulary)
@@ -138,10 +206,22 @@ export function sectionHeaderOptions(
 				headerName,
 				ordinal: ordinal && ordinal > 1 ? ordinal : undefined,
 				numberedHeaderTerms:
-					ordinal && ordinal > 1 ? candidate.terms.map((term) => term.trim()) : undefined
+					ordinal && ordinal > 1 ? candidate.terms.map((term) => term.trim()) : undefined,
+				// A numbered part repeats under a new number, which is not the
+				// same decision, so only an unnumbered name is suggested.
+				suggested:
+					(ordinal === undefined && headerName.toLocaleLowerCase(pack.tag) === suggestedName) ||
+					undefined
 			} satisfies SectionHeaderOption;
 		})
-		.filter((option) => option.label.toLocaleLowerCase(pack.tag).includes(normalizedQuery));
+		.flatMap((option) => {
+			if (!normalizedQuery) return [{ option, rank: 0 }];
+			const rank = matchRank(option.label.toLocaleLowerCase(pack.tag), normalizedQuery);
+			return rank === undefined ? [] : [{ option, rank }];
+		})
+		// The sort is stable, so each rank keeps the song progression.
+		.sort((first, second) => first.rank - second.rank)
+		.map(({ option }) => option);
 
 	if (
 		query.trim() &&

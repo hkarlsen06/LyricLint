@@ -134,10 +134,19 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   the exact projection uses the ordinary text paste and reports that its details were withheld.
 
 - Section-header choices follow a fixed typical song progression, with more common section
-  types first at the same stage. Search only filters that sequence. Draft contents and the
-  insertion position affect numbered labels, never ordering; aliases retain the selected
-  language pack's preferred order. `editor-helpers.test.ts` and `EditorPane.svelte.test.ts`
-  cover static ordering and positional numbering.
+  types first at the same stage. Draft contents and the insertion position affect numbered
+  labels, never ordering; aliases retain the selected language pack's preferred order.
+  Enter takes the first row, so a search ranks its matches (`matchRank`): the whole name,
+  then the start of the name, then the start of a later word in it, then anywhere inside
+  it, with the song progression kept inside each rank. Letters and digits are what is
+  compared, so `prechorus` and `pre chorus` both name `Pre-Chorus`. Every change to the
+  search returns the active row to the first match. With nothing typed the active row is
+  the header of a section worded exactly like the stanza being named
+  (`repeatedSectionName`), marked `suggested`, unless that header is numbered; otherwise
+  it is the first row. Only a pointer that moves changes the active row, and the list
+  keeps the height it opened at, so the field never moves while it is typed into.
+  `editor-helpers.test.ts`, `SectionPicker.svelte.test.ts` and `EditorPane.svelte.test.ts`
+  cover the ordering, the ranking, the suggestion and positional numbering.
 
 - Startup motion belongs to the shell attachment, which may temporarily mask and reveal
   existing viewport `.cm-line` elements (or empty-document `.ll-placeholder-line` elements) using only opacity. It never splits text, wraps lines, inserts decorations, changes

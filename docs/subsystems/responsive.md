@@ -76,7 +76,8 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   have a stronger workspace-scoped font floor to beat component font shorthands, including
   the Assistant composer. Language search repeats the font floor in its component, where
   Svelte's scoped descendant selector otherwise outranks the shared rule.
-  Language-choice rows repeat the touch-height floor in their scoped component styles.
+  Language-choice rows and the header picker's rows repeat the touch-height floor in their
+  scoped component styles.
   The performer picker's name field repeats both floors for the same reason: its scoped
   `.chip--input` class outranks the shared input rule (`EditorPane.svelte.test.ts` measures it
   under touch emulation).

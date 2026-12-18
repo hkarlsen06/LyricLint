@@ -24,7 +24,11 @@ Activating it opens a searchable section picker:
 
 - Results come from the draft's selected lyric language.
 - Headers follow a fixed typical song progression, with more common section types first when
-  they occur at the same stage. Searching filters this order without rearranging it.
+  they occur at the same stage.
+- A search puts the closest match first, because Enter takes the first row: the whole name,
+  then names that start with what was typed, then the rest, each group in song order.
+- A stanza worded exactly like a headed section opens on that section's header, marked
+  `suggested`.
 - Numbered headers suggest the next ordinal, such as `Verse 2`.
 - Custom header text remains available.
 - Choosing a header inserts it as one undoable transaction.

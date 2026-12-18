@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '#lib/ui/styles/global.css';
 import type { LanguagePack } from '#lib/core/types.js';
+import { englishLanguagePack } from '#lib/languages/en.js';
 import SectionPicker from './SectionPicker.svelte';
 
 const languagePack: LanguagePack = {
@@ -91,5 +92,100 @@ describe('SectionPicker dismissal', () => {
 		await userEvent.keyboard('{Escape}');
 
 		expect(onCancel).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('SectionPicker choice', () => {
+	const field = () => document.querySelector<HTMLInputElement>('#ll-section-search')!;
+	/** The row Enter would take, as the field's own `aria-activedescendant` names it. */
+	const active = () =>
+		document
+			.getElementById(field().getAttribute('aria-activedescendant') ?? '')
+			?.textContent?.trim();
+	const open = async (props: { suggested?: string } = {}) => {
+		const onChoose = vi.fn();
+		await render(SectionPicker, {
+			languagePack: englishLanguagePack,
+			range: { from: 0, to: 0 },
+			onChoose,
+			onCancel: vi.fn(),
+			returnFocus: vi.fn(),
+			...props
+		});
+		return onChoose;
+	};
+
+	it('writes the header that was typed, not the first one that contains it', async () => {
+		const onChoose = await open();
+
+		await userEvent.keyboard('chorus');
+		expect(active()).toBe('Chorus');
+		await userEvent.keyboard('{Enter}');
+
+		expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ headerName: 'Chorus' }));
+	});
+
+	// A row reached under the earlier letters belongs to a list that is gone.
+	it('starts over from the best match with every letter', async () => {
+		await open();
+
+		await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+		expect(active()).not.toBe('Intro');
+		await userEvent.keyboard('chorus');
+
+		expect(active()).toBe('Chorus');
+	});
+
+	it('opens on the header of an identically worded section and says so', async () => {
+		const onChoose = await open({ suggested: 'Chorus' });
+
+		expect(active()).toBe('Chorus · suggested');
+		// A search leaves the suggestion for the best match, and clearing it returns.
+		await userEvent.keyboard('v');
+		expect(active()).toBe('Verse');
+		await userEvent.keyboard('{Backspace}');
+		expect(active()).toBe('Chorus · suggested');
+		await userEvent.keyboard('{Enter}');
+
+		expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ headerName: 'Chorus' }));
+	});
+
+	it('keeps the suggested row inside the list it scrolls in', async () => {
+		await open({ suggested: 'Outro' });
+
+		const list = document
+			.querySelector<HTMLElement>('#ll-section-results')!
+			.getBoundingClientRect();
+		const row = document
+			.getElementById(field().getAttribute('aria-activedescendant')!)!
+			.getBoundingClientRect();
+		expect(row.top).toBeGreaterThanOrEqual(list.top - 1);
+		expect(row.bottom).toBeLessThanOrEqual(list.bottom + 1);
+	});
+
+	// The browser reports a row that slid under a pointer nobody moved. Enter
+	// must still go to what was typed.
+	it('leaves the choice alone when the list moves under a resting pointer', async () => {
+		await open();
+		const rows = document.querySelectorAll<HTMLElement>('#ll-section-results [role="option"]');
+
+		await userEvent.hover(rows[2]!);
+		expect(active()).toBe(rows[2]!.textContent?.trim());
+		await userEvent.keyboard('chorus');
+
+		expect(active()).toBe('Chorus');
+	});
+
+	// The card can hang above its stanza by its bottom edge. A list that shrank
+	// with each letter moved the field being typed into.
+	it('keeps the height of the list while a search narrows it', async () => {
+		await open();
+		const list = document.querySelector<HTMLElement>('#ll-section-results')!;
+		const before = list.getBoundingClientRect().height;
+
+		await userEvent.keyboard('chorus');
+
+		expect(list.querySelectorAll('[role="option"]')).toHaveLength(3);
+		expect(list.getBoundingClientRect().height).toBe(before);
 	});
 });

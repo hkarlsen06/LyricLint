@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { EditorState, StateEffect } from '@codemirror/state';
 import { describe, expect, it, vi } from 'vitest';
 import type { Diagnostic, LanguagePack, PerformerRecord } from '#lib/core/types.js';
+import { parseDocument } from '#lib/core/parser.js';
+import { englishLanguagePack } from '#lib/languages/en.js';
 import { norwegianLanguagePack } from '#lib/languages/no.js';
 import type { LyricEditorCallbacks } from './contracts.js';
 import {
@@ -24,7 +26,11 @@ import {
 import { setPlayheadEffect, setPlayingEffect } from './extensions/line-anchors.js';
 import { transactionsHaveOnlyPlayheadEffects } from './extensions/selection-anchor.js';
 import { safeExternalUrl } from '#lib/diagnostics/source-url.js';
-import { sectionHeaderOptions, suggestNextOrdinal } from './overlays/section-picker.js';
+import {
+	repeatedSectionName,
+	sectionHeaderOptions,
+	suggestNextOrdinal
+} from './overlays/section-picker.js';
 import { validateAtomicEdit } from './transaction-adapter.js';
 
 function diagnostic(from: number, to: number, severity: Diagnostic['severity']): Diagnostic {
@@ -215,14 +221,79 @@ describe('editor pure helpers', () => {
 		}
 	});
 
-	it('filters matching headers without promoting exact or prefix matches', () => {
-		const options = sectionHeaderOptions(norwegianLanguagePack, ['Vers', 'Refreng'], 'chorus');
+	// Enter takes the first row, so the first row is the header that was typed.
+	it('ranks a search: the whole name, its start, a later word, then anywhere', () => {
+		const names = (query: string, pack = englishLanguagePack) =>
+			sectionHeaderOptions(pack, [], query)
+				.filter((option) => !option.custom)
+				.map((option) => option.headerName);
 
-		expect(options.map((option) => option.headerName)).toEqual([
-			'Pre-Chorus',
-			'Chorus',
-			'Post-Chorus'
-		]);
+		expect(names('chorus', norwegianLanguagePack)).toEqual(['Chorus', 'Pre-Chorus', 'Post-Chorus']);
+		expect(names('ch')).toEqual(['Chorus', 'Pre-Chorus', 'Post-Chorus']);
+		expect(names('pre')).toEqual(['Pre-Chorus']);
+		// A name's start outranks the same letters inside an earlier song part.
+		expect(names('o')[0]).toBe('Outro');
+		expect(names('o')).toContain('Intro');
+		// One rank keeps the song progression: the bridge comes after the build.
+		expect(names('b').slice(0, 3)).toEqual(['Build', 'Bridge', 'Breakdown']);
+		expect(names('break')).toEqual(['Breakdown', 'Instrumental Break']);
+	});
+
+	it('reads a name typed without its hyphen or space as that header', () => {
+		for (const query of ['prechorus', 'pre chorus', 'Pre-chorus', 'PRE  CHORUS']) {
+			expect(sectionHeaderOptions(englishLanguagePack, [], query)[0]).toMatchObject({
+				headerName: 'Pre-Chorus'
+			});
+		}
+		expect(
+			sectionHeaderOptions(englishLanguagePack, ['Verse 1'], 'verse2', ['Verse 1'])[0]
+		).toMatchObject({ label: 'Verse 2' });
+		// Text that names no header is still offered as written, and last.
+		expect(sectionHeaderOptions(englishLanguagePack, [], 'hook').at(-1)).toMatchObject({
+			headerName: 'hook',
+			custom: true
+		});
+	});
+
+	it('suggests the header of a section worded exactly like the stanza being named', () => {
+		const chorus = "Hold on tight, don't let me go\nCarry me home";
+		const text = [
+			'[Verse 1]\nStreetlights hum',
+			`[Chorus]\n${chorus}`,
+			'[Verse 2]\nRadio is playing',
+			`  ${chorus.toUpperCase().replace(',', ',  ')}`,
+			'[Verse 3]\nStreetlights hum',
+			'Nothing like the rest'
+		].join('\n\n');
+		const { sections } = parseDocument(text);
+		const at = (needle: string) => {
+			const from = text.lastIndexOf(needle);
+			return { from, to: from };
+		};
+
+		const repeat = repeatedSectionName(sections, at('CARRY ME HOME'));
+		expect(repeat).toBe('Chorus');
+		expect(repeatedSectionName(sections, at('Nothing like the rest'))).toBeUndefined();
+
+		const labels = (suggested: string | undefined) =>
+			sectionHeaderOptions(englishLanguagePack, [], '', [], suggested)
+				.filter((option) => option.suggested)
+				.map((option) => option.label);
+		expect(labels(repeat)).toEqual(['Chorus']);
+		// A repeated verse takes a new number, which is a different decision.
+		expect(repeatedSectionName(sections, at('Streetlights hum'))).toBe('Verse');
+		expect(labels('Verse')).toEqual([]);
+	});
+
+	it('compares only the lines a new header would name when it splits a section', () => {
+		const text =
+			'[Chorus]\nHold on tight\nCarry me home\n\n[Verse 1]\nStreetlights hum\nHold on tight\nCarry me home';
+		const { sections } = parseDocument(text);
+		const from = text.lastIndexOf('Hold on tight');
+
+		expect(repeatedSectionName(sections, { from, to: from })).toBe('Chorus');
+		const verse = text.indexOf('Streetlights');
+		expect(repeatedSectionName(sections, { from: verse, to: verse })).toBeUndefined();
 	});
 
 	it('keeps localized aliases together in song order at an insertion position', () => {

@@ -80,7 +80,10 @@
 <p>Each one opens the same picker:</p>
 
 <ol>
-	<li>Type to filter the list, or move through it with the arrow keys.</li>
+	<li>
+		Type the header's name, or move through the list with the arrow keys. The closest match comes
+		first.
+	</li>
 	<li>Press <Keys combo="Enter" /> or click a header to insert it.</li>
 	<li>
 		To leave the lyrics unchanged, press <Keys combo="Escape" /> or <strong>Cancel</strong>.
@@ -93,8 +96,11 @@
 />
 
 <p>
-	The list follows a typical song, from Intro to Outro, and filtering never reorders it. For a
-	header that is not in the list, type it and choose <strong>Use “…”</strong>.
+	The list follows a typical song, from Intro to Outro. Typing puts the closest match first, so
+	<code>chorus</code> and <Keys combo="Enter" /> inserts <code>[Chorus]</code>. When the section
+	repeats an earlier one word for word, the picker opens on that section's header and marks it
+	<strong>suggested</strong>. For a header that is not in the list, type it and choose
+	<strong>Use “…”</strong>.
 </p>
 
 <p>

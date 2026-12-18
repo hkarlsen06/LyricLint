@@ -1,6 +1,7 @@
 import { cdp, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { englishLanguagePack } from '#lib/languages/en.js';
 import { EditorView } from '@codemirror/view';
 import { selectionAnchorForView } from './extensions/selection-anchor.js';
 import { parseDocument } from '#lib/core/parser.js';
@@ -2331,6 +2332,26 @@ describe('EditorPane', () => {
 				ordinal: 2,
 				numberedHeaderTerms: ['Vers']
 			})
+		);
+	});
+
+	it('opens the header picker on the header of an identically worded section', async () => {
+		const createSectionHeaderEdit = vi.fn(() => undefined);
+		await mountEditor({
+			text: '[Verse 1]\nVerse line\n\n[Chorus]\nHold on tight\nCarry me home\n\n[Verse 2]\nLater verse\n\nHold on tight\nCarry me home',
+			displayContext: context({ languagePack: englishLanguagePack }),
+			editorCallbacks: { ...callbacks(), createSectionHeaderEdit }
+		});
+
+		await userEvent.click(page.getByRole('button', { name: '+ Add section header' }));
+		await expect.element(page.getByRole('dialog', { name: 'Add section header' })).toBeVisible();
+
+		await expect
+			.element(page.getByRole('option', { selected: true }))
+			.toHaveTextContent('Chorus · suggested');
+		await userEvent.keyboard('{Enter}');
+		expect(createSectionHeaderEdit).toHaveBeenCalledWith(
+			expect.objectContaining({ headerName: 'Chorus' })
 		);
 	});
 
