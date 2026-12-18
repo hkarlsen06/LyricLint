@@ -18,11 +18,14 @@ function callbacks(overrides: Partial<LyricEditorCallbacks> = {}): LyricEditorCa
 	};
 }
 
-async function mount(overrides: Partial<LyricEditorCallbacks> = {}): Promise<EditorHandle> {
+async function mount(
+	overrides: Partial<LyricEditorCallbacks> = {},
+	text = 'Echo one\nEcho two\nEcho three'
+): Promise<EditorHandle> {
 	let handle: EditorHandle | undefined;
 	await render(EditorPane, {
 		props: {
-			initialText: 'Echo one\nEcho two\nEcho three',
+			initialText: text,
 			context: { language: 'en', performers: [], ruleSetVersion: 'test' },
 			callbacks: callbacks(overrides),
 			onready: (readyHandle: EditorHandle) => {
@@ -172,6 +175,60 @@ describe('find and replace', () => {
 			.poll(() => page.getByRole('button', { name: 'Replace', exact: true }).elements().length)
 			.toBe(1);
 		expect(page.getByRole('button', { name: 'Replace all 1' }).elements()).toHaveLength(0);
+	});
+
+	// The count and the diff describe the current match, which follows the caret
+	// and not the scroll position, so in a long song it can sit screens away.
+	it('reveals the current match, and replaces it only once it is in view', async () => {
+		const lines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1}`);
+		lines[1] = 'Echo early';
+		lines[99] = 'Echo late';
+		const text = lines.join('\n');
+		const handle = await mount({}, text);
+		const editor = document.querySelector<HTMLElement>('[data-testid="lyric-editor"]');
+		const scroller = editor?.querySelector<HTMLElement>('.cm-scroller');
+		if (!editor || !scroller) throw new Error('Editor host was not mounted.');
+		editor.style.height = '400px';
+		const frames = () =>
+			new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+			);
+		const previewInView = (): boolean => {
+			const mark = editor.querySelector('.ll-find-preview-remove');
+			if (!mark) return false;
+			const port = scroller.getBoundingClientRect();
+			const box = mark.getBoundingClientRect();
+			return box.top >= port.top && box.bottom <= port.bottom;
+		};
+		await frames();
+
+		// The caret rests on the last line, so the current match wraps to line 2.
+		handle.setSelection({ anchor: text.length, head: text.length });
+		scroller.scrollTop = scroller.scrollHeight;
+		await frames();
+		expect(scroller.scrollTop).toBeGreaterThan(1000);
+
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('echo');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('Song');
+		await expect.poll(previewInView).toBe(true);
+		expect(document.querySelector('.ll-find-preview-remove')?.textContent).toBe('Echo');
+		// Revealing is a scroll, never a selection.
+		expect(handle.getSnapshot().selection).toMatchObject({
+			anchor: text.length,
+			head: text.length
+		});
+
+		// Scrolled away again, `Replace` shows the match first and changes nothing.
+		scroller.scrollTop = scroller.scrollHeight;
+		await frames();
+		expect(previewInView()).toBe(false);
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		expect(handle.getSnapshot().text).toBe(text);
+		await expect.poll(previewInView).toBe(true);
+
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		expect(handle.getSnapshot().text).toBe(text.replace('Echo early', 'Song early'));
 	});
 
 	// The shortcut is bound to the window in the capture phase, so over the audio

@@ -320,6 +320,10 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   Closing with the magnifier focuses that control, including after the last replacement
   removes the focused Replace command. Escape returns to the editor.
   `e2e/search-focus.spec.ts` covers the tray clearance and both exits with native input.
+  A changed query or replacement scrolls the current match into view without moving the
+  caret. `Replace` on a match that is not on screen reveals it and changes nothing; the next
+  press replaces. `Replace all` is not gated. `search-replace.svelte.test.ts` (*reveals the
+  current match…*) pins it.
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

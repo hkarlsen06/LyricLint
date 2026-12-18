@@ -221,16 +221,49 @@ class FindPanel implements Panel {
 		if (query.eq(this.query)) return;
 		this.query = query;
 		this.view.dispatch({ effects: setSearchQuery.of(query) });
+		// The count and the diff describe the current match, which is wherever the
+		// caret left it, so a new query or replacement brings that match into view.
+		const { current } = scanMatches(this.view.state);
+		if (current && !this.inView(current)) this.reveal(current);
+	}
+
+	/** Whether the whole match is drawn inside the part of the lyrics on screen. */
+	private inView(match: MatchRange): boolean {
+		// `coordsAtPos` answers null for a position CodeMirror has not rendered.
+		const start = this.view.coordsAtPos(match.from, 1);
+		const end = this.view.coordsAtPos(match.to, -1);
+		if (!start || !end) return false;
+		const port = this.view.scrollDOM.getBoundingClientRect();
+		const top = Math.max(port.top, 0);
+		const bottom = Math.min(port.bottom, window.innerHeight);
+		// One pixel of grace for fractional line boxes.
+		return start.top >= top - 1 && end.bottom <= bottom + 1;
+	}
+
+	/** Scrolls only: the caret and the selection stay where the user left them. */
+	private reveal(match: MatchRange): void {
+		this.view.dispatch({
+			effects: EditorView.scrollIntoView(EditorSelection.range(match.from, match.to), {
+				y: 'center'
+			})
+		});
 	}
 
 	/**
 	 * The diff is drawn on the current match, so `Replace` has to act on that one,
 	 * and `replaceNext` only replaces where the selection is already the match it
 	 * found. Selecting it first is what keeps the press and the preview honest.
+	 *
+	 * A match that is not on screen is shown first: the press that changes a line
+	 * is always made with that line and its diff in view.
 	 */
 	private replaceCurrent(): void {
 		const { current } = scanMatches(this.view.state);
 		if (!current) return;
+		if (!this.inView(current)) {
+			this.reveal(current);
+			return;
+		}
 		const { from, to } = this.view.state.selection.main;
 		if (from !== current.from || to !== current.to) {
 			this.view.dispatch({ selection: EditorSelection.single(current.from, current.to) });
