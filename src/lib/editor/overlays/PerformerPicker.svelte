@@ -8,12 +8,18 @@
 	import { unknownVoiceName } from '#lib/performers/legend-cleanup.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import type { ScreenRect } from '../contracts.js';
-	import { preferredControlPlacement } from './anchored-position.js';
+	import { clearOfPlacement, preferredControlPlacement } from './anchored-position.js';
 
 	interface Props {
 		performers: readonly PerformerRecord[];
 		anchor?: ScreenRect;
 		placement?: 'above' | 'below';
+		/**
+		 * The lines the question is about, when it is about more than the
+		 * selection: the whole section. The card then opens just above or just
+		 * below them, never on them.
+		 */
+		clearOf?: ScreenRect;
 		initialSelectedIds?: readonly PerformerId[];
 		prompt?: string;
 		/**
@@ -26,6 +32,18 @@
 		 */
 		step?: number;
 		stepCount?: number;
+		/**
+		 * The answer already given at the step before, drawn under the question so
+		 * it does not have to be remembered: who, and the words they were given.
+		 */
+		firstAnswer?: { performerIds: readonly PerformerId[]; quote: string };
+		/**
+		 * `Whole section`: the chosen performers sing every line of the section,
+		 * answered in one press at the first question. Drawn only with a handler.
+		 */
+		onApplyWhole?: (performerIds: PerformerId[]) => void | Promise<void>;
+		/** The section the card is about, as the Linking panel names it. */
+		sectionName?: string;
 		applyLabel?: string;
 		/**
 		 * What applying with nobody selected does, when that is a real answer:
@@ -52,6 +70,12 @@
 		takesFocus?: boolean;
 		returnFocusOnApply?: boolean;
 		allowRemoval?: boolean;
+		/**
+		 * Whether Apply waits for the pressed set to differ from the one lit on
+		 * open. A card that can remove always does. A card that cannot says so
+		 * when re-applying the lit answer would write nothing.
+		 */
+		requireChange?: boolean;
 		removalAvailable?: boolean;
 		/**
 		 * Unaccounted styled slots the selection could join, the section's
@@ -78,15 +102,20 @@
 		performers,
 		anchor,
 		placement = 'above',
+		clearOf,
 		initialSelectedIds = [],
 		prompt,
 		step,
 		stepCount,
+		firstAnswer,
+		onApplyWhole,
+		sectionName,
 		applyLabel = 'Apply',
 		emptyApplyLabel,
 		takesFocus = true,
 		returnFocusOnApply = true,
 		allowRemoval = true,
+		requireChange = allowRemoval,
 		removalAvailable = initialSelectedIds.length > 0,
 		unknownSlots = [],
 		canAddUnknown = false,
@@ -173,7 +202,13 @@
 	);
 	const canApply = $derived(
 		(selectedIds.length > 0 || canRemoveFormatting || emptyApplyLabel !== undefined) &&
-			(!allowRemoval || selectionChanged)
+			(!requireChange || selectionChanged)
+	);
+	const firstAnswerNames = $derived(
+		(firstAnswer?.performerIds ?? []).flatMap((id) => {
+			const performer = performers.find((candidate) => candidate.id === id);
+			return performer ? [performer.displayName] : [];
+		})
 	);
 
 	/*
@@ -182,14 +217,25 @@
 	 * current picker would cross the viewport edge. The incoming placement stays
 	 * as the first-render fallback until there is a box to measure.
 	 */
+	const measured = $derived(pickerHeight > 0 && viewportHeight > 0);
+	// A question about a whole section opens clear of that section where the
+	// card fits on either side of it; otherwise it falls back to the selection.
+	const cleared = $derived(
+		anchor && clearOf && measured
+			? clearOfPlacement(anchor, clearOf, pickerHeight, viewportHeight)
+			: undefined
+	);
+	const placedAnchor = $derived(cleared?.anchor ?? anchor);
 	const resolvedPlacement = $derived(
-		anchor && pickerHeight > 0 && viewportHeight > 0
-			? preferredControlPlacement(anchor, pickerHeight, viewportHeight)
-			: placement
+		cleared
+			? cleared.placement
+			: anchor && measured
+				? preferredControlPlacement(anchor, pickerHeight, viewportHeight)
+				: placement
 	);
 	const position = $derived(
-		anchor
-			? `--ll-anchor-left: ${Math.max(8, anchor.left)}px; top: ${Math.max(8, resolvedPlacement === 'above' ? anchor.top : anchor.bottom + 6)}px;`
+		placedAnchor
+			? `--ll-anchor-left: ${Math.max(8, placedAnchor.left)}px; top: ${Math.max(8, resolvedPlacement === 'above' ? placedAnchor.top : placedAnchor.bottom + 6)}px;`
 			: undefined
 	);
 
@@ -292,6 +338,22 @@
 		} finally {
 			await tick();
 			restoreFocus?.();
+		}
+	}
+
+	// The whole section in one press. It closes the card, so it hands the focus
+	// back exactly as a final Apply does, whatever `returnFocusOnApply` says
+	// about the `Next` beside it.
+	async function applyWhole(): Promise<void> {
+		if (!onApplyWhole || selectedIds.length === 0) {
+			return;
+		}
+		const restoreFocus = returnFocus;
+		try {
+			await onApplyWhole([...selectedIds]);
+		} finally {
+			await tick();
+			restoreFocus();
 		}
 	}
 
@@ -545,6 +607,18 @@
 						{/each}
 					</span>
 				{/if}
+				{#if firstAnswer && firstAnswerNames.length > 0}
+					<!-- The first answer, so the second question does not rest on memory:
+					     the card has moved off the lines and the selection highlight goes
+					     as soon as the card holds the focus. -->
+					<span class="picker__answered">
+						<span class="picker__answered-who"
+							>{firstAnswerNames.join(' & ')}
+							{firstAnswerNames.length > 1 ? 'sing' : 'sings'}</span
+						>
+						<span class="picker__answered-quote">“{firstAnswer.quote}”</span>
+					</span>
+				{/if}
 			</div>
 		{/if}
 		<!-- A role to carry the label: `aria-label` on a generic element is
@@ -671,6 +745,22 @@
 					<span aria-hidden="true" class="apply__key">↵</span>
 				{/if}
 			</button>
+			{#if onApplyWhole}
+				<!-- One singer for a whole section is the commonest answer there is,
+				     so it is one press here and not a second question. Disabled with
+				     nobody chosen: it has no one to give the section to. -->
+				<button
+					type="button"
+					class="button whole-section"
+					disabled={selectedIds.length === 0}
+					onclick={applyWhole}
+					{@attach describeControl(() => ({
+						label: `Give every line of ${sectionName ?? 'this section'} to the chosen performers`
+					}))}
+				>
+					Whole section
+				</button>
+			{/if}
 			{#if onAddPerformer}
 				<button
 					type="button"
@@ -731,9 +821,31 @@
 	.picker__prompt {
 		grid-column: 1 / -1;
 		display: flex;
+		min-width: 0;
 		flex-direction: column;
 		gap: var(--space-1-5);
 		font-weight: var(--font-weight-semibold);
+	}
+
+	/* One line, the words cut with an ellipsis: the names are what the question
+	   needs, and the quote is only there to say which words were meant. */
+	.picker__answered {
+		display: flex;
+		min-width: 0;
+		gap: var(--space-1);
+		color: var(--color-text-muted);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.picker__answered-who {
+		flex: none;
+	}
+
+	.picker__answered-quote {
+		overflow: hidden;
+		min-width: 0;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.picker__steps {

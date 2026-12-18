@@ -90,10 +90,27 @@
 />
 
 <p>
-	If you assign part of a section that has no performers yet, the picker asks two questions: <strong
-		>Who sings this?</strong
-	>, then <strong>Next</strong> and <strong>Who sings the rest?</strong>. Answer with
+	If you assign part of a section that has no performers yet, the picker asks two questions. The
+	first is <strong>Who sings this?</strong>. Press <strong>Next</strong> and it asks who sings the
+	rest of the section, by name, with your first answer shown under the question. Answer with
 	<strong>Apply</strong>, or press <strong>Skip</strong> to name the rest later.
+</p>
+
+<p>
+	When one performer sings the whole section, pick them at the first question and press <strong
+		>Whole section</strong
+	>. Their name goes into the header and no second question follows.
+</p>
+
+<h3>Name a section's singer without selecting</h3>
+
+<p>
+	Put the caret anywhere in a section and press <Keys combo="Ctrl-Alt-p" />. With nothing selected,
+	the picker asks who sings that section, for example <strong>Who sings Verse 2?</strong>. Pick the
+	performer and press <strong>Apply</strong>. The name is written into the header, as in
+	<code>[Verse 2: Avery]</code>, and the lyrics stay as they are. On a phone, <strong
+		>Assign voices</strong
+	> does the same.
 </p>
 
 <p>

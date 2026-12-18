@@ -5,6 +5,7 @@ import {
 	activateDiagnostic,
 	anchorPlacement,
 	applyPerformerPicker,
+	applyWholeSection,
 	askSectionVoice,
 	beginLegendAssignment,
 	cachedAnchorRect,
@@ -380,6 +381,15 @@ describe('selection anchor reports', () => {
 		expect(reportSelectionAnchor(section, undefined).session).toBe(section);
 		expect(reportSelectionAnchor(popover, undefined).session).toBe(popover);
 	});
+
+	// The section question opens on a bare caret, and a bare caret is exactly
+	// what reports no anchor: closing on it would close the card as it opened.
+	it('leaves the section question standing on the caret that opened it', () => {
+		const caret: TextRange = { from: 12, to: 12 };
+		const open = openPerformerPicker(closedOverlaySession(), caret, true, 0);
+
+		expect(reportSelectionAnchor(open, undefined).session).toBe(open);
+	});
 });
 
 describe('performer assignment', () => {
@@ -430,6 +440,57 @@ describe('performer assignment', () => {
 			range: selection,
 			performerIds: ['avery']
 		});
+	});
+
+	// A bare caret asks about its section. The answer is the plain legend group
+	// and nothing in the body, so it goes out as a legend write.
+	it('writes the plain legend group for the section question', () => {
+		const caret: TextRange = { from: 12, to: 12 };
+		const open = openPerformerPicker(closedOverlaySession(), caret, true, 7);
+
+		expect(overlayRange(open.overlay)).toEqual(caret);
+		expect(applyPerformerPicker(open, ['avery', 'blair'])).toEqual({
+			kind: 'legend',
+			sectionFrom: 7,
+			assignments: [{ styleSlot: 1, performerIds: ['avery', 'blair'] }],
+			unwrapSlots: []
+		});
+	});
+
+	it('has nothing to write for the section question answered with nobody', () => {
+		const open = openPerformerPicker(closedOverlaySession(), { from: 12, to: 12 }, true, 7);
+
+		expect(applyPerformerPicker(open, [])).toEqual({ kind: 'none' });
+	});
+
+	it('closes the section question once its answer is written', () => {
+		const open = openPerformerPicker(closedOverlaySession(), { from: 12, to: 12 }, true, 7);
+		const outcome = applyPerformerPicker(open, ['avery']);
+		if (outcome.kind !== 'legend') {
+			throw new Error('The section question must commit a legend assignment.');
+		}
+
+		expect(finishPerformerAssignment(open, outcome).overlay).toEqual({ kind: 'none' });
+	});
+
+	// `Whole section` is both questions answered with the same singer, in one
+	// press at the first of them.
+	it('answers both questions with one voice for Whole section', () => {
+		const open = openPerformerPicker(closedOverlaySession(), selection, true);
+
+		expect(applyWholeSection(open, ['avery'])).toEqual({
+			kind: 'range',
+			range: selection,
+			performerIds: ['avery'],
+			sectionPerformerIds: ['avery']
+		});
+	});
+
+	it('gives the whole section to nobody when nobody is chosen', () => {
+		const open = openPerformerPicker(closedOverlaySession(), selection, true);
+
+		expect(applyWholeSection(open, [])).toEqual({ kind: 'none' });
+		expect(applyWholeSection(closedOverlaySession(), ['avery'])).toEqual({ kind: 'none' });
 	});
 
 	it('suppresses the selection an applied assignment consumed', () => {

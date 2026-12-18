@@ -217,9 +217,29 @@ test('keeps shared writing commands fixed when selection actions appear or disap
 	);
 	const before = controls.map((control) => control.getBoundingClientRect().toJSON());
 	expect(screen.getByRole('button', { name: 'Assign voices' })).toBeTruthy();
-	controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 0, head: 0 } });
+	// A selected header is nothing a performer can be assigned to.
+	controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 0, head: 7 } });
 	await waitFor(() => expect(screen.queryByRole('button', { name: 'Assign voices' })).toBeNull());
 	expect(controls.map((control) => control.getBoundingClientRect().toJSON())).toEqual(before);
+});
+
+// With no selection the button asks about the caret's section, so it draws
+// wherever that question can be answered and nowhere it would refuse.
+test('offers Assign voices for a bare caret in a section it can ask about', async () => {
+	await page.viewport(390, 844);
+	const text = 'Loose line\n\n[Verse]\nThe words';
+	const caret = text.length - 2;
+	const { controller } = createTestWorkbench({ text, selection: { anchor: caret, head: caret } });
+	const assign = vi.fn();
+	controller.editor.requestPerformerAssignment = assign;
+	await render(EditorActions, { controller });
+	const voices = await screen.findByRole('button', { name: 'Assign voices' });
+	await fireEvent.click(voices);
+	expect(assign).toHaveBeenCalledOnce();
+	expect(controller.snapshot.selection).toEqual({ anchor: caret, head: caret });
+	// Lyrics under no header have no section to name a singer for.
+	controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 3, head: 3 } });
+	await waitFor(() => expect(screen.queryByRole('button', { name: 'Assign voices' })).toBeNull());
 });
 
 test.each([320, 390])(

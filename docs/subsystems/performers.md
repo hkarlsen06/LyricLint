@@ -103,9 +103,34 @@ format itself: `docs/performer-tagging.md`
   Partial ad-lib selections retain unselected words' voices. Pin: `transform-boundaries.test.ts`.
 - The picker opens uninvited for `select.pointer` gestures over `canAssignVoiceGroup` ranges,
   except in the touch task layout (coarse pointer through `68rem`), where native selection
-  handles and editing menus own that gesture. Assign voices and `Ctrl-Alt-P` explicitly ask
-  the same predicate and refuse out loud. One flag on the anchor, `offersAssignment`. An
-  anchor with nothing to offer leaves an open picker standing; only `undefined` retires it.
+  handles and editing menus own that gesture. One flag on the anchor, `offersAssignment`. An
+  anchor with nothing to offer leaves an open picker standing; only `undefined` retires it, and
+  it never retires the section question, which opened on the bare caret that reports it.
+- Assign voices and `Ctrl-Alt-P` ask `assignmentEntry`, one answer for the chord and for the
+  tray's button, so the button draws exactly where the chord opens a card. Selected lyrics ask
+  about the selection. A bare caret asks about its section (`sectionVoiceTarget`): a closed
+  header whose legend `assignVoiceLegend` can rewrite, over unstyled sung words for a name to
+  describe. Anything else refuses out loud, with the route that works from there. Musixmatch
+  has no header to write, so its bare caret refuses.
+- The section question, `Who sings <section>?`, is one step. Its answer is the section's plain
+  legend group, written through `assignVoiceLegend` and never through a body edit. It lights
+  the plain voice the header already names and Apply waits for a different answer
+  (`requireChange`). It offers no unknown voice, no removal and no second step.
+- `Who sings this?`, the first of the two questions, offers `Whole section`: one press gives
+  the selection and the rest of the section to the chosen voice (`applyWholeSection`, both
+  answers the same singer, which the transform writes as one plain legend group and no
+  wrapper). It draws only where a second question would follow and is disabled with nobody
+  chosen.
+- The second question names its section, `Who sings the rest of <section>?`, and repeats the
+  first answer under it: who, and the words they were given. Sections are named as the Linking
+  panel names them (`linkingSectionNames`), so a repeated header carries its number.
+- A card that asks about a whole section (the second question and the section question) opens
+  clear of that section's lines: `clearOfPlacement` puts it just above or just below the
+  section, on the side nearer the selection, below on a tie. Where neither side has room it
+  falls back to the selection's own anchor. Pinned in `anchored-position.svelte.test.ts`,
+  `overlay-state.test.ts`, `transform-boundaries.test.ts` (*sectionVoiceTarget*,
+  *assignmentEntry*), `PerformerPicker.svelte.test.ts` (*section questions*),
+  `keyboard-commands.svelte.test.ts` and `EditorPane.svelte.test.ts`.
 - The uninvited surface does not take focus (`takesFocus`, same flag the diagnostic popover
   carries); the `↵` glyph on the action comes off with it. Pinned in
   `PerformerPicker.svelte.test.ts` and end to end in `EditorPane.svelte.test.ts`.

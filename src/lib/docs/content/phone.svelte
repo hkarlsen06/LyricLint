@@ -67,6 +67,10 @@
 </ol>
 <p>Selecting never opens the picker by itself, so you can keep adjusting or editing the selection.</p>
 <p>
+	With nothing selected, <strong>Assign voices</strong> shows when the caret is in a section with a
+	header. It then asks who sings that whole section and writes the name into the header.
+</p>
+<p>
 	While the cursor is in a linked section, a bar under that row names the section and counts what
 	your next edit reaches, such as “Editing 3 choruses”. Tap it to choose between
 	<strong>Edit linked sections together</strong> and <strong>Edit this section only</strong>. After

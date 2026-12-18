@@ -1201,6 +1201,12 @@ export interface EditorAnchorRequest {
 	 * whose sections are tags outside the text and so have no header to resolve.
 	 */
 	sectionId?: string;
+	/**
+	 * The section whose own voice is asked for, when the request came from a
+	 * bare caret. A caret names no passage, so the card asks who sings the
+	 * section and writes its header. Only the performer picker reads it.
+	 */
+	sectionFrom?: number;
 }
 
 /** Events emitted by the editor without exposing CodeMirror state objects. */

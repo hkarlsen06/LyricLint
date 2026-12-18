@@ -5,7 +5,14 @@ import type {
 	SerializedSelection,
 	TextEdit
 } from '#lib/core/types.js';
-import { assignVoiceGroup, assignmentSelectionRange, canAssignVoiceGroup } from './transform.js';
+import {
+	assignVoiceGroup,
+	assignVoiceLegend,
+	assignmentEntry,
+	assignmentSelectionRange,
+	canAssignVoiceGroup,
+	sectionVoiceTarget
+} from './transform.js';
 import { narrowEdit } from './transform.js';
 import { describe, expect, it } from 'vitest';
 
@@ -398,6 +405,107 @@ describe('canAssignVoiceGroup', () => {
 		});
 
 		expect(result.status).toBe('blocked');
+	});
+});
+
+// A caret names no passage, so the question it carries is its section's: who
+// sings it. Every target here has to be a section `assignVoiceLegend` would
+// write the plain group into, for the reason above: the card must not open on
+// a question that can only be refused.
+describe('sectionVoiceTarget', () => {
+	const text = 'Intro words\n\n[Verse 1]\nFirst line\nSecond line\n\n[Chorus: A]\nThird line';
+	const document = parseDocument(text);
+	const verse = text.indexOf('[Verse 1]');
+	const chorus = text.indexOf('[Chorus: A]');
+
+	it.each([
+		['on the header line', verse + 3],
+		['at the start of a lyric line', text.indexOf('First line')],
+		['inside a lyric line', text.indexOf('Second') + 3],
+		['at the end of the section', text.indexOf('Second line') + 'Second line'.length]
+	])('names the section for a caret %s', (_label, position) => {
+		expect(sectionVoiceTarget(document, position)).toEqual({ sectionFrom: verse });
+	});
+
+	it('names a section that already has a plain voice, so the name can be changed', () => {
+		expect(sectionVoiceTarget(document, text.length)).toEqual({ sectionFrom: chorus });
+	});
+
+	it('has no section for lyrics that stand under no header', () => {
+		expect(sectionVoiceTarget(document, 3)).toBeUndefined();
+	});
+
+	it.each([
+		['a header that is not closed', '[Verse 1\nFirst line'],
+		['a section styled all the way through', '[Verse 1]\n<i>First line</i>'],
+		['a section with no lyrics yet', '[Verse 1]\n'],
+		['a legend that names one slot twice', '[Verse 1: A & B, C & D]\nFirst line']
+	])('has no question to ask of %s', (_label, source) => {
+		expect(sectionVoiceTarget(parseDocument(source), source.length)).toBeUndefined();
+	});
+
+	it('leaves Musixmatch to its selections: there is no header to write', () => {
+		const musixmatch = parseDocument('#VERSE\nFirst line', { profile: 'musixmatch' });
+
+		expect(sectionVoiceTarget(musixmatch, 9)).toBeUndefined();
+	});
+
+	it('names only sections the legend transform will write', () => {
+		for (const position of [verse + 3, text.length]) {
+			const target = sectionVoiceTarget(document, position);
+			expect(target).toBeDefined();
+			const result = assignVoiceLegend({
+				revision: 1,
+				text,
+				document,
+				roster,
+				sectionFrom: target!.sectionFrom,
+				assignments: [{ styleSlot: 1, performerIds: [roster[0].id] }],
+				unwrapSlots: []
+			});
+			// The chorus already says `A`, so the same answer writes nothing and
+			// the card keeps Apply disabled for it; a new section takes the name.
+			expect(result.status).toBe(position === text.length ? 'blocked' : 'applied');
+		}
+	});
+});
+
+describe('assignmentEntry', () => {
+	const text = '[Verse 1]\nFirst line\nSecond line\n\nLoose line';
+	const document = parseDocument(text);
+
+	it('asks about the selected lyrics when there are any', () => {
+		const anchor = text.indexOf('First');
+
+		expect(assignmentEntry(document, { anchor, head: anchor + 5 })).toEqual({ kind: 'selection' });
+	});
+
+	it('asks about the section for a bare caret, wherever in it the caret stands', () => {
+		const head = text.indexOf('Second') + 2;
+
+		expect(assignmentEntry(document, { anchor: head, head })).toEqual({
+			kind: 'section',
+			sectionFrom: 0
+		});
+	});
+
+	it('treats a whitespace-only selection as the caret it amounts to', () => {
+		const anchor = text.indexOf('\nSecond');
+
+		expect(assignmentEntry(document, { anchor, head: anchor + 1 })).toEqual({
+			kind: 'section',
+			sectionFrom: 0
+		});
+	});
+
+	it('offers nothing for a selection the transform would refuse', () => {
+		expect(assignmentEntry(document, { anchor: 0, head: 9 })).toBeUndefined();
+	});
+
+	it('offers nothing for a caret under no header', () => {
+		const headless = parseDocument('Loose line');
+
+		expect(assignmentEntry(headless, { anchor: 4, head: 4 })).toBeUndefined();
 	});
 });
 

@@ -2,7 +2,7 @@ import { defaultKeymap, historyKeymap } from '@codemirror/commands';
 import type { KeyBinding } from '@codemirror/view';
 import type { EditorView } from '@codemirror/view';
 import type { Diagnostic, EditorCallbacks, TextRange } from '#lib/core/types.js';
-import { canAssignVoiceGroup } from '#lib/performers/transform.js';
+import { assignmentEntry } from '#lib/performers/transform.js';
 import type { LyricEditorCallbacks } from './contracts.js';
 import { conversionForState, profileForState } from './extensions/conversion-state.js';
 import {
@@ -67,26 +67,53 @@ export function assignPerformers(callbacks: EditorCallbacks): (view: EditorView)
 			return true;
 		}
 		const range = logicalSelection(view);
-		if (range.from === range.to || view.state.doc.sliceString(range.from, range.to).trim() === '') {
-			return refuse(callbacks, 'Select lyric text before assigning performers.');
+		const selection = view.state.selection.main;
+		const bare =
+			range.from === range.to || view.state.doc.sliceString(range.from, range.to).trim() === '';
+		// The transform's own answer, the one the picker asks itself before opening
+		// on a pointer selection and the tray asks before drawing its button, so
+		// the ways in cannot disagree about what is assignable.
+		const entry = assignmentEntry(parsedDocumentForState(view.state), {
+			anchor: selection.anchor,
+			head: selection.head
+		});
+		// A bare caret names no passage, so it asks about its section: who sings
+		// it, written into the header in one answer.
+		if (entry?.kind === 'section') {
+			callbacks.onAssignRequest({
+				range: { from: selection.head, to: selection.head },
+				prefer: 'above',
+				sectionFrom: entry.sectionFrom
+			});
+			return true;
 		}
-		// The same question the picker asks itself before opening on a pointer
-		// selection, so the two ways in cannot disagree about what is assignable.
-		// This one says so out loud: the press was aimed at this command, and a
-		// shortcut that silently does nothing reads as a shortcut that is broken.
-		if (
-			!canAssignVoiceGroup(parsedDocumentForState(view.state), {
-				anchor: range.from,
-				head: range.to
-			})
-		) {
+		if (entry) {
+			callbacks.onAssignRequest({ range, prefer: 'above' });
+			return true;
+		}
+		// Said out loud: the press was aimed at this command, and a shortcut that
+		// silently does nothing reads as a shortcut that is broken.
+		if (!bare) {
 			return refuse(
 				callbacks,
 				'Performers are assigned to lyric lines within one section that has a header.'
 			);
 		}
-		callbacks.onAssignRequest({ range, prefer: 'above' });
-		return true;
+		// A caret under a header that still cannot be asked about its section (a
+		// legend the header cannot take, or no unstyled lyrics for a name to
+		// describe) is answered with the route that does work there.
+		const headed =
+			profileForState(view.state) !== 'musixmatch' &&
+			parsedDocumentForState(view.state).sections.some(
+				(section) =>
+					section.header && section.from <= selection.head && selection.head <= section.to
+			);
+		return refuse(
+			callbacks,
+			headed || profileForState(view.state) === 'musixmatch'
+				? 'Select lyric text before assigning performers.'
+				: 'Put the caret in a section that has a header, or select its lyrics, before assigning performers.'
+		);
 	};
 }
 

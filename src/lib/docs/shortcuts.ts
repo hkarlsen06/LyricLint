@@ -32,12 +32,12 @@ export const shortcuts = {
 		{ combos: ['Ctrl-Alt-u'], action: 'Write [?] over the selection, or at the caret' },
 		{
 			combos: ['Ctrl-Alt-p'],
-			action: 'Assign performers to the selected lines',
-			context: 'Select lyric lines inside one section that has a header'
+			action: "Assign performers to the selected lines, or to the caret's section",
+			context: 'Inside one section that has a header'
 		},
 		{
 			combos: ['Alt-p'],
-			action: 'Assign performers to the selected lines',
+			action: "Assign performers to the selected lines, or to the caret's section",
 			context: 'Windows and Linux only'
 		},
 		{

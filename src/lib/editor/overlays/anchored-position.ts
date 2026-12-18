@@ -20,6 +20,45 @@ export function preferredControlPlacement(
 }
 
 /**
+ * Where a card goes when it asks about a block of lines and must not sit on
+ * them: just above the block or just below it.
+ *
+ * `Who sings the rest of Verse 2?` is a question about every line of the
+ * verse, and a card hung under the selection covers the lines it is asking
+ * about. Of the sides the card fits on, the one nearer the selection wins, so
+ * the pointer that answered the first question travels least. Below wins a
+ * tie, the reading direction. `undefined` when the card fits on neither side
+ * (a section taller than the window): the caller keeps the selection's own
+ * anchor, which is the best that is left.
+ *
+ * The answer is an anchor and a side, the two things the card already
+ * positions from, so it draws exactly as an ordinary anchored card does.
+ */
+export function clearOfPlacement(
+	anchor: ScreenRect,
+	block: ScreenRect,
+	controlHeight: number,
+	viewportHeight: number
+): { anchor: ScreenRect; placement: 'above' | 'below' } | undefined {
+	const fitsBelow =
+		block.bottom >= 0 && viewportHeight - block.bottom - GAP - EDGE >= controlHeight;
+	const fitsAbove = block.top <= viewportHeight && block.top - GAP - EDGE >= controlHeight;
+	if (!fitsBelow && !fitsAbove) return undefined;
+	const middle = (anchor.top + anchor.bottom) / 2;
+	const placement =
+		fitsBelow && (!fitsAbove || block.bottom - middle <= middle - block.top) ? 'below' : 'above';
+	return {
+		anchor: {
+			...anchor,
+			top: block.top,
+			bottom: block.bottom,
+			height: Math.max(0, block.bottom - block.top)
+		},
+		placement
+	};
+}
+
+/**
  * The inline style for a `position: fixed` card anchored to a document range.
  *
  * A card that only ever hangs *below* its anchor runs off the bottom of the

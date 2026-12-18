@@ -7,6 +7,7 @@
 		EditorSnapshot,
 		LanguagePack,
 		PerformerId,
+		Section,
 		StyleSlot,
 		TextRange
 	} from '#lib/core/types.js';
@@ -31,6 +32,7 @@
 		activateDiagnostic,
 		anchorPlacement,
 		applyPerformerPicker,
+		applyWholeSection,
 		askSectionVoice,
 		beginLegendAssignment,
 		cachedAnchorRect,
@@ -60,6 +62,7 @@
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
 	import PendingEditorOverlay from './overlays/PendingEditorOverlay.svelte';
 	import { repeatedSectionName } from './overlays/section-picker.js';
+	import { linkingSectionNames } from './section-links.js';
 
 	/** What `createPerformerEdit` takes, read off the contract rather than restated here. */
 	type PerformerChoice = Parameters<NonNullable<LyricEditorCallbacks['createPerformerEdit']>>[0];
@@ -149,6 +152,70 @@
 	const diagnosticOverlay = $derived(overlay.kind === 'diagnostic' ? overlay : undefined);
 	const legend = $derived(performerOverlay?.legend);
 	const pendingVoice = $derived(performerOverlay?.pendingVoice);
+	const sectionVoice = $derived(performerOverlay?.sectionVoice);
+	// The section a question about more than the selection is asking about: the
+	// one a bare caret named, or the one whose remaining lyrics step two is
+	// about. Named as the Linking panel names it, so `Chorus 2` here is the
+	// `Chorus 2` there.
+	const questionSection = $derived.by((): Section | undefined => {
+		const current = performerOverlay;
+		if (!current || (!current.sectionVoice && !current.pendingVoice && !needsSectionVoice())) {
+			return undefined;
+		}
+		// The editor's own parse first: it is the one the caret's section was
+		// read from, and the host's copy arrives a tick behind an edit.
+		const sections = (editor?.handle.getSnapshot().parsed ?? context.parsed)?.sections ?? [];
+		return current.sectionVoice
+			? sections.find((section) => section.from === current.sectionVoice?.sectionFrom)
+			: sections.find(
+					(section) =>
+						section.header && section.from <= current.range.from && current.range.to <= section.to
+				);
+	});
+	const questionSectionName = $derived.by(() => {
+		const header = questionSection?.header;
+		const parsed = editor?.handle.getSnapshot().parsed ?? context.parsed;
+		return header && parsed ? linkingSectionNames(parsed).get(header.from) : undefined;
+	});
+	// Where that section is on screen, for a card that must open clear of it.
+	// Step one is about the selection alone and stays right beside it.
+	const questionSectionRect = $derived.by((): ScreenRect | undefined => {
+		// Depend on scrollTick: scrolling moves the section and the card with it.
+		void scrollTick;
+		const section = questionSection;
+		const view = editor?.view;
+		if (!section || !view || !(sectionVoice || pendingVoice)) return undefined;
+		const last = section.lines.at(-1);
+		const length = view.state.doc.length;
+		const top = view.documentTop + view.lineBlockAt(Math.min(section.from, length)).top;
+		const bottom =
+			view.documentTop + view.lineBlockAt(Math.min(last?.to ?? section.to, length)).bottom;
+		const frame = view.dom.getBoundingClientRect();
+		return {
+			left: frame.left,
+			right: frame.right,
+			top,
+			bottom,
+			width: frame.width,
+			height: Math.max(0, bottom - top)
+		};
+	});
+	// The words step one was about, on one line, for the card to quote back.
+	const firstAnswer = $derived.by(() => {
+		const current = performerOverlay;
+		if (!current?.pendingVoice) return undefined;
+		const text = editor?.handle.getSnapshot().text ?? context.parsed?.text ?? '';
+		const range = assignmentRangeFor(current.range);
+		const quote = text
+			.slice(range.from, range.to)
+			.replace(/<\/?[bi]>/giu, '')
+			.replace(/\s*\n\s*/gu, ' / ')
+			.trim();
+		return {
+			performerIds: current.pendingVoice,
+			quote: quote.length > 80 ? `${quote.slice(0, 79).trimEnd()}…` : quote
+		};
+	});
 	// Whether applying will need a second step. Read before the press so the
 	// button can say `Next` rather than promising an assignment and then asking
 	// another question. The legend flow's first step does the same.
@@ -165,6 +232,7 @@
 			current.kind === 'performer' &&
 			!current.legend &&
 			!current.pendingVoice &&
+			!current.sectionVoice &&
 			context.parsed !== undefined &&
 			assignmentNeedsSectionVoice(context.parsed, {
 				anchor: current.range.from,
@@ -187,6 +255,7 @@
 			current.kind !== 'performer' ||
 			current.legend ||
 			current.pendingVoice ||
+			current.sectionVoice ||
 			context.parsed === undefined
 		) {
 			return { existingSlots: [], canAllocateNew: false };
@@ -211,11 +280,17 @@
 				: legend.step === 'section'
 					? { text: 'General section voice', step: 1, stepCount: 2 }
 					: { text: 'Styled passage', step: 2, stepCount: 2 }
-			: pendingVoice
-				? { text: 'Who sings the rest?', step: 2, stepCount: 2 }
-				: needsSectionVoice()
-					? { text: 'Who sings this?', step: 1, stepCount: 2 }
-					: undefined
+			: sectionVoice
+				? { text: `Who sings ${questionSectionName ?? 'this section'}?` }
+				: pendingVoice
+					? {
+							text: `Who sings the rest of ${questionSectionName ?? 'this section'}?`,
+							step: 2,
+							stepCount: 2
+						}
+					: needsSectionVoice()
+						? { text: 'Who sings this?', step: 1, stepCount: 2 }
+						: undefined
 	);
 
 	const fallbackLanguagePack = $derived<LanguagePack>(
@@ -408,7 +483,7 @@
 			// takes the focus. The pointer path never reaches here: it opens
 			// through `reportSelectionAnchor` and forwards to the outer callbacks.
 			onAssignRequest(request) {
-				session = openPerformerPicker(session, request.range, true);
+				session = openPerformerPicker(session, request.range, true, request.sectionFrom);
 				callbacks.onAssignRequest(request);
 			},
 			// A headerless draft has no header to write. The same command tags the
@@ -537,7 +612,17 @@
 			session = askSectionVoice(session, performerIds);
 			return;
 		}
-		const outcome = applyPerformerPicker(session, performerIds);
+		await commitPerformerOutcome(applyPerformerPicker(session, performerIds));
+	}
+
+	// `Whole section` at the first question: one press, no second question.
+	async function applyWholeSectionVoice(performerIds: PerformerId[]): Promise<void> {
+		await commitPerformerOutcome(applyWholeSection(session, performerIds));
+	}
+
+	async function commitPerformerOutcome(
+		outcome: ReturnType<typeof applyPerformerPicker>
+	): Promise<void> {
 		if (outcome.kind === 'none') {
 			return;
 		}
@@ -942,7 +1027,7 @@
 	SectionTagPicker: typeof SectionTagPickerComponent
 )}
 	{#if performerOverlay}
-		{#key legend?.step ?? (pendingVoice ? 'section-voice' : 'selection')}
+		{#key legend?.step ?? (pendingVoice ? 'section-voice' : sectionVoice ? 'whole-section' : 'selection')}
 			{@const unknownOffer = unknownVoiceOffer()}
 			{@const assignmentRange = assignmentRangeFor(performerOverlay.range)}
 			<PerformerPicker
@@ -954,18 +1039,28 @@
 					? legend.step === 'section'
 						? legend.sectionPerformerIds
 						: legend.styledPerformerIds
-					: pendingVoice
-						? []
-						: performerIdsForRange(assignmentRange)}
-				removalAvailable={!legend && !pendingVoice && canRemoveFormattingForRange(assignmentRange)}
+					: sectionVoice
+						? performerIdsForSlot(sectionVoice.sectionFrom, 1)
+						: pendingVoice
+							? []
+							: performerIdsForRange(assignmentRange)}
+				removalAvailable={!legend &&
+					!pendingVoice &&
+					!sectionVoice &&
+					canRemoveFormattingForRange(assignmentRange)}
 				prompt={legendPrompt?.text}
 				step={legendPrompt?.step}
 				stepCount={legendPrompt?.stepCount}
+				{firstAnswer}
+				sectionName={questionSectionName}
+				clearOf={questionSectionRect}
+				onApplyWhole={needsSectionVoice() ? applyWholeSectionVoice : undefined}
 				applyLabel={legend?.step === 'section' || needsSectionVoice() ? 'Next' : 'Apply'}
 				emptyApplyLabel={pendingVoice ? 'Skip' : undefined}
 				returnFocusOnApply={legend?.step !== 'section' && !needsSectionVoice()}
 				takesFocus={performerOverlay.takesFocus || focusedPendingOverlay === performerOverlay}
-				allowRemoval={!legend && !pendingVoice}
+				allowRemoval={!legend && !pendingVoice && !sectionVoice}
+				requireChange={!legend && !pendingVoice}
 				anchor={overlayAnchor}
 				placement={overlayPlacement}
 				onApply={applyPerformers}

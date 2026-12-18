@@ -25,7 +25,7 @@ import { joinLegendGroups, serializeLegend, styleTags } from '#lib/serialization
 import { allocateStyleSlot } from './allocation.js';
 import { makeVoiceGroupKey } from './identity.js';
 import { extractPerformers } from './import.js';
-import { unaccountedStyledSlots } from './legend-cleanup.js';
+import { unaccountedStyledSlots, usedStyleSlots } from './legend-cleanup.js';
 import {
 	TOO_MANY_GROUP_OPTIONS,
 	type AssignmentResult,
@@ -980,6 +980,58 @@ export function assignmentNeedsSectionVoice(
 		return false;
 	}
 	return retainedStyleSlots(document.text, section, range).has(1);
+}
+
+/**
+ * The section a bare caret can be asked "who sings this section?" about.
+ *
+ * A caret names no passage, so the question it can carry is the section's own:
+ * who sings its unstyled lyrics. The answer is one legend group written into
+ * the header (`assignVoiceLegend` on the plain slot), so this asks what that
+ * transform needs before it will rewrite a header: a closed header whose legend
+ * parses, with one group for each slot. It also needs unstyled sung words for
+ * the name to describe. A section styled all the way through has none, and a
+ * plain name there is a legend slot nothing uses.
+ *
+ * The caret may sit anywhere in the section, the header line included.
+ * Musixmatch drafts have no header to write and answer through a selection.
+ */
+export function sectionVoiceTarget(
+	document: ParsedDocument,
+	position: number
+): { sectionFrom: number } | undefined {
+	if (document.profile === 'musixmatch') return undefined;
+	const section = document.sections.find(
+		(candidate) => candidate.header && candidate.from <= position && position <= candidate.to
+	);
+	const header = section?.header;
+	if (!section || !header?.closed) return undefined;
+	if (header.legendGroups.some((group) => !group.markupSupported)) return undefined;
+	if (
+		new Set(header.legendGroups.map((group) => group.styleSlot)).size !== header.legendGroups.length
+	) {
+		return undefined;
+	}
+	return usedStyleSlots(section).has(1) ? { sectionFrom: section.from } : undefined;
+}
+
+/**
+ * What `Assign voices` and `Ctrl-Alt-P` can ask about where the selection
+ * stands: the selected lyrics, the caret's section, or nothing.
+ *
+ * One answer for the chord and for the tray's button, so the button is drawn
+ * exactly where the chord will open a card.
+ */
+export function assignmentEntry(
+	document: ParsedDocument,
+	selection: SerializedSelection
+): { kind: 'selection' } | { kind: 'section'; sectionFrom: number } | undefined {
+	const { from, to } = orderedSelection(selection);
+	if (from === to || document.text.slice(from, to).trim() === '') {
+		const target = sectionVoiceTarget(document, selection.head);
+		return target ? { kind: 'section', sectionFrom: target.sectionFrom } : undefined;
+	}
+	return canAssignVoiceGroup(document, selection) ? { kind: 'selection' } : undefined;
 }
 
 /** Roster records for a set of ids, in roster order, or `undefined` if any is unknown. */

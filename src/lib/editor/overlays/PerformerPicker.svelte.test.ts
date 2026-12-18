@@ -667,6 +667,163 @@ describe('PerformerPicker step bar', () => {
 	});
 });
 
+describe('PerformerPicker section questions', () => {
+	beforeAll(async () => {
+		await page.viewport(900, 600);
+	});
+
+	afterAll(async () => {
+		await page.viewport(414, 896);
+	});
+
+	it('gives the whole section to the chosen performers in one press', async () => {
+		const onApply = vi.fn();
+		const onApplyWhole = vi.fn();
+		const returnFocus = vi.fn();
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: [],
+			prompt: 'Who sings this?',
+			step: 1,
+			stepCount: 2,
+			applyLabel: 'Next',
+			returnFocusOnApply: false,
+			sectionName: 'Verse 2',
+			onApply,
+			onApplyWhole,
+			onCancel: vi.fn(),
+			returnFocus
+		});
+
+		const whole = page.getByRole('button', { name: 'Whole section', exact: true });
+		// Nobody chosen, nobody to give the section to: it does not press.
+		await expect.element(whole).toBeDisabled();
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		await expect.element(whole).toBeEnabled();
+		await userEvent.click(whole);
+
+		expect(onApplyWhole).toHaveBeenCalledExactlyOnceWith(['lars ulrik']);
+		expect(onApply).not.toHaveBeenCalled();
+		// It closes the card, so the focus goes back, unlike the `Next` beside it.
+		await vi.waitFor(() => expect(returnFocus).toHaveBeenCalledOnce());
+	});
+
+	it('draws Whole section only when the card can answer with it', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		expect(document.querySelector('.whole-section')).toBeNull();
+	});
+
+	it('repeats the first answer under the second question', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: [],
+			allowRemoval: false,
+			prompt: 'Who sings the rest of Verse 2?',
+			step: 2,
+			stepCount: 2,
+			emptyApplyLabel: 'Skip',
+			firstAnswer: {
+				performerIds: ['leif tore', 'lars ulrik'],
+				quote: 'A very long passage that was given to two singers at the first question'
+			},
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		const answered = document.querySelector<HTMLElement>('.picker__answered')!;
+		expect(answered.textContent?.replace(/\s+/gu, ' ').trim()).toBe(
+			'Leif Tore & Lars Ulrik sing “A very long passage that was given to two singers at the first question”'
+		);
+		// The names always show whole; the quote is what gives way, on one line.
+		const who = answered.querySelector<HTMLElement>('.picker__answered-who')!;
+		expect(who.scrollWidth).toBeLessThanOrEqual(who.clientWidth);
+		const card = document.querySelector<HTMLElement>('.picker')!.getBoundingClientRect();
+		expect(answered.getBoundingClientRect().right).toBeLessThanOrEqual(card.right);
+		expect(answered.getBoundingClientRect().height).toBeLessThan(
+			2 * Number.parseFloat(getComputedStyle(answered).lineHeight)
+		);
+	});
+
+	it('waits for a different answer where re-applying the lit one writes nothing', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			allowRemoval: false,
+			requireChange: true,
+			prompt: 'Who sings Verse 2?',
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		const apply = page.getByRole('button', { name: /Apply/u });
+		await expect.element(apply).toBeDisabled();
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		await expect.element(apply).toBeEnabled();
+		// Nobody is not an answer here: there is no formatting to remove.
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		await expect.element(apply).toBeDisabled();
+	});
+
+	it('opens beside the lines it asks about, not on them', async () => {
+		const selection = { left: 120, right: 260, top: 250, bottom: 270, width: 140, height: 20 };
+		const section = { left: 60, right: 700, top: 180, bottom: 330, width: 640, height: 150 };
+		await render(PerformerPicker, {
+			props: {
+				performers: crowdedRoster(),
+				initialSelectedIds: [],
+				allowRemoval: false,
+				prompt: 'Who sings the rest of Verse 2?',
+				anchor: selection,
+				placement: 'below',
+				clearOf: section,
+				onApply: vi.fn(),
+				onCancel: vi.fn(),
+				returnFocus: () => {}
+			}
+		});
+
+		await vi.waitFor(() => {
+			const card = document.querySelector<HTMLElement>('.picker')!.getBoundingClientRect();
+			expect(card.top).toBeGreaterThanOrEqual(section.bottom);
+			// Still in the selection's column, so the pointer travels straight down.
+			expect(card.left).toBeCloseTo(selection.left, 0);
+		});
+	});
+
+	it('falls back to the selection where no side of the section has room', async () => {
+		const selection = { left: 120, right: 260, top: 250, bottom: 270, width: 140, height: 20 };
+		const section = { left: 60, right: 700, top: 20, bottom: 590, width: 640, height: 570 };
+		await render(PerformerPicker, {
+			props: {
+				performers: crowdedRoster(),
+				initialSelectedIds: [],
+				allowRemoval: false,
+				prompt: 'Who sings the rest of Verse 2?',
+				anchor: selection,
+				placement: 'below',
+				clearOf: section,
+				onApply: vi.fn(),
+				onCancel: vi.fn(),
+				returnFocus: () => {}
+			}
+		});
+
+		await vi.waitFor(() => {
+			const card = document.querySelector<HTMLElement>('.picker')!.getBoundingClientRect();
+			expect(card.top).toBeGreaterThanOrEqual(selection.bottom);
+			expect(card.top).toBeLessThan(selection.bottom + 12);
+		});
+	});
+});
+
 describe('PerformerPicker unknown voices', () => {
 	it('makes Add voice the named-voice CTA and keeps Unknown voice secondary', async () => {
 		await render(PerformerPicker, {

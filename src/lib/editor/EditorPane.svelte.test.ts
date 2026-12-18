@@ -928,7 +928,11 @@ describe('EditorPane', () => {
 		await userEvent.click(page.getByRole('button', { name: /Next/u }));
 
 		expect(createPerformerEdit).not.toHaveBeenCalled();
-		await expect.element(page.getByText('Who sings the rest?')).toBeVisible();
+		// The second question names its section and repeats the first answer:
+		// the card has left the lines, and the question must not rest on memory.
+		await expect.element(page.getByText('Who sings the rest of Verse?')).toBeVisible();
+		const answered = document.querySelector('.picker__answered');
+		expect(answered?.textContent?.replace(/\s+/gu, ' ').trim()).toBe('Blair sings “Second line”');
 		await userEvent.click(page.getByRole('button', { name: /Avery/u }));
 		await userEvent.click(page.getByRole('button', { name: /Apply/u }));
 
@@ -937,6 +941,159 @@ describe('EditorPane', () => {
 			performerIds: ['blair'],
 			sectionPerformerIds: ['avery']
 		});
+	});
+
+	// One singer for a whole section is the commonest answer, so it is one
+	// press at the first question and never a second question.
+	it('gives the whole section to the chosen voice in one press', async () => {
+		const text = '[Verse]\nFirst line\nSecond line';
+		const from = text.indexOf('Second line');
+		const to = from + 'Second line'.length;
+		const createPerformerEdit = vi.fn();
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers(), parsed: parseDocument(text) }),
+			editorCallbacks: { ...callbacks(), createPerformerEdit }
+		});
+
+		handle.setSelection({ anchor: from, head: to });
+		handle.focus();
+		await userEvent.keyboard('{Alt>}p{/Alt}');
+
+		const whole = page.getByRole('button', { name: 'Whole section', exact: true });
+		// Nobody is chosen yet, so there is no one to give the section to.
+		await expect.element(whole).toBeDisabled();
+		await userEvent.click(page.getByRole('button', { name: /Blair/u }));
+		await userEvent.click(whole);
+
+		expect(createPerformerEdit).toHaveBeenCalledExactlyOnceWith({
+			range: { from, to },
+			performerIds: ['blair'],
+			sectionPerformerIds: ['blair']
+		});
+		await expect
+			.element(page.getByRole('dialog', { name: 'Assign performers' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('offers Whole section only where a second question would follow', async () => {
+		const text = '[Verse: Avery]\nFirst line\nSecond line';
+		const from = text.indexOf('Second line');
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers(), parsed: parseDocument(text) })
+		});
+
+		handle.setSelection({ anchor: from, head: from + 'Second line'.length });
+		handle.focus();
+		await userEvent.keyboard('{Alt>}p{/Alt}');
+
+		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
+		expect(document.querySelector('.whole-section')).toBeNull();
+	});
+
+	// The second question is about every line of the section, so the card that
+	// asks it stands beside the section and covers none of it.
+	it('opens the second question clear of the lines it asks about', async () => {
+		const text = `Intro line\n\n[Verse]\n${Array.from({ length: 6 }, (_, index) => `Verse line ${index + 1}`).join('\n')}\n\n[Chorus]\nChorus line`;
+		const from = text.indexOf('Verse line 3');
+		const to = from + 'Verse line 3'.length;
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers(), parsed: parseDocument(text) })
+		});
+
+		handle.setSelection({ anchor: from, head: to });
+		handle.focus();
+		await userEvent.keyboard('{Alt>}p{/Alt}');
+		await userEvent.click(page.getByRole('button', { name: /Blair/u }));
+		await userEvent.click(page.getByRole('button', { name: /Next/u }));
+		await expect.element(page.getByText('Who sings the rest of Verse?')).toBeVisible();
+
+		await vi.waitFor(() => {
+			const card = document.querySelector<HTMLElement>('.picker')!.getBoundingClientRect();
+			const lines = [...document.querySelectorAll<HTMLElement>('.cm-line')].filter((line) =>
+				/^(?:\[Verse\]|Verse line \d)$/u.test(line.textContent ?? '')
+			);
+			expect(lines).toHaveLength(7);
+			for (const line of lines) {
+				const box = line.getBoundingClientRect();
+				expect(card.bottom <= box.top || card.top >= box.bottom).toBe(true);
+			}
+		});
+	});
+
+	// A bare caret names no passage, so it asks about its section, and the one
+	// answer is written into the header.
+	it('asks who sings the section for a bare caret and writes its header', async () => {
+		const text = '[Verse]\nFirst line\nSecond line\n\n[Verse]\nThird line';
+		const caret = text.indexOf('Third') + 2;
+		const createPerformerLegendEdit = vi.fn();
+		const createPerformerEdit = vi.fn();
+		const { handle, editorCallbacks } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers(), parsed: parseDocument(text) }),
+			editorCallbacks: { ...callbacks(), createPerformerLegendEdit, createPerformerEdit }
+		});
+
+		handle.setSelection({ anchor: caret, head: caret });
+		handle.focus();
+		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
+
+		// Named as the Linking panel names it, so the second of two verses is
+		// told apart from the first.
+		await expect.element(page.getByText('Who sings Verse 2?')).toBeVisible();
+		expect(editorCallbacks.onAnnouncement).not.toHaveBeenCalled();
+		// One question, so no step bar, no second step and no unknown voices.
+		expect(document.querySelector('.picker__steps')).toBeNull();
+		expect(document.querySelector('.whole-section')).toBeNull();
+		expect(document.querySelector('.unknown-voice')).toBeNull();
+		await expect.element(page.getByRole('button', { name: /Apply/u })).toBeDisabled();
+
+		await userEvent.keyboard(' {Enter}');
+
+		expect(createPerformerLegendEdit).toHaveBeenCalledExactlyOnceWith({
+			sectionFrom: text.lastIndexOf('[Verse]'),
+			assignments: [{ styleSlot: 1, performerIds: ['avery'] }],
+			unwrapSlots: []
+		});
+		expect(createPerformerEdit).not.toHaveBeenCalled();
+		await expect
+			.element(page.getByRole('dialog', { name: 'Assign performers' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('lights the section voice already written and waits for a different answer', async () => {
+		const text = '[Verse: Avery]\nFirst line';
+		const header = '[Verse: Avery]';
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({
+				performers: performers(),
+				parsed: parseDocument(text),
+				voiceGroups: [
+					{
+						from: header.indexOf('Avery'),
+						to: header.indexOf('Avery') + 'Avery'.length,
+						legend: true,
+						group: { id: 'avery', performerIds: ['avery'], styleSlot: 1 }
+					}
+				]
+			})
+		});
+
+		handle.setSelection({ anchor: text.length, head: text.length });
+		handle.focus();
+		await userEvent.keyboard('{Alt>}p{/Alt}');
+
+		await expect.element(page.getByText('Who sings Verse?')).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: /Avery/u }))
+			.toHaveAttribute('aria-pressed', 'true');
+		// Re-applying the name already there would write nothing.
+		await expect.element(page.getByRole('button', { name: /Apply/u })).toBeDisabled();
+		await userEvent.click(page.getByRole('button', { name: /Blair/u }));
+		await expect.element(page.getByRole('button', { name: /Apply/u })).toBeEnabled();
 	});
 
 	// The other honest answer: name them later, and take the warning until then.
@@ -1011,7 +1168,7 @@ describe('EditorPane', () => {
 		await userEvent.click(page.getByRole('button', { name: /Blair/u }));
 		await userEvent.click(page.getByRole('button', { name: /Next/u }));
 
-		await expect.element(page.getByText('Who sings the rest?')).toBeVisible();
+		await expect.element(page.getByText('Who sings the rest of Verse?')).toBeVisible();
 		expect(document.querySelector('.unknown-voice')).toBeNull();
 	});
 

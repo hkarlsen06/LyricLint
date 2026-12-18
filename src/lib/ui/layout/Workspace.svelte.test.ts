@@ -54,8 +54,9 @@ describe('Workspace and toolbar', () => {
 	// screen exactly as it was and read as a key that does nothing.
 	test('shows a refusing shortcut as a toast as well as announcing it', async () => {
 		await page.viewport(1200, 800);
+		// Under no header there is neither a passage nor a section to ask about.
 		const { controller, feedback } = createTestWorkbench({
-			text: '[Verse]\nA clean line',
+			text: 'A clean line',
 			selection: { anchor: 0, head: 0 }
 		});
 		await render(Workspace, { controller, editorComponent: EditorPane, harperProvider: noHarper });
@@ -66,7 +67,8 @@ describe('Workspace and toolbar', () => {
 		controller.editor.focus();
 		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
 
-		const refusal = 'Select lyric text before assigning performers.';
+		const refusal =
+			'Put the caret in a section that has a header, or select its lyrics, before assigning performers.';
 		await waitFor(() => expect(feedback.announcement).toBe(refusal));
 		expect(feedback.toasts.map((toast) => toast.message)).toEqual([refusal]);
 	});

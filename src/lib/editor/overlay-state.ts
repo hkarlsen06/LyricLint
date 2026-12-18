@@ -72,6 +72,13 @@ type OverlayState =
 			 * not begin at plain. See `assignmentNeedsSectionVoice`.
 			 */
 			pendingVoice?: readonly PerformerId[];
+			/**
+			 * The card asks who sings a whole section, not a passage: opened by
+			 * `Ctrl-Alt-P` or `Assign voices` with a bare caret. One answer writes
+			 * the section's plain legend group. `range` is then the caret itself,
+			 * so the card does not depend on a selection staying in place.
+			 */
+			sectionVoice?: { sectionFrom: number };
 	  }
 	| { kind: 'section'; range: TextRange }
 	/**
@@ -132,9 +139,15 @@ function withOverlay(session: OverlaySession, overlay: OverlayState): OverlaySes
 export function openPerformerPicker(
 	session: OverlaySession,
 	range: TextRange,
-	takesFocus: boolean
+	takesFocus: boolean,
+	sectionFrom?: number
 ): OverlaySession {
-	return withOverlay(session, { kind: 'performer', range, takesFocus });
+	return withOverlay(
+		session,
+		sectionFrom === undefined
+			? { kind: 'performer', range, takesFocus }
+			: { kind: 'performer', range, takesFocus, sectionVoice: { sectionFrom } }
+	);
 }
 
 /**
@@ -267,7 +280,18 @@ export function applyPerformerPicker(
 	if (overlay.kind !== 'performer') {
 		return { kind: 'none' };
 	}
-	const { legend, pendingVoice } = overlay;
+	const { legend, pendingVoice, sectionVoice } = overlay;
+	// The section's own question has one answer, and it is the plain group.
+	if (sectionVoice) {
+		return performerIds.length > 0
+			? {
+					kind: 'legend',
+					sectionFrom: sectionVoice.sectionFrom,
+					assignments: [{ styleSlot: 1, performerIds: [...performerIds] }],
+					unwrapSlots: []
+				}
+			: { kind: 'none' };
+	}
 	// Step two of a selection assignment. An empty answer is the "name them
 	// later" way out, and it commits exactly what step one asked for.
 	if (pendingVoice) {
@@ -328,6 +352,27 @@ export function askSectionVoice(
 		: session;
 }
 
+/**
+ * `Whole section` at the first question: the chosen voices sing the selection
+ * and everything around it, which is the two-question flow answered twice with
+ * the same singer. The transform reads that as one plain legend group.
+ */
+export function applyWholeSection(
+	session: OverlaySession,
+	performerIds: readonly PerformerId[]
+): PerformerApplyOutcome {
+	const { overlay } = session;
+	if (overlay.kind !== 'performer' || performerIds.length === 0) {
+		return { kind: 'none' };
+	}
+	return {
+		kind: 'range',
+		range: overlay.range,
+		performerIds: [...performerIds],
+		sectionPerformerIds: [...performerIds]
+	};
+}
+
 /** The outcomes that produce a document edit and therefore settle afterwards. */
 type CommittedPerformerAssignment = Extract<PerformerApplyOutcome, { kind: 'legend' | 'range' }>;
 
@@ -371,7 +416,8 @@ export interface SelectionAnchorOutcome {
  * `undefined` means there is no anchored selection at all (collapsed,
  * whitespace-only, or composing), which retires the performer picker but
  * leaves a section picker or diagnostic popover alone: neither was opened
- * from the selection.
+ * from the selection. Nor was the card that asks about a whole section: it
+ * opened on a bare caret, and a bare caret is exactly what reports `undefined`.
  *
  * An anchor that does not offer an assignment still reports its geometry and
  * still leaves an open picker standing. It is not a selection going away, it is
@@ -390,7 +436,10 @@ export function reportSelectionAnchor(
 		// same passage later silently fail to open the picker.
 		const settled = forgetDismissedSelection(session);
 		return {
-			session: settled.overlay.kind === 'performer' ? closeOverlay(settled) : settled,
+			session:
+				settled.overlay.kind === 'performer' && !settled.overlay.sectionVoice
+					? closeOverlay(settled)
+					: settled,
 			assignRequested: false
 		};
 	}

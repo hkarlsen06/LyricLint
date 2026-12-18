@@ -178,10 +178,49 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
 	});
 
+	// With no selection the tray's command and the chord ask about the caret's
+	// section, so the way in works from where the caret already is.
+	it('asks about the section from the touch command with a bare caret', async () => {
+		const text = '[Verse]\nFirst line\n\n[Chorus]\nSecond line';
+		const caret = text.indexOf('Second') + 3;
+		const { handle, editorCallbacks } = await mount({
+			text,
+			selection: { anchor: caret, head: caret }
+		});
+		handle.requestPerformerAssignment?.();
+		expect(editorCallbacks.onAssignRequest).toHaveBeenCalledWith({
+			range: { from: caret, to: caret },
+			prefer: 'above',
+			sectionFrom: text.indexOf('[Chorus]')
+		});
+		expect(editorCallbacks.onAnnouncement).not.toHaveBeenCalled();
+		expect(handle.getSnapshot().selection).toEqual({ anchor: caret, head: caret });
+		await expect.element(page.getByText('Who sings Chorus?')).toBeVisible();
+	});
+
+	// A header whose section is styled all the way through has no plain lyrics
+	// for a section voice to describe, so the caret is sent to the selection.
+	it('sends a caret to the selection where the section has no question to ask', async () => {
+		const text = '[Verse]\n<i>Every line styled</i>';
+		const onRefusal = vi.fn();
+		const { handle } = await mount({
+			text,
+			selection: { anchor: text.length, head: text.length },
+			editorCallbacks: callbacks({ onRefusal })
+		});
+
+		handle.focus();
+		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
+
+		expect(onRefusal).toHaveBeenCalledExactlyOnceWith(
+			'Select lyric text before assigning performers.'
+		);
+	});
+
 	// An announcement reaches a screen reader and changes nothing on screen, so
 	// a chord that declines goes out as a refusal the shell can show.
 	it('reports a chord that declines as a refusal, and falls back to announcing', async () => {
-		const text = '[Verse]\nA clean line';
+		const text = 'A clean line';
 		const onRefusal = vi.fn();
 		const editorCallbacks = callbacks({ onRefusal });
 		const { handle } = await mount({
@@ -192,7 +231,9 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 
 		handle.focus();
 		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
-		expect(onRefusal).toHaveBeenLastCalledWith('Select lyric text before assigning performers.');
+		expect(onRefusal).toHaveBeenLastCalledWith(
+			'Put the caret in a section that has a header, or select its lyrics, before assigning performers.'
+		);
 		await pressMod('.');
 		expect(onRefusal).toHaveBeenLastCalledWith('No fixes are available at the current position.');
 		await pressMod('l', true);
@@ -206,13 +247,13 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 
 	it('announces a refusal when the host has no refusal surface', async () => {
 		const editorCallbacks = callbacks();
-		const { handle } = await mount({ text: '[Verse]\nA clean line', editorCallbacks });
+		const { handle } = await mount({ text: 'A clean line', editorCallbacks });
 
 		handle.focus();
 		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
 
 		expect(editorCallbacks.onAnnouncement).toHaveBeenCalledExactlyOnceWith(
-			'Select lyric text before assigning performers.'
+			'Put the caret in a section that has a header, or select its lyrics, before assigning performers.'
 		);
 	});
 

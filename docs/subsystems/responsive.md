@@ -71,8 +71,9 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   menu, which hangs over the row's far end and stays open after a history command. The editing commands (Section, Find, audio) are the sheet's header strip rather than
   a loose row between the toolbar and the sheet. Retained section
   widgets open Song, and Show passage returns to Write without opening the keyboard.
-  `e2e/profile-workbench.spec.ts` covers these bounds and handoffs. Touch editing actions are named, and assignment uses the shared
-  voice-group predicate. `MobileCommands.svelte.test.ts` pins bounds, dismissal, and selection.
+  `e2e/profile-workbench.spec.ts` covers these bounds and handoffs. Touch editing actions are named, and `Assign voices` draws from the shared
+  `assignmentEntry` predicate: over selected lyrics, and for a bare caret in a section it can ask
+  about (`docs/subsystems/performers.md`). `MobileCommands.svelte.test.ts` pins bounds, dismissal, and selection.
 - In Write, a linked section's scope is one bar under the editing strip, drawn by the editor
   across the top edge of the lyrics while the caret is in that section. The strip keeps its own
   commands: beside `Assign voices` and the other four it has 71px free at 390px wide and 41px

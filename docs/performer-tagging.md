@@ -79,6 +79,15 @@ When a non-whitespace selection settles inside one section:
 6. Escape cancels.
 7. Focus returns to the editor after commit or cancel.
 
+A selection that would open a section's legend at a styled slot asks twice, because the document cannot say who sings the lyrics left unstyled:
+
+1. `Who sings this?` names the selection's voice. `Whole section` there gives every line of the section to the chosen voice in one press and asks nothing more.
+2. `Who sings the rest of <section>?` names the section's plain voice, with the first answer repeated under the question. `Skip` leaves it for later.
+
+A caret with no selection asks about its section instead: `Who sings <section>?`. The answer is written into the header as the plain voice and no lyric changes.
+
+A card that asks about a whole section opens above or below the section, never over its lines.
+
 The permanent roster in the right panel exposes the same actions. Hover is never the only way to assign performers.
 
 Preserve exact character selections so a performer can own part of a lyric line. Trim leading and trailing whitespace before generating tags.
@@ -87,7 +96,7 @@ For the MVP:
 
 - One contiguous selection only.
 - Selection must remain inside one section.
-- A caret with no selection may offer the current lyric line as an explicit convenience.
+- A caret with no selection assigns the section's plain voice in its header, never a lyric line.
 - Cross-section and multiple-selection assignments are deferred.
 
 Clicking the anchored toolbar must not destroy the editor selection.
@@ -200,7 +209,7 @@ Proposed defaults, subject to platform-conflict testing:
 
 | Action | Shortcut |
 | --- | --- |
-| Assign performers | `Alt+P` |
+| Assign performers to the selection, or to the caret's section | `Ctrl+Alt+P`, `Alt+P` |
 | Insert section header | `Ctrl/Cmd+Shift+H` |
 | Next diagnostic | `F2` |
 | Previous diagnostic | `Shift+F2` |
