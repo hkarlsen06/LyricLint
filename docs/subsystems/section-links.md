@@ -2,6 +2,7 @@
 
 Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.ts`,
 `src/lib/core/link-record.ts`, `src/lib/core/link-shape.ts`, `src/lib/core/link-compare.ts`,
+`src/lib/core/passage-targets.ts`,
 `src/lib/editor/link-passage-edits.ts`, `src/lib/editor/pasted-section-links.ts`,
 `src/lib/editor/section-links.ts`,
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
@@ -74,11 +75,27 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   A replacement reaches a peer only when its **entire** range maps contiguously and exactly there,
   including every intervening boundary. It may cross different passage subsets if that peer
   participates throughout. Never split arbitrary replacement text or widen it over a variation.
-- An insertion first belongs to a unique stored empty passage, then an interior passage, then the
-  adjacent word's passage (word before the caret first, otherwise word after it). At a remaining
-  non-word boundary, prefer the passage starting there, then the one ending there. This lets a
-  letter appended to `badekar` remain linked despite a local comma. The scope label reports this
-  insertion policy; Backspace and Delete can have different destinations at the same caret.
+- An insertion first belongs to a unique stored empty passage, then an interior passage. A typing
+  run then keeps its owner: where the previous insertion left the caret, the next one belongs to
+  the passage ending there, and stays local when none ends there. Otherwise the adjacent word's
+  passage owns it (word before the caret first, otherwise word after it). This lets a letter
+  appended to `badekar` remain linked despite a local comma. At a remaining non-word boundary,
+  a passage that reaches every copy the other reaches, and more, owns the insertion. Failing
+  that, prefer the passage starting there, then the one ending there. A copy receives all of a
+  continuous typing run or none of it. The scope label reports this insertion policy, the run
+  included; Backspace and Delete can have different destinations at the same caret.
+- The run is `PassageState.run`, the caret offset, which `sectionPassageField` derives from each
+  transaction. Text inserted up to the caret starts or continues it. A change that leaves the
+  caret beside the same text (a Backspace, the other copies' half of an IME commit) carries it,
+  and any other caret move ends it. It is editing context: never stored, mapped by
+  `mapPassageState`, or restored by undo. The mirror and `sectionLinkScope` read the same field
+  value, so the label names the next key's recipients. The Musixmatch reconciler plans each
+  change without a run and relies on the boundary preference alone.
+- A line break inserted at a line end lands at each recipient's own line end, below any words
+  only that copy trails on the line. `passageTargets` takes the inserted text for this; the text
+  never changes who receives the edit, so the scope label omits it. The break stays at the mapped
+  position when the words in between belong to a passage the source shares, or hold a stored
+  empty position or an explicit local range. A terminal extension lands the same way.
 - A deleted shared passage retains its paired empty positions. Coalescing must not absorb that
   insertion owner into its adjacent nonempty passages, including across membership subsets.
   Explicit local insertion points take precedence and also prevent coalescing across them; a

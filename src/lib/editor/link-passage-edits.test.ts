@@ -1,7 +1,7 @@
 import { ChangeSet, Text } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { alignPassages, type PassageMember } from '#lib/core/link-passages.js';
-import type { TextEdit } from '#lib/core/types.js';
+import type { TextEdit, TextRange } from '#lib/core/types.js';
 import {
 	applyPassageTransfer,
 	detachPassageRange,
@@ -68,6 +68,43 @@ function edit(
 	);
 }
 
+/**
+ * Press keys one at a time, as the mirror plans them. The first key replaces `range`; each
+ * later key lands at the caret the previous one left, which is the run the editor tracks.
+ */
+function type(state: Fixture, index: number, range: TextRange, keys: string) {
+	let { from, to } = range;
+	for (const key of keys) {
+		const header = state.headers[index]!;
+		const targets = passageTargets(state.links, state.text, header, { from, to }, key);
+		const offset = from - header + key.length;
+		state = apply(
+			state,
+			[
+				{ from, to, insert: key },
+				...targets.map((target) => ({ from: target.from, to: target.to, insert: key }))
+			],
+			targets.length > 0 ? [{ header, from, to }, ...targets] : undefined
+		);
+		from = to = state.headers[index]! + offset;
+		state.links = { ...state.links, run: from };
+	}
+	return { state, caret: from };
+}
+
+/** The caret left and came back: no run remains, only the text and its passages. */
+function caretMoved(state: Fixture): Fixture {
+	return { ...state, links: { passages: state.links.passages, detached: state.links.detached } };
+}
+
+const AFTERGLOW = 'Carry me home through the afterglow';
+
+/** Three linked choruses; only the third trails one line with its own ad-lib. */
+function choruses(): Fixture {
+	const shared = `First line\n${AFTERGLOW}\nLast line`;
+	return fixture([shared, shared, `First line\n${AFTERGLOW} (Oh-oh)\nLast line`]);
+}
+
 function body(state: Fixture, index: number): string {
 	const from = state.text.indexOf('\n', state.headers[index]) + 1;
 	return state.text.slice(from, state.headers[index + 1] ?? state.text.length).trimEnd();
@@ -86,6 +123,99 @@ describe('stored passage edits', () => {
 		state = edit(state, 1, 'badekars', 'et', true);
 		expect(body(state, 0)).toBe('drikker vin i et badekarset');
 		expect(body(state, 2)).toBe('drikker vin i et badekarset');
+	});
+
+	it('gives a whole typed rewrite to every copy that received its first key', () => {
+		let state = choruses();
+		const from = state.text.indexOf(AFTERGLOW);
+		({ state } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Take me back'));
+		expect(body(state, 0)).toBe('First line\nTake me back\nLast line');
+		expect(body(state, 1)).toBe('First line\nTake me back\nLast line');
+		// The space after `Take` leaves the caret between the rewritten words and a line
+		// break only the first two copies share. The run stays with the words.
+		expect(body(state, 2)).toBe('First line\nTake me back (Oh-oh)\nLast line');
+	});
+
+	it('resumes the rewrite in every copy from a caret placed after its trailing space', () => {
+		const linked = choruses();
+		const from = linked.text.indexOf(AFTERGLOW);
+		const begun = type(linked, 0, { from, to: from + AFTERGLOW.length }, 'Take ');
+		const at = { from: begun.caret, to: begun.caret };
+		const { state } = type(caretMoved(begun.state), 0, at, 'me back');
+		expect(body(state, 1)).toBe('First line\nTake me back\nLast line');
+		expect(body(state, 2)).toBe('First line\nTake me back (Oh-oh)\nLast line');
+	});
+
+	it('keeps a run with its own copies where neither neighbour reaches all of the other’s', () => {
+		const shared = `First line\n${AFTERGLOW}\nLast line`;
+		let state = fixture([
+			shared,
+			shared,
+			`First line\n${AFTERGLOW} (Oh-oh)\nLast line`,
+			'First line\nCarry me far through the afterglow\nLast line'
+		]);
+		const from = state.text.indexOf(AFTERGLOW);
+		({ state } = type(state, 0, { from, to: from + AFTERGLOW.length }, 'Take me back'));
+		expect(body(state, 1)).toBe('First line\nTake me back\nLast line');
+		expect(body(state, 2)).toBe('First line\nTake me back (Oh-oh)\nLast line');
+		// The fourth copy words the line differently, so the rewrite never reached it.
+		// It still shares the line break, and must not collect the rest of the run.
+		expect(body(state, 3)).toBe('First line\nCarry me far through the afterglow\nLast line');
+	});
+
+	it('puts a line typed after a line end below a recipient’s own trailing words', () => {
+		let state = choruses();
+		const at = state.text.indexOf(AFTERGLOW) + AFTERGLOW.length;
+		({ state } = type(state, 0, { from: at, to: at }, '\nBrand new line'));
+		const added = `First line\n${AFTERGLOW}\nBrand new line\nLast line`;
+		expect(body(state, 0)).toBe(added);
+		expect(body(state, 1)).toBe(added);
+		expect(body(state, 2)).toBe(`First line\n${AFTERGLOW} (Oh-oh)\nBrand new line\nLast line`);
+	});
+
+	it('fills the blank line a typed break left, from a caret placed on it later', () => {
+		const linked = choruses();
+		const lineEnd = linked.text.indexOf(AFTERGLOW) + AFTERGLOW.length;
+		const broken = type(linked, 0, { from: lineEnd, to: lineEnd }, '\n');
+		const at = { from: broken.caret, to: broken.caret };
+		const { state } = type(caretMoved(broken.state), 0, at, 'Brand new line');
+		expect(body(state, 2)).toBe(`First line\n${AFTERGLOW} (Oh-oh)\nBrand new line\nLast line`);
+	});
+
+	it('takes the typed line break back out of every copy it reached', () => {
+		let state = choruses();
+		const before = state.text;
+		const at = state.text.indexOf(AFTERGLOW) + AFTERGLOW.length;
+		({ state } = type(state, 0, { from: at, to: at }, '\n'));
+		// Backspace removes the one character before the caret: the new break.
+		const typed = { from: at, to: at + 1 };
+		const targets = passageTargets(state.links, state.text, state.headers[0]!, typed);
+		expect(targets).toHaveLength(2);
+		state = apply(
+			state,
+			[{ ...typed, insert: '' }, ...targets.map((target) => ({ ...target, insert: '' }))],
+			[{ header: state.headers[0]!, ...typed }, ...targets]
+		);
+		expect(state.text).toBe(before);
+	});
+
+	it('keeps a line break before words the source sings on its next line', () => {
+		let state = fixture(['afterglow\nOh-oh yeah', 'afterglow Oh-oh\nyeah']);
+		const at = state.text.indexOf('afterglow') + 'afterglow'.length;
+		({ state } = type(state, 0, { from: at, to: at }, '\n'));
+		expect(body(state, 0)).toBe('afterglow\n\nOh-oh yeah');
+		expect(body(state, 1)).toBe('afterglow\n Oh-oh\nyeah');
+	});
+
+	it('fills a blank line from a newly placed caret in the copies that share the break below it', () => {
+		let state = choruses();
+		const at = state.text.indexOf('Last line');
+		({ state } = type(state, 0, { from: at, to: at }, '\n'));
+		// Moving the caret up onto the blank line ends the run: ownership is read
+		// from the text again, and the break below the caret reached all three.
+		({ state } = type(caretMoved(state), 0, { from: at, to: at }, 'New'));
+		expect(body(state, 0)).toBe(`First line\n${AFTERGLOW}\nNew\nLast line`);
+		expect(body(state, 2)).toBe(`First line\n${AFTERGLOW} (Oh-oh)\nNew\nLast line`);
 	});
 
 	it('assigns an insertion after a supplementary Unicode letter to its word, not the local punctuation', () => {

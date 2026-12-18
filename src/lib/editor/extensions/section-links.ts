@@ -512,6 +512,27 @@ function passagesFromRecords(state: EditorState, records: readonly SectionLink[]
 	return result;
 }
 
+/**
+ * Where this transaction leaves a typing run (`PassageState.run`). Text inserted up to the
+ * caret starts or continues one, an edit elsewhere (a mirrored copy, an IME commit's peers)
+ * carries it with the caret, and any other caret move ends it.
+ */
+function typingRun(previous: number | undefined, transaction: Transaction): number | undefined {
+	const caret = transaction.newSelection.main;
+	if (!caret.empty) return undefined;
+	if (!transaction.docChanged) return previous === caret.head ? previous : undefined;
+	let typed = false;
+	transaction.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+		if (fromB < toB && toB === caret.head) typed = true;
+	}, true);
+	if (typed) return caret.head;
+	return previous !== undefined &&
+		transaction.changes.mapPos(previous, -1) === caret.head &&
+		transaction.changes.mapPos(previous, 1) === caret.head
+		? caret.head
+		: undefined;
+}
+
 /** The editing model; the legacy holes remain only a wording-comparison adapter. */
 export const sectionPassageField = StateField.define<PassageState>({
 	create: emptyPassages,
@@ -605,7 +626,11 @@ export const sectionPassageField = StateField.define<PassageState>({
 				});
 			}
 		}
-		return validPassages(transaction.state, next);
+		const settled = validPassages(transaction.state, next);
+		// Restored and replaced states carry the run of the moment they were read.
+		// Only this transaction says where the caret now stands.
+		const run = typingRun(value.run, transaction);
+		return run === undefined ? settled : { ...settled, run };
 	}
 });
 
@@ -1557,7 +1582,9 @@ function commitLinkedComposition(transaction: Transaction): TransactionSpec | un
 	const header = passageSource(base, change);
 	if (header === undefined) return undefined;
 	const local = isTypeOnlyHere(base, header);
-	const targets = local ? [] : passageTargets(value, base.doc.toString(), header, change);
+	const targets = local
+		? []
+		: passageTargets(value, base.doc.toString(), header, change, change.insert);
 	// Preedit may have replaced a whole word several times. Its historical
 	// ChangeSet does not describe the size of the final correction honestly;
 	// use the minimal NET edit for both source and peer coordinates.
@@ -1683,15 +1710,18 @@ export function sectionLinkMirror(): Extension {
 				const grown = sectionBodyRange(after, transaction.changes.mapPos(header, 1));
 				if (!grown || grown.to < transaction.changes.mapPos(change.from, 1)) continue;
 				const own = { header, from: body.to, to: change.from };
-				const targets = passageTargets(value, before.doc.toString(), header, {
-					from: body.to,
-					to: body.to
-				});
-				if (!targets.length) continue;
 				const insert = transaction.newDoc.sliceString(
 					transaction.changes.mapPos(body.to, -1),
 					grown.to
 				);
+				const targets = passageTargets(
+					value,
+					before.doc.toString(),
+					header,
+					{ from: body.to, to: body.to },
+					insert
+				);
+				if (!targets.length) continue;
 				const edits = targets.map((member) => ({
 					from: transaction.changes.mapPos(member.from, 1),
 					to: transaction.changes.mapPos(member.to, 1),
@@ -1736,7 +1766,7 @@ export function sectionLinkMirror(): Extension {
 				);
 				if (!grown || grown.to <= transaction.changes.mapPos(body.to, -1)) continue;
 			}
-			const targets = passageTargets(value, before.doc.toString(), source, change);
+			const targets = passageTargets(value, before.doc.toString(), source, change, change.insert);
 			for (const target of targets)
 				additions.push({ from: target.from, to: target.to, insert: change.insert });
 			if (targets.length)

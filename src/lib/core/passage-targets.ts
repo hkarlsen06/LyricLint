@@ -12,17 +12,27 @@ import {
 export interface PassageState {
 	passages: SharedPassage[];
 	detached: PassageMember[];
+	/**
+	 * Where the previous keystroke left a typing run, so the next one reaches the same copies.
+	 * Editing context, not stored intent: the editor derives it from each transaction, and
+	 * nothing here maps, saves, or restores it.
+	 */
+	run?: number;
 }
 
 const wordBefore = /[\p{L}\p{M}\p{N}]$/u;
 const wordAfter = /^[\p{L}\p{M}\p{N}]/u;
 
-/** One insertion boundary has one owner, including the end of a shared word. */
+/**
+ * One insertion boundary has one owner, including the end of a shared word. `run` is the
+ * caret a typing run stands at (`PassageState.run`); there the owner is the previous key's.
+ */
 export function insertionPassage(
 	passages: readonly SharedPassage[],
 	text: string,
 	header: number,
-	at: number
+	at: number,
+	run?: number
 ): SharedPassage | undefined {
 	const candidates = passages.flatMap((passage) => {
 		const own = passage.members.find((member) => member.header === header);
@@ -33,28 +43,38 @@ export function insertionPassage(
 	if (empty.length > 1) return undefined;
 	const inside = candidates.find(({ own }) => own.from < at && at < own.to);
 	if (inside) return inside.passage;
+	const left = candidates.find(({ own }) => own.to === at);
+	// The previous key of this run ended here, in the passage ending here or in
+	// none. Reading the neighbours afresh would hand the rest of the run to the
+	// passage starting here: after `Take `, a line break fewer copies share.
+	if (run === at) return left?.passage;
 	// Appending a letter to a linked word keeps editing that word, even when
 	// the following comma/ad-lib belongs only to this performance.
-	if (wordBefore.test(text.slice(0, at))) {
-		return candidates.find(({ own }) => own.to === at)?.passage;
-	}
-	if (wordAfter.test(text.slice(at, at + 2))) {
-		return candidates.find(({ own }) => own.from === at)?.passage;
-	}
-	const left = candidates.find(({ own }) => own.to === at);
+	if (wordBefore.test(text.slice(0, at))) return left?.passage;
 	const right = candidates.find(({ own }) => own.from === at);
+	if (wordAfter.test(text.slice(at, at + 2))) return right?.passage;
+	// Fresh correspondence puts every boundary at a word edge, so two passages
+	// meet here only after an edit, usually text typed onto one of them. One
+	// that reaches every copy the other does, and more, is its likelier owner.
+	if (left && right && left.passage.members.length > right.passage.members.length) {
+		const reached = new Set(left.passage.members.map((member) => member.header));
+		if (right.passage.members.every((member) => reached.has(member.header))) return left.passage;
+	}
 	return right?.passage ?? left?.passage;
 }
 
 /**
  * Translate the complete operation, never just the shared pieces of a replacement.
  * A peer qualifies only if every character and intervening boundary maps contiguously.
+ * `insert` is the text an insertion adds. It decides where a line break lands in a
+ * recipient and never who the recipients are, so a caller that only names them omits it.
  */
 export function passageTargets(
 	value: PassageState,
 	text: string,
 	header: number,
-	range: TextRange
+	range: TextRange,
+	insert = ''
 ): PassageMember[] {
 	const { passages, detached } = value;
 	const crossesLocal = (header: number, range: TextRange) =>
@@ -66,9 +86,32 @@ export function passageTargets(
 		);
 	if (crossesLocal(header, range)) return [];
 	if (range.from === range.to) {
-		const passage = insertionPassage(passages, text, header, range.from);
+		const passage = insertionPassage(passages, text, header, range.from, value.run);
 		const own = passage?.members.find((member) => member.header === header);
 		if (!passage || !own) return [];
+		// A break typed at a line end starts a line below that line. A recipient
+		// whose version of the line trails words of its own keeps them on it.
+		const endsLine =
+			insert.startsWith('\n') && (range.from === text.length || text[range.from] === '\n');
+		const ownLineEnd = (peer: number, at: number): number => {
+			const found = text.indexOf('\n', at);
+			const end = found < 0 ? text.length : found;
+			// Only words the source has no part in, with no stored position among
+			// them, may precede the break: anything else would reorder a connection.
+			const claimed =
+				passages.some((other) => {
+					const member = other.members.find((candidate) => candidate.header === peer);
+					if (!member) return false;
+					if (member.from === member.to) return at < member.from && member.from <= end;
+					return (
+						other.members.some((candidate) => candidate.header === header) &&
+						member.from < end &&
+						at < member.to
+					);
+				}) ||
+				detached.some((member) => member.header === peer && member.from <= end && at <= member.to);
+			return claimed ? at : end;
+		};
 		return passage.members
 			.filter((member) => member.header !== header)
 			.map((member) => ({
@@ -76,7 +119,11 @@ export function passageTargets(
 				from: member.from + range.from - own.from,
 				to: member.from + range.from - own.from
 			}))
-			.filter((member) => !crossesLocal(member.header, member));
+			.filter((member) => !crossesLocal(member.header, member))
+			.map((member) => {
+				const at = endsLine ? ownLineEnd(member.header, member.from) : member.from;
+				return { header: member.header, from: at, to: at };
+			});
 	}
 	const pieces = passages
 		.flatMap((passage) => {
@@ -157,7 +204,7 @@ export function mapPassageState(
 				cuts.add(Math.max(0, Math.min(length, edit.to - member.from)));
 				if (
 					edit.from === edit.to &&
-					insertionPassage(value.passages, before, member.header, edit.from) === passage
+					insertionPassage(value.passages, before, member.header, edit.from, value.run) === passage
 				) {
 					insertions.add(edit.from - member.from);
 				}

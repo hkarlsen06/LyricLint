@@ -173,6 +173,41 @@ describe('passage transactions', () => {
 		expect(state.doc.toString()).toBe(local.replaceAll('tight', 'close'));
 	});
 
+	it('tracks a typing run through keys, Backspace and an IME commit until the caret moves', () => {
+		let state = createState();
+		const run = () => state.field(sectionPassageField).run;
+		const caret = () => state.selection.main.head;
+		const press = (insert: string, userEvent = 'input.type') => {
+			state = update(state, {
+				changes: { from: caret(), insert },
+				selection: { anchor: caret() + insert.length },
+				userEvent
+			});
+		};
+		state = update(state, { selection: { anchor: SONG.indexOf('tight') + 5 } });
+		expect(run()).toBeUndefined();
+		press(' ');
+		expect(state.doc.toString()).toBe(SONG.replaceAll('tight', 'tight '));
+		expect(run()).toBe(caret());
+		state = update(state, {
+			changes: { from: caret() - 1, to: caret() },
+			userEvent: 'delete.backward'
+		});
+		expect(state.doc.toString()).toBe(SONG);
+		expect(run()).toBe(caret());
+		// Leaving ends the run, and coming back to the same offset does not revive it.
+		state = update(state, { selection: { anchor: caret() - 1 } });
+		state = update(state, { selection: { anchor: caret() + 1 } });
+		expect(run()).toBeUndefined();
+		press(' ');
+		state = startComposition(state);
+		press('é', 'input.type.compose');
+		// The commit holds only the other copies' text, which moves the run with the caret.
+		state = commit(state);
+		expect(state.doc.toString()).toBe(SONG.replaceAll('tight', 'tight é'));
+		expect(run()).toBe(caret());
+	});
+
 	it('mirrors scattered replacements within one section and keeps their surviving text connected', () => {
 		let state = createState();
 		const first = SONG.indexOf('Hold');

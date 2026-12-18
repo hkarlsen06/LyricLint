@@ -764,6 +764,29 @@ describe('editing the edges of a linked section', () => {
 		expect(handle.getSnapshot().text).toBe(song);
 	});
 
+	it('extends a peer below the words only its own last line trails', async () => {
+		const trailing = song.replace('Never let go\n\n[Verse]', 'Never let go (yeah)\n\n[Verse]');
+		const handle = await mount(trailing);
+		handle.linkSections?.({
+			headers: [offsetOf(trailing, '[Chorus]'), offsetOf(trailing, '[Chorus 2]')]
+		});
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: trailing.length, to: trailing.length, insert: '\n' }]
+		});
+		const afterBreak = handle.getSnapshot().text;
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: afterBreak.length, to: afterBreak.length, insert: 'One more line' }]
+		});
+
+		// The extension starts a line of its own: the first chorus keeps its ad-lib
+		// on the line that already carried it.
+		const changed = handle.getSnapshot().text;
+		expect(changed).toContain('Never let go (yeah)\nOne more line\n\n[Verse]');
+		expect(changed.endsWith('Never let go\nOne more line')).toBe(true);
+	});
+
 	it('keeps a terminal lyric extension local while editing only this section', async () => {
 		const handle = await linkedSong();
 		const secondHeader = offsetOf(song, '[Chorus 2]');
