@@ -42,6 +42,17 @@ function announce(callbacks: EditorCallbacks, message: string): true {
 	return true;
 }
 
+/**
+ * A chord that declines says why where it can be seen. An announcement alone
+ * reaches a screen reader and leaves the screen exactly as it was, which reads
+ * as a shortcut that is broken.
+ */
+function refuse(callbacks: EditorCallbacks, message: string): true {
+	if (callbacks.onRefusal) callbacks.onRefusal(message);
+	else callbacks.onAnnouncement(message);
+	return true;
+}
+
 export function assignPerformers(callbacks: EditorCallbacks): (view: EditorView) => boolean {
 	return (view) => {
 		if (composing(view)) {
@@ -49,7 +60,7 @@ export function assignPerformers(callbacks: EditorCallbacks): (view: EditorView)
 		}
 		const range = logicalSelection(view);
 		if (range.from === range.to || view.state.doc.sliceString(range.from, range.to).trim() === '') {
-			return announce(callbacks, 'Select lyric text before assigning performers.');
+			return refuse(callbacks, 'Select lyric text before assigning performers.');
 		}
 		// The same question the picker asks itself before opening on a pointer
 		// selection, so the two ways in cannot disagree about what is assignable.
@@ -61,7 +72,7 @@ export function assignPerformers(callbacks: EditorCallbacks): (view: EditorView)
 				head: range.to
 			})
 		) {
-			return announce(
+			return refuse(
 				callbacks,
 				'Performers are assigned to lyric lines within one section that has a header.'
 			);
@@ -96,7 +107,7 @@ export function requestSectionLink(view: EditorView, callbacks: LyricEditorCallb
 		range.to
 	);
 	if (!target) {
-		return announce(
+		return refuse(
 			callbacks,
 			'Put the cursor in a section with a header to link it to matching lyrics, or select words you want to change only there.'
 		);
@@ -122,7 +133,7 @@ function typeOnlyInLinkedSection(callbacks: LyricEditorCallbacks): (view: Editor
 		if (conversion?.envelope.profile === 'musixmatch') {
 			const sectionId = conversionSectionAt(view.state, range);
 			if (!sectionId || !toggleConversionSectionLocal(view, sectionId))
-				return announce(
+				return refuse(
 					callbacks,
 					'Place the cursor in a linked section before changing its editing scope.'
 				);
@@ -140,14 +151,14 @@ function typeOnlyInLinkedSection(callbacks: LyricEditorCallbacks): (view: Editor
 			range.to
 		);
 		if (!target) {
-			return announce(
+			return refuse(
 				callbacks,
 				'Place the caret or a selection in a linked section before toggling Edit this section only.'
 			);
 		}
 		const turningOff = isTypeOnlyHere(view.state, target.header.from);
 		if (!typeOnlyHere(view, target.header.from)) {
-			return announce(
+			return refuse(
 				callbacks,
 				'Place the caret or a selection in a linked section before toggling Edit this section only.'
 			);
@@ -252,7 +263,7 @@ export function navigateDiagnostic(
 			(left, right) => left.from - right.from || left.to - right.to
 		);
 		if (diagnostics.length === 0) {
-			return announce(callbacks, 'No diagnostics.');
+			return refuse(callbacks, 'No diagnostics.');
 		}
 
 		const position = view.state.selection.main.head;
@@ -290,7 +301,7 @@ export function openAvailableFix(callbacks: LyricEditorCallbacks): (view: Editor
 			diagnostics.find((candidate) => candidate.from <= position && candidate.to >= position) ??
 			diagnostics[0];
 		if (!diagnostic) {
-			return announce(callbacks, 'No fixes are available at the current position.');
+			return refuse(callbacks, 'No fixes are available at the current position.');
 		}
 		return activateDiagnostic(view, callbacks, diagnostic, 'fix');
 	};
@@ -311,7 +322,7 @@ function anchorCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView) 
 		if (composing(view)) return true;
 		const time = callbacks.onRequestMediaTime?.();
 		if (time === undefined || !Number.isFinite(time)) {
-			return announce(callbacks, 'Attach audio before anchoring a line to it.');
+			return refuse(callbacks, 'Attach audio before anchoring a line to it.');
 		}
 		view.dispatch({
 			effects: anchorLineEffect.of({ pos: view.state.selection.main.head, time })
@@ -334,7 +345,7 @@ function playFromCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView
 		if (composing(view)) return true;
 		const time = anchorTimeAtOrAbove(view.state, view.state.selection.main.head);
 		if (time === undefined) {
-			return announce(callbacks, 'No timed line at or above the caret.');
+			return refuse(callbacks, 'No timed line at or above the caret.');
 		}
 		callbacks.onSeekMedia?.(time);
 		return announce(callbacks, `Playing from ${formatAnchorTime(time)}.`);

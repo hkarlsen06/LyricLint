@@ -964,6 +964,7 @@
 		},
 		onDiagnosticHighlight: (diagnostic) => controller.highlightDiagnostic(diagnostic),
 		onAnnouncement: (message) => controller.feedback.announce(message),
+		onRefusal: (message) => controller.feedback.report(message),
 		createPerformerEdit: ({ range, performerIds, sectionPerformerIds }) => {
 			const snapshot = controller.snapshot;
 			if (controller.profile === 'musixmatch') {

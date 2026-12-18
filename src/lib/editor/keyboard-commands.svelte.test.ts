@@ -178,6 +178,44 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
 	});
 
+	// An announcement reaches a screen reader and changes nothing on screen, so
+	// a chord that declines goes out as a refusal the shell can show.
+	it('reports a chord that declines as a refusal, and falls back to announcing', async () => {
+		const text = '[Verse]\nA clean line';
+		const onRefusal = vi.fn();
+		const editorCallbacks = callbacks({ onRefusal });
+		const { handle } = await mount({
+			text,
+			selection: { anchor: text.length, head: text.length },
+			editorCallbacks
+		});
+
+		handle.focus();
+		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
+		expect(onRefusal).toHaveBeenLastCalledWith('Select lyric text before assigning performers.');
+		await pressMod('.');
+		expect(onRefusal).toHaveBeenLastCalledWith('No fixes are available at the current position.');
+		await pressMod('l', true);
+		expect(onRefusal).toHaveBeenLastCalledWith(
+			'Place the caret or a selection in a linked section before toggling Edit this section only.'
+		);
+		expect(onRefusal).toHaveBeenCalledTimes(3);
+		expect(editorCallbacks.onAnnouncement).not.toHaveBeenCalled();
+		expect(editorCallbacks.onAssignRequest).not.toHaveBeenCalled();
+	});
+
+	it('announces a refusal when the host has no refusal surface', async () => {
+		const editorCallbacks = callbacks();
+		const { handle } = await mount({ text: '[Verse]\nA clean line', editorCallbacks });
+
+		handle.focus();
+		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
+
+		expect(editorCallbacks.onAnnouncement).toHaveBeenCalledExactlyOnceWith(
+			'Select lyric text before assigning performers.'
+		);
+	});
+
 	it('keeps Alt+P as an alias for performer assignment', async () => {
 		const editorCallbacks = callbacks();
 		const { handle } = await mount({

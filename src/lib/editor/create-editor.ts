@@ -603,6 +603,7 @@ const lyricEditorCallbackKeySet = {
 	getNextPerformerOrder: true,
 	onDiagnosticActivate: true,
 	onAnnouncement: true,
+	onRefusal: true,
 	createPerformerEdit: true,
 	createPerformerLegendEdit: true,
 	createUnknownVoiceEdit: true,
@@ -654,6 +655,11 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		onConversionAction: (action) => read().onConversionAction?.(action) ?? false,
 		onDiagnosticActivate: (diagnostic, range) => read().onDiagnosticActivate(diagnostic, range),
 		onAnnouncement: (message) => read().onAnnouncement(message),
+		onRefusal: (message) => {
+			const callbacks = read();
+			if (callbacks.onRefusal) callbacks.onRefusal(message);
+			else callbacks.onAnnouncement(message);
+		},
 		createPerformerEdit: (choice) => read().createPerformerEdit?.(choice),
 		createPerformerLegendEdit: (choice) => read().createPerformerLegendEdit?.(choice),
 		createUnknownVoiceEdit: (choice) => read().createUnknownVoiceEdit?.(choice),

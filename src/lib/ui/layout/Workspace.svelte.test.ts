@@ -14,6 +14,7 @@ import { createMediaPlayer, type MediaPlayer } from '../state/media-player.svelt
 import type { MediaStore } from '../state/media-store.svelte.js';
 import { StubAudio } from '../state/media-test-audio.js';
 import { createStubPoll, createStubYouTubeApi } from '../state/media-test-youtube.js';
+import EditorPane from '#lib/editor/EditorPane.svelte';
 import DocumentToolbar from './DocumentToolbar.svelte';
 import MockEditorPane from './MockEditorPane.svelte';
 import Workspace from './Workspace.svelte';
@@ -47,6 +48,27 @@ describe('Workspace and toolbar', () => {
 		await cleanup();
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
+	});
+
+	// The live region is `sr-only`, so a refusal that only announced left the
+	// screen exactly as it was and read as a key that does nothing.
+	test('shows a refusing shortcut as a toast as well as announcing it', async () => {
+		await page.viewport(1200, 800);
+		const { controller, feedback } = createTestWorkbench({
+			text: '[Verse]\nA clean line',
+			selection: { anchor: 0, head: 0 }
+		});
+		await render(Workspace, { controller, editorComponent: EditorPane, harperProvider: noHarper });
+		const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
+		await expect.element(editor).toBeVisible();
+		await waitFor(() => expect(controller.editor.toggleSearch).toBeTypeOf('function'));
+
+		controller.editor.focus();
+		await userEvent.keyboard('{Control>}{Alt>}p{/Alt}{/Control}');
+
+		const refusal = 'Select lyric text before assigning performers.';
+		await waitFor(() => expect(feedback.announcement).toBe(refusal));
+		expect(feedback.toasts.map((toast) => toast.message)).toEqual([refusal]);
 	});
 
 	test('copies the exact canonical string and announces copy completion', async () => {

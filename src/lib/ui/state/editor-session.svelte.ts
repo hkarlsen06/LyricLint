@@ -1,6 +1,5 @@
 import type { EditorHandle, EditorSnapshot } from '#lib/core/types.js';
 import type { FeedbackState } from './feedback.svelte.js';
-import { NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 
 /** What an accepted editor snapshot changed relative to the one it replaced. */
 interface SnapshotChange {
@@ -106,8 +105,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 	 * instruction they have to carry out.
 	 */
 	function report(message: string): void {
-		deps.feedback.announce(message);
-		deps.feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+		deps.feedback.report(message);
 	}
 
 	return {

@@ -3,7 +3,8 @@ import {
 	ACTION_TOAST_DURATION,
 	createFeedbackState,
 	INFO_TOAST_DURATION,
-	MAX_VISIBLE_TOASTS
+	MAX_VISIBLE_TOASTS,
+	NOTICE_TOAST_DURATION
 } from './feedback.svelte.js';
 
 describe('feedback toast lifecycle', () => {
@@ -21,6 +22,22 @@ describe('feedback toast lifecycle', () => {
 		expect(feedback.toasts).toHaveLength(1);
 
 		vi.advanceTimersByTime(INFO_TOAST_DURATION - 1);
+		expect(feedback.toasts).toHaveLength(1);
+		vi.advanceTimersByTime(1);
+		expect(feedback.toasts).toHaveLength(0);
+	});
+
+	it('reports a refusal as a toast and an announcement, for the notice duration', () => {
+		const feedback = createFeedbackState();
+		const { report } = feedback;
+		// Handed out as a bare reference, the way a callback table holds it.
+		report('Select lyric text before assigning performers.');
+
+		expect(feedback.announcement).toBe('Select lyric text before assigning performers.');
+		expect(feedback.toasts.map((toast) => toast.message)).toEqual([
+			'Select lyric text before assigning performers.'
+		]);
+		vi.advanceTimersByTime(NOTICE_TOAST_DURATION - 1);
 		expect(feedback.toasts).toHaveLength(1);
 		vi.advanceTimersByTime(1);
 		expect(feedback.toasts).toHaveLength(0);

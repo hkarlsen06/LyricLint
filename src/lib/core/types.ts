@@ -1182,4 +1182,10 @@ export interface EditorCallbacks {
 	/** The exact rendered occurrence is supplied when a related range was aimed at. */
 	onDiagnosticActivate(diagnostic: Diagnostic, range?: TextRange): void;
 	onAnnouncement(message: string): void;
+	/**
+	 * A command declined to run and says why. Separate from `onAnnouncement`
+	 * because a refusal is owed to the eye as well as the ear: nothing on screen
+	 * changed, so a shell shows this one. Absent, it is announced.
+	 */
+	onRefusal?(message: string): void;
 }

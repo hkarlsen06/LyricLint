@@ -338,6 +338,12 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   nobody can name is a control nobody can find. Gutter cells use
   the imperative `showControlHint` pair and disclose only on the caret's own line. Pins:
   `diagnostic-parity.svelte.test.ts`, `line-anchoring.svelte.test.ts`.
+- A keyboard command that declines says why through `feedback.report`: a toast for
+  `NOTICE_TOAST_DURATION` and an announcement. The keymap raises it as `onRefusal`, apart from
+  `onAnnouncement`, which stays the `sr-only` commentary on changes the screen already shows;
+  a host with no `onRefusal` gets the announcement. Pins: `keyboard-commands.svelte.test.ts`
+  (*reports a chord that declines…*), `Workspace.svelte.test.ts` (*shows a refusing
+  shortcut…*), `feedback.test.ts` (*reports a refusal…*).
 - The empty document is one message split across surfaces: ghost transcription in the editor,
   the start tray at the sheet's foot (the format choice while the draft is new, then
   `Paste lyrics` and the sample; refusals toast *and* announce via `report`), a toolbar with no

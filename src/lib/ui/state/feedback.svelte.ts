@@ -32,6 +32,12 @@ export interface FeedbackState {
 	announcementId: number;
 	toasts: ToastMessage[];
 	announce(message: string): void;
+	/**
+	 * Say a refusal or an instruction where it can be seen and heard: a toast
+	 * for the eye and the live region for a screen reader, since the toast
+	 * region is not live. It stays for `NOTICE_TOAST_DURATION`.
+	 */
+	report(message: string): void;
 	addToast(toast: Omit<ToastMessage, 'id'> & { id?: string }): string;
 	dismissToast(id: string): void;
 	runToastAction(id: string): void;
@@ -81,7 +87,12 @@ export function createFeedbackState(): FeedbackState {
 		});
 	}
 
-	return {
+	function announce(message: string): void {
+		announcement = message;
+		announcementId += 1;
+	}
+
+	const state: FeedbackState = {
 		get announcement() {
 			return announcement;
 		},
@@ -91,9 +102,10 @@ export function createFeedbackState(): FeedbackState {
 		get toasts() {
 			return toasts;
 		},
-		announce(message) {
-			announcement = message;
-			announcementId += 1;
+		announce,
+		report(message) {
+			announce(message);
+			state.addToast({ message, duration: NOTICE_TOAST_DURATION });
 		},
 		addToast(toast) {
 			// The same action group twice is one thing that happened twice: ignoring two
@@ -168,6 +180,7 @@ export function createFeedbackState(): FeedbackState {
 			startCountdown(id, Math.max(countdown.remaining, 1000));
 		}
 	};
+	return state;
 }
 
 export function provideFeedbackState(state = createFeedbackState()): FeedbackState {
