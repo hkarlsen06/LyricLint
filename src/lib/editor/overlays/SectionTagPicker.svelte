@@ -37,6 +37,8 @@
 		returnFocus
 	}: Props = $props();
 
+	// Held here because the compiler trims a space that leads an element's text.
+	const SUGGESTED = ' · suggested';
 	// Every type starts with its own letter, so one key names one tag.
 	const options = sectionTypeOptions.map((option) => ({
 		...option,
@@ -119,8 +121,8 @@
 			>
 				<span class="mark" aria-hidden="true">{option.value === current ? '✓' : ''}</span>
 				<span class="name"
-					>{option.label}{#if option.value === suggested && !tagged}<span class="hint">
-							· suggested</span
+					>{option.label}{#if option.value === suggested && !tagged}<span class="hint"
+							>{SUGGESTED}</span
 						>{/if}</span
 				>
 				<kbd aria-hidden="true">{option.key.toLocaleUpperCase()}</kbd>

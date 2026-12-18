@@ -105,7 +105,7 @@ describe('tagging a stanza in a headerless draft', () => {
 
 		const suggested = page.getByRole('option', { name: /^Chorus/u });
 		await expect.element(suggested).toHaveAttribute('data-active');
-		await expect.element(suggested).toMatchTextContent('suggested');
+		await expect.element(suggested).toMatchTextContent(/Chorus · suggested/u);
 		await userEvent.keyboard('{Enter}');
 
 		expect(run.tags()).toEqual(['Chorus', 'Chorus']);
