@@ -242,6 +242,11 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - Assistant version skew has its own `ruleset_mismatch` recovery message; only the local
   question-length check asks the visitor to shorten their question. Failed questions stay in
   the transcript. `assistant-state.test.ts` and `api.test.ts` pin the error and retained text.
+  A request that never reaches the worker says `You are offline` only when the browser reports
+  it (`navigator.onLine === false`, before sending or by the time the fetch rejects). With the
+  browser online the code is `unreachable` and the message says the assistant could not be
+  reached: a rejected fetch cannot tell a CORS refusal, a blocked request and an outage apart,
+  and blaming the visitor's connection for all three sent them to check one that was fine.
   Requests identify the exact reviewed corpus with a ruleset version and content hash;
   coordinated publication retains the actual live site's corpus during rollout (`../ci.md`).
 - Assistant Enter and Ask share submission, retain refused input, and leave composing Enter

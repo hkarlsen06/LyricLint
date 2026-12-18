@@ -252,7 +252,11 @@ export type AssistantErrorCode =
 	| 'invalid_answer'
 	| 'provider_error'
 	| 'service_disabled'
+	// The three below are the client's own and never arrive on the wire.
+	// `offline` is the browser saying so (`navigator.onLine === false`);
+	// `unreachable` is a request that failed to arrive while it says otherwise.
 	| 'offline'
+	| 'unreachable'
 	| 'not-configured';
 
 export class AssistantError extends Error {

@@ -345,6 +345,19 @@ describe('the assistant state', () => {
 		expect(state.failure?.message).not.toContain('Shorten');
 	});
 
+	// An outage, a blocked request and a CORS refusal all reach here with the
+	// browser online. Telling that user they are offline sends them to check a
+	// connection that is fine.
+	it('says the assistant could not be reached without calling the browser offline', async () => {
+		const ask = vi.fn().mockRejectedValue(new AssistantError('unreachable'));
+		const { state } = makeState({ ask });
+		await state.open();
+		await state.send('Korrekturles');
+		expect(state.messages[1]!.status).toBe('failed');
+		expect(state.failure?.message).toContain('could not be reached');
+		expect(state.failure?.message).not.toMatch(/offline/iu);
+	});
+
 	it('marks the answer failed and retries it in place', async () => {
 		const ask = vi
 			.fn()

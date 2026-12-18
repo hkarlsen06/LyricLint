@@ -115,9 +115,14 @@ export interface AskOptions {
 	signal?: AbortSignal;
 }
 
+/** Only an explicit `false` counts: a runtime with no answer is not offline. */
+function browserOffline(): boolean {
+	return 'navigator' in globalThis && navigator.onLine === false;
+}
+
 export async function askAssistant(options: AskOptions): Promise<TurnResponse> {
 	if (!assistantAvailable()) throw new AssistantError('not-configured');
-	if ('navigator' in globalThis && navigator.onLine === false) {
+	if (browserOffline()) {
 		throw new AssistantError('offline', 'You are offline. The assistant needs a connection.');
 	}
 	const fetcher = options.fetcher ?? fetch;
@@ -161,7 +166,12 @@ async function sendTurn(
 			body: JSON.stringify(body)
 		});
 	} catch {
-		throw new AssistantError('offline', 'The assistant could not be reached.');
+		// A rejected fetch carries no reason a page may read: a CORS refusal, a
+		// blocked request and an outage all look the same. The browser is the only
+		// witness to its own connection, so the failure is the user's connection
+		// only when it says so, including when it dropped under the request.
+		if (browserOffline()) throw new AssistantError('offline', 'You are offline.');
+		throw new AssistantError('unreachable', 'The assistant could not be reached.');
 	}
 	if (!response.ok) {
 		let code: AssistantErrorCode = 'provider_error';

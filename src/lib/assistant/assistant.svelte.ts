@@ -87,6 +87,8 @@ const FAILURE_MESSAGES = {
 	provider_error: 'The model is unavailable right now. Try again in a moment.',
 	service_disabled: 'The assistant is switched off right now.',
 	offline: 'You are offline. The assistant needs a connection; the linter does not.',
+	unreachable:
+		'The assistant could not be reached. It may be down or blocked. The linter does not need it.',
 	'not-configured': 'The assistant is not configured in this build.'
 } satisfies Record<AssistantErrorCode, string>;
 

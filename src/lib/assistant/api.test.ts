@@ -57,6 +57,53 @@ function stalledFetcher() {
 }
 
 /**
+ * A rejected fetch says the request never reached the worker and nothing about
+ * why: a CORS refusal, a blocked request, a filter and an outage all reject the
+ * same way with the browser online. Only the browser can say it is offline, so
+ * only then is the failure worded as the user's own connection.
+ */
+describe('a request that never reaches the assistant', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	const turn = {
+		chatId: 'chat-unreachable',
+		messages: [{ role: 'user', content: 'Question' }],
+		clientRuleSetVersion: 'v1',
+		clientCorpusHash: 'a'.repeat(64)
+	} satisfies Parameters<typeof askAssistant>[0];
+
+	it('is unreachable, not offline, while the browser is online', async () => {
+		vi.stubGlobal('navigator', { onLine: true });
+		const fetcher = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+
+		await expect(askAssistant({ ...turn, fetcher })).rejects.toMatchObject({
+			code: 'unreachable'
+		});
+	});
+
+	it('is offline when the connection drops under the request', async () => {
+		const connection = { onLine: true };
+		vi.stubGlobal('navigator', connection);
+		const fetcher = vi.fn(async () => {
+			connection.onLine = false;
+			throw new TypeError('Failed to fetch');
+		});
+
+		await expect(askAssistant({ ...turn, fetcher })).rejects.toMatchObject({ code: 'offline' });
+	});
+
+	it('is offline without sending when the browser already says so', async () => {
+		vi.stubGlobal('navigator', { onLine: false });
+		const fetcher = vi.fn();
+
+		await expect(askAssistant({ ...turn, fetcher })).rejects.toMatchObject({ code: 'offline' });
+		expect(fetcher).not.toHaveBeenCalled();
+	});
+});
+
+/**
  * The watchdog only ever fires against a wedged connection, so every test here
  * runs on virtual time. A real one would take three minutes to establish that
  * something did *not* happen.
