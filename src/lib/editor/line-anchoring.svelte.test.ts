@@ -42,6 +42,8 @@ async function mount(options: {
 	announcements: string[];
 	/** What the shell would have drawn as a toast. */
 	notices: string[];
+	/** Every report of the question a run stopped early leaves, newest last. */
+	retimes: ({ changed: number } | undefined)[];
 	anchorsChanged: ReturnType<typeof vi.fn>;
 }> {
 	let handle: EditorHandle | undefined;
@@ -50,6 +52,7 @@ async function mount(options: {
 	const syncChanges: { active: boolean; startAt?: number; scoped?: boolean }[] = [];
 	const announcements: string[] = [];
 	const notices: string[] = [];
+	const retimes: ({ changed: number } | undefined)[] = [];
 	const callbacks: LyricEditorCallbacks = {
 		onSnapshot: vi.fn(),
 		onAssignRequest: vi.fn(),
@@ -77,6 +80,7 @@ async function mount(options: {
 				requestAnimationFrame(() => handle?.focus());
 			}
 		},
+		onLyricSyncRetimeChange: (retime) => void retimes.push(retime),
 		onLyricSyncNotice: (message: string) => void notices.push(message),
 		onLineAnchorsChanged: anchorsChanged
 	};
@@ -97,7 +101,7 @@ async function mount(options: {
 	if (!handle) throw new Error('CodeMirror did not publish its editor handle.');
 	// Gutter hit testing uses measured line heights, settled on CodeMirror's next frame.
 	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-	return { handle, seek, syncChanges, announcements, notices, anchorsChanged };
+	return { handle, seek, syncChanges, announcements, notices, retimes, anchorsChanged };
 }
 
 /**
@@ -2600,6 +2604,182 @@ describe('accessible line timing correction', () => {
 		expect(anchorsChanged).toHaveBeenCalledTimes(3);
 		expect(seek).not.toHaveBeenCalled();
 		expect(handle.getSnapshot().text).toBe(text);
+	});
+});
+
+describe('a retime that is stopped early', () => {
+	const lines = ['[Verse 1]', 'first line', 'second line', 'third line', 'fourth line'];
+	const text = lines.join('\n');
+	const finished = [
+		{ line: 2, time: 10 },
+		{ line: 3, time: 20 },
+		{ line: 4, time: 30 },
+		{ line: 5, time: 40 }
+	];
+
+	async function retiming(anchors = finished) {
+		let now = 100;
+		const mounted = await mount({ text, selection: { anchor: 0, head: 0 }, mediaTime: () => now });
+		mounted.handle.setLineAnchors?.(anchors);
+		mounted.handle.setLyricSync?.(true);
+		return {
+			...mounted,
+			tap(at: number) {
+				now = at;
+				mounted.handle.tapLyricSync?.();
+			}
+		};
+	}
+
+	// `Retime lyrics` overwrites from the first tap, so a run stopped after two
+	// has replaced the opening of a finished song. The previous times are held
+	// and the shell is told how many lines differ, so it can ask.
+	it('asks which timing to keep, and puts the previous one back in one step', async () => {
+		const { handle, retimes, announcements, tap } = await retiming();
+		tap(101);
+		tap(102);
+		expect(retimes).toEqual([]);
+
+		handle.setLyricSync?.(false);
+
+		expect(retimes).toEqual([{ changed: 2 }]);
+		expect(announcements.at(-1)).toBe(
+			'Sync stopped early. 2 lines have new times. Keep the new timing or restore the previous timing in the player.'
+		);
+		expect(handle.getLineAnchors?.()[0]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
+
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(true);
+
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+		expect(retimes.at(-1)).toBeUndefined();
+		// Answered, so there is nothing to answer twice.
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(false);
+
+		// The restore is a step like any other: undo brings the new times back.
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()[1]?.time).toBeCloseTo(102 - tapOffsetSeconds, 5);
+	});
+
+	it('keeps the new times when told to, and stops asking', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		handle.setLyricSync?.(false);
+		expect(retimes).toEqual([{ changed: 1 }]);
+
+		expect(handle.answerLyricSyncRetime?.(true)).toBe(true);
+
+		expect(retimes.at(-1)).toBeUndefined();
+		expect(handle.getLineAnchors?.()[0]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
+		expect(handle.getLineAnchors?.().slice(1)).toEqual(finished.slice(1));
+	});
+
+	// A pass that reaches the last line replaces the one before it. That is the
+	// whole point of retiming, so it asks nothing.
+	it('asks nothing when the run reaches the last line', async () => {
+		const { handle, retimes, syncChanges, tap } = await retiming();
+		for (const at of [101, 102, 103, 104]) tap(at);
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(retimes).toEqual([]);
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(false);
+		expect(handle.getLineAnchors?.()[3]?.time).toBeCloseTo(104 - tapOffsetSeconds, 5);
+	});
+
+	// Stopping a first pass halfway is ordinary work: nothing that existed was
+	// replaced, so nothing is held and nothing is asked.
+	it('asks nothing when the run only timed lines that had no time', async () => {
+		const { handle, retimes, tap } = await retiming(finished.slice(0, 1));
+		tap(101);
+		handle.setLyricSync?.(false);
+
+		expect(retimes).toEqual([]);
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 3]);
+	});
+
+	// Restoring puts back what was there. A line the run timed for the first
+	// time had nothing there, and deleting its new time would be the restore
+	// destroying work the question never mentioned.
+	it('restores the overwritten lines and leaves a newly timed one alone', async () => {
+		// Timed, a gap, then timed again: the resumed run fills the gap and its
+		// next tap lands on a line that already had a time.
+		const { handle, retimes, tap } = await retiming([finished[0]!, finished[2]!, finished[3]!]);
+		tap(101);
+		tap(102);
+		handle.setLyricSync?.(false);
+		expect(retimes).toEqual([{ changed: 1 }]);
+
+		handle.answerLyricSyncRetime?.(false);
+
+		const anchors = handle.getLineAnchors?.() ?? [];
+		expect(anchors.map(({ line }) => line)).toEqual([2, 3, 4, 5]);
+		expect(anchors[1]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
+		expect(anchors[2]).toEqual(finished[2]);
+	});
+
+	// A tap taken back with `Backspace` leaves its line untimed, which is also a
+	// line that no longer holds what it held.
+	it('counts a line the run cleared, and gives its time back', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		tap(102);
+		handle.focus();
+		await userEvent.keyboard('{Backspace}');
+		handle.setLyricSync?.(false);
+
+		expect(retimes).toEqual([{ changed: 2 }]);
+		handle.answerLyricSyncRetime?.(false);
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+	});
+
+	// Undo is the other way back. Once it has taken every new time back there
+	// is nothing left to decide, and the question goes with the last of them.
+	it('stops asking once undo has taken every new time back', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		tap(102);
+		handle.setLyricSync?.(false);
+
+		handle.undo?.();
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+		handle.undo?.();
+
+		expect(retimes.at(-1)).toBeUndefined();
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+	});
+
+	// Starting another run is an answer: the new run remembers the times as they
+	// stand now, which are the ones the earlier run wrote.
+	it('keeps the new times when another run starts', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		handle.setLyricSync?.(false);
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+
+		handle.setLyricSync?.(true);
+		expect(retimes.at(-1)).toBeUndefined();
+		handle.setLyricSync?.(false);
+
+		expect(retimes.at(-1)).toBeUndefined();
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(false);
+		expect(handle.getLineAnchors?.()[0]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
+	});
+
+	// A run also ends when the document changes under it, and the held times are
+	// carried through that edit like the live ones, so the answer is still exact.
+	it('still asks, and still restores, when an edit ended the run', async () => {
+		const { handle, retimes, syncChanges, tap } = await retiming();
+		tap(101);
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: 0, to: 0, insert: '[Intro]\nla la\n\n' }]
+		});
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+		handle.answerLyricSyncRetime?.(false);
+		expect(handle.getLineAnchors?.()).toEqual(
+			finished.map(({ line, time }) => ({ line: line + 3, time }))
+		);
 	});
 });
 

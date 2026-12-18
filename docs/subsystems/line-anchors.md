@@ -66,6 +66,19 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   the run (read off the document changing, via a `transactionExtender`); pausing holds the
   run and a tap against a paused tape is refused out loud; no `preventDefault: true` on any
   sync binding (it swallows keys when the command returns false, cost a green suite once).
+- A run stopped before its last line that replaced or cleared a time standing at entry leaves
+  a question, and the answer is the user's. The sync field holds the entry set
+  (`startedFrom`, carried through edits like the live set), `lyricSyncRetime` counts the held
+  lines whose time now differs, and `onLyricSyncRetimeChange` hands that count to the shell.
+  `MediaStrip` draws `Keep new timing` and `Restore previous` in the sync control's own slot
+  until one is pressed: no toast, no timeout, and no sync control beside it, so a second run
+  cannot start over an open question. `Restore previous` puts the held lines' times back as
+  one history step (`restoreLineAnchorSet`) and leaves a line the run timed for the first
+  time alone. Four things keep the new times without a press: reaching the last line of the
+  song or of the selection, a run started through the handle, leaving the draft or switching
+  lyric format, and `Delete line timings`. Undo that leaves no held line different drops the
+  question. A run that only timed untimed lines asks nothing. Pinned in
+  `line-anchoring.svelte.test.ts` and `MediaStrip.svelte.test.ts`.
 - A run draws an accent rail down the text's leading edge (`lyricSyncTheme`), keyed on the
   `ll-syncing` class that `editorAttributes` sets on the editor root. A theme rule for a root
   class starts with `&`: naming `.cm-editor` asks for an editor inside the editor and matches

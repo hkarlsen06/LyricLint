@@ -10,7 +10,11 @@ import {
 	hasAnchorAt,
 	lineAnchorField,
 	lineAnchorHistory,
+	lineAnchorSetFor,
+	lineAnchorSetOverwritten,
 	lineAnchorsFor,
+	mapLineAnchorSet,
+	restoreLineAnchorSet,
 	setLineAnchorsEffect,
 	setPlayheadEffect
 } from './line-anchors.js';
@@ -437,5 +441,82 @@ describe('line anchors in the undo history', () => {
 
 		expect(editor.undo()).toBe(false);
 		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
+	});
+});
+
+// What sync mode holds for the length of a run, so a retime stopped early can
+// be weighed against, and put back over, the times it started from.
+describe('a held set of line anchors', () => {
+	const finished = [
+		{ line: 2, time: 10 },
+		{ line: 3, time: 20 },
+		{ line: 4, time: 30 }
+	];
+
+	it('counts the lines retimed or cleared since, and no line it never timed', () => {
+		const editor = historied([finished[0]!, finished[1]!]);
+		const held = lineAnchorSetFor(editor.state);
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(0);
+
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 11 }) });
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(1);
+
+		editor.apply({ effects: clearLineAnchorEffect.of({ pos: lineStart(editor.state, 3) }) });
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(2);
+
+		// Line 4 had no time when the set was taken, so timing it replaces nothing.
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 4), time: 31 }) });
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(2);
+	});
+
+	it('puts its own lines back in one step and keeps a time written where it held none', () => {
+		const editor = historied([finished[0]!, finished[1]!]);
+		const held = lineAnchorSetFor(editor.state);
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 11 }) });
+		editor.apply({ effects: clearLineAnchorEffect.of({ pos: lineStart(editor.state, 3) }) });
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 4), time: 31 }) });
+
+		editor.apply({ effects: restoreLineAnchorSet(editor.state, held) });
+
+		expect(editor.anchors()).toEqual([finished[0], finished[1], { line: 4, time: 31 }]);
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(0);
+
+		editor.undo();
+		expect(editor.anchors()).toEqual([
+			{ line: 2, time: 11 },
+			{ line: 4, time: 31 }
+		]);
+	});
+
+	it('follows its lines through an edit, as the live set does', () => {
+		const editor = historied(finished);
+		let held = lineAnchorSetFor(editor.state);
+		const edit = editor.state.update({ changes: { from: 0, insert: '[Intro]\nla la\n\n' } });
+		held = mapLineAnchorSet(held, edit);
+		editor.apply({ changes: { from: 0, insert: '[Intro]\nla la\n\n' } });
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(0);
+
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 5), time: 12 }) });
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(1);
+
+		editor.apply({ effects: restoreLineAnchorSet(editor.state, held) });
+		expect(editor.anchors()).toEqual(finished.map(({ line, time }) => ({ line: line + 3, time })));
+	});
+
+	// Deleting a line takes its time with it on both sides, so a held line that
+	// no longer exists is not a line that was retimed.
+	it('drops a held line whose text was deleted', () => {
+		const editor = historied(finished);
+		let held = lineAnchorSetFor(editor.state);
+		const from = lineStart(editor.state, 3);
+		const spec = { changes: { from, to: lineStart(editor.state, 4) } };
+		held = mapLineAnchorSet(held, editor.state.update(spec));
+		editor.apply(spec);
+
+		expect(lineAnchorSetOverwritten(editor.state, held)).toBe(0);
+		expect(editor.anchors()).toEqual([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 30 }
+		]);
 	});
 });

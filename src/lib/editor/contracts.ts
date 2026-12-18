@@ -274,6 +274,18 @@ interface EditorOverlayCallbacks {
 	 */
 	onLyricSyncChange?(active: boolean, startAt?: number, scoped?: boolean, reason?: 'profile'): void;
 	/**
+	 * A run that was stopped early left a question, or the question was settled.
+	 *
+	 * A run over lines that are already timed overwrites them from its first
+	 * tap. Stopped before its last line, it leaves the times it started from
+	 * held in the editor and reports here how many lines it changed, so the
+	 * shell can ask which to keep in the player's own slot. `undefined` says
+	 * there is nothing to ask: it was answered (`answerLyricSyncRetime`),
+	 * another run began, the lyric format changed, or undo took every new time
+	 * back. The editor announces the question once itself; the shell draws it.
+	 */
+	onLyricSyncRetimeChange?(retime: { changed: number } | undefined): void;
+	/**
 	 * A run did something on its own that the user has to be able to see.
 	 *
 	 * There are two of these. Walking into a linked section whose earlier copy is

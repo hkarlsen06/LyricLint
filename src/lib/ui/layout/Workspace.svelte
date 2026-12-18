@@ -1200,6 +1200,12 @@
 				player?.pause();
 			}
 		},
+		// The editor holds the times the run started from and says when stopping
+		// early left them worth asking about. The strip draws the question in the
+		// sync control's own slot; this only mirrors it.
+		onLyricSyncRetimeChange: (next) => {
+			retime = next;
+		},
 		// A toast and nothing else. The editor has already announced the same
 		// sentence (it owns the run and the message is its own) so announcing here
 		// as well would read it into the live region twice for one event.
@@ -1207,6 +1213,8 @@
 	};
 
 	let syncing = $state(false);
+	// What a run stopped early left asked, as the editor reports it.
+	let retime = $state<{ changed: number }>();
 	// Whether the active run covers a selection rather than the song, reported
 	// by the editor with the mode itself, because the editor owns the scope.
 	let syncScoped = $state(false);
@@ -1291,9 +1299,23 @@
 			// lines it would be a control that mostly refuses.
 			return skippableAhead && !syncScoped;
 		},
+		get retime() {
+			return retime;
+		},
 		toggle: () => editorHandle?.setLyricSync?.(!syncing),
 		tap: () => editorHandle?.tapLyricSync?.(),
-		skip: () => editorHandle?.skipLyricSync?.()
+		skip: () => editorHandle?.skipLyricSync?.(),
+		// Either answer is drawn by the row leaving and, for a restore, by the
+		// times changing back, so the sentence is for a screen reader alone.
+		answerRetime: (keep: boolean) => {
+			const changed = retime?.changed ?? 0;
+			if (!editorHandle?.answerLyricSyncRetime?.(keep)) return;
+			controller.feedback.announce(
+				keep
+					? 'Kept the new timing.'
+					: `Restored the previous timing for ${changed} ${changed === 1 ? 'line' : 'lines'}.`
+			);
+		}
 	};
 
 	// A handle arriving is the only thing this pass answers to, so the hand-off
@@ -1316,6 +1338,9 @@
 				if (syncing) controller.media?.player.pause();
 				syncing = false;
 				syncScoped = false;
+				// The held times belonged to the editor that is gone, so there is
+				// nothing left to put back: leaving a draft keeps the new timing.
+				retime = undefined;
 			}
 			controller.setEditorHandle(handle);
 			// Read the anchors back on the same pass, because that call is where a

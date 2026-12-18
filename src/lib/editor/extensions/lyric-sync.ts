@@ -9,14 +9,20 @@ import type { Section } from '#lib/core/types.js';
 import {
 	anchorLineEffect,
 	anchorTimeAt,
+	clearAllLineAnchorsEffect,
 	clearLineAnchorEffect,
 	formatAnchorTime,
 	holdReadingLine,
 	isStampableLine,
+	lineAnchorSetFor,
+	lineAnchorSetOverwritten,
 	lineAnchorsChangedBy,
+	mapLineAnchorSet,
+	restoreLineAnchorSet,
 	setPlayheadEffect,
 	suppressPlayheadFollow
 } from './line-anchors.js';
+import type { LineAnchorSet } from './line-anchors.js';
 import { parsedDocumentForState } from './editor-state.js';
 import { linePairingLimits, linkedPeerHeaders } from './section-links.js';
 
@@ -83,6 +89,13 @@ const markFilledEffect = StateEffect.define<number>();
 /** Internal: this run ends on the line starting here: it covers a selection. */
 const scopeEffect = StateEffect.define<number>();
 
+/**
+ * Internal: the times the last run started from are no longer wanted back.
+ * A run that reached its last line dispatches it, and so does either answer
+ * to the question a run stopped early leaves behind.
+ */
+const settleRetimeEffect = StateEffect.define<null>();
+
 interface LyricSyncState {
 	active: boolean;
 	/**
@@ -118,29 +131,110 @@ interface LyricSyncState {
 	 * document change ends the run and clears this with it.
 	 */
 	until?: number;
+	/**
+	 * The times this run started from, kept until the run is settled.
+	 *
+	 * **A run over lines that are already timed is a retime, and a retime
+	 * overwrites from its first tap.** Finished, that is the point: the new pass
+	 * replaces the old one. Stopped early, it has replaced the first lines of a
+	 * finished song with a second attempt nobody completed, and the old times
+	 * are the ones the user may have meant to keep. So every run remembers what
+	 * it started from, and a run that stops short of its last line after
+	 * overwriting any of it leaves a question standing: keep the new times, or
+	 * put the previous ones back (`lyricSyncRetime`, `answerLyricSyncRetime`).
+	 *
+	 * It is carried through edits exactly as the live anchors are, so the answer
+	 * is still exact after the document changes under it, which is one of the
+	 * ways a run ends. Three things settle it without a press, each recorded in
+	 * the rules: reaching the last line, starting another run, and the lyric
+	 * format changing (a format switch replaces the whole text, so there is no
+	 * line left for a remembered time to belong to). The question also goes when
+	 * there is nothing left to decide: undo has taken every new time back.
+	 */
+	startedFrom?: LineAnchorSet;
 }
 
 const lyricSyncField = StateField.define<LyricSyncState>({
 	create: () => ({ active: false, armed: false, filled: [] }),
 	update(value, transaction) {
 		let next = value;
+		if (value.startedFrom && transaction.docChanged) {
+			next = { ...next, startedFrom: mapLineAnchorSet(value.startedFrom, transaction) };
+		}
 		for (const effect of transaction.effects) {
 			// Entering or leaving always disarms and drops the scope: a new run
 			// starts by timing the line it starts on, over whatever region its own
-			// entry names.
-			if (effect.is(setLyricSyncEffect)) next = { active: effect.value, armed: false, filled: [] };
-			else if (effect.is(armEffect)) next = { ...next, armed: effect.value };
+			// entry names. Entering remembers the times as they stand, which also
+			// settles whatever an earlier run left asked; leaving keeps them.
+			if (effect.is(setLyricSyncEffect)) {
+				next = {
+					active: effect.value,
+					armed: false,
+					filled: [],
+					startedFrom: effect.value ? lineAnchorSetFor(transaction.startState) : next.startedFrom
+				};
+			} else if (effect.is(armEffect)) next = { ...next, armed: effect.value };
 			else if (effect.is(scopeEffect)) next = { ...next, until: effect.value };
 			else if (effect.is(markFilledEffect)) {
 				next = { ...next, filled: [...next.filled, effect.value] };
+			} else if (effect.is(settleRetimeEffect) || effect.is(clearAllLineAnchorsEffect)) {
+				next = { ...next, startedFrom: undefined };
 			}
 		}
-		return next;
+		if (next.startedFrom === undefined) return next;
+		// A format switch replaces the document, and positions mapped through a
+		// whole-text replacement describe nothing.
+		const reformatted =
+			transaction.annotation(profileProjection) &&
+			profileForState(transaction.startState) !== profileForState(transaction.state);
+		// Outside a run the set is only worth holding while it differs from what
+		// is there: a run stopped before it overwrote anything asks nothing, and
+		// neither does one whose new times undo has since taken back.
+		const moot =
+			!next.active && lineAnchorSetOverwritten(transaction.state, next.startedFrom) === 0;
+		return reformatted || moot ? { ...next, startedFrom: undefined } : next;
 	}
 });
 
 export function lyricSyncActive(state: EditorState): boolean {
 	return state.field(lyricSyncField, false)?.active ?? false;
+}
+
+/** What a run that was stopped early leaves asked. */
+export interface LyricSyncRetime {
+	/** How many lines that were timed before the run now hold another time, or none. */
+	changed: number;
+}
+
+/**
+ * The question standing after a run that was stopped early, if there is one:
+ * the run overwrote times that existed when it began and did not reach its
+ * last line, so the previous times are still held and can be put back.
+ */
+export function lyricSyncRetime(state: EditorState): LyricSyncRetime | undefined {
+	const sync = state.field(lyricSyncField, false);
+	if (!sync || sync.active || !sync.startedFrom) return undefined;
+	const changed = lineAnchorSetOverwritten(state, sync.startedFrom);
+	return changed > 0 ? { changed } : undefined;
+}
+
+/**
+ * Answer it: keep the new times, or put the previous ones back.
+ *
+ * Restoring is one step of the editor's history, so `Ctrl-Z` after it brings
+ * the new times back. It restores the lines that were timed when the run
+ * began and leaves alone any line the run timed for the first time: putting
+ * back what was there must not delete a time written where there was none.
+ */
+export function answerLyricSyncRetime(view: EditorView, keep: boolean): boolean {
+	const sync = view.state.field(lyricSyncField, false);
+	if (!sync || sync.active || !sync.startedFrom) return false;
+	view.dispatch({
+		effects: keep
+			? [settleRetimeEffect.of(null)]
+			: [restoreLineAnchorSet(view.state, sync.startedFrom), settleRetimeEffect.of(null)]
+	});
+	return true;
 }
 
 /** The first stampable line at or after `number`, if the document has one. */
@@ -194,6 +288,11 @@ interface LyricSyncOptions {
 	 * says the run covers a selection rather than the song.
 	 */
 	onChange(active: boolean, startAt?: number, scoped?: boolean, reason?: 'profile'): void;
+	/**
+	 * The question a run stopped early leaves behind appeared, changed its
+	 * count, or was settled (`undefined`). See `lyricSyncRetime`.
+	 */
+	onRetimeChange?(retime: LyricSyncRetime | undefined): void;
 	announce(message: string): void;
 	/**
 	 * Something happened in the run that the user has to be able to *see*.
@@ -367,8 +466,21 @@ function fillMessage(fill: LinkedFill): string {
 	return `${name} timed from ${from}: ${fill.anchors.length + 1} lines. Press a line number to time it by hand instead.`;
 }
 
-function end(view: EditorView, options: LyricSyncOptions, message: string): boolean {
-	view.dispatch({ effects: setLyricSyncEffect.of(false) });
+/**
+ * Leave the run. `finished` says it reached its last line, which settles the
+ * times it started from: a pass that ran to the end replaces the one before it.
+ */
+function end(
+	view: EditorView,
+	options: LyricSyncOptions,
+	message: string,
+	finished = false
+): boolean {
+	view.dispatch({
+		effects: finished
+			? [setLyricSyncEffect.of(false), settleRetimeEffect.of(null)]
+			: [setLyricSyncEffect.of(false)]
+	});
 	options.announce(message);
 	return true;
 }
@@ -438,7 +550,7 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 		// and a caret already on a lyric line is what `stampableFrom` hands back
 		// unchanged, which is every ordinary tap.
 		const line = stampableFrom(view.state, sync.armed ? caret.number + 1 : caret.number);
-		if (!line) return end(view, options, 'Every line is timed. Sync finished.');
+		if (!line) return end(view, options, 'Every line is timed. Sync finished.', true);
 
 		// The offset is a hand's wall-clock lateness, so what it costs in track
 		// time scales with how fast the track is moving under that hand.
@@ -533,7 +645,8 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 			return end(
 				view,
 				options,
-				`Last ${scopeDone ? 'selected ' : ''}line timed at ${formatAnchorTime(fill?.lastTime ?? time)}. Sync finished.`
+				`Last ${scopeDone ? 'selected ' : ''}line timed at ${formatAnchorTime(fill?.lastTime ?? time)}. Sync finished.`,
+				true
 			);
 		}
 		return true;
@@ -811,6 +924,21 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 				}
 			])
 		),
+		// The question a run stopped early leaves behind, reported whenever its
+		// answer on screen would change. It is asked out loud once, when it first
+		// appears: the strip draws it, and a screen reader has no other way to
+		// learn that stopping left something to decide.
+		EditorView.updateListener.of((update) => {
+			const before = lyricSyncRetime(update.startState);
+			const after = lyricSyncRetime(update.state);
+			if (before?.changed === after?.changed) return;
+			options.onRetimeChange?.(after);
+			if (after && !before) {
+				options.announce(
+					`Sync stopped early. ${after.changed} ${after.changed === 1 ? 'line has a new time' : 'lines have new times'}. Keep the new timing or restore the previous timing in the player.`
+				);
+			}
+		}),
 		// One place the mode's change is reported, so it reads the same whether the
 		// shell turned it on, `Escape` turned it off, the document ran out, or the
 		// user typed a word into it.

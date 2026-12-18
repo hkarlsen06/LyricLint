@@ -105,8 +105,9 @@ export const clearLineAnchorEffect = StateEffect.define<{ pos: number }>();
 export const clearAllLineAnchorsEffect = StateEffect.define<null>();
 
 /**
- * Put the whole set of anchors back as it stood before a step: what undo and
- * redo dispatch, and nothing else does.
+ * Replace the whole set of anchors with one given as positions: what undo and
+ * redo dispatch, and what `Restore previous` dispatches after a retime that
+ * was stopped early (`restoreLineAnchorSet`).
  *
  * It carries positions rather than line numbers because the step it reverses
  * may have been an edit: the set is the one the document held *before* that
@@ -115,7 +116,9 @@ export const clearAllLineAnchorsEffect = StateEffect.define<null>();
  * history never recorded (a draft detail written with `addToHistory` off) moves
  * the remembered set along with the text.
  */
-const restoreLineAnchorsEffect = StateEffect.define<readonly { pos: number; time: number }[]>({
+export const restoreLineAnchorsEffect = StateEffect.define<
+	readonly { pos: number; time: number }[]
+>({
 	map: (anchors, changes) =>
 		anchors.map((anchor) => ({ pos: changes.mapPos(anchor.pos, 1), time: anchor.time }))
 });
@@ -827,6 +830,18 @@ function normalize(
 	return rangesForLines(state, times);
 }
 
+/** A set of anchors as an edit leaves it: erased lines dropped, the rest re-seated. */
+function carryThrough(
+	anchors: RangeSet<AnchorValue>,
+	transaction: Transaction
+): RangeSet<AnchorValue> {
+	return normalize(
+		transaction.state,
+		dropErasedAnchors(anchors, transaction.changes).map(transaction.changes),
+		rescueRewrittenLines(anchors, transaction)
+	);
+}
+
 /** The anchor whose line contains `pos`, if there is one. */
 function anchorOnLine(
 	state: EditorState,
@@ -898,13 +913,7 @@ function derive(
 export const lineAnchorField = StateField.define<LineAnchorState>({
 	create: () => derive(RangeSet.empty, undefined, undefined),
 	update(value, transaction) {
-		let anchors = transaction.docChanged
-			? normalize(
-					transaction.state,
-					dropErasedAnchors(value.anchors, transaction.changes).map(transaction.changes),
-					rescueRewrittenLines(value.anchors, transaction)
-				)
-			: value.anchors;
+		let anchors = transaction.docChanged ? carryThrough(value.anchors, transaction) : value.anchors;
 		let playhead = value.playhead;
 		let playing = value.playing;
 		let washRested = value.washRested;
@@ -1044,6 +1053,61 @@ export const lineAnchorHistory = invertedEffects.of((transaction) => {
 		);
 	return same ? [] : [restoreLineAnchorsEffect.of(was)];
 });
+
+/**
+ * A copy of the anchors as they stood at some moment, for a caller that may
+ * want them back. Opaque on purpose: what it holds is the field's own value,
+ * and everything done with it goes through the three functions below.
+ *
+ * Sync mode keeps one for the length of a run. A run over lines that are
+ * already timed overwrites them from its first tap, and one stopped early has
+ * replaced half a finished song with a second attempt nobody finished, so the
+ * run remembers what it started from and the user is asked which to keep.
+ */
+export type LineAnchorSet = RangeSet<AnchorValue>;
+
+export function lineAnchorSetFor(state: EditorState): LineAnchorSet {
+	return state.field(lineAnchorField, false)?.anchors ?? RangeSet.empty;
+}
+
+/** Carry a held set through an edit exactly as the live one is carried. */
+export function mapLineAnchorSet(set: LineAnchorSet, transaction: Transaction): LineAnchorSet {
+	return transaction.docChanged ? carryThrough(set, transaction) : set;
+}
+
+/**
+ * How many lines of a held set no longer carry the time it holds for them:
+ * retimed since, or cleared. A line the set never timed is not counted,
+ * whatever it holds now, because nothing of the set's was replaced there.
+ */
+export function lineAnchorSetOverwritten(state: EditorState, set: LineAnchorSet): number {
+	let overwritten = 0;
+	const cursor = set.iter();
+	while (cursor.value) {
+		if (anchorTimeAt(state, Math.min(cursor.from, state.doc.length)) !== cursor.value.time) {
+			overwritten += 1;
+		}
+		cursor.next();
+	}
+	return overwritten;
+}
+
+/**
+ * Put a held set's times back on its own lines, as one step undo can take
+ * back. A line the set never timed keeps whatever it has now: restoring what
+ * was there must not delete a time written where there was none.
+ */
+export function restoreLineAnchorSet(
+	state: EditorState,
+	set: LineAnchorSet
+): StateEffect<readonly { pos: number; time: number }[]> {
+	const times = new Map<number, { pos: number; time: number }>();
+	for (const anchor of [...anchorPositions(lineAnchorSetFor(state)), ...anchorPositions(set)]) {
+		const pos = Math.min(anchor.pos, state.doc.length);
+		times.set(state.doc.lineAt(pos).number, { pos, time: anchor.time });
+	}
+	return restoreLineAnchorsEffect.of([...times.values()]);
+}
 
 /** Whether this transaction changed the set of anchors by anything but an edit's own mapping. */
 export function lineAnchorsChangedBy(transaction: Transaction): boolean {

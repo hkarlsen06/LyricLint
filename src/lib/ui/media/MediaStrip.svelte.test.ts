@@ -708,6 +708,151 @@ describe('MediaStrip', () => {
 		await expect.element(page.getByRole('button', { name: 'Stop syncing' })).toBeVisible();
 	});
 
+	// A retime stopped early has replaced part of a finished pass. The question
+	// stands where the sync control stood and nowhere else: one decision on
+	// screen, and no second run started over one still open.
+	it('asks which timing to keep in the sync control’s slot, and nothing else there', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		let retime = $state<{ changed: number } | undefined>({ changed: 2 });
+		const answers: boolean[] = [];
+		const sync = {
+			active: false,
+			complete: true,
+			get retime() {
+				return retime;
+			},
+			answerRetime: (keep: boolean) => {
+				answers.push(keep);
+				retime = undefined;
+			},
+			toggle: () => {},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		const question = page.getByRole('group', { name: 'Sync stopped early' });
+		await expect.element(question).toBeVisible();
+		await expect.element(question.getByText('2 lines retimed')).toBeVisible();
+		expect(
+			page.getByRole('button', { name: /retime lyrics|sync lyrics/iu }).elements()
+		).toHaveLength(0);
+		// The track name gives its room to the question, as it does to a run.
+		expect(page.getByText('track.mp3').elements()).toHaveLength(0);
+
+		await page.getByRole('button', { name: 'Restore previous' }).click();
+
+		expect(answers).toEqual([false]);
+		await expect.element(page.getByRole('button', { name: 'Retime lyrics' })).toBeVisible();
+		await expect.element(page.getByText('track.mp3')).toBeVisible();
+		expect(page.getByRole('group', { name: 'Sync stopped early' }).elements()).toHaveLength(0);
+	});
+
+	it('keeps the new timing on the other answer, and counts one line as one', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		let retime = $state<{ changed: number } | undefined>({ changed: 1 });
+		const answers: boolean[] = [];
+		const sync = {
+			active: false,
+			get retime() {
+				return retime;
+			},
+			answerRetime: (keep: boolean) => {
+				answers.push(keep);
+				retime = undefined;
+			},
+			toggle: () => {},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		await expect
+			.element(page.getByRole('group', { name: 'Sync stopped early' }).getByText('1 line retimed'))
+			.toBeVisible();
+
+		await page.getByRole('button', { name: 'Keep new timing' }).click();
+
+		expect(answers).toEqual([true]);
+		await expect.element(page.getByRole('button', { name: 'Sync lyrics' })).toBeVisible();
+	});
+
+	// `Stop syncing` and the question trade one slot, so a press from the
+	// keyboard would otherwise leave focus on a button that is gone. It lands on
+	// the question as a whole, never on an answer: a second `Enter` meant for
+	// the control that just left must not pick one.
+	it('moves keyboard focus to the question, and back to the control once answered', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		let active = $state(true);
+		let retime = $state<{ changed: number } | undefined>();
+		const sync = {
+			get active() {
+				return active;
+			},
+			get retime() {
+				return retime;
+			},
+			answerRetime: () => {
+				retime = undefined;
+			},
+			toggle: () => {
+				active = false;
+				retime = { changed: 3 };
+			},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		(page.getByRole('button', { name: 'Stop syncing' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+
+		const question = page.getByRole('group', { name: 'Sync stopped early' });
+		await expect.element(question).toHaveFocus();
+
+		await userEvent.keyboard('{Tab}');
+		await expect.element(page.getByRole('button', { name: 'Keep new timing' })).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+
+		await expect.element(page.getByRole('button', { name: 'Sync lyrics' })).toHaveFocus();
+	});
+
+	// A phone parks focus on the tap control to keep the keyboard down, and its
+	// presses are touches. Following that focus would ring the question after a
+	// touch that never asked for focus.
+	it('leaves focus alone when the press that stopped the run was a pointer', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		let active = $state(true);
+		let retime = $state<{ changed: number } | undefined>();
+		const sync = {
+			get active() {
+				return active;
+			},
+			get retime() {
+				return retime;
+			},
+			answerRetime: () => {},
+			toggle: () => {
+				active = false;
+				retime = { changed: 3 };
+			},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		(page.getByRole('button', { name: 'Tap each line' }).element() as HTMLElement).focus();
+		await page.getByRole('button', { name: 'Stop syncing' }).click();
+
+		const question = page.getByRole('group', { name: 'Sync stopped early' });
+		await expect.element(question).toBeVisible();
+		await expect.element(question).not.toHaveFocus();
+	});
+
 	// A strip mounted without one has nothing to toggle, which is what keeps the
 	// control from appearing in a build whose editor cannot enter the mode.
 	it('draws no sync control when the shell offers none', async () => {

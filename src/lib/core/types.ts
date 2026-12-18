@@ -1141,6 +1141,12 @@ export interface EditorHandle {
 	 * remains ahead of the caret, or the next tap is already aimed at it.
 	 */
 	skipLyricSync?(): void;
+	/**
+	 * Answer the question a run stopped early leaves behind: `true` keeps the
+	 * new times, `false` puts back the times the run started from, as one step
+	 * undo can take back. False when nothing is asked.
+	 */
+	answerLyricSyncRetime?(keep: boolean): boolean;
 	/** Whether the document scrolls to keep the playing line at the reading line. */
 	setFollowPlayhead?(follow: boolean): void;
 }

@@ -49,7 +49,10 @@
 	</li>
 	<li>
 		<strong>A fully timed song</strong> shows <strong>Retime lyrics</strong>, which starts a fresh pass
-		from the top.
+		from the top. Each tap replaces that line's time. A pass that reaches the last line keeps the new
+		times. Stop earlier and the player asks which to keep: <strong>Keep new timing</strong> leaves the
+		lines as you just tapped them, and <strong>Restore previous</strong> puts back the times they had
+		before the pass. The question stays until you answer it.
 	</li>
 	<li>
 		<strong>Selected lines</strong> change the button to <strong>Sync selection</strong>. The run

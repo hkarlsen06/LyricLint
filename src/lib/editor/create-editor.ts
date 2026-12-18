@@ -68,6 +68,7 @@ import {
 	setPlayingEffect
 } from './extensions/line-anchors.js';
 import {
+	answerLyricSyncRetime,
 	lyricSync,
 	lyricSyncSkip,
 	lyricSyncTap,
@@ -630,6 +631,7 @@ const lyricEditorCallbackKeySet = {
 	onSeekMedia: true,
 	onLineAnchorsChanged: true,
 	onLyricSyncChange: true,
+	onLyricSyncRetimeChange: true,
 	onLyricSyncNotice: true,
 	onDiagnosticHighlight: true,
 	onDiagnosticHover: true,
@@ -709,6 +711,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 			reason === undefined
 				? read().onLyricSyncChange?.(active, startAt, scoped)
 				: read().onLyricSyncChange?.(active, startAt, scoped, reason),
+		onLyricSyncRetimeChange: (retime) => read().onLyricSyncRetimeChange?.(retime),
 		onLyricSyncNotice: (message) => read().onLyricSyncNotice?.(message),
 		onLineAnchorsChanged: () => read().onLineAnchorsChanged?.(),
 		onDiagnosticHighlight: (diagnostic) => read().onDiagnosticHighlight?.(diagnostic),
@@ -809,6 +812,8 @@ export function createLyricEditor(
 			reason === undefined
 				? callbackProxy.onLyricSyncChange?.(active, startAt, scoped)
 				: callbackProxy.onLyricSyncChange?.(active, startAt, scoped, reason),
+		onRetimeChange: (retime: { changed: number } | undefined) =>
+			callbackProxy.onLyricSyncRetimeChange?.(retime),
 		announce: (message: string) => callbackProxy.onAnnouncement(message),
 		// The second audience. `announce` above reaches the `sr-only` region and
 		// nothing else, and a run filling a whole section from a linked peer is the
@@ -1436,6 +1441,9 @@ export function createLyricEditor(
 		// the editor: the press is in the strip, and the caret walks on its own.
 		skipLyricSync() {
 			syncSkip(view);
+		},
+		answerLyricSyncRetime(keep) {
+			return answerLyricSyncRetime(view, keep);
 		},
 		setFollowPlayhead(follow) {
 			view.dispatch({

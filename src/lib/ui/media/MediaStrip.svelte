@@ -45,6 +45,15 @@
 		 * been otherwise, like the empty transport.
 		 */
 		readonly canSkip?: boolean;
+		/**
+		 * A run over timed lines was stopped before its last line, and the times
+		 * it started from can still be put back. While this is set the sync
+		 * control's slot asks which to keep, and nothing else in the slot draws:
+		 * one decision on screen, and no second run until it is answered.
+		 */
+		readonly retime?: { readonly changed: number };
+		/** Answer it: `true` keeps the new times, `false` restores the previous. */
+		answerRetime?(keep: boolean): void;
 		toggle(): void;
 		/** One tap of a run. The same command `Space` runs. See `tapLyricSync`. */
 		tap(): void;
@@ -79,7 +88,60 @@
 	const detailsId = $props.id();
 	let detailsOpen = $state(false);
 	let disclosure = $state<HTMLButtonElement>();
-	const detailsVisible = $derived(detailsOpen || !!sync?.active);
+	// The question a stopped retime leaves is not a detail to go looking for:
+	// on a phone it opens the row it sits in, exactly as a run does.
+	const retime = $derived(sync?.active ? undefined : sync?.retime);
+	const detailsVisible = $derived(detailsOpen || !!sync?.active || !!retime);
+	let retimeGroup = $state<HTMLElement>();
+	let syncButton = $state<HTMLButtonElement>();
+
+	/**
+	 * Keep the keyboard where the control it was on went.
+	 *
+	 * `Stop syncing`, the tap and the two answers replace one another in one
+	 * slot, so a press made from the keyboard would otherwise leave focus on a
+	 * button that no longer exists, which the browser resolves by dropping it on
+	 * the body. The question takes focus as a group rather than on either
+	 * answer: a second `Enter` meant for the control that just left must not
+	 * pick one.
+	 *
+	 * Only a press from the keyboard is followed. A pointer press never takes
+	 * focus here (`keepFocus`), and on a phone the tap control holds focus only
+	 * to keep the keyboard down, so following it would ring the question after
+	 * a touch that never asked for focus at all.
+	 */
+	const slotShows = $derived(retime ? 'question' : sync?.active ? 'run' : 'control');
+	let slotKeyed = false;
+	let slotHeldFocus = false;
+	function watchSlotInput(node: HTMLElement) {
+		const keyed = () => {
+			slotKeyed = true;
+		};
+		const pointed = () => {
+			slotKeyed = false;
+		};
+		node.addEventListener('keydown', keyed, true);
+		node.addEventListener('pointerdown', pointed, true);
+		return () => {
+			node.removeEventListener('keydown', keyed, true);
+			node.removeEventListener('pointerdown', pointed, true);
+		};
+	}
+	$effect.pre(() => {
+		void slotShows;
+		const active = document.activeElement;
+		slotHeldFocus =
+			slotKeyed && active instanceof HTMLElement && active.closest('.media-strip__timing') !== null;
+	});
+	$effect(() => {
+		const shows = slotShows;
+		if (!slotHeldFocus) return;
+		slotHeldFocus = false;
+		if (shows === 'question') retimeGroup?.focus({ preventScroll: true });
+		// The control that was focused may simply have been relabelled, which
+		// moves nothing. Only a control that left takes focus with it.
+		else if (document.activeElement === document.body) syncButton?.focus({ preventScroll: true });
+	});
 
 	function dismissDetails() {
 		detailsOpen = false;
@@ -329,7 +391,7 @@
 				reading `Stop syncing` explains that only to someone who already knows
 				what syncing is.
 			-->
-					{#if seekable && !sync?.active}
+					{#if seekable && !sync?.active && !retime}
 						<div class="media-strip__loop">
 							<button
 								type="button"
@@ -403,8 +465,52 @@
 						</button>
 					{/if}
 				</div>
-				<div class="media-strip__timing">
-					{#if sync}
+				<div class="media-strip__timing" {@attach watchSlotInput}>
+					{#if sync && retime}
+						<!--
+					A run over lines that were already timed was stopped before its last
+					line. The new times are in the document and the previous ones are held
+					by the editor, and this is where the user says which to keep.
+
+					It stands in the sync control's own slot and is not a toast: the choice
+					decides whether finished work survives, so it stays until it is
+					answered, however long that takes. Nothing else in the slot draws while
+					it is asked, the two-step confirm's rule: one decision on screen, and
+					no second run started over a question still open.
+
+					Both answers wear the same tier. Neither is the safe one in general
+					(one discards the old pass, the other the new), so neither is drawn as
+					the default.
+				-->
+						<div
+							class="media-strip__retime"
+							role="group"
+							aria-label="Sync stopped early"
+							tabindex="-1"
+							bind:this={retimeGroup}
+						>
+							<span class="media-strip__retime-count">
+								{retime.changed}
+								{retime.changed === 1 ? 'line' : 'lines'} retimed
+							</span>
+							<button
+								type="button"
+								class="button media-strip__retime-answer"
+								title="Keep the times this run wrote"
+								onclick={() => sync.answerRetime?.(true)}
+							>
+								Keep new timing
+							</button>
+							<button
+								type="button"
+								class="button media-strip__retime-answer"
+								title="Put back the times these lines had before this run"
+								onclick={() => sync.answerRetime?.(false)}
+							>
+								Restore previous
+							</button>
+						</div>
+					{:else if sync}
 						<!--
 					A finished song says so rather than offering the job again, but it is
 					still the same control and still one press: `runStart` reads a fully
@@ -428,6 +534,7 @@
 						<button
 							type="button"
 							class="button media-strip__sync"
+							bind:this={syncButton}
 							title={sync.active
 								? 'Stop timing and go back to editing'
 								: sync.scopesSelection
@@ -522,7 +629,7 @@
 						<span class="media-strip__hint">Esc stops</span>
 					{/if}
 				</div>
-				{#if !sync?.active}
+				{#if !sync?.active && !retime}
 					<!--
 					The name and the mark are said once, and both are said wherever the song
 					is being shown: on the artwork band's own bar for a source that has one,
@@ -757,6 +864,36 @@
 		white-space: nowrap;
 	}
 
+	/* The question a stopped retime leaves, in the sync control's own slot: a
+	   count and its two answers on the row's baseline, no box of its own. The
+	   group takes focus only as a landing place for the keyboard. Its padding is
+	   the lane the shared inset focus ring draws in, so the ring clears the text
+	   and the answers and is never cut by the row's scroll clip. */
+	.media-strip__retime {
+		display: flex;
+		flex: none;
+		gap: var(--space-2);
+		align-items: center;
+		padding: var(--space-1);
+		padding-inline-start: var(--space-2);
+		border-radius: var(--radius-sm);
+	}
+
+	.media-strip__retime-count {
+		color: var(--color-text);
+		font-size: var(--font-size-xs);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.media-strip__retime-answer {
+		flex: none;
+		min-height: var(--control-height-sm);
+		padding: 0 var(--space-2);
+		font-size: var(--font-size-xs);
+		white-space: nowrap;
+	}
+
 	.media-strip__error {
 		flex: 1 1 auto;
 		margin: 0;
@@ -928,6 +1065,7 @@
 	   restated here to keep it. */
 	@media (max-width: 46rem) {
 		.media-strip__sync,
+		.media-strip__retime-answer,
 		.media-strip__reconnect {
 			min-height: var(--control-height-lg);
 		}
@@ -1063,6 +1201,23 @@
 		.media-strip .media-strip__sync,
 		.media-strip .media-strip__tap {
 			flex: 1 1 auto;
+			justify-content: center;
+		}
+
+		/* The count takes a line of its own and the two answers share the next,
+		   each a full touch target. */
+		.media-strip .media-strip__retime {
+			flex: 1 1 100%;
+			flex-wrap: wrap;
+		}
+
+		.media-strip .media-strip__retime-count {
+			flex: 1 0 100%;
+			font-size: var(--font-size-sm);
+		}
+
+		.media-strip .media-strip__retime-answer {
+			flex: 1 1 0;
 			justify-content: center;
 		}
 

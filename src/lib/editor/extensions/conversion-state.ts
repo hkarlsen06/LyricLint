@@ -48,7 +48,8 @@ import {
 	setLineAnchorsEffect,
 	anchorLineEffect,
 	clearAllLineAnchorsEffect,
-	clearLineAnchorEffect
+	clearLineAnchorEffect,
+	restoreLineAnchorsEffect
 } from './line-anchors.js';
 import {
 	applyOnlyHereAnnotation,
@@ -531,7 +532,8 @@ export function conversionState(
 					effect.is(setLineAnchorsEffect) ||
 					effect.is(anchorLineEffect) ||
 					effect.is(clearLineAnchorEffect) ||
-					effect.is(clearAllLineAnchorsEffect)
+					effect.is(clearAllLineAnchorsEffect) ||
+					effect.is(restoreLineAnchorsEffect)
 			);
 			const linksChanged = transaction.effects.some(
 				(effect) => effect.is(setSectionLinksEffect) || effect.is(setSectionLinkEffect)
