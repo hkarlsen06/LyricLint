@@ -38,14 +38,15 @@ const sources: SourceReference[] = [
 		authority: 'external'
 	},
 	{
-		// The reviewed citation remains 2.4.0. package.json now ships Harper
-		// 2.7.0, but no source re-review has been claimed for that upgrade.
+		// Re-reviewed on 2026-12-18 against the 2.7.0 that package.json ships:
+		// every lint `harper.ts` disables still exists under that name. The
+		// note above `disabledHarperLints` carries what the 3.x line adds.
 		id: 'T-HARPER',
 		url: 'https://github.com/Automattic/harper',
 		pageTitle: 'Harper',
-		sectionTitle: 'Version 2.4.0 local English grammar and spelling engine',
+		sectionTitle: 'Version 2.7.0 local English grammar and spelling engine',
 		retrievedAt: '2026-07-26',
-		lastVerifiedAt: '2026-07-26',
+		lastVerifiedAt: '2026-12-18',
 		reviewStatus: 'reviewed',
 		authority: 'external'
 	},
@@ -61,11 +62,11 @@ const sources: SourceReference[] = [
 	},
 	{
 		id: 'L-EN-MORE',
-		url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words/_not-seperate-seprate-seperet_',
+		url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words',
 		pageTitle: 'More Commonly Misspelled Words',
 		sectionTitle: 'Frequent English misspellings including separate and achieve',
 		retrievedAt: '2026-07-25',
-		lastVerifiedAt: '2026-07-25',
+		lastVerifiedAt: '2026-12-18',
 		reviewStatus: 'reviewed',
 		authority: 'external'
 	},
@@ -143,11 +144,14 @@ const sources: SourceReference[] = [
 	},
 	{
 		id: 'L-FR-LEXICAL',
-		url: 'https://www.projet-voltaire.fr/regles-orthographe/categories/lexical/page/5/',
+		// Projet Voltaire moved its category pages: the address retrieved on
+		// 2026-07-25 answers 404, and the same articles were read here on
+		// 2026-12-18.
+		url: 'https://www.projet-voltaire.fr/regles-orthographe/c/lexical/page/2/',
 		pageTitle: 'Questions d’orthographe lexicales',
 		sectionTitle: 'Frequent lexical errors including acceuil and parmis',
 		retrievedAt: '2026-07-25',
-		lastVerifiedAt: '2026-07-25',
+		lastVerifiedAt: '2026-12-18',
 		reviewStatus: 'reviewed',
 		authority: 'external'
 	},
@@ -286,22 +290,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-09-28'
 	},
 	{
-		// A Genius editorial reference image supplied by the maintainer on
-		// 2026-08-17: performer formatting sits inside a parenthetical's own
-		// parentheses, so the parentheses stay plain, which G-SECTIONS' worked
-		// examples second (`(<i>If Young Metro don't trust you…</i>)`). An
-		// image rather than an annotation, so an object literal, with the
-		// author's standing carried by the tier.
-		id: 'G-PERF-PARENS',
-		url: 'https://filepicker-images.genius.com/246a575f42ff058a461512edd78c9fbdb161475306d75fb6fbe33e34bfce6bc0%2Fijecuzgqan',
-		pageTitle: 'Performer formatting and parentheses',
-		sectionTitle: 'Editorial reference: parentheses stay outside performer formatting',
-		retrievedAt: '2026-08-17',
-		lastVerifiedAt: '2026-08-17',
-		reviewStatus: 'reviewed',
-		authority: 'editorial'
-	},
-	{
 		// A staff reply in a community discussion rather than an accepted
 		// annotation: Gary (Genius staff) rules that artist names are always
 		// written out and never combined under "Both", "All", etc., and names
@@ -393,15 +381,23 @@ const sources: SourceReference[] = [
 		'editorial'
 	),
 	{
-		// Supplied conversation with mektigemartin confirms the convention and
-		// points to this thread. No specific post or contributor role was verified.
+		// A supplied conversation with mektigemartin confirmed the convention and
+		// pointed to this thread, which was read through the API on 2026-12-18.
+		// It carries half of it: on 2019-07-10 angelicamanke (contributor, post
+		// 6199261) observes that Norwegian pages keep `Pre-Chorus` where the
+		// translated forms are not used, and on 2019-07-11 mektigemartin
+		// (contributor, post 6199628) answers that his view is the linked
+		// `G-LANG-NO` annotation. Neither post states the conditional, `Chorus`
+		// beside those sections and `Refreng` without them; that rests on the
+		// supplied conversation alone. Both authors are contributors, so the
+		// tier is community.
 		id: 'G-NO-CHORUS',
 		url: 'https://genius.com/discussions/358632-Genius-norway',
 		pageTitle: 'Genius Norway',
 		sectionTitle:
-			'Norwegian chorus convention: mektigemartin (community contributor; role unverified)',
+			'Norwegian chorus convention: angelicamanke and mektigemartin (community contributors)',
 		retrievedAt: '2026-09-21',
-		lastVerifiedAt: '2026-09-21',
+		lastVerifiedAt: '2026-12-18',
 		reviewStatus: 'reviewed',
 		authority: 'community'
 	},
@@ -448,56 +444,61 @@ const sources: SourceReference[] = [
 		'editorial'
 	),
 	{
-		// Captured 2026-11-11 from operator-supplied screenshots. No unreviewed
-		// banner shows, but the roster (8 contributors) was not expanded, so staff
-		// presence is unread and the source keeps the conservative community tier.
+		// Captured 2026-11-11 from operator-supplied screenshots. The roster was
+		// read through the API on 2026-12-18: accepted by Qatarsi (editor), eight
+		// authors who are editors, moderators and contributors, no staff.
 		...annotation(
 			'G-LANG-PT',
 			12745694,
 			'Song Headers in Different Languages',
-			'Reviewed Portuguese section-header vocabulary'
+			'Reviewed Portuguese section-header vocabulary',
+			'editorial'
 		),
 		retrievedAt: '2026-11-11',
-		lastVerifiedAt: '2026-11-11'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
 		// Captured 2026-11-11 from an operator-supplied screenshot cropped above the
-		// list: neither the banner region nor the contributor line shows, so the
-		// state is unread and the source keeps the conservative community tier.
+		// list. The state and roster were read through the API on 2026-12-18:
+		// accepted by Qatarsi (editor), five authors who are editors and
+		// contributors, no staff.
 		...annotation(
 			'G-LANG-IT',
 			12745215,
 			'Song Headers in Different Languages',
-			'Reviewed Italian section-header vocabulary'
+			'Reviewed Italian section-header vocabulary',
+			'editorial'
 		),
 		retrievedAt: '2026-11-11',
-		lastVerifiedAt: '2026-11-11'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
-		// Captured 2026-11-11 from operator-supplied screenshots. No unreviewed
-		// banner shows, but the roster (1 contributor) was not expanded, so staff
-		// presence is unread and the source keeps the conservative community tier.
+		// Captured 2026-11-11 from operator-supplied screenshots. The roster was
+		// read through the API on 2026-12-18: accepted by itischris (editor), who
+		// is its one author.
 		...annotation(
 			'G-LANG-SV',
 			12745194,
 			'Song Headers in Different Languages',
-			'Reviewed Swedish section-header vocabulary'
+			'Reviewed Swedish section-header vocabulary',
+			'editorial'
 		),
 		retrievedAt: '2026-11-11',
-		lastVerifiedAt: '2026-11-11'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
-		// Captured 2026-11-11 from operator-supplied screenshots. No unreviewed
-		// banner shows, but the roster (2 contributors) was not expanded, so staff
-		// presence is unread and the source keeps the conservative community tier.
+		// Captured 2026-11-11 from operator-supplied screenshots. The roster was
+		// read through the API on 2026-12-18: accepted by getpingui (editor), two
+		// authors, both editors.
 		...annotation(
 			'G-LANG-DA',
 			12816647,
 			'Song Headers in Different Languages',
-			'Reviewed Danish section-header vocabulary'
+			'Reviewed Danish section-header vocabulary',
+			'editorial'
 		),
 		retrievedAt: '2026-11-11',
-		lastVerifiedAt: '2026-11-11'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
 		// Re-read in full on 2026-08-12, seeding the guidance catalog's numbers
@@ -527,9 +528,8 @@ const sources: SourceReference[] = [
 		// seeding the guidance catalog's punctuation entries; the same screenshot
 		// shows no "This annotation is unreviewed" banner, which is the
 		// editor-reviewed state, since every annotation's box reads "Genius
-		// Annotation" regardless. Its contributor roster is unexpanded in the
-		// screenshot, so whether staff are among its 5 contributors, which is
-		// what would lift it to staff, is still unrecorded.
+		// Annotation" regardless. The roster holds snow (staff), which is what
+		// the staff tier rests on.
 		...annotation(
 			'G-QE-MARKS',
 			15593987,
@@ -554,7 +554,9 @@ const sources: SourceReference[] = [
 	},
 	{
 		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// capitalization entries; staff tier reconfirmed.
+		// capitalization entries; staff tier reconfirmed. Re-read on 2026-12-18
+		// after the edit of 2026-11-30, which reworded `CamelCase` as
+		// `camelCase or PascalCase` and changed no convention.
 		...annotation(
 			'G-CAPS',
 			15545679,
@@ -562,7 +564,7 @@ const sources: SourceReference[] = [
 			'Lyric-line capitalization with contextual exceptions',
 			'staff'
 		),
-		lastVerifiedAt: '2026-08-12'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
 		// Re-read in full on 2026-08-12: the whole claim ([?] for a missing
@@ -605,6 +607,24 @@ const sources: SourceReference[] = [
 			'staff'
 		),
 		lastVerifiedAt: '2026-08-12'
+	},
+	{
+		// The German guide's own answer to the typewriter-quote guidance, read
+		// through the API on 2026-12-18: German pages keep the straight
+		// apostrophe and quote with `„` and `“`, where English keeps straight
+		// quotation marks. Accepted, eight authors who are editors and one
+		// moderator, no staff; annotation 15700056 on the same page repeats it.
+		// Thirty live German pages sampled the same day agree: none carries a
+		// straight double quote in its lyrics.
+		...annotation(
+			'G-DE-QUOTES',
+			11317073,
+			'Wie man Songs auf Genius hinzufügt',
+			'German transcriptions quote with „ and “ and keep the straight apostrophe',
+			'editorial'
+		),
+		retrievedAt: '2026-12-18',
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
 		// Re-read in full on 2026-08-12, seeding the guidance catalog's ad-libs
@@ -692,6 +712,9 @@ const sources: SourceReference[] = [
 	{
 		// Re-read in full on 2026-08-12, seeding the guidance catalog's
 		// as-pronounced and readability-limit entries; staff tier reconfirmed.
+		// Re-read on 2026-12-18 after the edit of 2026-10-28, which wrote the
+		// rejected softened `of` as `o` where it had been `o'`. The content hash
+		// recorded on 2026-07-27 described the earlier text and is gone with it.
 		...annotation(
 			'G-AS-SPOKEN',
 			12332255,
@@ -700,8 +723,7 @@ const sources: SourceReference[] = [
 			'staff'
 		),
 		retrievedAt: latestReviewedAt,
-		lastVerifiedAt: '2026-08-12',
-		contentHash: 'sha256:961751d472f6b006e7c23640f99f18d5f81255f3cec22faf002648b0e648e092'
+		lastVerifiedAt: '2026-12-18'
 	},
 	{
 		...annotation(

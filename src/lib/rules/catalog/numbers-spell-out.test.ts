@@ -55,7 +55,11 @@ describe('numbers.spell-out', () => {
 			'5% sure',
 			'At 5 a.m.',
 			'At 5 A.M.',
-			'5/4 time'
+			'5/4 time',
+			"Oh, it's 6 o'clock in the morning",
+			'It was 6 o’clock',
+			'Royce da 5\'9"',
+			'She was 5’9 in heels'
 		]) {
 			expect(checkRule(rule, `[Verse]\n${line}`), line).toEqual([]);
 		}

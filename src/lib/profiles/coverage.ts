@@ -1204,7 +1204,7 @@ export const profileGuidelines: readonly ProfileGuideline[] = [
 		id: 'MX-W05',
 		topic: '[Bulk submission][MXM-BULK]',
 		statement:
-			'Publisher/label partner workflows support CSV/JSONL/DDEX and dedicated synced-lyric delivery; text preserves breaks/paragraphs. The inspected JSONL schema has no structure/performer-range fields.',
+			'Publisher/label partner workflows support CSV/JSONL/DDEX; text preserves breaks/paragraphs. Bulk delivery of time-synced lyrics is listed as coming soon, not as available. The inspected JSONL schema has no structure/performer-range fields.',
 		languages: ['en', 'no', 'ar', 'de', 'es', 'fr', 'ja', 'ko'],
 		sourceIds: ['MXM-BULK'],
 		handling: 'metadata',

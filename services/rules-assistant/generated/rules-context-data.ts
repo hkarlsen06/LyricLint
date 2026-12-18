@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 6,
-	ruleSetVersion: '2026.11.11.0',
-	generatedAt: '2026-11-12T19:20:01.948Z',
-	contentHash: '5564a4c8f84c94560abca1014c0b2d1a7c583154f0e06b53a1709298775e443f',
+	ruleSetVersion: '2026.12.18.0',
+	generatedAt: '2026-12-18T11:04:45.813Z',
+	contentHash: '558b8d8fbc50741aa5ad9a57b2aaf5a7b292fb4ba57f2f68f919c24c68315484',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -508,14 +508,14 @@ export const corpus = {
 			severity: 'suggestion',
 			message: "Use “I don't know” instead of “Idk”.",
 			explanation:
-				'Texting shorthand is a way of writing rather than a way of singing: the letters stand in for words the vocal performs in full, and Genius wants the sung words in standardized spelling. Initialisms that are themselves said aloud (ASAP, OK, VIP) are left alone. Check the delivery before replacing this, since an artist who spells the letters out is transcribed as they sing them.',
+				'Texting shorthand is a way of writing rather than a way of singing: the letters stand in for words the vocal performs in full, and Genius wants the sung words in standardized spelling. Initialisms that are themselves said aloud (ASAP, OK, VIP) are left alone. Check the delivery before replacing this, since an artist who spells the letters out is transcribed as they sing them, as a capitalized acronym.',
 			fix: 'preview',
 			fixLabel: "Replace with I don't know",
 			language: 'en',
 			flaggedExample: '[Verse]\nIdk what to tell you',
 			acceptedExample: "[Verse]\nI don't know what to tell you",
 			ambiguousExample: '[Verse]\nCall me ASAP',
-			sourceIds: ['G-SPELLING', 'G-AS-SPOKEN']
+			sourceIds: ['G-SPELLING', 'G-AS-SPOKEN', 'G-CAPS']
 		},
 		{
 			id: 'quotes.typewriter',
@@ -1569,10 +1569,10 @@ export const corpus = {
 				correct: 'We own the night (<i>We own it</i>)',
 				incorrect: 'We own the night <i>(We own it)</i>'
 			},
-			authority: 'editorial',
-			sourceIds: ['G-PERF-PARENS'],
+			authority: 'staff',
+			sourceIds: ['G-SECTIONS'],
 			relatedRuleIds: ['performer.parenthetical-boundary'],
-			note: "The reviewed headers guide's own worked examples keep the same boundary. The linter moves tags only when their entire content is one complete parenthetical. It leaves a parenthetical inside a longer styled passage alone, including a passage spanning several lines; do not split or nest that passage's tags merely to unformat its parentheses."
+			note: "The staff guideline shows the boundary in its worked examples and does not state it as a sentence. The linter moves tags only when their entire content is one complete parenthetical. It leaves a parenthetical inside a longer styled passage alone, including a passage spanning several lines; do not split or nest that passage's tags merely to unformat its parentheses."
 		},
 		{
 			id: 'guidance.section-headers.crowded-headers',
@@ -1700,7 +1700,7 @@ export const corpus = {
 			authority: 'community',
 			sourceIds: ['G-NO-CHORUS'],
 			relatedRuleIds: ['section.localized-header-preference'],
-			note: 'This Genius Norway community convention was confirmed in the supplied conversation with mektigemartin, who recalled the linked forum discussion. The specific forum post and contributor role have not been independently verified.'
+			note: 'The linked Genius Norway thread carries half of this: two 2019 posts by community contributors keep `Pre-Chorus` and `Post-Chorus` untranslated. The condition itself, `Chorus` beside those sections and `Refreng` without them, was confirmed in a supplied conversation with mektigemartin and is not stated in the thread.'
 		},
 		{
 			id: 'guidance.section-headers.norwegian-pre-post-chorus',
@@ -1744,7 +1744,7 @@ export const corpus = {
 			topicTitle: 'Spelling',
 			title: 'Keep the standard spelling when unclear',
 			statement:
-				"Where writing a pronunciation out would make the word hard to recognize, the standard spelling wins: `business` rather than `bini` for the Southern pronunciation, `and` rather than `an'` where the `d` softens, `of` rather than `o'` where the `f` does.",
+				"Where writing a pronunciation out would make the word hard to recognize, the standard spelling wins: `business` rather than `bini` for the Southern pronunciation, `and` rather than `an'` where the `d` softens, `of` rather than `o` where the `f` does.",
 			authority: 'staff',
 			sourceIds: ['G-AS-SPOKEN']
 		},
@@ -1840,7 +1840,7 @@ export const corpus = {
 			topicTitle: 'Capitalization',
 			title: 'Write brands conventionally, not stylized',
 			statement:
-				"A brand name takes its conventional form over its own stylization (`Chanel`, not `CHANEL`; `Adidas`, not `adidas`; `Macy's`, not `macy★s`), with no trademark marks and no decorative characters, unless the name is an acronym normally written in capitals (`GEICO`, `IMAX`); CamelCase stays where the name itself carries it (`YouTube`, `iPhone`, `eBay`), as does a symbol that is genuinely part of the name (`H&M`, `su:m37°`), and a brand that has become a generic word may be lowercased (`band-aid`, `popsicle`, `jet ski`).",
+				"A brand name takes its conventional form over its own stylization (`Chanel`, not `CHANEL`; `Adidas`, not `adidas`; `Macy's`, not `macy★s`), with no trademark marks and no decorative characters, unless the name is an acronym normally written in capitals (`GEICO`, `IMAX`); camelCase or PascalCase stays where the name itself carries it (`iPhone`, `eBay`, `YouTube`), as does a symbol that is genuinely part of the name (`H&M`, `su:m37°`), and a brand that has become a generic word may be lowercased (`band-aid`, `popsicle`, `jet ski`).",
 			example: { correct: 'New Glock in my jeans', incorrect: 'New GLOCK in my jeans' },
 			authority: 'staff',
 			sourceIds: ['G-CAPS', 'G-SYMBOLS'],
@@ -1991,7 +1991,7 @@ export const corpus = {
 			authority: 'lyriclint',
 			sourceIds: ['G-TYPEWRITER'],
 			relatedRuleIds: ['quotes.typewriter'],
-			note: "This is the Nordic communities' convention as reported to LyricLint, not yet backed by a registered Genius page, so the claim carries LyricLint's name. While a Nordic language is selected the linter turns every other double quote into a guillemet, previewing the straight ones because they carry no direction."
+			note: "This is the Nordic communities' convention as reported to LyricLint, not yet backed by a registered Genius page, so the claim carries LyricLint's name. The Genius Norge and Genius Danmark guide pages still ask for typewriter quotation marks and have not been updated to it. While a Nordic language is selected the linter turns every other double quote into a guillemet, previewing the straight ones because they carry no direction."
 		},
 		{
 			id: 'guidance.punctuation.performance-hyphens',
@@ -2233,7 +2233,7 @@ export const corpus = {
 			pageTitle: 'Transcribe as spoken',
 			sectionTitle: 'Reflect distinct pronunciation unless a phonetic spelling harms comprehension',
 			url: 'https://genius.com/12332255',
-			lastVerifiedAt: '2026-08-12',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'staff'
 		},
 		{
@@ -2241,7 +2241,7 @@ export const corpus = {
 			pageTitle: 'Conventional capitalization',
 			sectionTitle: 'Lyric-line capitalization with contextual exceptions',
 			url: 'https://genius.com/15545679',
-			lastVerifiedAt: '2026-08-12',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'staff'
 		},
 		{
@@ -2267,6 +2267,14 @@ export const corpus = {
 			url: 'https://genius.com/15594027',
 			lastVerifiedAt: '2026-08-12',
 			authority: 'staff'
+		},
+		{
+			id: 'G-DE-QUOTES',
+			pageTitle: 'Wie man Songs auf Genius hinzufügt',
+			sectionTitle: 'German transcriptions quote with „ and “ and keep the straight apostrophe',
+			url: 'https://genius.com/11317073',
+			lastVerifiedAt: '2026-12-18',
+			authority: 'editorial'
 		},
 		{
 			id: 'G-HEADER-COLLECTIVE',
@@ -2297,8 +2305,8 @@ export const corpus = {
 			pageTitle: 'Song Headers in Different Languages',
 			sectionTitle: 'Reviewed Danish section-header vocabulary',
 			url: 'https://genius.com/12816647',
-			lastVerifiedAt: '2026-11-11',
-			authority: 'community'
+			lastVerifiedAt: '2026-12-18',
+			authority: 'editorial'
 		},
 		{
 			id: 'G-LANG-DE',
@@ -2345,8 +2353,8 @@ export const corpus = {
 			pageTitle: 'Song Headers in Different Languages',
 			sectionTitle: 'Reviewed Italian section-header vocabulary',
 			url: 'https://genius.com/12745215',
-			lastVerifiedAt: '2026-11-11',
-			authority: 'community'
+			lastVerifiedAt: '2026-12-18',
+			authority: 'editorial'
 		},
 		{
 			id: 'G-LANG-JA',
@@ -2377,8 +2385,8 @@ export const corpus = {
 			pageTitle: 'Song Headers in Different Languages',
 			sectionTitle: 'Reviewed Portuguese section-header vocabulary',
 			url: 'https://genius.com/12745694',
-			lastVerifiedAt: '2026-11-11',
-			authority: 'community'
+			lastVerifiedAt: '2026-12-18',
+			authority: 'editorial'
 		},
 		{
 			id: 'G-LANG-PURPOSE',
@@ -2393,8 +2401,8 @@ export const corpus = {
 			pageTitle: 'Song Headers in Different Languages',
 			sectionTitle: 'Reviewed Swedish section-header vocabulary',
 			url: 'https://genius.com/12745194',
-			lastVerifiedAt: '2026-11-11',
-			authority: 'community'
+			lastVerifiedAt: '2026-12-18',
+			authority: 'editorial'
 		},
 		{
 			id: 'G-LINES',
@@ -2408,9 +2416,9 @@ export const corpus = {
 			id: 'G-NO-CHORUS',
 			pageTitle: 'Genius Norway',
 			sectionTitle:
-				'Norwegian chorus convention: mektigemartin (community contributor; role unverified)',
+				'Norwegian chorus convention: angelicamanke and mektigemartin (community contributors)',
 			url: 'https://genius.com/discussions/358632-Genius-norway',
-			lastVerifiedAt: '2026-09-21',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'community'
 		},
 		{
@@ -2428,14 +2436,6 @@ export const corpus = {
 			url: 'https://genius.com/15591905',
 			lastVerifiedAt: '2026-08-12',
 			authority: 'staff'
-		},
-		{
-			id: 'G-PERF-PARENS',
-			pageTitle: 'Performer formatting and parentheses',
-			sectionTitle: 'Editorial reference: parentheses stay outside performer formatting',
-			url: 'https://filepicker-images.genius.com/246a575f42ff058a461512edd78c9fbdb161475306d75fb6fbe33e34bfce6bc0%2Fijecuzgqan',
-			lastVerifiedAt: '2026-08-17',
-			authority: 'editorial'
 		},
 		{
 			id: 'G-PLURALS',
@@ -2602,8 +2602,8 @@ export const corpus = {
 			id: 'L-EN-MORE',
 			pageTitle: 'More Commonly Misspelled Words',
 			sectionTitle: 'Frequent English misspellings including separate and achieve',
-			url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words/_not-seperate-seprate-seperet_',
-			lastVerifiedAt: '2026-07-25',
+			url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external'
 		},
 		{
@@ -2651,8 +2651,8 @@ export const corpus = {
 			id: 'L-FR-LEXICAL',
 			pageTitle: 'Questions d’orthographe lexicales',
 			sectionTitle: 'Frequent lexical errors including acceuil and parmis',
-			url: 'https://www.projet-voltaire.fr/regles-orthographe/categories/lexical/page/5/',
-			lastVerifiedAt: '2026-07-25',
+			url: 'https://www.projet-voltaire.fr/regles-orthographe/c/lexical/page/2/',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external'
 		},
 		{
@@ -2723,9 +2723,9 @@ export const corpus = {
 		{
 			id: 'T-HARPER',
 			pageTitle: 'Harper',
-			sectionTitle: 'Version 2.4.0 local English grammar and spelling engine',
+			sectionTitle: 'Version 2.7.0 local English grammar and spelling engine',
 			url: 'https://github.com/Automattic/harper',
-			lastVerifiedAt: '2026-07-26',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external'
 		},
 		{
@@ -2920,6 +2920,7 @@ export const corpus = {
 				{ semanticPart: 'Post-Chorus', terms: ['Pós-Refrão'] },
 				{ semanticPart: 'Bridge', terms: ['Ponte'] },
 				{ semanticPart: 'Interlude', terms: ['Interlúdio'] },
+				{ semanticPart: 'Conclusion', terms: ['Conclusão'] },
 				{ semanticPart: 'Outro', terms: ['Outro', 'Saída'] }
 			]
 		},
@@ -2938,6 +2939,7 @@ export const corpus = {
 				{ semanticPart: 'Bridge', terms: ['Bridge'] },
 				{ semanticPart: 'Outro', terms: ['Outro'] },
 				{ semanticPart: 'Drop', terms: ['Drop'] },
+				{ semanticPart: 'Break', terms: ['Pausa'] },
 				{ semanticPart: 'Solo', terms: ['Assolo'] },
 				{ semanticPart: 'Interlude', terms: ['Interludio'] },
 				{ semanticPart: 'Non-Lyrical Vocals', terms: ['Senza testo'] }

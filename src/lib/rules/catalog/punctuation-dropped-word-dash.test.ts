@@ -46,9 +46,33 @@ describe('punctuation.dropped-word-dash', () => {
 		expect(markedText(arabicComma, checkRule(rule, arabicComma))).toEqual(['—,']);
 	});
 
-	it('ignores a dash that is not an em dash or a doubled hyphen', () => {
+	it('ignores an en dash or a hyphen that does not end the line', () => {
 		expect(checkRule(rule, '[Verse]\nword–, en dash')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\nword-, single hyphen')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\nPre- and post-game')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\nEn linje – og en til')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\nD-d-d-don’t do it')).toEqual([]);
+	});
+
+	it('reads an en dash or a hyphen that ends the line as a word cut short', () => {
+		for (const text of ['[Verse]\nChromako–', '[Verse]\nChromako-', '[Verse]\n<i>Chromako-</i>']) {
+			const [finding] = checkRule(rule, text);
+			expect(finding?.message, text).toBe('Review this dash as a dropped-word dash.');
+			expect(finding?.fixes?.[0]?.kind).toBe('preview');
+			expect(applyRuleFixes(rule, text), text).toBe(text.replace(/[–-](?=<|$)/u, '—'));
+		}
+		expect(checkRule(rule, '[Verse]\nChromako—')).toEqual([]);
+	});
+
+	it('asks for an apostrophe where an em dash opens a contraction', () => {
+		const text = '[Verse]\nBlow the whole spot up, —cause I ain’t';
+		const [finding] = checkRule(rule, text);
+		expect(markedText(text, [finding!])).toEqual(['—']);
+		expect(finding?.message).toBe('Open this contraction with an apostrophe, not an em dash.');
+		expect(applyRuleFixes(rule, text)).toBe("[Verse]\nBlow the whole spot up, 'cause I ain’t");
+		// A dash that follows a word, or opens any other word, is not an elision.
+		expect(checkRule(rule, '[Verse]\nI ain’t—cause for alarm')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\n—and then she left')).toEqual([]);
 	});
 
 	it('groups the two patterns rather than interleaving them by offset', () => {

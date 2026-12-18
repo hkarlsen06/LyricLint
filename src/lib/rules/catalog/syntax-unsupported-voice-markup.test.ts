@@ -100,6 +100,60 @@ describe('syntax.unsupported-voice-markup', () => {
 		expect(checkRule(rule, '[Verse: Avery & Blair]\nA line')).toEqual([]);
 	});
 
+	it('offers the supported tag for <em> and <strong> before offering removal', () => {
+		const text = '[Verse]\n<em>Blair wakes the pines</em> and <strong>Casey answers</strong>';
+		const found = checkRule(rule, text);
+
+		expect(found.map((finding) => finding.fixes?.map((fix) => fix.label))).toEqual([
+			['Replace with <i>', 'Remove markup'],
+			['Replace with <i>', 'Remove markup'],
+			['Replace with <b>', 'Remove markup'],
+			['Replace with <b>', 'Remove markup']
+		]);
+		// Either end of a pair rewrites both tags, and the result is supported.
+		const italic = '[Verse]\n<i>Blair wakes the pines</i> and <strong>Casey answers</strong>';
+		expect(applyFix(text, found[0])).toBe(italic);
+		expect(applyFix(text, found[1])).toBe(italic);
+		const converted = '[Verse]\n<i>Blair wakes the pines</i> and <b>Casey answers</b>';
+		expect(applyFix(italic, checkRule(rule, italic)[0])).toBe(converted);
+		expect(checkRule(rule, converted)).toEqual([]);
+	});
+
+	it('reorders bold around italic into the supported bold-italic slot', () => {
+		const text = '[Verse]\n<b><i>Both of them sing</i></b>';
+		const found = checkRule(rule, text);
+		const reordered = '[Verse]\n<i><b>Both of them sing</b></i>';
+
+		expect(markedText(text, found)).toEqual(['<b>', '</b>']);
+		expect(found.map((finding) => finding.fixes?.[0]?.label)).toEqual([
+			'Reorder as <i><b>',
+			'Reorder as <i><b>'
+		]);
+		expect(applyFix(text, found[0])).toBe(reordered);
+		expect(applyFix(text, found[1])).toBe(reordered);
+		expect(checkRule(rule, reordered)).toEqual([]);
+		expect(parseDocument(reordered).syntaxIssues).toEqual([]);
+		// A bold wrapper around more than the one italic passage is not that slot.
+		const wider = checkRule(rule, '[Verse]\n<b>One and <i>two</i></b>');
+		expect(wider.every((finding) => finding.fixes?.[0]?.label === 'Remove markup')).toBe(true);
+	});
+
+	it('rewrites a legend slot the same two ways and keeps removal second', () => {
+		const nested = '[Verse: Avery, <b><i>Blair</i></b>]\nA line';
+		const [nestedFinding] = checkRule(rule, nested);
+		expect(nestedFinding?.fixes?.map((fix) => fix.label)).toEqual([
+			'Replace with <i><b>…</b></i>',
+			'Remove markup'
+		]);
+		expect(applyFix(nested, nestedFinding)).toBe('[Verse: Avery, <i><b>Blair</b></i>]\nA line');
+		expect(checkRule(rule, '[Verse: Avery, <i><b>Blair</b></i>]\nA line')).toEqual([]);
+
+		const emphasized = '[Verse: Avery, <em>Blair</em>]\nA line';
+		const [emphasizedFinding] = checkRule(rule, emphasized);
+		expect(emphasizedFinding?.fixes?.[0]?.label).toBe('Replace with <i>…</i>');
+		expect(applyFix(emphasized, emphasizedFinding)).toBe('[Verse: Avery, <i>Blair</i>]\nA line');
+	});
+
 	it('does not offer a legend removal that would empty the slot', () => {
 		const [finding] = checkRule(rule, '[Verse: <u></u>]\nA line');
 

@@ -7,11 +7,13 @@ export const replacements: CatalogLookup<string> = {
 	づつ: 'ずつ'
 };
 
-const commonFormPattern = /こんにちわ|こんばんわ|づつ/gu;
+// `づつ` is only wrong as the distributive suffix. The cited kana notice keeps
+// it where a voiced `つつ` joins a compound: `たけづつ` (竹筒) and `こづつみ` (小包).
+const commonFormPattern = /こんにちわ|こんばんわ|(?<!たけ|竹)づつ(?!み)/gu;
 
 export const spellingJapaneseCommonRule: RuleDefinition = {
 	id: 'spelling.japanese-common',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['L-JA-COMMON'],

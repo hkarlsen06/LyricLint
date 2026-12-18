@@ -232,6 +232,18 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   already in the text. Straight double quotes preview a guillemet based on the open pairs
   and adjacent characters. A curly opener that appears to close an existing guillemet also
   requires a preview. Applying a low-opener fix on its own can produce this mixed pair.
+- German has its own quote branch, because `“` closes a German quotation and opens every other
+  one. `„` and `“` pass, every other double quote previews or safely becomes the German pair, and
+  a closing mark with nothing open on its line is left alone: it ends a quotation that began on a
+  line above. Its findings cite `G-DE-QUOTES`; the single marks still cite `G-TYPEWRITER`.
+- A header the guides build from a term and something else is not a pack term: a Part with its
+  Roman numeral, an instrument before `Solo`, the `Yodeling` and `Scatting` stand-ins, and French
+  `Couplet unique`. `section-header-forms.ts` owns those forms, and the header rules ask it. A
+  pack lists what the section picker offers and the language rule translates, so adding one of
+  these to a pack would offer `Couplet unique 2`.
+- An English header whose part the selected pack has no term for is not a language conflict.
+  The localized catalogs translate the English one, and German keeps `[Skit]` and `[Solo]`. A
+  third language's header with no counterpart still warns, with no replacement to offer.
 - Statistical language scoring uses the dependency's complete profiles and sample parser with
   flat numeric model ranks. Its ordered scores match `languagedetect`, including Unicode
   candidate narrowing and valid rank-zero profiles. The model table initializes lazily.

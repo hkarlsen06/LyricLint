@@ -26,7 +26,6 @@ const reviewedIds = [
 	'G-ADD-SONGS',
 	'G-SPELLING',
 	'G-SECTIONS',
-	'G-PERF-PARENS',
 	'G-HEADER-COLLECTIVE',
 	'G-SECTION-NUMBERING',
 	'G-SECTION-HOOK',
@@ -53,6 +52,7 @@ const reviewedIds = [
 	'G-UNKNOWN',
 	'G-CONTRACTIONS',
 	'G-TYPEWRITER',
+	'G-DE-QUOTES',
 	'G-ADLIBS',
 	'G-REPEATS',
 	'G-LINES',
@@ -74,27 +74,31 @@ const reviewedIds = [
 const latestHashes = new Map([
 	['G-QUOTES', 'sha256:af782896da241613e8c43f818e1e29cbd10c737dd3a25085ecdff4f9b85ec49b'],
 	['G-SYMBOLS', 'sha256:264d9996c30fe27b2d8d51591a3fdf4a26c16569a1ab5849cd48c30449e9f601'],
-	['G-AS-SPOKEN', 'sha256:961751d472f6b006e7c23640f99f18d5f81255f3cec22faf002648b0e648e092'],
 	['G-NON-ENGLISH', 'sha256:23f3b830f5078af165503b09bc9e7775a3b4e5623260b3ac1648c2c25d6ae8f1'],
 	['G-INSTRUMENTAL', 'sha256:27f047b0a1ab7f56e8cbf9ef46ea08c1441e843f66f41e569afefb2874e55350'],
 	['G-ROMANIZED', 'sha256:fc82a5078321719e14a6efda974655d32f6d14027547baa53e2d6d9b7979373a'],
 	['G-TRANSLATIONS', 'sha256:df8d1a410fbcbf88f912a5d030553840a6145383649e4d194c2bb8dc453fa4eb']
 ]);
 
-// Reviewed in the latest sweep. Only the annotations were re-fetched with a
-// content hash; `L-NO-ACCENT` arrived with the rule that cites it.
-const reviewedToday = new Set<string>([...latestHashes.keys(), 'L-NO-ACCENT']);
+// Reviewed in the sweep of 2026-07-27. Only the annotations were re-fetched
+// with a content hash; `L-NO-ACCENT` arrived with the rule that cites it.
+// `G-AS-SPOKEN` was in that sweep too, and lost its hash when the annotation
+// was edited on 2026-10-28: a hash of text that is no longer there verifies
+// nothing.
+const reviewedToday = new Set<string>([...latestHashes.keys(), 'G-AS-SPOKEN', 'L-NO-ACCENT']);
 
 // Linked from `G-ADD-SONGS` and never registered until the guidance catalog's
 // sourcing pass reached the end of that index, so these four were retrieved
 // and mined on the same day.
 const sourcedFromIndex = new Set<string>(['G-STREAMING', 'G-REVERSED', 'G-YODELING', 'G-PLURALS']);
 
-// Language-pack annotations captured from operator screenshots. Their rosters
-// were not expanded, so they stay community until a roster check promotes them.
+// Language-pack annotations captured from operator screenshots with their
+// rosters collapsed. The rosters were read through the API on 2026-12-18.
 const capturedLanguagePacks = new Set<string>(['G-LANG-PT', 'G-LANG-IT', 'G-LANG-SV', 'G-LANG-DA']);
 
 function retrievedOn(id: string): string {
+	// Registered with the German branch of `quotes.typewriter`.
+	if (id === 'G-DE-QUOTES') return '2026-12-18';
 	if (capturedLanguagePacks.has(id)) return '2026-11-11';
 	if (id === 'G-NO-CHORUS') return '2026-09-21';
 	if (sourcedFromIndex.has(id)) {
@@ -103,11 +107,6 @@ function retrievedOn(id: string): string {
 	// The staff forum answer arrived with `performer.collective-identifier`.
 	if (id === 'G-HEADER-COLLECTIVE') {
 		return '2026-08-10';
-	}
-	// The editorial parenthetical-formatting reference arrived with the
-	// rule↔guideline linking pass.
-	if (id === 'G-PERF-PARENS') {
-		return '2026-08-17';
 	}
 	if (reviewedToday.has(id)) {
 		return '2026-07-27';
@@ -160,7 +159,24 @@ const guidanceSourcingPass = new Set<string>([
 // and was re-read again on 2026-09-28 to settle legend group separators.
 const linkingPass = new Set<string>(['G-UNKNOWN', 'G-ADD-SONGS']);
 
+// The audit of 2026-12-18 re-read these against the live site: the two
+// annotations edited since their last verification, the four language packs
+// whose rosters had never been read, the Norwegian thread, Harper's shipped
+// version, and the two dictionary pages whose addresses had moved.
+const auditPass = new Set<string>([
+	'G-CAPS',
+	'G-AS-SPOKEN',
+	'G-NO-CHORUS',
+	'T-HARPER',
+	'L-EN-MORE',
+	'L-FR-LEXICAL',
+	...capturedLanguagePacks
+]);
+
 function verifiedOn(id: string): string {
+	if (auditPass.has(id)) {
+		return '2026-12-18';
+	}
 	if (id === 'G-SECTIONS') {
 		return '2026-09-28';
 	}
@@ -224,7 +240,14 @@ const editorialAnnotations = new Set([
 	'G-LANG-FR',
 	'G-LANG-JA',
 	'G-LANG-KO',
-	'G-YODELING'
+	'G-YODELING',
+	// Promoted on 2026-12-18, when the API returned each roster: accepted by
+	// an editor, no staff among the authors.
+	'G-LANG-PT',
+	'G-LANG-IT',
+	'G-LANG-SV',
+	'G-LANG-DA',
+	'G-DE-QUOTES'
 ]);
 
 function authorityOf(id: string): SourceAuthority {
@@ -233,9 +256,7 @@ function authorityOf(id: string): SourceAuthority {
 	if (id === 'G-ADD-SONGS' || id === 'G-HEADER-COLLECTIVE' || staffAnnotations.has(id)) {
 		return 'staff';
 	}
-	// An editorial reference image rather than an annotation, so it sits
-	// beside the annotation set instead of in it.
-	if (id === 'G-PERF-PARENS' || editorialAnnotations.has(id)) {
+	if (editorialAnnotations.has(id)) {
 		return 'editorial';
 	}
 	return id.startsWith('G-') ? 'community' : 'external';

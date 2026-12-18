@@ -61,7 +61,7 @@ describe('language packs', () => {
 	});
 
 	it('retains every exact source-inventory mapping and policy exception', () => {
-		expect(languageSourceInventory).toHaveLength(63);
+		expect(languageSourceInventory).toHaveLength(66);
 		expect(
 			languageSourceInventory.find((entry) => entry.language === 'English')?.annotationId
 		).toBe(12744609);

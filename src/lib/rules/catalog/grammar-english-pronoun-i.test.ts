@@ -38,6 +38,14 @@ describe('grammar.english-pronoun-i', () => {
 		expect(checkRule(rule, text)).toEqual([]);
 	});
 
+	it('leaves a stuttered vowel alone and still reads a stuttered pronoun', () => {
+		expect(checkRule(rule, '[Verse]\nHi-i-i-i-i there')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\nSay hi-i-i')).toEqual([]);
+		expect(checkRule(rule, '[Verse]\nOh my-i-i')).toEqual([]);
+		const text = '[Verse]\nAnd I-I-i know';
+		expect(markedText(text, checkRule(rule, text))).toEqual(['i']);
+	});
+
 	it('still recognizes the pronoun before punctuation', () => {
 		const text = "[Verse]\nYou know i. You know i, and 'i' is a quoted letter";
 		expect(markedText(text, checkRule(rule, text))).toEqual(['i', 'i']);

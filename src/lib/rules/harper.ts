@@ -114,6 +114,12 @@ type HarperEngineFactory = (signal: AbortSignal) => Promise<HarperEngine | undef
  * Every name is pinned against the real engine's own config in
  * `harper.test.ts`, so a Harper upgrade that renames one fails loudly there
  * instead of silently re-enabling it.
+ *
+ * That pin catches a rename and not an addition. Harper 3.2.0 adds `Gonna`,
+ * `Gotta`, `Wanna` and `WillGonna`, on by default, and each rewrites a
+ * spelling the lyric guidance keeps as sung. They do not exist in the 2.7.0
+ * this ships, so the pin refuses them today: they join this list in the same
+ * commit as the upgrade.
  */
 export const disabledHarperLints: readonly string[] = [
 	'AvoidCurses',

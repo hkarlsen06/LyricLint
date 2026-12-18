@@ -126,5 +126,31 @@ describe('section.verse-numbering', () => {
 				'[Chorus]\nAgain'
 			);
 		});
+
+		it('heads a lone French verse Couplet unique', () => {
+			const text = '[Couplet 1 : Ange]\nUne nuit';
+			const found = findings(text, 'fr');
+
+			expect(markedText(text, found)).toEqual(['1']);
+			expect(found[0]?.fixes?.map((fix) => fix.label)).toEqual(['Replace with Couplet unique']);
+			expect(applyRuleFixes(sectionVerseNumberingRule, text, { language: 'fr' })).toBe(
+				'[Couplet unique : Ange]\nUne nuit'
+			);
+			expect(findings('[Couplet unique]\nUne nuit', 'fr')).toEqual([]);
+		});
+
+		it('turns a numbered Part into its Roman numeral', () => {
+			const text = '[Part 2]\nAgain';
+			const found = findings(text);
+
+			expect(found[0]?.message).toBe('Number Part headers with Roman numerals.');
+			expect(applyRuleFixes(sectionVerseNumberingRule, text)).toBe('[Part II]\nAgain');
+			expect(
+				applyRuleFixes(sectionVerseNumberingRule, '[Teil 14]\nNoch mal', { language: 'de' })
+			).toBe('[Teil XIV]\nNoch mal');
+			expect(findings('[Part II]\nAgain')).toEqual([]);
+			// German numbers `Part` as its verse, so the digits are right there.
+			expect(findings('[Part 1]\nEins\n\n[Part 2]\nZwei', 'de')).toEqual([]);
+		});
 	});
 });

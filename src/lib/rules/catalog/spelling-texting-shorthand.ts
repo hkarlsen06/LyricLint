@@ -65,6 +65,30 @@ export const expansions: CatalogLookup<readonly string[]> = {
 };
 
 /**
+ * The entries whose letters each stand for a word. `G-CAPS` names `TBH` as how
+ * an acronym is written, so where the vocal does say the letters the answer is
+ * the capitalized acronym rather than the expansion, and the card offers it.
+ * The rest (`pls`, `thx`, `ur`) are clipped spellings nobody says letter by
+ * letter, so they have no such form.
+ */
+const initialisms = new Set([
+	'brb',
+	'btw',
+	'fr',
+	'idc',
+	'idk',
+	'ikr',
+	'ily',
+	'imo',
+	'lmk',
+	'omw',
+	'rn',
+	'smh',
+	'tbh',
+	'ttyl'
+]);
+
+/**
  * Apostrophes and hyphens join the boundary set the rest of the catalog uses,
  * because the short entries are what a longer word starts with: without them
  * `u` matches inside `u're` and `U-turn`, and the fix leaves a fragment behind.
@@ -115,10 +139,10 @@ function writtenForm(found: string, expansion: string): string {
 
 export const spellingTextingShorthandRule: RuleDefinition = {
 	id: 'spelling.texting-shorthand',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
-	sourceIds: ['G-SPELLING', 'G-AS-SPOKEN'],
+	sourceIds: ['G-SPELLING', 'G-AS-SPOKEN', 'G-CAPS'],
 	// No verified Genius page names `idk`: the rule is LyricLint's reading of
 	// what the two cited sources establish, and docs/rules.md records it.
 	derivation: true,
@@ -132,17 +156,32 @@ export const spellingTextingShorthandRule: RuleDefinition = {
 				matchesOutsideMarkup(line, shorthandPattern)
 					.filter((match) => !roster.has(match.text.toLocaleLowerCase('en')))
 					.map((match) => {
-						const wordings = (expansions[match.text.toLocaleLowerCase('en')] ?? []).map(
-							(expansion) => writtenForm(match.text, expansion)
+						const token = match.text.toLocaleLowerCase('en');
+						const wordings = (expansions[token] ?? []).map((expansion) =>
+							writtenForm(match.text, expansion)
 						);
+						const acronym = match.text.toLocaleUpperCase('en');
+						const fixes = wordings.map((wording) =>
+							replacementFix(context, 'preview', `Replace with ${wording}`, match, wording)
+						);
+						// Last, so the expansion stays the card's first answer.
+						if (initialisms.has(token) && match.text !== acronym) {
+							fixes.push(
+								replacementFix(
+									context,
+									'preview',
+									`Write the letters as ${acronym}`,
+									match,
+									acronym
+								)
+							);
+						}
 						return diagnostic(
 							this,
 							match,
 							`Use ${wordings.map((wording) => `“${wording}”`).join(' or ')} instead of “${match.text}”.`,
-							'Texting shorthand is a way of writing rather than a way of singing: the letters stand in for words the vocal performs in full, and Genius wants the sung words in standardized spelling. Initialisms that are themselves said aloud (ASAP, OK, VIP) are left alone. Check the delivery before replacing this, since an artist who spells the letters out is transcribed as they sing them.',
-							wordings.map((wording) =>
-								replacementFix(context, 'preview', `Replace with ${wording}`, match, wording)
-							)
+							'Texting shorthand is a way of writing rather than a way of singing: the letters stand in for words the vocal performs in full, and Genius wants the sung words in standardized spelling. Initialisms that are themselves said aloud (ASAP, OK, VIP) are left alone. Check the delivery before replacing this, since an artist who spells the letters out is transcribed as they sing them, as a capitalized acronym.',
+							fixes
 						);
 					})
 			)

@@ -11,13 +11,14 @@ const englishPreferred =
 
 /**
  * Exact untrusted language-to-annotation inventory from the multilingual source page
- * ("Song Headers in Different Languages", reviewed 2026-07-24). The page is
+ * ("Song Headers in Different Languages", reviewed 2026-07-24 and re-read on
+ * 2026-12-18, when Bashkir, Dzongkha and Yakut had joined it). The page is
  * community-maintained and mutable. Some entries retain English headers, vary by genre,
  * distinguish originals from translations, or give terms without a clear semantic
  * mapping, so each annotation is reviewed on its own before it ships as a pack.
  * Portuguese, Italian, Swedish and Danish were captured 2026-11-11 from operator
- * screenshots with the rosters collapsed, so they stay at the community tier until a
- * roster check. Portuguese `Saída` is the annotation's Brazilian Outro, and Danish `Bro`
+ * screenshots with the rosters collapsed. The rosters were read on 2026-12-18 and hold
+ * editors and no staff, which is the editorial tier. Portuguese `Saída` is the annotation's Brazilian Outro, and Danish `Bro`
  * is Pre-Chorus where Norwegian `Bro` is Bridge.
  */
 export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = [
@@ -26,6 +27,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 	{ language: 'Amharic', tag: 'am', annotationId: 13806554, policy: 'unreviewed' },
 	{ language: 'Arabic', tag: 'ar', annotationId: 12745769, policy: 'localized' },
 	{ language: 'Azerbaijani', tag: 'az', annotationId: 13369698, policy: 'unreviewed' },
+	{ language: 'Bashkir', tag: 'ba', annotationId: 42327842, policy: 'unreviewed' },
 	{ language: 'Basque', tag: 'eu', annotationId: 28085552, policy: 'unreviewed' },
 	{ language: 'Belarusian', tag: 'be', annotationId: 35204624, policy: 'unreviewed' },
 	{ language: 'Bulgarian', tag: 'bg', annotationId: 19537323, policy: 'unreviewed' },
@@ -47,6 +49,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		policy: 'english-preferred',
 		policyNote: englishPreferred
 	},
+	{ language: 'Dzongkha', tag: 'dz', annotationId: 41035298, policy: 'unreviewed' },
 	{ language: 'English', tag: 'en', annotationId: 12744609, policy: 'localized' },
 	{ language: 'Esperanto', tag: 'eo', annotationId: 39014118, policy: 'unreviewed' },
 	{ language: 'Estonian', tag: 'et', annotationId: 30987956, policy: 'unreviewed' },
@@ -148,5 +151,6 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 	{ language: 'Ukrainian', tag: 'uk', annotationId: 18727989, policy: 'unreviewed' },
 	{ language: 'Uzbek', tag: 'uz', annotationId: 37593779, policy: 'unreviewed' },
 	{ language: 'Vietnamese', tag: 'vi', annotationId: 15872435, policy: 'unreviewed' },
-	{ language: 'Welsh', tag: 'cy', annotationId: 36124653, policy: 'unreviewed' }
+	{ language: 'Welsh', tag: 'cy', annotationId: 36124653, policy: 'unreviewed' },
+	{ language: 'Yakut', tag: 'sah', annotationId: 41922601, policy: 'unreviewed' }
 ];

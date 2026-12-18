@@ -106,8 +106,8 @@ const previousRuleSet: RuleSetManifest = {
 };
 
 export const currentRuleSet: RuleSetManifest = {
-	version: '2026.11.11.0',
-	publishedAt: '2026-11-11',
+	version: '2026.12.18.0',
+	publishedAt: '2026-12-18',
 	sourceIds: [
 		...previousRuleSet.sourceIds,
 		'G-SYMBOLS',
@@ -119,7 +119,8 @@ export const currentRuleSet: RuleSetManifest = {
 		'G-LANG-PT',
 		'G-LANG-IT',
 		'G-LANG-SV',
-		'G-LANG-DA'
+		'G-LANG-DA',
+		'G-DE-QUOTES'
 	],
 	// Spelled out rather than spliced from the previous set. The splice read as a
 	// changelog only while every change was an append; the moment one belonged in

@@ -111,6 +111,46 @@ describe('quotes.typewriter', () => {
 		});
 	});
 
+	describe('in German', () => {
+		const de = { language: 'de' };
+
+		it('leaves the German pair alone, on one line and across two', () => {
+			expect(checkRule(rule, '[Part]\nEr sagt: „Bleib hier“, und geht', de)).toEqual([]);
+			expect(checkRule(rule, '[Part]\nEr sagt: „Bleib hier\nUnd geh nicht weg“', de)).toEqual([]);
+		});
+
+		it('previews the German pair for straight quotes', () => {
+			const text = '[Part]\nEr sagt: "Bleib hier" und "geh nicht"';
+			const findings = checkRule(rule, text, de);
+			expect(findings.map((finding) => finding.message)).toEqual([
+				'Use „ instead of the straight double quote.',
+				'Use “ instead of the straight double quote.',
+				'Use „ instead of the straight double quote.',
+				'Use “ instead of the straight double quote.'
+			]);
+			expect(findings.every((finding) => finding.fixes?.[0]?.kind === 'preview')).toBe(true);
+			expect(findings[0]?.sourceIds).toEqual(['G-DE-QUOTES']);
+			expect(applyRuleFixes(rule, text, de)).toBe('[Part]\nEr sagt: „Bleib hier“ und „geh nicht“');
+		});
+
+		it.each([
+			['Er sagt: “Bleib hier”', 'Er sagt: „Bleib hier“'],
+			['Er sagt: „Bleib hier”', 'Er sagt: „Bleib hier“'],
+			['Er sagt: »Bleib hier«', 'Er sagt: „Bleib hier“'],
+			['Er sagt: «Bleib hier»', 'Er sagt: „Bleib hier“'],
+			['Und geh nicht weg"', 'Und geh nicht weg“'],
+			['"Bleib hier', '„Bleib hier']
+		])('rewrites %s', (input, expected) => {
+			expect(applyRuleFixes(rule, `[Part]\n${input}`, de)).toBe(`[Part]\n${expected}`);
+		});
+
+		it('still straightens single marks and cites the typewriter guidance for them', () => {
+			const findings = checkRule(rule, '[Part]\nDas geht’s nicht', de);
+			expect(findings[0]?.sourceIds).toEqual(['G-TYPEWRITER']);
+			expect(applyRuleFixes(rule, '[Part]\nDas geht’s nicht', de)).toBe("[Part]\nDas geht's nicht");
+		});
+	});
+
 	it('flags the spacing acute accent in the Norwegian line and previews only that character', () => {
 		const text = '[Pre-Chorus]\nSe de fant, de fant no´ hoes, hoes, hoes';
 		const findings = checkRule(rule, text, { language: 'no' });

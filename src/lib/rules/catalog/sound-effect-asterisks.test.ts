@@ -33,6 +33,16 @@ describe('sound-effect.asterisks', () => {
 		expect(applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? [])).toBe('*applause*\nA line');
 	});
 
+	it("catches the cited annotation's own examples in braces", () => {
+		const text = '[Verse]\nAt the same burger stand where {beep} hang out';
+		expect(markedText(text, checkRule(rule, text))).toEqual(['{beep}']);
+		expect(applyEdits(text, checkRule(rule, text)[0]?.fixes?.[0]?.edit.edits ?? [])).toBe(
+			'[Verse]\nAt the same burger stand where *beep* hang out'
+		);
+		const counter = '[Verse]\nStacks on the table {money counter}';
+		expect(markedText(counter, checkRule(rule, counter))).toEqual(['{money counter}']);
+	});
+
 	it('accepts asterisk notation, unknown brace words, and unsafe markup', () => {
 		expect(checkRule(rule, '[Verse]\n*laughs*')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\n{roses}')).toEqual([]);

@@ -67,6 +67,41 @@ function guillemetFor(mark: string, openDouble: string | undefined, before: stri
 }
 
 /**
+ * German quotes with `„` and `“`, the pair its Genius guide asks for by name.
+ * `“` is therefore the closing mark here, and it opens a quotation everywhere
+ * else, so German cannot share the Nordic table.
+ *
+ * A quotation in a lyric often runs over several lines, and this rule reads one
+ * line at a time. A closing mark with nothing open before it is the end of a
+ * quotation that started above, and is left alone.
+ */
+const germanQuoteLanguages = new Set(['de']);
+
+function germanQuoteFor(
+	mark: string,
+	openDouble: string | undefined,
+	before: string,
+	after: string
+) {
+	const atClosingBoundary = after === '' || /[\s\p{Pe}\p{Pf}.,!?;:]/u.test(after);
+	const atOpeningBoundary = (before === '' || /[\s\p{Ps}]/u.test(before)) && !atClosingBoundary;
+	if (mark === '„') return { replacement: '„', fix: 'safe' as const };
+	if (mark === '‟') return { replacement: '„', fix: 'safe' as const };
+	if (mark === '”') return { replacement: '“', fix: 'safe' as const };
+	if (mark === '“') {
+		// Written the English way, `“so”`, it is the opener.
+		return openDouble === undefined && atOpeningBoundary
+			? { replacement: '„', fix: 'preview' as const }
+			: { replacement: '“', fix: 'safe' as const };
+	}
+	// A straight mark and a guillemet say nothing about direction on their own:
+	// German print sets guillemets pointing inward and Swiss print outward.
+	const closes = /\S/u.test(before) && atClosingBoundary;
+	const opens = atOpeningBoundary || (openDouble === undefined && !closes);
+	return { replacement: opens ? '„' : '“', fix: 'preview' as const };
+}
+
+/**
  * `’` between two letters is an apostrophe, not the closing half of anything,
  * and in real lyrics that is most of what this rule points at. Naming it as a
  * closing quote would trade one indistinguishable message for a confidently
@@ -78,10 +113,10 @@ function isApostrophe(text: string, index: number): boolean {
 
 export const quotesTypewriterRule: RuleDefinition = {
 	id: 'quotes.typewriter',
-	version: 5,
+	version: 6,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
-	sourceIds: ['G-TYPEWRITER'],
+	sourceIds: ['G-TYPEWRITER', 'G-DE-QUOTES'],
 	// Not `character`, though the *finding* would qualify: `isApostrophe` reads
 	// `text[index + 1]`, so `Don’` reports the closing curly single quote and
 	// `Don’t` reports a curly apostrophe. Left at `character` the card was
@@ -89,34 +124,41 @@ export const quotesTypewriterRule: RuleDefinition = {
 	// `don't`, `I'm` and `ain't` in the song, which is constantly.
 	settlesOn: 'line',
 	check(document, context) {
-		const guillemets = guillemetLanguages.has(context.language.toLowerCase().split('-')[0]);
+		const language = context.language.toLowerCase().split('-')[0] ?? '';
+		const guillemets = guillemetLanguages.has(language);
+		const german = germanQuoteLanguages.has(language);
+		const localized = guillemets || german;
 		return document.sections.flatMap((section) =>
 			section.lines.flatMap((line) => {
 				const openDoubles: string[] = [];
-				return matchesOutsideMarkup(line, guillemets ? guillemetPattern : quotePattern).flatMap(
+				return matchesOutsideMarkup(line, localized ? guillemetPattern : quotePattern).flatMap(
 					(match) => {
 						const offset = match.from - line.from;
 						const mark = quoteMarks[match.text];
 						const straightDouble = match.text === '"';
-						if (guillemets && (straightDouble || mark?.straight === '"')) {
-							const { replacement, fix } = guillemetFor(
+						if (localized && (straightDouble || mark?.straight === '"')) {
+							const { replacement, fix } = (german ? germanQuoteFor : guillemetFor)(
 								match.text,
 								openDoubles.at(-1),
 								line.text[offset - 1] ?? '',
 								line.text[offset + 1] ?? ''
 							);
-							if (replacement === '«') openDoubles.push(match.text);
+							if (replacement === (german ? '„' : '«')) openDoubles.push(match.text);
 							else openDoubles.pop();
 							if (replacement === match.text) return [];
 							const name = mark?.name ?? 'straight double quote';
+							const convention = german
+								? 'German transcriptions quote with „ and “'
+								: 'Nordic transcriptions quote with guillemets';
 							return diagnostic(
 								this,
 								match,
 								`Use ${replacement} instead of the ${name}.`,
 								fix === 'safe'
-									? 'Nordic transcriptions quote with guillemets, and this mark already says which half it is, so it can be replaced mechanically.'
-									: 'Nordic transcriptions quote with guillemets. Check whether this mark opens or closes the quotation before replacing it.',
-								[replacementFix(context, fix, `Replace with ${replacement}`, match, replacement)]
+									? `${convention}, and this mark already says which half it is, so it can be replaced mechanically.`
+									: `${convention}. Check whether this mark opens or closes the quotation before replacing it.`,
+								[replacementFix(context, fix, `Replace with ${replacement}`, match, replacement)],
+								[german ? 'G-DE-QUOTES' : 'G-TYPEWRITER']
 							);
 						}
 						if (!mark) return [];
@@ -145,7 +187,10 @@ export const quotesTypewriterRule: RuleDefinition = {
 							// pair share one `Fix all 2` batch: replacing `“` and `”` with `"`
 							// is the same command, and the card's diff honestly stands in for
 							// both.
-							[replacementFix(context, mark.fix, `Replace with ${replacement}`, match, replacement)]
+							[
+								replacementFix(context, mark.fix, `Replace with ${replacement}`, match, replacement)
+							],
+							['G-TYPEWRITER']
 						);
 					}
 				);

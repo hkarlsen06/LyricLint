@@ -5,8 +5,8 @@ export const corpus = {
 	formatVersion: 6,
 	profile: 'musixmatch',
 	ruleSetVersion: '2026.09.16.1',
-	generatedAt: '2026-11-07T19:25:13.459Z',
-	contentHash: '3a2275db0573fba74d1c6773c2f0b58626cde87394035e9819bc62899a27f5f8',
+	generatedAt: '2026-12-18T10:53:15.424Z',
+	contentHash: '50dcec506807386ccf9c33e8df500e0e98b439482b5044a73a695f8bbd7ab40f',
 	rules: [
 		{
 			id: 'mxm.transcription.labels',
@@ -2067,10 +2067,9 @@ export const corpus = {
 			id: 'MX-W05',
 			topic: 'sourcing',
 			topicTitle: '[Bulk submission][MXM-BULK]',
-			title:
-				'Publisher/label partner workflows support CSV/JSONL/DDEX and dedicated synced-lyric delivery',
+			title: 'Publisher/label partner workflows support CSV/JSONL/DDEX',
 			statement:
-				'Publisher/label partner workflows support CSV/JSONL/DDEX and dedicated synced-lyric delivery; text preserves breaks/paragraphs. The inspected JSONL schema has no structure/performer-range fields.',
+				'Publisher/label partner workflows support CSV/JSONL/DDEX; text preserves breaks/paragraphs. Bulk delivery of time-synced lyrics is listed as coming soon, not as available. The inspected JSONL schema has no structure/performer-range fields.',
 			authority: 'external',
 			sourceIds: ['MXM-BULK'],
 			relatedRuleIds: [],
@@ -2144,7 +2143,7 @@ export const corpus = {
 			pageTitle: 'Conventional capitalization',
 			sectionTitle: 'Lyric-line capitalization with contextual exceptions',
 			url: 'https://genius.com/15545679',
-			lastVerifiedAt: '2026-08-12',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'staff'
 		},
 		{
@@ -2167,8 +2166,8 @@ export const corpus = {
 			id: 'L-EN-MORE',
 			pageTitle: 'More Commonly Misspelled Words',
 			sectionTitle: 'Frequent English misspellings including separate and achieve',
-			url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words/_not-seperate-seprate-seperet_',
-			lastVerifiedAt: '2026-07-25',
+			url: 'https://www.merriam-webster.com/grammar/more-commonly-misspelled-words',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external'
 		},
 		{
@@ -2185,7 +2184,7 @@ export const corpus = {
 			pageTitle: 'Lyrics bulk submission',
 			sectionTitle: 'Official partner submission documentation',
 			url: 'https://docs.musixmatch.com/enterprises/lyrics-bulk-submission',
-			lastVerifiedAt: '2026-09-16',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external',
 			platform: 'musixmatch',
 			platformStanding: 'official'
@@ -2275,7 +2274,7 @@ export const corpus = {
 			pageTitle: 'French Insights',
 			sectionTitle: 'Official Musixmatch Help Center guidance',
 			url: 'https://support.musixmatch.com/en/articles/218850-french-insights',
-			lastVerifiedAt: '2026-09-16',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external',
 			platform: 'musixmatch',
 			platformStanding: 'official'
@@ -2403,9 +2402,9 @@ export const corpus = {
 		{
 			id: 'T-HARPER',
 			pageTitle: 'Harper',
-			sectionTitle: 'Version 2.4.0 local English grammar and spelling engine',
+			sectionTitle: 'Version 2.7.0 local English grammar and spelling engine',
 			url: 'https://github.com/Automattic/harper',
-			lastVerifiedAt: '2026-07-26',
+			lastVerifiedAt: '2026-12-18',
 			authority: 'external'
 		}
 	],

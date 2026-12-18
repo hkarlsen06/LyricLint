@@ -96,13 +96,17 @@ export const profileSources: readonly SourceReference[] = [
 		platformStanding: 'official'
 	},
 	{
+		// Re-read on 2026-12-18. The article was modified on 2026-10-05 to add
+		// a section on Québécois songs: the base French rules still apply, with
+		// a table of dialect spellings. Nothing the checks rest on changed.
+		// `contentHash` still identifies the 2026-09-16 retrieval.
 		id: 'MXM-FR-I',
 		platform: 'musixmatch',
 		url: 'https://support.musixmatch.com/en/articles/218850-french-insights',
 		pageTitle: 'French Insights',
 		sectionTitle: 'Official Musixmatch Help Center guidance',
 		retrievedAt: '2026-09-16',
-		lastVerifiedAt: '2026-09-16',
+		lastVerifiedAt: '2026-12-18',
 		contentHash: 'bdf22e24d4a510ff5fb103aff50b13b27097c5ae40bb21043b3bd1c82fdc9478',
 		reviewStatus: 'reviewed',
 		authority: 'external',
@@ -239,13 +243,17 @@ export const profileSources: readonly SourceReference[] = [
 		platformStanding: 'official'
 	},
 	{
+		// Re-read on 2026-12-18. The page, dated 2026-11-06, lists bulk delivery
+		// of time-synced lyrics as coming soon, and its CSV language field takes
+		// an ISO 639-1 code. `contentHash` still identifies the 2026-09-16
+		// retrieval, which is what `docs/platform-guidelines-sources.json` records.
 		id: 'MXM-BULK',
 		platform: 'musixmatch',
 		url: 'https://docs.musixmatch.com/enterprises/lyrics-bulk-submission',
 		pageTitle: 'Lyrics bulk submission',
 		sectionTitle: 'Official partner submission documentation',
 		retrievedAt: '2026-09-16',
-		lastVerifiedAt: '2026-09-16',
+		lastVerifiedAt: '2026-12-18',
 		contentHash: '0ed9b3fd42848ec231961d2e3078e31f8c2fc4eac59120af625feb21d5f4e87d',
 		reviewStatus: 'reviewed',
 		authority: 'external',

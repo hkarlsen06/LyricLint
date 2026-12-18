@@ -738,7 +738,7 @@ describe('Workspace and toolbar', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Document language: English' }));
 		const dialog = screen.getByRole('dialog', { name: 'Document language' });
 		const options = dialog.querySelectorAll('.language-option');
-		expect(options).toHaveLength(65);
+		expect(options).toHaveLength(68);
 		expect(within(dialog).getByText('Recent')).toBeTruthy();
 		expect(within(dialog).getByText('All languages')).toBeTruthy();
 		for (const language of [

@@ -47,6 +47,37 @@ describe('section.header-unrecognized', () => {
 		expect(checkRule(rule, `${header}\nA night`, { language: 'und' })).toHaveLength(1);
 	});
 
+	it('accepts a German title header in German quotation marks', () => {
+		expect(
+			checkRule(rule, '[Songtext zu „Astronaut“]\n\n[Part]\nEine Nacht', { language: 'de' })
+		).toEqual([]);
+	});
+
+	it.each([
+		['en', '[Part II]'],
+		['en', '[Part XIV: The Return]'],
+		['de', '[Teil IV]'],
+		['en', '[Guitar Solo]'],
+		['en', '[Bass Guitar Solo: Flea]'],
+		['de', '[Gitarrensolo]'],
+		['en', '[Yodeling]'],
+		['en', '[Scatting]'],
+		['fr', '[Couplet unique]']
+	])('accepts the documented %s header form %s', (language, header) => {
+		expect(checkRule(rule, `${header}\nA lyric`, { language })).toEqual([]);
+	});
+
+	it.each([
+		['en', '[Part IIII]'],
+		['en', '[Parte II]'],
+		['en', '[Gitarrensolo]'],
+		['en', '[guitar Solo]'],
+		['en', '[A Very Long Guitar Solo]'],
+		['en', '[Yodel]']
+	])('still asks about the %s header %s', (language, header) => {
+		expect(checkRule(rule, `${header}\nA lyric`, { language })).toHaveLength(1);
+	});
+
 	it('does not mistake a quoted performer for a title header', () => {
 		expect(checkRule(rule, '[Eget parti: «Artist»]\nEn natt', { language: 'no' })).toHaveLength(1);
 	});

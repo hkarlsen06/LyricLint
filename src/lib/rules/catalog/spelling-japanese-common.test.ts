@@ -44,6 +44,14 @@ describe('spelling.japanese-common', () => {
 		).toEqual([]);
 	});
 
+	it('leaves the compounds the cited notice spells with づつ', () => {
+		for (const line of ['たけづつに水を', '竹づつ', 'こづつみが届いた', '小づつみ']) {
+			expect(checkRule(rule, `[Verse]\n${line}`, { language: 'ja' }), line).toEqual([]);
+		}
+		const text = '[Verse]\nたけづつを少しづつ';
+		expect(markedText(text, checkRule(rule, text, { language: 'ja' }))).toEqual(['づつ']);
+	});
+
 	it('reads supported markup, skips unsupported markup, and ignores headers', () => {
 		const supported = '[Verse]\n<i>こんにちわ こんばんわ</i>';
 		expect(markedText(supported, checkRule(rule, supported, { language: 'ja' }))).toEqual([

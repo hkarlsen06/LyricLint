@@ -19,15 +19,20 @@ export const numberWords = [
 
 function documentedNumericContext(text: string, from: number, to: number): boolean {
 	const before = text.slice(Math.max(0, from - 2), from);
-	const after = text.slice(to, Math.min(text.length, to + 6));
+	const after = text.slice(to, Math.min(text.length, to + 9));
 	// The trailing side mirrors the leading separators so the first digit of a
 	// compound number such as `5.5` or `2-5` is exempt just like the last one.
-	return /[$€£#:/.-]\s*$/u.test(before) || /^\s*(?:%|[:/.-]\d|a\.?m\.?|p\.?m\.?)/iu.test(after);
+	// `G-NUMBERS` keeps the digit before `o'clock` and strikes the spelled hour,
+	// and a height such as `5'9"` is a measurement or a name, so both digits stay.
+	return (
+		/(?:[$€£#:/.-]\s*|\d['’′])$/u.test(before) ||
+		/^(?:\s*(?:%|[:/.-]\d|a\.?m\.?|p\.?m\.?|o['’]clock(?![\p{L}\p{N}_]))|['’′]\d)/iu.test(after)
+	);
 }
 
 export const numbersSpellOutRule: RuleDefinition = {
 	id: 'numbers.spell-out',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-NUMBERS'],

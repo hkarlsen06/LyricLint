@@ -87,10 +87,10 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 			correct: 'We own the night (<i>We own it</i>)',
 			incorrect: 'We own the night <i>(We own it)</i>'
 		},
-		authority: 'editorial',
-		sourceIds: ['G-PERF-PARENS'],
+		authority: 'staff',
+		sourceIds: ['G-SECTIONS'],
 		relatedRuleIds: ['performer.parenthetical-boundary'],
-		note: "The reviewed headers guide's own worked examples keep the same boundary. The linter moves tags only when their entire content is one complete parenthetical. It leaves a parenthetical inside a longer styled passage alone, including a passage spanning several lines; do not split or nest that passage's tags merely to unformat its parentheses."
+		note: "The staff guideline shows the boundary in its worked examples and does not state it as a sentence. The linter moves tags only when their entire content is one complete parenthetical. It leaves a parenthetical inside a longer styled passage alone, including a passage spanning several lines; do not split or nest that passage's tags merely to unformat its parentheses."
 	},
 	{
 		id: 'guidance.section-headers.crowded-headers',
@@ -209,7 +209,7 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		authority: 'community',
 		sourceIds: ['G-NO-CHORUS'],
 		relatedRuleIds: ['section.localized-header-preference'],
-		note: 'This Genius Norway community convention was confirmed in the supplied conversation with mektigemartin, who recalled the linked forum discussion. The specific forum post and contributor role have not been independently verified.'
+		note: 'The linked Genius Norway thread carries half of this: two 2019 posts by community contributors keep `Pre-Chorus` and `Post-Chorus` untranslated. The condition itself, `Chorus` beside those sections and `Refreng` without them, was confirmed in a supplied conversation with mektigemartin and is not stated in the thread.'
 	},
 	{
 		id: 'guidance.section-headers.norwegian-pre-post-chorus',
@@ -249,7 +249,7 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		topic: 'spelling',
 		title: 'Keep the standard spelling when unclear',
 		statement:
-			"Where writing a pronunciation out would make the word hard to recognize, the standard spelling wins: `business` rather than `bini` for the Southern pronunciation, `and` rather than `an'` where the `d` softens, `of` rather than `o'` where the `f` does.",
+			"Where writing a pronunciation out would make the word hard to recognize, the standard spelling wins: `business` rather than `bini` for the Southern pronunciation, `and` rather than `an'` where the `d` softens, `of` rather than `o` where the `f` does.",
 		authority: 'staff',
 		sourceIds: ['G-AS-SPOKEN']
 	},
@@ -338,7 +338,7 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		topic: 'capitalization',
 		title: 'Write brands conventionally, not stylized',
 		statement:
-			"A brand name takes its conventional form over its own stylization (`Chanel`, not `CHANEL`; `Adidas`, not `adidas`; `Macy's`, not `macy★s`), with no trademark marks and no decorative characters, unless the name is an acronym normally written in capitals (`GEICO`, `IMAX`); CamelCase stays where the name itself carries it (`YouTube`, `iPhone`, `eBay`), as does a symbol that is genuinely part of the name (`H&M`, `su:m37°`), and a brand that has become a generic word may be lowercased (`band-aid`, `popsicle`, `jet ski`).",
+			"A brand name takes its conventional form over its own stylization (`Chanel`, not `CHANEL`; `Adidas`, not `adidas`; `Macy's`, not `macy★s`), with no trademark marks and no decorative characters, unless the name is an acronym normally written in capitals (`GEICO`, `IMAX`); camelCase or PascalCase stays where the name itself carries it (`iPhone`, `eBay`, `YouTube`), as does a symbol that is genuinely part of the name (`H&M`, `su:m37°`), and a brand that has become a generic word may be lowercased (`band-aid`, `popsicle`, `jet ski`).",
 		example: { correct: 'New Glock in my jeans', incorrect: 'New GLOCK in my jeans' },
 		authority: 'staff',
 		// The symbols annotation carries the same principle from the other side:
@@ -479,7 +479,7 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		authority: 'lyriclint',
 		sourceIds: ['G-TYPEWRITER'],
 		relatedRuleIds: ['quotes.typewriter'],
-		note: "This is the Nordic communities' convention as reported to LyricLint, not yet backed by a registered Genius page, so the claim carries LyricLint's name. While a Nordic language is selected the linter turns every other double quote into a guillemet, previewing the straight ones because they carry no direction."
+		note: "This is the Nordic communities' convention as reported to LyricLint, not yet backed by a registered Genius page, so the claim carries LyricLint's name. The Genius Norge and Genius Danmark guide pages still ask for typewriter quotation marks and have not been updated to it. While a Nordic language is selected the linter turns every other double quote into a guillemet, previewing the straight ones because they carry no direction."
 	},
 	{
 		id: 'guidance.punctuation.performance-hyphens',

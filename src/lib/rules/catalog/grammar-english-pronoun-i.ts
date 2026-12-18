@@ -2,8 +2,12 @@ import type { RuleDefinition } from '#lib/core/types.js';
 import { isEnglishLanguage } from '#lib/languages/registry.js';
 import { diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
 
+// The second lookbehind is the stutter: in `Hi-i-i-i` the trailing letters
+// repeat the vowel of `Hi`, not the pronoun, so an `i` reached through a hyphen
+// from a longer word is left alone. `i-i-i know` still reads as the pronoun,
+// because every link of that chain is the bare letter.
 const lowercasePronounI =
-	/(?<![\p{L}\p{N}_])i(?=(?:['’](?:[mM]|[vV][eE]|[dD]|[lL][lL])(?![\p{L}\p{N}_])|(?!\.[eE]\.)(?![-'’\p{L}\p{N}_])))/gu;
+	/(?<![\p{L}\p{N}_])(?<![\p{L}\p{N}_]{2}(?:-[iI])*-)i(?=(?:['’](?:[mM]|[vV][eE]|[dD]|[lL][lL])(?![\p{L}\p{N}_])|(?!\.[eE]\.)(?![-'’\p{L}\p{N}_])))/gu;
 
 const lowercasePronounIAtStart = new RegExp(`^(?:${lowercasePronounI.source})`, 'u');
 
@@ -14,7 +18,7 @@ export function startsWithLowercaseEnglishPronounI(text: string): boolean {
 
 export const grammarEnglishPronounIRule: RuleDefinition = {
 	id: 'grammar.english-pronoun-i',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-CAPS'],

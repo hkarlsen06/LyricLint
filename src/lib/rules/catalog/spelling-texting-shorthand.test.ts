@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRuleFixes, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
+import { applyEdits, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
 import { contractionApostropheRule } from './contraction-apostrophe.js';
 import { spellingStandardizedRule } from './spelling-standardized.js';
 import { spellingTextingShorthandRule as rule } from './spelling-texting-shorthand.js';
@@ -19,7 +19,13 @@ describe('spelling.texting-shorthand', () => {
 		const diagnostics = checkRule(rule, input);
 
 		expect(markedText(input, diagnostics)).toEqual([shorthand]);
-		expect(applyRuleFixes(rule, input)).toBe(`[Verse]\n${expanded}`);
+		// The expansion is the first fix; an initialism also offers its acronym.
+		expect(
+			applyEdits(
+				input,
+				diagnostics.flatMap((finding) => finding.fixes?.[0]?.edit.edits ?? [])
+			)
+		).toBe(`[Verse]\n${expanded}`);
 	});
 
 	// The letters are the performance in all of these, so expanding one would be
@@ -56,7 +62,20 @@ describe('spelling.texting-shorthand', () => {
 	// about the line. Only a leading capital survives into the expansion.
 	it('never shouts the expansion back', () => {
 		expect(fixInserts(checkRule(rule, '[Verse]\nTBH I MISS YOU'))).toEqual(['To be honest']);
-		expect(fixInserts(checkRule(rule, '[Verse]\nI miss you tbh'))).toEqual(['to be honest']);
+		expect(fixInserts(checkRule(rule, '[Verse]\nI miss you tbh'))).toEqual(['to be honest', 'TBH']);
+	});
+
+	// `G-CAPS` writes an acronym in capitals, so where the letters are what the
+	// vocal says, the capitalized form is the second answer on the card. A
+	// clipped spelling nobody says letter by letter has no such form.
+	it('offers the capitalized acronym after the expansion, for initialisms only', () => {
+		const [finding] = checkRule(rule, '[Verse]\nIdk what to tell you');
+		expect(finding?.fixes?.map((fix) => fix.label)).toEqual([
+			"Replace with I don't know",
+			'Write the letters as IDK'
+		]);
+		expect(fixInserts(checkRule(rule, '[Verse]\npls stay'))).toEqual(['please']);
+		expect(fixInserts(checkRule(rule, '[Verse]\nIDK, I never asked'))).toEqual(["I don't know"]);
 	});
 
 	// Where the shorthand genuinely reads two ways, both wordings are offered

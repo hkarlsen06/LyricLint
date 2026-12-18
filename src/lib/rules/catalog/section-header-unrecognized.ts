@@ -6,6 +6,7 @@ import {
 	reviewedPackSourceIds
 } from '#lib/languages/registry.js';
 import { headerNameIsEmpty } from '#lib/core/parser.js';
+import { isDocumentedHeaderForm } from './section-header-forms.js';
 import {
 	hasChorusAffixes,
 	localizedHeaderPreference
@@ -27,7 +28,8 @@ function isNonEnglishTitleHeader(name: string, language: string, sectionIndex: n
 		sectionIndex === 0 &&
 		pack.tag !== 'en' &&
 		pack.tag !== 'und' &&
-		/^[^:"“«]*["“«][^"”»]+["”»]/u.test(name)
+		// German opens with `„` and closes with `“`, the mark English opens with.
+		/^[^:"“«„]*["“«„][^"”»“]+["”»“]/u.test(name)
 	);
 }
 
@@ -45,7 +47,7 @@ function orderedSourceIds(language: string, sourceIds: readonly string[]): strin
 
 export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 	id: 'section.header-unrecognized',
-	version: 3,
+	version: 4,
 	defaultSeverity: 'manual-review',
 	fixability: 'none',
 	sourceIds: ['G-SECTIONS', ...reviewedPackSourceIds, 'G-NON-ENGLISH'],
@@ -63,6 +65,7 @@ export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 				!header ||
 				headerNameIsEmpty(header) ||
 				isRecognizedHeader(header.namePart) ||
+				isDocumentedHeaderForm(header.namePart, context.language) ||
 				localizedHeaderPreference(context.language, header.namePart, withChorusAffixes) ||
 				isNonEnglishTitleHeader(header.raw, context.language, sectionIndex)
 			) {

@@ -44,7 +44,7 @@ function selectedCanonicalTerm(pack: LanguagePack, name: string): string | undef
 
 export const sectionHeaderLanguageRule: RuleDefinition = {
 	id: 'section.header-language',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
 	sourceIds: ['G-SECTIONS', ...reviewedPackSourceIds],
@@ -85,13 +85,22 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 			const replacements = selected.headers.find(
 				(vocabulary) => vocabulary.semanticPart === conflict.semanticPart
 			)?.terms;
+			// The localized catalogs translate the English one, so an English header
+			// whose part the selected catalog has no term for has nothing to conflict
+			// with. German keeps `[Skit]` and `[Solo]`, and the finding used to name
+			// a conflict it could offer no way out of.
+			if (!replacements && conflict.pack.tag === 'en') {
+				return [];
+			}
 			const sourceIds = ['G-SECTIONS', ...selected.sourceIds];
 			return [
 				diagnostic(
 					this,
 					header.nameRange,
 					`“${header.namePart}” conflicts with the reviewed ${selected.displayName} header pack.`,
-					`This is a recognized ${conflict.pack.displayName} ${conflict.semanticPart} header. The selected reviewed language pack recommends a localized term; custom and unreviewed headers are always preserved.`,
+					replacements
+						? `This is a recognized ${conflict.pack.displayName} ${conflict.semanticPart} header. The selected reviewed language pack recommends a localized term; custom and unreviewed headers are always preserved.`
+						: `This is a recognized ${conflict.pack.displayName} ${conflict.semanticPart} header, and the reviewed ${selected.displayName} pack has no term for that part. Name the part in the lyric language; custom and unreviewed headers are always preserved.`,
 					replacements
 						? replacements.map((replacement) =>
 								replacementFix(

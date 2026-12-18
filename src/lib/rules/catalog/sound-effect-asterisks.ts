@@ -1,13 +1,16 @@
 import type { RuleDefinition } from '#lib/core/types.js';
 import { diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
 
+// `beep` is the word `G-SFX` itself wraps in asterisks, and money counters and
+// gunshots are the two effects it names. A brace around any other word stays
+// the reviewed ambiguous case: it may not be a sound at all.
 const soundWords =
-	'(?:laughs?|laughing|sighs?|screams?|applause|gunshots?|door|phone|whistles?|snaps?|music)';
+	'(?:laughs?|laughing|sighs?|screams?|applause|gunshots?|beeps?|beeping|money counters?|door|phone|whistles?|snaps?|music)';
 const exactSoundPattern = new RegExp(`^${soundWords}$`, 'iu');
 
 export const soundEffectAsterisksRule: RuleDefinition = {
 	id: 'sound-effect.asterisks',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
 	sourceIds: ['G-SFX'],

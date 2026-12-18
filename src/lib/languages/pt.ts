@@ -21,6 +21,7 @@ export const portugueseLanguagePack: LanguagePack = {
 		{ semanticPart: 'Post-Chorus', terms: ['Pós-Refrão'] },
 		{ semanticPart: 'Bridge', terms: ['Ponte'] },
 		{ semanticPart: 'Interlude', terms: ['Interlúdio'] },
+		{ semanticPart: 'Conclusion', terms: ['Conclusão'] },
 		{ semanticPart: 'Outro', terms: ['Outro', 'Saída'] }
 	]
 };

@@ -66,6 +66,20 @@ describe('section.header-language', () => {
 		expect(finding?.fixes?.map((fix) => fix.label)).toEqual(['Replace with Bridge']);
 	});
 
+	it('leaves an English header alone where the selected pack has no term for its part', () => {
+		for (const header of ['Skit', 'Solo', 'Instrumental Intro', 'Segue']) {
+			expect(checkRule(rule, `[${header}]\nEine Nacht`, { language: 'de' }), header).toEqual([]);
+		}
+		expect(checkRule(rule, '[Breakdown]\nEn natt', { language: 'no' })).toEqual([]);
+	});
+
+	it("still names another language's header the selected pack cannot translate", () => {
+		const [finding] = checkRule(rule, '[Pausa]\nA lyric', { language: 'en' });
+		expect(finding?.message).toBe('“Pausa” conflicts with the reviewed English header pack.');
+		expect(finding?.explanation).toContain('the reviewed English pack has no term for that part');
+		expect(finding?.fixes).toBeUndefined();
+	});
+
 	it.each(reviewedLanguagePacks.map((pack) => [pack.tag, pack] as const))(
 		'accepts every reviewed %s term with its own pack selected',
 		(language, pack) => {

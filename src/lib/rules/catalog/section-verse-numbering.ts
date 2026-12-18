@@ -6,6 +6,7 @@ import type {
 	SectionHeader,
 	TextEdit
 } from '#lib/core/types.js';
+import { loneVerseTerm, romanNumeral } from './section-header-forms.js';
 import { diagnostic, replacementFix } from './utils.js';
 
 function semanticPart(header: SectionHeader, language: string): string | undefined {
@@ -43,7 +44,7 @@ function numberEdit(header: SectionHeader, expected: number): TextEdit {
 
 export const sectionVerseNumberingRule: RuleDefinition = {
 	id: 'section.verse-numbering',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-SECTION-NUMBERING'],
@@ -67,6 +68,31 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 			}
 			const removal = ordinalRemovalRange(header);
 			if (!removal || part === undefined) continue;
+			// A Part is the one other header the guide numbers, in Roman numerals:
+			// taking the number off `[Part 2]` would leave two parts named alike.
+			const numeral =
+				part === 'Part' && header.ordinal !== undefined ? romanNumeral(header.ordinal) : undefined;
+			if (numeral && header.ordinalRange) {
+				diagnostics.push(
+					diagnostic(
+						this,
+						header.ordinalRange,
+						'Number Part headers with Roman numerals.',
+						'The Genius section guide keeps Arabic numbers for verses and labels the parts of a song Part I, Part II, Part III.',
+						[
+							replacementFix(
+								context,
+								'preview',
+								`Replace with ${numeral}`,
+								header.ordinalRange,
+								numeral
+							)
+						],
+						sourceIds
+					)
+				);
+				continue;
+			}
 			diagnostics.push(
 				diagnostic(
 					this,
@@ -85,6 +111,7 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 			if (!uniqueBodies.has(key)) uniqueBodies.set(key, uniqueBodies.size + 1);
 		}
 		if (uniqueBodies.size === 1) {
+			const loneTerm = loneVerseTerm(pack.tag);
 			for (const verse of verses) {
 				const header = verse.header;
 				const removal = header && ordinalRemovalRange(header);
@@ -94,8 +121,20 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 						this,
 						header.ordinalRange,
 						'Do not number a song with only one distinct verse.',
-						'If a song contains only one verse, the Genius section guide leaves it unnumbered even when that verse repeats.',
-						[replacementFix(context, 'preview', 'Remove verse number', removal, '')],
+						loneTerm
+							? `If a song contains only one verse, the reviewed ${pack.displayName} catalog heads it “${loneTerm}”, even when that verse repeats.`
+							: 'If a song contains only one verse, the Genius section guide leaves it unnumbered even when that verse repeats.',
+						[
+							loneTerm
+								? replacementFix(
+										context,
+										'preview',
+										`Replace with ${loneTerm}`,
+										{ from: header.nameRange.from, to: header.ordinalRange.to },
+										loneTerm
+									)
+								: replacementFix(context, 'preview', 'Remove verse number', removal, '')
+						],
 						sourceIds
 					)
 				);
