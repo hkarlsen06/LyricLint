@@ -13,6 +13,7 @@ import { EditorSelection } from '@codemirror/state';
 import type { EditorState, Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, runScopeHandlers } from '@codemirror/view';
 import type { DecorationSet, Panel, ViewUpdate } from '@codemirror/view';
+import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import { FixPreviewWidget } from './fix-preview.js';
 
 type MatchRange = { from: number; to: number };
@@ -186,9 +187,11 @@ class FindPanel implements Panel {
 		// change that is previewed is the surface's one contrast action, the batch
 		// beside it is bordered, and the way out is quiet.
 		this.one = command('ll-find__button ll-find__button--go', 'Replace', () =>
-			this.replaceCurrent()
+			this.keepFocus(this.one, () => this.replaceCurrent())
 		);
-		this.every = command('ll-find__button', 'Replace all', () => replaceAll(view));
+		this.every = command('ll-find__button', 'Replace all', () =>
+			this.keepFocus(this.every, () => replaceAll(view))
+		);
 
 		this.status.className = 'll-find__status';
 		this.status.setAttribute('aria-live', 'polite');
@@ -225,6 +228,20 @@ class FindPanel implements Panel {
 		// caret left it, so a new query or replacement brings that match into view.
 		const { current } = scanMatches(this.view.state);
 		if (current && !this.inView(current)) this.reveal(current);
+	}
+
+	/**
+	 * A command is hidden once nothing is left for it to act on, and a hidden
+	 * control drops the focus it held onto the page, where `Escape` no longer
+	 * closes the bar and no key leads anywhere. The Find field takes it. A phone
+	 * is left as it was: focusing a field there raises the keyboard.
+	 */
+	private keepFocus(button: HTMLButtonElement, run: () => void): void {
+		const held = this.view.root.activeElement === button;
+		run();
+		if (!held || !button.hidden || window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
+		this.find.focus();
+		this.find.select();
 	}
 
 	/** Whether the whole match is drawn inside the part of the lyrics on screen. */

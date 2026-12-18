@@ -177,6 +177,25 @@ describe('find and replace', () => {
 		expect(page.getByRole('button', { name: 'Replace all 1' }).elements()).toHaveLength(0);
 	});
 
+	// `Replace all` hides itself once nothing matches, and a hidden control drops
+	// its focus onto the page, where Escape no longer closes the bar.
+	it('hands focus to Find when a replace command removes itself', async () => {
+		const handle = await mount();
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('echo');
+		await page.getByRole('textbox', { name: 'Replace with' }).fill('Song');
+
+		const every = page.getByRole('button', { name: 'Replace all 3' });
+		await expect.element(every).toBeVisible();
+		(every.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+
+		expect(handle.getSnapshot().text).toBe('Song one\nSong two\nSong three');
+		await expect.element(page.getByRole('textbox', { name: 'Find' })).toHaveFocus();
+		await userEvent.keyboard('{Escape}');
+		expect(page.getByRole('textbox', { name: 'Find' }).query()).toBeNull();
+	});
+
 	// The count and the diff describe the current match, which follows the caret
 	// and not the scroll position, so in a long song it can sit screens away.
 	it('reveals the current match, and replaces it only once it is in view', async () => {

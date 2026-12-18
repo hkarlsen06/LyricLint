@@ -250,6 +250,19 @@ describe('Workspace and toolbar', () => {
 		]);
 	});
 
+	test('returns the keyboard to the lyrics when Enter commits a title', async () => {
+		await page.viewport(1280, 800);
+		const { controller, calls } = createTestWorkbench({ text: '[Verse]\nA line' });
+		await render(DocumentToolbar, { controller });
+
+		const title = screen.getByLabelText("'Scribe title") as HTMLInputElement;
+		await userEvent.fill(title, 'Night drive');
+		await userEvent.keyboard('{Enter}');
+
+		await waitFor(() => expect(controller.title).toBe('Night drive'));
+		expect(calls.focusCount).toBe(1);
+	});
+
 	test('selects the whole default title on click without overriding a named draft caret', async () => {
 		const { controller } = createTestWorkbench();
 		await controller.setTitle('Untitled transcription');

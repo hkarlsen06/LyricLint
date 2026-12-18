@@ -115,7 +115,7 @@
 	const titleSize = $derived(Math.min(28, Math.max(8, titleLength + 1)));
 
 	// The title input lives outside a form, so Enter has no implicit submit to
-	// piggyback on: commit explicitly and hand focus back. Tracking the committed
+	// piggyback on: commit explicitly and hand focus on. Tracking the committed
 	// value keeps the blur-triggered `change` from renaming a second time.
 	let committedTitle = $derived(controller.title);
 
@@ -159,7 +159,12 @@
 		if (event.key === 'Enter') {
 			event.preventDefault();
 			commitTitle(event.currentTarget);
-			event.currentTarget.blur();
+			// Enter finishes the name, so the keyboard returns to the lyrics
+			// instead of falling to the page. A phone only lets go of the field:
+			// focusing the lyrics there raises the keyboard for a press that
+			// asked for no typing.
+			if (phone.current) event.currentTarget.blur();
+			else controller.editor.focus();
 		} else if (event.key === 'Escape') {
 			event.preventDefault();
 			event.currentTarget.value = committedTitle;

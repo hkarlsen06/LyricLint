@@ -264,6 +264,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   and the copy.
   The draft-title group shrinks within the identity strip, truncating a long title before
   it can overlap Open, New or the document commands. The complete title remains editable.
+  Enter in the title commits it and focuses the lyrics on desktop; on the phone layout it
+  only blurs, so no keyboard opens. Pins: `Workspace.svelte.test.ts` (*returns the keyboard
+  to the lyrics…*), `MobileCommands.svelte.test.ts` (*commits a phone title…*).
 - When Undo or Redo exhausts its history while holding focus, focus moves to the available
   opposite command. The phone Document menu stays open; history never opens the editor keyboard.
 - Undo and redo answer from the whole window. `create-editor.ts` binds the editor's own
@@ -324,6 +327,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   caret. `Replace` on a match that is not on screen reveals it and changes nothing; the next
   press replaces. `Replace all` is not gated. `search-replace.svelte.test.ts` (*reveals the
   current match…*) pins it.
+  A replace command that hides itself while focused hands its focus to the Find field
+  (`keepFocus`), so Escape still closes the bar; a phone is left as it was.
+  `search-replace.svelte.test.ts` (*hands focus to Find…*) pins it.
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

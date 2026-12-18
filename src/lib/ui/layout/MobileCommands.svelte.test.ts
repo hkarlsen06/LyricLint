@@ -45,6 +45,22 @@ test('keeps phone identity and copy visible while document commands dismiss thre
 	expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
 });
 
+// Focusing the lyrics on a phone raises the keyboard, and a rename asked for none.
+test('commits a phone title with Enter without focusing the lyrics', async () => {
+	await page.viewport(390, 844);
+	const { controller, calls } = createTestWorkbench({ text: '[Verse]\nThe words' });
+	await render(DocumentToolbar, { controller });
+	await screen.findByRole('button', { name: 'Document' });
+
+	const title = screen.getByLabelText("'Scribe title") as HTMLInputElement;
+	await userEvent.fill(title, 'Night drive');
+	await userEvent.keyboard('{Enter}');
+
+	await waitFor(() => expect(controller.title).toBe('Night drive'));
+	expect(document.activeElement).not.toBe(title);
+	expect(calls.focusCount).toBe(0);
+});
+
 test.each([360, 390])('keeps history focus on the usable command at %ipx', async (width) => {
 	await page.viewport(width, 844);
 	const { controller, calls } = createTestWorkbench({ text: '[Verse]\nThe words' });
