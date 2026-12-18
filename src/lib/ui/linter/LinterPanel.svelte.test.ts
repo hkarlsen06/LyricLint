@@ -274,6 +274,8 @@ describe("a card's batch repeats the change the card is previewing", () => {
 
 	test('offers the occurrences of this exact fix, not of the rule', async () => {
 		const { controller, calls } = createTestWorkbench({
+			// Twenty characters a line, so each finding below starts one.
+			text: 'Imma go on and stay\n'.repeat(5),
 			diagnostics: [
 				spelling(0, 4, "I'ma"),
 				spelling(20, 24, "I'ma"),
@@ -1225,6 +1227,156 @@ describe('one row per decision', () => {
 		await render(LinterPanel, { controller, mobile: true, reviewFocused: true });
 		expect(document.querySelector('.diagnostic-card--expanded')).not.toBeNull();
 		expect(document.querySelector('.diagnostic-list__lyrics')).toBeNull();
+	});
+
+	const tick = (line: number) =>
+		screen.getByRole('checkbox', { name: `Include line ${line}` }) as HTMLInputElement;
+	const finalCommas = (text: string) =>
+		text.split('\n').filter((line) => line.endsWith(',')).length;
+
+	test('offers a fix that needs the reader’s eye to every listed line at once', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+
+		// Not a reviewed-safe fix, so nothing outside this list is ever touched.
+		expect(screen.queryByRole('button', { name: /^Fix all/u })).toBeNull();
+		expect(finalCommas(controller.snapshot.text)).toBe(10);
+		await fireEvent.click(screen.getByRole('button', { name: 'Apply to all 10' }));
+
+		expect(finalCommas(controller.snapshot.text)).toBe(0);
+		expect(controller.feedback.announcement).toBe('Remove the comma applied to 10 findings.');
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('button', { name: 'Go to Consider removing the final comma.' })
+			).toBeNull()
+		);
+	});
+
+	test('leaves out the lines the reader unticks, and stays on them', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+		await frame();
+		const all = screen.getByRole('button', { name: 'Apply to all 10' });
+		const ignore = () => within(commaRow().closest('li')!).getByRole('button', { name: 'Ignore' });
+		const anchor = [all.getBoundingClientRect().width, ignore().getBoundingClientRect().left];
+		const lines = lyricLines().map((line) =>
+			Number(line.querySelector('.diagnostic-list__lyric-line')!.textContent)
+		);
+		const kept = [lines[1]!, lines[4]!];
+
+		for (const line of kept) await fireEvent.click(tick(line));
+		// An unticked line draws no change, unless it is the open place, which the
+		// single fix still writes.
+		expect(lyricLines()[1]!.querySelector('del')).toBeNull();
+		expect(lyricLines()[1]!.querySelector('mark')?.textContent).toBe(',');
+		expect(lyricLines()[0]!.querySelector('del')).not.toBeNull();
+		const some = screen.getByRole('button', { name: 'Apply to 8' });
+		expect([some.getBoundingClientRect().width, ignore().getBoundingClientRect().left]).toEqual(
+			anchor
+		);
+
+		await fireEvent.click(some);
+		expect(finalCommas(controller.snapshot.text)).toBe(2);
+		expect(controller.feedback.announcement).toBe('Remove the comma applied to 8 findings.');
+		// The row stays open on what the reader held back, still unticked.
+		await waitFor(() => expect(lyricLines()).toHaveLength(2));
+		expect(commaRow().closest('li')!.classList.contains('diagnostic-card--expanded')).toBe(true);
+		expect(kept.map((line) => tick(line).checked)).toEqual([false, false]);
+		expect((screen.getByRole('button', { name: 'Apply to 0' }) as HTMLButtonElement).disabled).toBe(
+			true
+		);
+	});
+
+	test('keeps the batch button’s slot when the row falls to one place', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+		await frame();
+		const ignore = () => within(commaRow().closest('li')!).getByRole('button', { name: 'Ignore' });
+		const anchor = ignore().getBoundingClientRect();
+
+		await fireEvent.click(tick(8));
+		await fireEvent.click(screen.getByRole('button', { name: 'Apply to 9' }));
+		await waitFor(() => expect(lyricLines()).toHaveLength(1));
+		await frame();
+
+		// One place has no batch, and `Ignore` has not slid under the pointer.
+		expect(screen.queryByRole('button', { name: /^Apply to/u })).toBeNull();
+		expect(screen.queryByRole('checkbox')).toBeNull();
+		expect(ignore().getBoundingClientRect()).toEqual(anchor);
+	});
+
+	test('draws every place of a batch in the document while its button is reached for', async () => {
+		const { controller, editor } = lintedWorkbench(cityLightsPasted);
+		const preview = vi.fn();
+		editor.previewAtomic = preview;
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+		const drawn = () => preview.mock.lastCall![0].edits.length;
+		await waitFor(() => expect(drawn()).toBe(1));
+
+		await fireEvent.click(tick(8));
+		const batch = screen.getByRole('button', { name: 'Apply to 9' });
+		await fireEvent.pointerEnter(batch);
+		expect(drawn()).toBe(9);
+		// Letting go puts the one fix back.
+		await fireEvent.pointerLeave(batch);
+		expect(drawn()).toBe(1);
+		await fireEvent.focus(batch);
+		expect(drawn()).toBe(9);
+		await fireEvent.blur(batch);
+		expect(drawn()).toBe(1);
+	});
+
+	test('opens the place of a listed line that is pressed', async () => {
+		const { controller, editor } = lintedWorkbench(cityLightsPasted);
+		const reveal = vi.spyOn(editor, 'revealRange');
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+		const third = lyricLines()[2]!;
+		const line = third.querySelector('.diagnostic-list__lyric-line')!.textContent;
+		reveal.mockClear();
+
+		await fireEvent.click(within(third).getByRole('button', { name: `Show line ${line}` }));
+
+		expect(lyricLines()[2]!.ariaCurrent).toBe('true');
+		expect(screen.getByText(`Place 3 of 10, line ${line}`)).toBeTruthy();
+		expect(reveal).toHaveBeenCalledTimes(1);
+		expect(controller.feedback.announcement).toBe(`Place 3 of 10, line ${line}`);
+	});
+
+	test('takes an unticked line out of a reviewed-safe batch too', async () => {
+		const { controller, calls } = createTestWorkbench({
+			text: 'Imma go\nImma stay\nImma run',
+			diagnostics: [spelling(0, 4, "I'ma"), spelling(8, 12, "I'ma"), spelling(18, 22, "I'ma")]
+		});
+		await render(LinterPanel, { controller });
+		expect(screen.getByRole('button', { name: 'Fix all 3' })).toBeTruthy();
+
+		await fireEvent.click(tick(2));
+		await fireEvent.click(screen.getByRole('button', { name: 'Fix 2' }));
+
+		expect(calls.dispatched).toHaveLength(1);
+		expect(calls.dispatched[0].edits).toEqual([
+			{ from: 0, to: 4, insert: "I'ma" },
+			{ from: 18, to: 22, insert: "I'ma" }
+		]);
+	});
+
+	test('offers no ticks and no batch where the lines are not listed', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller, mobile: true, reviewFocused: true });
+		controller.navigateToDiagnostic(
+			controller.reviewDecisions.find((row) => row.members.length === 10)!.members[0]!,
+			{ focus: false }
+		);
+		await waitFor(() => expect(screen.getByText(/^Place 1 of 10/u)).toBeTruthy());
+
+		expect(screen.queryByRole('checkbox')).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Apply to/u })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Remove the comma' })).toBeTruthy();
 	});
 
 	test('keeps a lone finding’s row free of a stepper and reads its line', async () => {

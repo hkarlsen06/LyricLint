@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DiagnosticActions from '#lib/diagnostics/DiagnosticActions.svelte';
+	import type { FixBatch } from '#lib/diagnostics/fix-batch.js';
 	import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
 
 	let {
@@ -13,7 +14,9 @@
 		onCancelPreview,
 		onApplyFix,
 		fixBatchSize,
+		fixBatch,
 		onApplyFixBatch,
+		onPreviewFixBatch,
 		onIgnore
 	}: {
 		diagnostic: Diagnostic;
@@ -26,7 +29,9 @@
 		onCancelPreview: () => void;
 		onApplyFix: (fix: DiagnosticFix) => void;
 		fixBatchSize?: (fix: DiagnosticFix) => number;
+		fixBatch?: (fix: DiagnosticFix) => FixBatch | undefined;
 		onApplyFixBatch?: (fix: DiagnosticFix) => void;
+		onPreviewFixBatch?: (fix: DiagnosticFix) => void;
 		onIgnore: (trigger: HTMLButtonElement) => void;
 	} = $props();
 </script>
@@ -50,7 +55,9 @@
 		{onCancelPreview}
 		{onApplyFix}
 		{fixBatchSize}
+		{fixBatch}
 		{onApplyFixBatch}
+		{onPreviewFixBatch}
 		{onIgnore}
 	/>
 </div>

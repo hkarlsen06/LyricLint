@@ -146,6 +146,14 @@ interface EditorOverlayCallbacks {
 	 * counted its own would offer a different number for the same fix.
 	 */
 	countDiagnosticFixBatch?(diagnostic: Diagnostic, fix: DiagnosticFix): number;
+	/**
+	 * That batch as the one edit it would dispatch, so the popover's `Fix all N`
+	 * can draw every place it changes before it is pressed.
+	 */
+	diagnosticFixBatchEdit?(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix
+	): AtomicDocumentEdit | undefined;
 	onApplyDiagnosticFixBatch?(diagnostic: Diagnostic, fix: DiagnosticFix): void;
 	onIgnoreDiagnostic?(diagnostic: Diagnostic): void;
 	/** Select a language offered directly by a language diagnostic. */

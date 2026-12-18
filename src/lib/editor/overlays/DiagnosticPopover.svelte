@@ -19,6 +19,7 @@
 		/** The batch behind a fix; the shell counts it, not the editor. */
 		fixBatchSize?: (fix: DiagnosticFix) => number;
 		onApplyFixBatch?: (fix: DiagnosticFix) => void;
+		onPreviewFixBatch?: (fix: DiagnosticFix) => void;
 		onChooseHeader?: () => void;
 		onAssignPerformers?: () => void;
 		onLinkSections?: () => void;
@@ -43,6 +44,7 @@
 		onApplyFix,
 		fixBatchSize,
 		onApplyFixBatch,
+		onPreviewFixBatch,
 		onChooseHeader,
 		onAssignPerformers,
 		onLinkSections,
@@ -146,6 +148,7 @@
 		{onApplyFix}
 		{fixBatchSize}
 		{onApplyFixBatch}
+		{onPreviewFixBatch}
 		onIgnore={() => onIgnore()}
 		onClose={closingControl}
 	/>

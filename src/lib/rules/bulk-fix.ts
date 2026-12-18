@@ -1,5 +1,5 @@
 import type { AtomicDocumentEdit, Diagnostic, DiagnosticFix } from '#lib/core/types.js';
-import { collectSafeFixes } from './results.js';
+import { collectFixes, collectSafeFixes } from './results.js';
 
 /**
  * What makes two fixes the same change.
@@ -45,6 +45,25 @@ export function collectMatchingFixes(
 		.map((candidate) => ({ ...candidate, fixes: safeFixesMatching(candidate, key) }))
 		.filter((candidate) => candidate.fixes.length > 0);
 	return collectSafeFixes(matching);
+}
+
+/**
+ * This fix at each of `places`, for a fix that needs the reader's eye.
+ *
+ * A `preview` fix has no standing across the document, so its batch is never
+ * found by rule and label. It is the open row's own places, which Review lists
+ * line by line with their diffs, and the caller passes exactly the lines the
+ * reader left ticked. A row is one decision, so each of its places carries a
+ * fix with this label. Colliding edits are dropped as every batch drops them.
+ */
+export function collectPlaceFixes(
+	places: readonly Diagnostic[],
+	fix: DiagnosticFix
+): DiagnosticFix[] {
+	return collectFixes(
+		places,
+		(candidate) => candidate.kind === fix.kind && candidate.label === fix.label
+	);
 }
 
 /** What a whole-document bulk fix would do, and what it would leave behind. */

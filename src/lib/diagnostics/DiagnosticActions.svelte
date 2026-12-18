@@ -11,6 +11,7 @@
 	import { acceptsDiagnosticAsCorrect } from './ignore.js';
 	import { conversionReviewAction } from '#lib/conversion/review.js';
 	import { acquirePreview } from './preview-slot.js';
+	import { describeFixBatch, type FixBatch } from './fix-batch.js';
 	import { diagnosticGuideSlug } from './guide-link.js';
 
 	interface Props {
@@ -33,7 +34,15 @@
 		 * panel is showing, because neither a card nor a popover can see the document.
 		 */
 		fixBatchSize?: (fix: DiagnosticFix) => number;
+		/**
+		 * The batch a host works out for itself, in place of `fixBatchSize`.
+		 * Review's open row lists its places line by line, so it can batch a fix
+		 * that needs the reader's eye and leave out the lines they unticked.
+		 */
+		fixBatch?: (fix: DiagnosticFix) => FixBatch | undefined;
 		onApplyFixBatch?: (fix: DiagnosticFix) => void;
+		/** Draw every place the batch changes, while the reader reaches for it. */
+		onPreviewFixBatch?: (fix: DiagnosticFix) => void;
 		/** The trigger comes back so a host can move focus off the row it removes. */
 		onIgnore: (trigger: HTMLButtonElement) => void;
 		/** A transient surface passes its own closing control; a card in the panel
@@ -52,7 +61,9 @@
 		onCancelPreview,
 		onApplyFix,
 		fixBatchSize,
+		fixBatch,
 		onApplyFixBatch,
+		onPreviewFixBatch,
 		onIgnore,
 		onClose
 	}: Props = $props();
@@ -186,16 +197,31 @@
 	/**
 	 * The batch a fix offers, or nothing.
 	 *
-	 * The button appears only above one occurrence, and only for a fix the whole
-	 * document can take unreviewed. The diff on screen is the user's evidence for
-	 * pressing it, which is why the batch is this exact change repeated and not
-	 * everything the rule found: a `preview` fix has no such standing, and a
-	 * lone occurrence is already what the button beside it does.
+	 * The button appears only above one occurrence. The diff on screen is the
+	 * user's evidence for pressing it, which is why the batch is this exact
+	 * change repeated and not everything the rule found. Without a host that
+	 * lists the places, only a fix the whole document can take unreviewed has
+	 * that standing: a `preview` fix batches where `fixBatch` says so, over
+	 * lines the reader can see.
 	 */
-	function batchCount(fix: DiagnosticFix): number {
-		if (fix.kind !== 'safe' || !fixBatchSize || !onApplyFixBatch) return 0;
+	function batchFor(fix: DiagnosticFix): FixBatch | undefined {
+		if (!onApplyFixBatch) return undefined;
+		if (fixBatch) return fixBatch(fix);
+		if (fix.kind !== 'safe' || !fixBatchSize) return undefined;
 		const size = fixBatchSize(fix);
-		return size > 1 ? size : 0;
+		return describeFixBatch(fix, size, size);
+	}
+
+	// Reaching for the batch draws all of it, and letting go puts the one fix
+	// back: the document shows what the control under the pointer would do.
+	function showBatch(fix: DiagnosticFix): void {
+		if (onPreviewFixBatch) onPreviewFixBatch(fix);
+		else onPreviewFix(fix);
+	}
+
+	// A button the press just removed has nothing to put back.
+	function restoreFix(fix: DiagnosticFix, button: HTMLButtonElement): void {
+		if (button.isConnected) onPreviewFix(fix);
 	}
 </script>
 
@@ -271,7 +297,7 @@
 	     the ordering had just given it. Only the first takes the tier; the rest
 	     are bordered alternatives beside it. -->
 	{#each diagnostic.fixes ?? [] as fix, index (`${fix.kind}:${fix.label}`)}
-		{@const batch = batchCount(fix)}
+		{@const batch = batchFor(fix)}
 		<!-- Only the leading fix names `Mod-.`, because it is the one that keystroke
 		     lands on; an alternate wearing the same caption would promise a key that
 		     reaches its sibling. -->
@@ -299,15 +325,27 @@
 		     the label twice. It steps down a tier because the contrast action on a
 		     surface is one, and the single reviewed fix is the one the diff is
 		     actually showing. -->
-		{#if batch > 0}
+		{#if batch?.held}
+			<span class="button diagnostic-actions__fix-all diagnostic-actions__held" aria-hidden="true"
+				>{batch.widest}</span
+			>
+		{:else if batch}
 			<button
 				type="button"
 				class="button diagnostic-actions__fix-all"
-				onpointerenter={() => showFix(fix)}
-				onfocus={() => showFix(fix)}
+				disabled={batch.count === 0}
+				onpointerenter={() => showBatch(fix)}
+				onfocus={() => showBatch(fix)}
+				onpointerleave={(event) => restoreFix(fix, event.currentTarget)}
+				onblur={(event) => restoreFix(fix, event.currentTarget)}
 				onclick={() => onApplyFixBatch?.(fix)}
 			>
-				Fix all {batch}
+				<!-- As wide as its longest label, so unticking a line never moves the
+				     controls beside it. -->
+				{#if batch.label === batch.widest}{batch.label}{:else}<span
+						class="diagnostic-actions__sized"
+						><span aria-hidden="true">{batch.widest}</span><span>{batch.label}</span></span
+					>{/if}
 			</button>
 		{/if}
 	{/each}
@@ -358,5 +396,19 @@
 
 	.diagnostic-actions__accept :global(svg) {
 		flex: none;
+	}
+
+	.diagnostic-actions__sized {
+		display: inline-grid;
+		justify-items: center;
+	}
+
+	.diagnostic-actions__sized > span {
+		grid-area: 1 / 1;
+	}
+
+	.diagnostic-actions__sized > [aria-hidden='true'],
+	.diagnostic-actions__held {
+		visibility: hidden;
 	}
 </style>

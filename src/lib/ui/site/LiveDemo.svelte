@@ -463,6 +463,8 @@
 		// occurrences cannot rejoin a batch through its count or its edits.
 		countDiagnosticFixBatch: (diagnostic, fix) =>
 			collectMatchingFixes(snapshot.diagnostics, diagnostic, fix).length,
+		diagnosticFixBatchEdit: (diagnostic, fix) =>
+			mergeFixes(collectMatchingFixes(snapshot.diagnostics, diagnostic, fix)),
 		onApplyDiagnosticFixBatch: (diagnostic, fix) => {
 			const fixes = collectMatchingFixes(snapshot.diagnostics, diagnostic, fix);
 			// The batch can collapse to the fix it started from when a re-lint

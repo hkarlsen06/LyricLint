@@ -7,6 +7,7 @@ import { mergeExport, type ExportMerge } from '#lib/core/export-merge.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { extractCompletePerformers } from '#lib/performers/import.js';
 import type {
+	AtomicDocumentEdit,
 	AutosaveController,
 	AutosaveStatus,
 	CompareBaselineRecord,
@@ -42,6 +43,7 @@ import type { FeedbackState, ToastMessage } from './feedback.svelte.js';
 import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
 import type { Decision } from '#lib/diagnostics/decisions.js';
+import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
 import type { RightPanelTab } from './panel-view.svelte.js';
 import { createPanelView } from './panel-view.svelte.js';
 import type { RosterMergeSuggestion } from './roster-store.svelte.js';
@@ -425,8 +427,14 @@ export interface WorkbenchController {
 	previewFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
 	clearFixPreview(): void;
 	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
-	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix): number;
-	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix): void;
+	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
+	fixBatchEdit(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix,
+		scope?: FixBatchScope
+	): AtomicDocumentEdit | undefined;
+	previewFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
+	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
 	/** Store an acceptance already answered elsewhere; see `PanelView`'s own doc. */
@@ -1738,6 +1746,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		clearFixPreview: panel.clearFixPreview,
 		applyFix: panel.applyFix,
 		fixBatchSize: panel.fixBatchSize,
+		fixBatchEdit: panel.fixBatchEdit,
+		previewFixBatch: panel.previewFixBatch,
 		applyFixBatch: panel.applyFixBatch,
 		applyBulkFix: panel.applyBulkFix,
 		ignoreDiagnostic: panel.ignoreDiagnostic,

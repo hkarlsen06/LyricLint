@@ -3,7 +3,8 @@
 Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagnostics/decisions.ts`,
 `src/lib/diagnostics/excerpt.ts`, `src/lib/ui/linter/LyricExcerpt.svelte`,
 `src/lib/editor/extensions/fix-preview.ts`, `src/lib/core/fix-preview.ts`,
-`src/lib/rules/bulk-fix.ts`, `src/lib/ui/state/panel-view.svelte.ts`,
+`src/lib/rules/bulk-fix.ts`, `src/lib/diagnostics/fix-batch.ts`,
+`src/lib/ui/state/panel-view.svelte.ts`,
 `src/lib/rules/harper-ids.ts`
 
 ## The rules
@@ -103,7 +104,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   feedback only when the stepper is pressed, never after a fix. A stepper press that lands on
   either end hands focus to the other button; the handoff is decided from the target place
   when pressed and carried out once that place is drawn, because on a phone the open place
-  follows a tick later. A fix or an ignore answers one place only. Pins: `decisions.test.ts`,
+  follows a tick later. A fix or an ignore answers one place only; the batch beside a fix
+  answers the listed lines (*A fix that repeats offers its batch beside it*). Pins: `decisions.test.ts`,
   `LinterPanel.svelte.test.ts` (*one row per decision*), `MobileWorkspace.svelte.test.ts`
   (*the phone place stepper hands focus…*).
 - Rows never reorder on their own. `reviewDecisions` on the panel view is the order Review
@@ -198,7 +200,9 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   it; the strike, the wash and the stroke are the `--fix-preview-*` tokens that
   `fixPreviewTheme` reads, so the card and the document cannot drift. A row with several
   places lists every place under its line number and marks the open one (`aria-current`, a
-  filled number). A finding with nothing to write, and a fix computed for an older revision,
+  filled number). Each of those lines is a press that opens its place (`Show line 9`), as the
+  stepper would. The list is ten lines tall at most and scrolls the rest inside itself,
+  following the open place, so the fix stays within reach below it. A finding with nothing to write, and a fix computed for an older revision,
   mark the flagged words instead: a fill and the severity's wavy underline. A removed or
   added line break draws as `↵`. The lines are a preview and never the lyrics: they cannot
   be selected, so a copy of the card never carries a half-applied fix, and the document's
@@ -206,7 +210,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   neither does a phone's open finding, whose lyrics are in the editor above it. Pins:
   `excerpt.test.ts`, `LinterPanel.svelte.test.ts` (*draws every place of the open row…*,
   *marks the flagged words…*, *draws the fix the reader reaches for…*, *leaves the lyric to
-  the real lyrics…*).
+  the real lyrics…*, *opens the place of a listed line that is pressed*).
 - An open card can be collapsed by pressing its heading again. Collapsing it, leaving Review,
   or hiding the panels releases that card's preview; returning to Review resumes an expanded
   card's preview. Pins: `LinterPanel.svelte.test.ts` (*collapses the open finding…*,
@@ -268,10 +272,31 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   'scribe is deleted). A lint pass in which the occurrence is absent does not erase that decision;
   if later edits recreate the occurrence, it stays hidden. Pin: `workbench.test.ts` (*keeps an
   ignored diagnostic hidden when edits remove and later recreate it*).
-- `Fix all N` batches by rule *and* fix label; the linter's bulk fix plans over the visible
-  diagnostics only; a batch is one `AtomicDocumentEdit` (`mergeFixes` drops `selectionAfter`).
-  `Fix all N` counts diagnostics, not fixes. The count comes from `countDiagnosticFixBatch` on
-  the contract, never the editor's own arithmetic.
+- A fix that repeats offers its batch beside it. `Fix all N` is a `safe` fix, batched by rule
+  *and* fix label over the visible diagnostics (`collectMatchingFixes`), on the card and the
+  popover. `Apply to all N` is any other fix, a Harper one included, and only Review's open
+  row offers it, beside the leading fix and over the places the row lists
+  (`collectPlaceFixes`): the listed lines with their diffs are the evidence a `preview` fix
+  needs before it repeats. The popover and a phone's open finding list no lines, so there
+  such a fix is still decided one place at a time. Each listed line carries a tick (`Include
+  line 9`), and a batch pressed in the row leaves out the unticked lines, `safe` or not. Its
+  label then counts what is left (`Fix 3`, `Apply to 8`) at the width of the full label, and
+  it disables at none. An unticked line draws no diff unless it is the open place, which the
+  single fix still writes. While a batch button is hovered or focused, the document draws
+  every place it would change as one preview (`previewFixBatch` in the panel,
+  `diagnosticFixBatchEdit` on the editor contract for the popover), and the single fix is
+  drawn again when the pointer or focus leaves. A batch is one `AtomicDocumentEdit`
+  (`mergeFixes` drops `selectionAfter`); the row it was pressed in stays open on what it
+  left. When an open row falls to one place its batch leaves and the slot stays, so `Ignore`
+  does not slide under the pointer. Counts are diagnostics, not fixes, and come from the shell
+  (`countDiagnosticFixBatch` on the contract, `fixBatchSize` with the row's scope in the
+  panel), never the editor's own arithmetic. The linter's bulk fix plans over the visible
+  `safe` fixes only. Pins: `bulk-fix.test.ts`, `fix-batch.test.ts`,
+  `diagnostic-parity.svelte.test.ts` (*draws the whole batch…*, *never offers to repeat…*),
+  `LinterPanel.svelte.test.ts` (*offers a fix that needs the reader’s eye…*, *leaves out the
+  lines the reader unticks…*, *keeps the batch button’s slot…*, *draws every place of a
+  batch…*, *takes an unticked line out of a reviewed-safe batch too*, *offers no ticks and no
+  batch where the lines are not listed*).
 - One diagnostic, one implementation: `src/lib/diagnostics/` owns everything from the meta
   line down, shared by the panel card and the popover;
   `diagnostic-parity.svelte.test.ts` renders both and compares them. The directory sits

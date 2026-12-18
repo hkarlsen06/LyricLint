@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Diagnostic, DiagnosticFix, Fixability } from '#lib/core/types.js';
-import { collectMatchingFixes, fixBatchKey, mergeFixes, planBulkFix } from './bulk-fix.js';
+import {
+	collectMatchingFixes,
+	collectPlaceFixes,
+	fixBatchKey,
+	mergeFixes,
+	planBulkFix
+} from './bulk-fix.js';
 
 function fix(label: string, from: number, to: number, insert: string, kind: Fixability = 'safe') {
 	return {
@@ -69,7 +75,7 @@ describe('a batch reached from a card is the change the card previewed', () => {
 		expect(collectMatchingFixes(diagnostics, source, source.fixes![0])).toHaveLength(1);
 	});
 
-	it('never batches a preview fix', () => {
+	it('never finds a preview fix by rule and label', () => {
 		const diagnostics = [
 			diagnostic('contraction.apostrophe', 0, 4, [
 				fix("Replace with Don't", 0, 4, "Don't", 'preview')
@@ -80,7 +86,8 @@ describe('a batch reached from a card is the change the card previewed', () => {
 		];
 		const source = diagnostics[0];
 
-		// A preview fix is exactly the case the user has to confirm one at a time.
+		// A preview fix has no standing across the document: only the places a
+		// row lists can take it together (`collectPlaceFixes`).
 		expect(collectMatchingFixes(diagnostics, source, source.fixes![0])).toEqual([]);
 	});
 
@@ -94,6 +101,41 @@ describe('a batch reached from a card is the change the card previewed', () => {
 		const batch = collectMatchingFixes(overlapping, source, source.fixes![0]);
 		expect(batch).toHaveLength(1);
 		expect(batch[0].edit.edits[0]).toEqual({ from: 0, to: 5, insert: "'" });
+	});
+});
+
+describe('a fix that needs the reader’s eye batches over the places it is handed', () => {
+	const contraction = (from: number, extra: DiagnosticFix[] = []) =>
+		diagnostic('contraction.apostrophe', from, from + 4, [
+			fix("Replace with don't", from, from + 4, "don't", 'preview'),
+			...extra
+		]);
+
+	it('takes this fix at every place, in document order', () => {
+		const places = [contraction(40), contraction(0), contraction(20)];
+
+		const batch = collectPlaceFixes(places, places[0].fixes![0]);
+		expect(batch.map((taken) => taken.edit.edits[0].from)).toEqual([0, 20, 40]);
+	});
+
+	it('takes only the fix with this label and kind', () => {
+		const places = [
+			contraction(0, [fix('Replace with do not', 0, 4, 'do not', 'preview')]),
+			contraction(20, [fix("Replace with don't", 20, 24, "don't", 'safe')]),
+			diagnostic('contraction.apostrophe', 40, 44, [
+				fix('Replace with do not', 40, 44, 'do not', 'preview')
+			])
+		];
+
+		const batch = collectPlaceFixes(places, places[0].fixes![0]);
+		expect(batch).toEqual([places[0].fixes![0], places[1].fixes![0]]);
+	});
+
+	it('touches nothing it was not handed, and drops a colliding place whole', () => {
+		const places = [contraction(0), contraction(2)];
+
+		expect(collectPlaceFixes([], places[0].fixes![0])).toEqual([]);
+		expect(collectPlaceFixes(places, places[0].fixes![0])).toEqual([places[0].fixes![0]]);
 	});
 });
 

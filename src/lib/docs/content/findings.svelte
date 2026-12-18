@@ -167,9 +167,27 @@
 <h2 id="batch">Fix every occurrence</h2>
 
 <p>
-	When the same fix applies in several places, a <strong>Fix all</strong> button appears beside it
-	with the count, such as <strong>Fix all 3</strong>. It applies that exact change, from that check,
-	everywhere it appears, as one step you can undo.
+	When the same fix applies in several places, a second button appears beside it with the count. It
+	applies that exact change, from that check, as one step you can undo. Point at it, or focus it, and
+	the lyrics preview every place it would change.
+</p>
+
+<ul>
+	<li>
+		<strong>Fix all 3</strong> is a fix that was reviewed as safe to apply without looking at each
+		place. It reaches every place in the list, from a decision in the <strong>Review</strong> tab or
+		from a popover in the lyrics.
+	</li>
+	<li>
+		<strong>Apply to all 3</strong> is a fix that needs your judgment. Only an open decision in the
+		<strong>Review</strong> tab offers it, because that is where every line it would change is listed
+		with its change.
+	</li>
+</ul>
+
+<p>
+	Each listed line has a tick. Untick a line to leave it out, and the button counts what is left,
+	such as <strong>Apply to 2</strong>. Press a line to see its place in the lyrics.
 </p>
 
 <p>
@@ -181,9 +199,8 @@
 </p>
 
 <p>
-	Both use only fixes that were reviewed as safe to apply without looking at each one. Fixes that
-	need your judgment are applied one at a time. Findings you have hidden with the
-	chips are left alone.
+	It uses only fixes that were reviewed as safe to apply without looking at each one. Findings you
+	have hidden with the chips are left alone.
 </p>
 
 <h2 id="ignore">Ignore a finding</h2>
@@ -227,8 +244,9 @@
 
 <p>
 	Lyrics bend grammar on purpose, so every Harper finding is a <strong>Suggestion</strong> and cites
-	Harper as its source. Harper findings are listed after LyricLint's own, and their fixes are applied
-	one at a time, never in bulk.
+	Harper as its source. Harper findings are listed after LyricLint's own, and <strong
+		>Fix … issues automatically</strong
+	> never applies their fixes.
 </p>
 
 <p>Harper is tuned for lyrics:</p>

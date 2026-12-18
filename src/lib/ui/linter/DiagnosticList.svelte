@@ -11,6 +11,11 @@
 	import { previewableFix } from '#lib/core/fix-preview.js';
 	import { groupDecisions, type Decision } from '#lib/diagnostics/decisions.js';
 	import { lyricExcerpt } from '#lib/diagnostics/excerpt.js';
+	import {
+		describeFixBatch,
+		type FixBatch,
+		type FixBatchScope
+	} from '#lib/diagnostics/fix-batch.js';
 	import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import DiagnosticMeta from '#lib/diagnostics/DiagnosticMeta.svelte';
@@ -43,6 +48,7 @@
 		onApplyFix,
 		fixBatchSize,
 		onApplyFixBatch,
+		onPreviewFixBatch,
 		onIgnore,
 		onAnnounce
 	}: {
@@ -101,17 +107,25 @@
 		onCancelPreview: () => void;
 		onApplyFix: (diagnostic: Diagnostic, fix: NonNullable<Diagnostic['fixes']>[number]) => void;
 		/**
-		 * The batch behind a fix, and the way to apply it. Both come from the
-		 * shell, which plans against the whole visible list; a card only knows
-		 * its own finding.
+		 * The batch behind a fix, and the ways to draw and apply it. All come from
+		 * the shell, which plans against the whole visible list; a card only knows
+		 * its own finding. A row that lists its places hands them over as the
+		 * scope, with the lines the reader unticked.
 		 */
 		fixBatchSize?: (
 			diagnostic: Diagnostic,
-			fix: NonNullable<Diagnostic['fixes']>[number]
+			fix: NonNullable<Diagnostic['fixes']>[number],
+			scope?: FixBatchScope
 		) => number;
 		onApplyFixBatch?: (
 			diagnostic: Diagnostic,
-			fix: NonNullable<Diagnostic['fixes']>[number]
+			fix: NonNullable<Diagnostic['fixes']>[number],
+			scope?: FixBatchScope
+		) => void;
+		onPreviewFixBatch?: (
+			diagnostic: Diagnostic,
+			fix: NonNullable<Diagnostic['fixes']>[number],
+			scope?: FixBatchScope
 		) => void;
 		onIgnore: (diagnostic: Diagnostic) => void;
 		/** Say something to a screen reader without drawing it. */
@@ -272,8 +286,89 @@
 		// A fix read from an older document would be drawn at the wrong offsets.
 		return fix?.edit.baseRevision === lyrics?.revision ? fix : undefined;
 	}
-	const excerpt = (row: Decision, member: Diagnostic) =>
-		lyricExcerpt(lyrics?.text ?? '', member, shownFix(row, member)?.edit.edits);
+	// The lines the reader unticked in the open row. A batch pressed there
+	// leaves them out, and they draw no diff unless they are the open place,
+	// which the single fix still changes.
+	let unticked = $state<{ row: string; places: readonly string[] }>();
+	// The widest label each batch button of the open row has drawn. When the
+	// row falls to one place its batch leaves, and the slot stays, so `Ignore`
+	// never slides under a pointer that just pressed the batch.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- written and read while the row draws; never drives a render
+	const batchSlots = new Map<string, string>();
+	let batchSlotRow: string | undefined;
+	$effect(() => {
+		if (unticked && unticked.row !== expandedKey) unticked = undefined;
+	});
+	const isUnticked = (row: Decision, member: Diagnostic) =>
+		unticked?.row === row.key && unticked.places.includes(rowKey(member));
+	const batchScope = (row: Decision): FixBatchScope | undefined =>
+		drawsLyrics
+			? { places: row.members, without: row.members.filter((member) => isUnticked(row, member)) }
+			: undefined;
+	function setTicked(row: Decision, member: Diagnostic, ticked: boolean): void {
+		const key = rowKey(member);
+		const places = (unticked?.row === row.key ? unticked.places : []).filter(
+			(place) => place !== key
+		);
+		unticked = { row: row.key, places: ticked ? places : [...places, key] };
+	}
+	/** The batch beside a fix of the open row: every listed line still ticked. */
+	function batchFor(
+		row: Decision,
+		diagnostic: Diagnostic,
+		fix: NonNullable<Diagnostic['fixes']>[number]
+	): FixBatch | undefined {
+		if (!fixBatchSize) return undefined;
+		// A fix that needs the reader's eye repeats only as the row's leading
+		// answer: an alternate with its own batch would be a second `Apply to all`
+		// that nothing but its position tells from the first.
+		if (fix.kind !== 'safe' && fix !== diagnostic.fixes?.[0]) return undefined;
+		const total = fixBatchSize(diagnostic, fix, { places: row.members });
+		const scope = batchScope(row);
+		const count = scope?.without?.length ? fixBatchSize(diagnostic, fix, scope) : total;
+		const batch = describeFixBatch(fix, count, total);
+		if (batchSlotRow !== row.key) {
+			batchSlots.clear();
+			batchSlotRow = row.key;
+		}
+		if (batch) {
+			batchSlots.set(fix.label, batch.widest);
+			return batch;
+		}
+		const widest = batchSlots.get(fix.label);
+		return widest === undefined ? undefined : { count: 0, label: widest, widest, held: true };
+	}
+	/** Whether the open row's lines carry a tick: only where a batch reads them. */
+	const offersTicks = (row: Decision, diagnostic: Diagnostic) =>
+		drawsLyrics &&
+		row.members.length > 1 &&
+		(diagnostic.fixes ?? []).some((fix) => batchFor(row, diagnostic, fix)?.held === undefined);
+
+	const excerpt = (row: Decision, member: Diagnostic, open: boolean) =>
+		lyricExcerpt(
+			lyrics?.text ?? '',
+			member,
+			open || !isUnticked(row, member) ? shownFix(row, member)?.edit.edits : undefined
+		);
+	/** A press on a listed line opens that place, as the stepper would. */
+	function openPlace(row: Decision, member: Diagnostic): void {
+		open(row, member);
+		onAnnounce?.(placeText(row, row.members.indexOf(member)));
+	}
+	// The list scrolls inside its own height once a row has more lines than fit,
+	// and follows the open place there without moving the panel.
+	const followPlace =
+		(place: string): Attachment<HTMLElement> =>
+		(element) => {
+			// Read so the attachment runs again for each place that opens.
+			void place;
+			const current = element.querySelector<HTMLElement>('[aria-current="true"]');
+			if (!current) return;
+			const view = element.getBoundingClientRect();
+			const box = current.getBoundingClientRect();
+			if (box.top < view.top) element.scrollTop += box.top - view.top;
+			else if (box.bottom > view.bottom) element.scrollTop += box.bottom - view.bottom;
+		};
 	/** The widest line number among a row's places, so every line starts on one edge. */
 	const lineDigits = (row: Decision) =>
 		Math.max(...row.members.map((member) => String(lineFor?.(member.from) ?? '').length));
@@ -582,6 +677,7 @@
 					     listed and the open one is marked. The slot keeps the height of
 					     the places already answered while the row stays open. -->
 					{#if expanded && drawsLyrics}
+						{@const ticks = offersTicks(row, diagnostic)}
 						<div
 							class="diagnostic-list__lyrics"
 							style:min-height={openReserve?.lyrics ? `${openReserve.lyrics.height}px` : undefined}
@@ -590,13 +686,34 @@
 								aria-label={row.members.length > 1 ? 'Lyric lines' : 'Lyric line'}
 								style:--lyric-line-digits={lineDigits(row)}
 								{@attach reserving && measure(row.key, 'lyrics', boxHeight)}
+								{@attach followPlace(rowKey(diagnostic))}
 							>
 								{#each row.members as member (rowKey(member))}
+									{@const line = lineFor?.(member.from)}
 									<li aria-current={row.members.length > 1 && member === diagnostic}>
-										{#if row.members.length > 1 && lineFor}
-											<span class="diagnostic-list__lyric-line">{lineFor(member.from)}</span>
+										{#if row.members.length > 1 && line !== undefined}
+											{#if ticks}
+												<input
+													type="checkbox"
+													class="diagnostic-list__lyric-tick"
+													aria-label={`Include line ${line}`}
+													checked={!isUnticked(row, member)}
+													onchange={(event) => setTicked(row, member, event.currentTarget.checked)}
+												/>
+											{/if}
+											<button
+												type="button"
+												class="diagnostic-list__lyric-jump"
+												aria-label={`Show line ${line}`}
+												onclick={() => openPlace(row, member)}
+											>
+												<span class="diagnostic-list__lyric-line">{line}</span>
+											</button>
 										{/if}
-										<LyricExcerpt parts={excerpt(row, member)} severity={member.severity} />
+										<LyricExcerpt
+											parts={excerpt(row, member, member === diagnostic)}
+											severity={member.severity}
+										/>
 									</li>
 								{/each}
 							</ol>
@@ -635,8 +752,18 @@
 								{onCancelPreview}
 								onApplyFix={(fix) => fixAndMoveFocus(() => onApplyFix(diagnostic, fix))}
 								fixBatchSize={fixBatchSize ? (fix) => fixBatchSize(diagnostic, fix) : undefined}
+								fixBatch={drawsLyrics && fixBatchSize
+									? (fix) => batchFor(row, diagnostic, fix)
+									: undefined}
 								onApplyFixBatch={onApplyFixBatch
-									? (fix) => fixAndMoveFocus(() => onApplyFixBatch?.(diagnostic, fix))
+									? (fix) =>
+											fixAndMoveFocus(() => onApplyFixBatch?.(diagnostic, fix, batchScope(row)))
+									: undefined}
+								onPreviewFixBatch={onPreviewFixBatch
+									? (fix) => {
+											reached = { row: row.key, label: fix.label };
+											onPreviewFixBatch(diagnostic, fix, batchScope(row));
+										}
 									: undefined}
 								onIgnore={(trigger) => ignoreAndMoveFocus(diagnostic, trigger)}
 							/>
@@ -935,28 +1062,90 @@
 		margin-block: var(--space-1);
 	}
 
+	/* Ten lines and a cut eleventh, which says there are more: a row with many
+	   places scrolls its lines here, so the fix stays within reach below them. */
 	.diagnostic-list__lyrics > ol {
+		--lyric-line-step: calc(var(--font-size-md) * var(--line-height-body));
 		display: grid;
+		max-height: calc(10.5 * (var(--lyric-line-step) + var(--space-1)));
 		margin: 0;
 		padding: 0;
 		gap: var(--space-1);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		list-style: none;
 	}
 
-	/* A row with several places: line number, then the line. The open place is
-	   the one the fix button acts on, marked by weight and a filled number. */
+	/* A row with several places: a tick where a batch reads the lines, the line
+	   number, then the line. The whole line is the press that opens its place,
+	   so it lifts over the card's own hit layer. The open place is the one the
+	   single fix acts on, marked by a filled number. */
 	.diagnostic-list__lyrics li {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		column-gap: var(--space-2);
+		position: relative;
+		display: flex;
 		align-items: baseline;
+		gap: var(--space-2);
+		border-radius: var(--radius-xs);
+	}
+
+	.diagnostic-list__lyrics li:has(.diagnostic-list__lyric-jump) {
+		z-index: 1;
 	}
 
 	.diagnostic-list__lyrics li > :global(.lyric-excerpt) {
-		grid-column: -2;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.diagnostic-list__lyric-jump {
+		flex: none;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.diagnostic-list__lyric-jump::after {
+		position: absolute;
+		inset: 0;
+		content: '';
+	}
+
+	.diagnostic-list__lyrics li:has(.diagnostic-list__lyric-jump:hover) {
+		background: var(--color-control-hover);
+	}
+
+	.diagnostic-list__lyric-jump:focus-visible {
+		outline: none;
+	}
+
+	.diagnostic-list__lyrics li:has(.diagnostic-list__lyric-jump:focus-visible) {
+		outline: var(--focus-ring-width) solid var(--color-focus);
+		outline-offset: calc(-1 * var(--focus-ring-width));
+	}
+
+	/* Pinned to the first line of a lyric that wraps, and above the line's own
+	   press. */
+	.diagnostic-list__lyric-tick {
+		position: relative;
+		z-index: 1;
+		flex: none;
+		align-self: flex-start;
+		width: var(--space-4);
+		height: var(--space-4);
+		/* The shared field rules give every input a text field's height, padding
+		   and ring; a tick box takes none of them. */
+		min-height: var(--space-4);
+		padding: 0;
+		margin: calc((var(--lyric-line-step) - var(--space-4)) / 2) 0 0;
+		box-shadow: none;
+		accent-color: var(--color-accent);
 	}
 
 	.diagnostic-list__lyric-line {
+		display: inline-block;
 		box-sizing: content-box;
 		min-width: calc(var(--lyric-line-digits, 1) * 1ch);
 		padding: 0 var(--space-1);
@@ -968,10 +1157,26 @@
 		text-align: end;
 	}
 
-	.diagnostic-list__lyrics li[aria-current='true'] > .diagnostic-list__lyric-line {
+	.diagnostic-list__lyrics li[aria-current='true'] .diagnostic-list__lyric-line {
 		background: var(--color-fill-strong);
 		color: var(--color-text);
 		font-weight: var(--font-weight-semibold);
+	}
+
+	/* A finger needs the whole line, and room around the tick. */
+	@media (pointer: coarse) {
+		.diagnostic-list__lyrics li:has(.diagnostic-list__lyric-jump) {
+			min-height: var(--control-height-touch);
+			align-items: center;
+		}
+
+		.diagnostic-list__lyric-tick {
+			align-self: center;
+			width: var(--space-5);
+			height: var(--space-5);
+			min-height: var(--space-5);
+			margin: 0 var(--space-2);
+		}
 	}
 
 	.diagnostic-list__body :global(.diagnostic-explanation) {

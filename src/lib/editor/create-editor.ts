@@ -631,6 +631,7 @@ const lyricEditorCallbackKeySet = {
 	createSectionHeaderEdit: true,
 	onApplyDiagnosticFix: true,
 	countDiagnosticFixBatch: true,
+	diagnosticFixBatchEdit: true,
 	onApplyDiagnosticFixBatch: true,
 	onIgnoreDiagnostic: true,
 	onSetLanguage: true,
@@ -690,6 +691,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		onApplyDiagnosticFix: (diagnostic, fix) => read().onApplyDiagnosticFix?.(diagnostic, fix),
 		countDiagnosticFixBatch: (diagnostic, fix) =>
 			read().countDiagnosticFixBatch?.(diagnostic, fix) ?? 0,
+		diagnosticFixBatchEdit: (diagnostic, fix) => read().diagnosticFixBatchEdit?.(diagnostic, fix),
 		onApplyDiagnosticFixBatch: (diagnostic, fix) =>
 			read().onApplyDiagnosticFixBatch?.(diagnostic, fix),
 		onIgnoreDiagnostic: (diagnostic) => read().onIgnoreDiagnostic?.(diagnostic),

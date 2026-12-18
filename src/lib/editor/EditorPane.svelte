@@ -964,6 +964,16 @@
 		}
 	}
 
+	/** Every place `Fix all N` would change, drawn while the reader reaches for it. */
+	function previewFixBatch(fix: DiagnosticFix): void {
+		const current = session.overlay;
+		const edit =
+			current.kind === 'diagnostic'
+				? callbacks.diagnosticFixBatchEdit?.(current.diagnostic, fix)
+				: undefined;
+		previewFix(edit ? { ...fix, edit } : fix);
+	}
+
 	function clearFixPreview(): void {
 		editor?.handle.clearPreview?.();
 	}
@@ -1198,6 +1208,7 @@
 				? (fix) => callbacks.countDiagnosticFixBatch?.(diagnosticOverlay.diagnostic, fix) ?? 0
 				: undefined}
 			onApplyFixBatch={callbacks.onApplyDiagnosticFixBatch ? applyFixBatch : undefined}
+			onPreviewFixBatch={previewFixBatch}
 			onChooseHeader={() => startHeaderChoice(diagnosticOverlay.diagnostic)}
 			onAssignPerformers={legendTarget(diagnosticOverlay.diagnostic)
 				? () => startLegendAssignment(diagnosticOverlay.diagnostic)

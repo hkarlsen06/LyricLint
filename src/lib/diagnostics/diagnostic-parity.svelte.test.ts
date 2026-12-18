@@ -473,9 +473,43 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		}
 	});
 
-	it('never offers to repeat a fix the user has to confirm', async () => {
-		// The contraction fix is `preview`: it is exactly the case that has to be
-		// decided one occurrence at a time, whatever count the shell reports.
+	it('draws the whole batch while its button is reached for, on both surfaces', async () => {
+		const diagnostic = spellingDiagnostic();
+		for (const surface of ['panel', 'popover']) {
+			const onPreviewFix = vi.fn();
+			const onPreviewFixBatch = vi.fn();
+			const props = {
+				diagnostic,
+				onChooseHeader: vi.fn(),
+				onCancelPreview: vi.fn(),
+				onApplyFix: vi.fn(),
+				onIgnore: vi.fn(),
+				onPreviewFix,
+				onPreviewFixBatch,
+				...batchOf(3)
+			};
+			const screen =
+				surface === 'panel'
+					? await render(DiagnosticDetails, props)
+					: await render(DiagnosticPopover, props);
+			const batch = within(screen.container).getByRole('button', { name: 'Fix all 3' });
+			onPreviewFix.mockClear();
+
+			await fireEvent.pointerEnter(batch);
+			expect(onPreviewFixBatch).toHaveBeenCalledExactlyOnceWith(diagnostic.fixes![0]);
+			expect(onPreviewFix).not.toHaveBeenCalled();
+			// Letting go puts the one fix back in the document.
+			await fireEvent.pointerLeave(batch);
+			expect(onPreviewFix).toHaveBeenCalledExactlyOnceWith(diagnostic.fixes![0]);
+			await screen.unmount();
+		}
+	});
+
+	it('never offers to repeat a fix the user has to confirm, without its places listed', async () => {
+		// The contraction fix is `preview`. A popover, and a card that lists no
+		// lines, decide it one occurrence at a time whatever count the shell
+		// reports. Review's open row lists every place and batches over those
+		// (`LinterPanel.svelte.test.ts`).
 		const diagnostic = contractionDiagnostic();
 
 		for (const row of [

@@ -155,7 +155,8 @@ Rules are divided into:
 - Consistency checks within the document
 - Manual-review guidance
 
-Only provably safe mechanical fixes may participate in bulk fixing.
+Only provably safe mechanical fixes may participate in bulk fixing across the document. A fix
+that needs review repeats only over the places Review's open row lists, line by line.
 
 ## Genius source ingestion
 

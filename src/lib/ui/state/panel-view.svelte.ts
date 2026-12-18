@@ -24,11 +24,17 @@ import {
 	keepOrder,
 	type Decision
 } from '#lib/diagnostics/decisions.js';
+import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
 import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 import { diagnosticRowSignature, reconcileDiagnosticRows } from '#lib/diagnostics/row-identity.js';
 import { filterProvisionalVerseNumbering } from '#lib/diagnostics/prerequisites.js';
 import { resolveLegendAssignment } from '#lib/performers/legend-assignment.js';
-import { collectMatchingFixes, mergeFixes, planBulkFix } from '#lib/rules/bulk-fix.js';
+import {
+	collectMatchingFixes,
+	collectPlaceFixes,
+	mergeFixes,
+	planBulkFix
+} from '#lib/rules/bulk-fix.js';
 import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
 import { ruleName } from '#lib/rules/names.js';
 import { NOTICE_TOAST_DURATION, type FeedbackState } from './feedback.svelte.js';
@@ -123,11 +129,21 @@ interface PanelView {
 	/**
 	 * How many findings this exact fix would settle, counting the one it came
 	 * from. A card offers its batch only above 1, so the count is also the test
-	 * for whether the control exists at all.
+	 * for whether the control exists at all. A `safe` fix counts every visible
+	 * occurrence of the same rule and label; any other fix counts only the
+	 * `scope.places` it is handed, which is nothing without a scope.
 	 */
-	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix): number;
-	/** Apply every visible occurrence of this exact fix as one edit. */
-	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix): void;
+	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
+	/** The one edit that batch would dispatch, for a preview of every place. */
+	fixBatchEdit(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix,
+		scope?: FixBatchScope
+	): AtomicDocumentEdit | undefined;
+	/** Draw that batch in the document as a diff, in place of the single fix. */
+	previewFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
+	/** Apply that batch as one edit. */
+	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
 	/** Apply every safe fix the panel is showing as one edit. */
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
@@ -409,8 +425,18 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		feedback.announce(announcement);
 	}
 
-	function matchingFixes(diagnostic: Diagnostic, fix: DiagnosticFix): DiagnosticFix[] {
-		return collectMatchingFixes(visibleDiagnostics, diagnostic, fix);
+	function matchingFixes(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix,
+		scope?: FixBatchScope
+	): DiagnosticFix[] {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local membership index
+		const without = new Set(scope?.without?.map(diagnosticKey));
+		const kept = (places: readonly Diagnostic[]) =>
+			without.size === 0 ? places : places.filter((place) => !without.has(diagnosticKey(place)));
+		return fix.kind === 'safe'
+			? collectMatchingFixes(kept(visibleDiagnostics), diagnostic, fix)
+			: collectPlaceFixes(kept(scope?.places ?? []), fix);
 	}
 
 	return {
@@ -572,19 +598,41 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			if (passageFrom !== undefined) passageFrom = diagnostic.from;
 			dispatchFixEdit(fix.edit, `${fix.label} applied for ${diagnostic.message}.`, diagnostic);
 		},
-		fixBatchSize(diagnostic, fix) {
-			return matchingFixes(diagnostic, fix).length;
+		fixBatchSize(diagnostic, fix, scope) {
+			return matchingFixes(diagnostic, fix, scope).length;
 		},
-		applyFixBatch(diagnostic, fix) {
-			const fixes = matchingFixes(diagnostic, fix);
-			// The batch collapsed to the fix it started from, because a re-lint can remove
-			// its siblings between the render and the press. Applying it alone is
-			// what the user asked for either way.
-			if (fixes.length <= 1) {
+		fixBatchEdit(diagnostic, fix, scope) {
+			return mergeFixes(matchingFixes(diagnostic, fix, scope));
+		},
+		previewFixBatch(diagnostic, fix, scope) {
+			const edit = mergeFixes(matchingFixes(diagnostic, fix, scope));
+			if (edit) showPreview({ ...fix, edit });
+		},
+		applyFixBatch(diagnostic, fix, scope) {
+			const fixes = matchingFixes(diagnostic, fix, scope);
+			// Nothing was left ticked, or a re-lint removed every place between the
+			// render and the press. A whole batch with no scope still means the fix
+			// it started from, which is what the user asked for either way.
+			if (fixes.length === 0) {
+				if (scope) return;
 				dispatchFixEdit(fix.edit, `${fix.label} applied for ${diagnostic.message}.`, diagnostic);
 				return;
 			}
-			dispatchFixEdit(mergeFixes(fixes), `${fix.label} applied to ${fixes.length} findings.`);
+			if (fixes.length === 1) {
+				dispatchFixEdit(
+					fixes[0]!.edit,
+					`${fix.label} applied for ${diagnostic.message}.`,
+					diagnostic
+				);
+				return;
+			}
+			// The row it was pressed in stays open on whatever the batch left: a
+			// line the reader unticked, or a place whose edit collided.
+			dispatchFixEdit(
+				mergeFixes(fixes),
+				`${fix.label} applied to ${fixes.length} findings.`,
+				diagnostic
+			);
 		},
 		applyBulkFix() {
 			const plan = bulkFixPlan;

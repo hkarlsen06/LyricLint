@@ -44,11 +44,22 @@ function editsCollide(left: TextEdit, right: TextEdit): boolean {
  * and the apply path rejects stale ones: a batch is atomic by contract.
  */
 export function collectSafeFixes(diagnostics: readonly Diagnostic[]): DiagnosticFix[] {
+	return collectFixes(diagnostics, (fix) => fix.kind === 'safe');
+}
+
+/**
+ * The same arbitration for any chosen set of fixes: document order, and a fix
+ * whose edits collide with one already taken is left out whole.
+ */
+export function collectFixes(
+	diagnostics: readonly Diagnostic[],
+	takes: (fix: DiagnosticFix, diagnostic: Diagnostic) => boolean
+): DiagnosticFix[] {
 	const accepted: DiagnosticFix[] = [];
 	const claimed: TextEdit[] = [];
 	for (const diagnostic of sortDiagnostics(diagnostics)) {
 		for (const fix of diagnostic.fixes ?? []) {
-			if (fix.kind !== 'safe') continue;
+			if (!takes(fix, diagnostic)) continue;
 			// All or nothing: half of a multi-edit fix would leave the document in
 			// a state no rule intended.
 			const collides = fix.edit.edits.some((edit) =>

@@ -379,8 +379,11 @@
 					onPreviewFix={(diagnostic, fix) => controller.previewFix(diagnostic, fix)}
 					onCancelPreview={() => controller.clearFixPreview()}
 					onApplyFix={(diagnostic, fix) => controller.applyFix(diagnostic, fix)}
-					fixBatchSize={(diagnostic, fix) => controller.fixBatchSize(diagnostic, fix)}
-					onApplyFixBatch={(diagnostic, fix) => controller.applyFixBatch(diagnostic, fix)}
+					fixBatchSize={(diagnostic, fix, scope) => controller.fixBatchSize(diagnostic, fix, scope)}
+					onApplyFixBatch={(diagnostic, fix, scope) =>
+						controller.applyFixBatch(diagnostic, fix, scope)}
+					onPreviewFixBatch={(diagnostic, fix, scope) =>
+						controller.previewFixBatch(diagnostic, fix, scope)}
 					onIgnore={(diagnostic) => controller.ignoreDiagnostic(diagnostic)}
 					onAnnounce={(message) => controller.feedback.announce(message)}
 				/>

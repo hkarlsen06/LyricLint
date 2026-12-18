@@ -64,8 +64,8 @@
 	<li>Point at the fix button, or focus it, to preview the change in the lyrics.</li>
 	<li>Press it to apply the change.</li>
 	<li>
-		If the same problem appears elsewhere, <strong>Fix all</strong> followed by a count applies it everywhere
-		at once.
+		If the same problem appears elsewhere, <strong>Fix all</strong> or <strong>Apply to all</strong>
+		followed by a count applies it to every place at once.
 	</li>
 </ol>
 <p>
