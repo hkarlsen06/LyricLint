@@ -1610,12 +1610,21 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			linkOutcome = outcome;
 		},
 		clearLineAnchors() {
-			// Both halves, in this order: the editor's own field is what the next
-			// save reads, and `knownLineAnchors` is what it falls back to while no
-			// capable editor is mounted. Setting one and not the other puts the
-			// timings back on the following save.
-			knownLineAnchors = [];
-			editorSession.editor.setLineAnchors?.([]);
+			// One step of the editor's history where the editor can record one, so
+			// `Ctrl-Z` brings every timing back. The plain replacement is the
+			// fallback for a handle that keeps no history (the headless placeholder).
+			const editor = editorSession.editor;
+			if (editor.deleteLineAnchors) {
+				if (!editor.deleteLineAnchors()) {
+					feedback.report('Finish typing the current character, then delete the line timings.');
+					return;
+				}
+			} else editor.setLineAnchors?.([]);
+			// Both halves: the editor's own field is what the next save reads, and
+			// `knownLineAnchors` is what it falls back to while no capable editor
+			// is mounted. Setting one and not the other puts the timings back on
+			// the following save.
+			knownLineAnchors = editor.getLineAnchors?.() ?? [];
 			draft.scheduleSave();
 			feedback.announce('Line timings deleted.');
 		},

@@ -1088,8 +1088,14 @@ export interface EditorHandle {
 	getTimingLine?(pos: number): { line: number; text: string } | undefined;
 	/** Correct or clear one line using the same effects as the timestamp gutter. */
 	setLineTiming?(line: number, time: number | undefined): boolean;
-	/** Replace every line anchor, for a draft being opened. */
+	/** Replace every line anchor, for a draft being opened. Never an undo step. */
 	setLineAnchors?(anchors: readonly LineAnchor[]): void;
+	/**
+	 * Delete every line anchor as one step of the editor's history, so undo
+	 * brings the whole column back. False when a composition is under way and
+	 * nothing was deleted.
+	 */
+	deleteLineAnchors?(): boolean;
 	/**
 	 * Tell the editor where the audio is, or `undefined` when nothing is attached.
 	 *

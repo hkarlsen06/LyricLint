@@ -87,6 +87,10 @@
 	deletes it, and joining two lines keeps the earlier time. Typing never writes a time on its own.
 </p>
 <p>
+	Every timing change is an undo step. <Keys combo="Mod-z" /> takes back the last tap, the last correction,
+	or the last deleted time, and leaves your lyrics as they are. Redo brings it back.
+</p>
+<p>
 	As the song plays, the line being sung is highlighted. Once two or more lines are timed, <strong
 		>Follow the playing line</strong
 	> in the player scrolls the lyrics along with the song.
@@ -113,5 +117,5 @@
 </p>
 <p>
 	<strong>Delete line timings…</strong> clears every time in the 'scribe after you confirm. The lyrics
-	are untouched.
+	are untouched, and one undo brings every time back.
 </p>

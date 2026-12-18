@@ -424,6 +424,38 @@ describe('lossless profile transactions', () => {
 		}
 	);
 
+	// A draft that carries retained details keeps its line times in the model as
+	// well as in the column. A timing step taken back has to take both back, or
+	// the next save would write the undone time straight into the Scribe.
+	it('takes a line time out of the retained details when its step is undone', () => {
+		const { handle } = mount();
+		handle.switchProfile!('musixmatch');
+		handle.switchProfile!('genius');
+		const untimed = handle.getSnapshot().conversion;
+		expect(untimed).toBeDefined();
+
+		expect(handle.setLineTiming!(2, 12.5)).toBe(true);
+		const timed = handle.getSnapshot().conversion;
+		expect(timed).not.toEqual(untimed);
+		expect(handle.getLineAnchors!()).toEqual([{ line: 2, time: 12.5 }]);
+
+		handle.undo();
+		expect(handle.getLineAnchors!()).toEqual([]);
+		expect(handle.getSnapshot().conversion).toEqual(untimed);
+		expect(handle.getSnapshot().text).toBe(genius);
+
+		handle.redo();
+		expect(handle.getLineAnchors!()).toEqual([{ line: 2, time: 12.5 }]);
+		expect(handle.getSnapshot().conversion).toEqual(timed);
+
+		expect(handle.deleteLineAnchors!()).toBe(true);
+		expect(handle.getLineAnchors!()).toEqual([]);
+		expect(handle.getSnapshot().conversion).toEqual(untimed);
+		handle.undo();
+		expect(handle.getLineAnchors!()).toEqual([{ line: 2, time: 12.5 }]);
+		expect(handle.getSnapshot().conversion).toEqual(timed);
+	});
+
 	it('keeps a clipped annotation on surviving words through replacement, switching, undo and reload', () => {
 		const source =
 			'[Verse 1: Mira]\ni found your [silver compass](123456) by the door\nBut every road kept turning black';

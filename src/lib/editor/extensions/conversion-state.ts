@@ -47,6 +47,7 @@ import {
 	lineAnchorsFor,
 	setLineAnchorsEffect,
 	anchorLineEffect,
+	clearAllLineAnchorsEffect,
 	clearLineAnchorEffect
 } from './line-anchors.js';
 import {
@@ -529,7 +530,8 @@ export function conversionState(
 				(effect) =>
 					effect.is(setLineAnchorsEffect) ||
 					effect.is(anchorLineEffect) ||
-					effect.is(clearLineAnchorEffect)
+					effect.is(clearLineAnchorEffect) ||
+					effect.is(clearAllLineAnchorsEffect)
 			);
 			const linksChanged = transaction.effects.some(
 				(effect) => effect.is(setSectionLinksEffect) || effect.is(setSectionLinkEffect)

@@ -54,6 +54,7 @@ import {
 import { legendCleanupFilter } from './extensions/legend-cleanup.js';
 import {
 	anchorLineEffect,
+	clearAllLineAnchorsEffect,
 	clearLineAnchorEffect,
 	isStampableLine,
 	anchorHintsOnLineNumbers,
@@ -1403,6 +1404,13 @@ export function createLyricEditor(
 				effects: setLineAnchorsEffect.of(anchors),
 				annotations: Transaction.addToHistory.of(false)
 			});
+		},
+		// Recorded, unlike the restore above: this is the user deleting their
+		// timings, and one `Ctrl-Z` has to bring every one of them back.
+		deleteLineAnchors() {
+			if (view.state.field(editorComposingField) || view.composing) return false;
+			view.dispatch({ effects: clearAllLineAnchorsEffect.of(null) });
+			return true;
 		},
 		setMediaPlayhead(time, playing) {
 			// Cheap on purpose: this arrives several times a second for the length

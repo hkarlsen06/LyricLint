@@ -1,5 +1,6 @@
 import { profileForState } from './conversion-state.js';
 // Rules: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
+import { invertedEffects } from '@codemirror/commands';
 import {
 	EditorState,
 	Facet,
@@ -7,9 +8,10 @@ import {
 	RangeSet,
 	RangeValue,
 	StateEffect,
-	StateField
+	StateField,
+	Transaction
 } from '@codemirror/state';
-import type { ChangeDesc, Extension, Range, Text, Transaction } from '@codemirror/state';
+import type { ChangeDesc, Extension, Range, Text } from '@codemirror/state';
 import {
 	Decoration,
 	EditorView,
@@ -98,6 +100,25 @@ export const anchorLineEffect = StateEffect.define<{ pos: number; time: number }
 
 /** Drop the anchor on the line containing `pos`. */
 export const clearLineAnchorEffect = StateEffect.define<{ pos: number }>();
+
+/** Drop every anchor, as one step that undo can take back. */
+export const clearAllLineAnchorsEffect = StateEffect.define<null>();
+
+/**
+ * Put the whole set of anchors back as it stood before a step: what undo and
+ * redo dispatch, and nothing else does.
+ *
+ * It carries positions rather than line numbers because the step it reverses
+ * may have been an edit: the set is the one the document held *before* that
+ * step, and history applies it together with the changes that bring that
+ * document back. A position also maps, which a line number cannot, so a change
+ * history never recorded (a draft detail written with `addToHistory` off) moves
+ * the remembered set along with the text.
+ */
+const restoreLineAnchorsEffect = StateEffect.define<readonly { pos: number; time: number }[]>({
+	map: (anchors, changes) =>
+		anchors.map((anchor) => ({ pos: changes.mapPos(anchor.pos, 1), time: anchor.time }))
+});
 
 /**
  * Open the nudge pair on the line containing `pos`, or close it with `undefined`.
@@ -656,6 +677,20 @@ function anchorsFromLines(
 	return rangesForLines(state, times);
 }
 
+/** The set a history step remembered, re-seated on the lines its positions now sit in. */
+function anchorsFromPositions(
+	state: EditorState,
+	anchors: readonly { pos: number; time: number }[]
+): RangeSet<AnchorValue> {
+	const times = new Map<number, number>();
+	for (const anchor of anchors) {
+		const line = state.doc.lineAt(Math.min(Math.max(anchor.pos, 0), state.doc.length)).number;
+		const existing = times.get(line);
+		if (existing === undefined || anchor.time < existing) times.set(line, anchor.time);
+	}
+	return rangesForLines(state, times);
+}
+
 /**
  * Drop the anchors whose line was wholly erased, before anything is mapped.
  *
@@ -903,6 +938,24 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 					anchors = anchors.update({ filter: (from) => from !== existing.from });
 					adjusting = undefined;
 				}
+			} else if (effect.is(clearAllLineAnchorsEffect)) {
+				anchors = RangeSet.empty;
+				adjusting = undefined;
+			} else if (effect.is(restoreLineAnchorsEffect)) {
+				anchors = anchorsFromPositions(transaction.state, effect.value);
+				// The pair is a question about one time. It stays open through an
+				// undone nudge, whose line is still timed, and closes when the step
+				// taken back was the stamp itself.
+				if (
+					adjusting !== undefined &&
+					!anchorOnLine(
+						transaction.state,
+						anchors,
+						Math.min(adjusting, transaction.state.doc.length)
+					)
+				) {
+					adjusting = undefined;
+				}
 			} else if (effect.is(setPlayheadEffect)) {
 				playhead = effect.value;
 			} else if (effect.is(setPlayingEffect)) {
@@ -940,6 +993,101 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 		}
 		return { anchors, playhead, playing, washRested, currentFrom, adjusting };
 	}
+});
+
+/** Every anchor as a position and a time, in document order. */
+function anchorPositions(anchors: RangeSet<AnchorValue>): { pos: number; time: number }[] {
+	const positions: { pos: number; time: number }[] = [];
+	const cursor = anchors.iter();
+	while (cursor.value) {
+		positions.push({ pos: cursor.from, time: cursor.value.time });
+		cursor.next();
+	}
+	return positions;
+}
+
+/**
+ * Timing is part of the editor's history: one step per change, taken back by
+ * the same `Ctrl-Z` that takes back a word.
+ *
+ * It used to ride effects that history never saw. A tap, a nudge and a cleared
+ * time could not be undone at all, and the reflex that should have undone one
+ * reverted the last *text* edit instead, wherever in the document that was.
+ *
+ * What a step remembers is the whole set as it stood before it, not the one
+ * line it touched. A linked fill writes a section in one transaction, deleting
+ * every timing empties the column, and an edit can erase a timed line or merge
+ * two: one rule covers all of them, and redo falls out of it, because history
+ * inverts its own undo through this same function.
+ *
+ * A step that only carried the anchors along with the text remembers nothing.
+ * Mapping keeps every time on its line, so the set after such an edit is the
+ * set before it, moved, and the edit's own inverse moves it back. The test is
+ * the times in order: an anchor lost or merged shortens the list, and a time
+ * written or corrected changes an entry.
+ *
+ * History asks only about transactions it records, so a draft being read back
+ * (`setLineAnchorsEffect` with `addToHistory` off) never becomes a step.
+ */
+export const lineAnchorHistory = invertedEffects.of((transaction) => {
+	const before = transaction.startState.field(lineAnchorField, false)?.anchors;
+	const after = transaction.state.field(lineAnchorField, false)?.anchors;
+	if (!before || !after || before === after) return [];
+	const was = anchorPositions(before);
+	const now = anchorPositions(after);
+	const moved = transaction.docChanged;
+	const same =
+		was.length === now.length &&
+		was.every(
+			(anchor, index) =>
+				anchor.time === now[index]!.time && (moved || anchor.pos === now[index]!.pos)
+		);
+	return same ? [] : [restoreLineAnchorsEffect.of(was)];
+});
+
+/** Whether this transaction changed the set of anchors by anything but an edit's own mapping. */
+export function lineAnchorsChangedBy(transaction: Transaction): boolean {
+	return (
+		!transaction.docChanged &&
+		transaction.startState.field(lineAnchorField, false)?.anchors !==
+			transaction.state.field(lineAnchorField, false)?.anchors
+	);
+}
+
+/**
+ * A timing step taken back or redone shows the time it changed.
+ *
+ * History scrolls the caret into view after every undo, which is right for a
+ * word: the caret is where the word was. A time is not where the caret is. A
+ * nudge made in the column forty lines below the caret would be undone off
+ * screen while the document jumped back to the caret, so the step names its own
+ * place instead: the changed line nearest the caret, brought into view only if
+ * it is out of it. Nearest, because a step that changed many lines (a linked
+ * fill, every timing deleted) has no single place, and the one beside the caret
+ * is the one that moves nothing.
+ */
+const revealRestoredTiming = EditorState.transactionExtender.of((transaction) => {
+	if (transaction.docChanged) return null;
+	const restore = transaction.effects.find((effect) => effect.is(restoreLineAnchorsEffect));
+	if (!restore) return null;
+	const before = anchorPositions(transaction.startState.field(lineAnchorField).anchors);
+	const key = (anchor: { pos: number; time: number }) => `${anchor.pos}:${anchor.time}`;
+	const was = new Set(before.map(key));
+	const becomes = new Set(restore.value.map(key));
+	const changed = [
+		...before.filter((anchor) => !becomes.has(key(anchor))),
+		...restore.value.filter((anchor) => !was.has(key(anchor)))
+	];
+	if (changed.length === 0) return null;
+	const caret = transaction.newSelection.main.head;
+	const nearest = changed.reduce((best, anchor) =>
+		Math.abs(anchor.pos - caret) < Math.abs(best.pos - caret) ? anchor : best
+	);
+	return {
+		effects: EditorView.scrollIntoView(Math.min(nearest.pos, transaction.newDoc.length), {
+			y: 'nearest'
+		})
+	};
 });
 
 /** Whether there is audio behind this document at all. */
@@ -1227,6 +1375,8 @@ interface LineAnchorOptions {
 export function lineAnchors(options: LineAnchorOptions): Extension {
 	return [
 		lineAnchorField,
+		lineAnchorHistory,
+		revealRestoredTiming,
 		dismissAdjustOnOutside,
 		// A class on the editor rather than a reconfigured gutter: attachment flips
 		// rarely and a compartment swap would rebuild the gutter's DOM, while a
@@ -1281,8 +1431,13 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 		EditorView.updateListener.of((update) => {
 			// A restore is the draft being read back, not a change worth writing. Left
 			// in, opening a draft would schedule a save of what had just been loaded.
-			const restoring = update.transactions.some((transaction) =>
-				transaction.effects.some((effect) => effect.is(setLineAnchorsEffect))
+			// It is told from every other use of the effect by staying out of history:
+			// an undo or a redo that puts a set back is a change, and what is saved
+			// has to follow it.
+			const restoring = update.transactions.some(
+				(transaction) =>
+					transaction.annotation(Transaction.addToHistory) === false &&
+					transaction.effects.some((effect) => effect.is(setLineAnchorsEffect))
 			);
 			if (restoring) return;
 			if (

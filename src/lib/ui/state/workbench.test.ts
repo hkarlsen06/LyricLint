@@ -525,6 +525,69 @@ describe('workbench draft safety', () => {
 		expect(controlled.scheduled.at(-1)?.draft.text).toBe(first.text);
 	});
 
+	// `Delete line timings` goes through the editor's own history step where
+	// the editor has one, so `Ctrl-Z` brings the timings back, and what is saved
+	// is what the editor holds afterwards. The plain replacement is only the
+	// fallback for a handle with no history.
+	test('deletes every timing as an undoable editor step and saves the result', async () => {
+		const first = draft('draft-a');
+		const repository = createInMemoryDraftRepository([first]);
+		const controlled = controllableAutosave(repository);
+		const { controller, editor } = setup({
+			initial: first,
+			repository,
+			autosave: controlled.autosave
+		});
+		let held: LineAnchor[] = [
+			{ line: 2, time: 12.5 },
+			{ line: 3, time: 20 }
+		];
+		const replaced: LineAnchor[][] = [];
+		controller.setEditorHandle({
+			...editor,
+			getLineAnchors: () => held.map((anchor) => ({ ...anchor })),
+			setLineAnchors(anchors) {
+				replaced.push(anchors.map((anchor) => ({ ...anchor })));
+				held = anchors.map((anchor) => ({ ...anchor }));
+			},
+			deleteLineAnchors() {
+				held = [];
+				return true;
+			}
+		});
+
+		controller.clearLineAnchors();
+
+		expect(replaced).toEqual([]);
+		expect(controller.lineAnchorCount).toBe(0);
+		expect(controlled.scheduled.at(-1)?.draft.lineAnchors).toEqual([]);
+
+		// Undo arrives as the editor's own report, and the save follows it.
+		held = [{ line: 2, time: 12.5 }];
+		controller.onLineAnchorsChanged();
+		expect(controller.lineAnchorCount).toBe(1);
+		expect(controlled.scheduled.at(-1)?.draft.lineAnchors).toEqual([{ line: 2, time: 12.5 }]);
+	});
+
+	test('keeps the timings and says why when the editor cannot delete them yet', async () => {
+		const first = draft('draft-a');
+		const { controller, editor } = setup({ initial: first });
+		const held: LineAnchor[] = [{ line: 2, time: 12.5 }];
+		controller.setEditorHandle({
+			...editor,
+			getLineAnchors: () => held.map((anchor) => ({ ...anchor })),
+			deleteLineAnchors: () => false
+		});
+		controller.onLineAnchorsChanged();
+
+		controller.clearLineAnchors();
+
+		expect(controller.lineAnchorCount).toBe(1);
+		expect(controller.feedback.toasts.at(-1)?.message).toBe(
+			'Finish typing the current character, then delete the line timings.'
+		);
+	});
+
 	/*
 	 * Against the *real* autosave controller, because the thing under test is its
 	 * revision guard and a stub has none. Driven by one, this test agreed with

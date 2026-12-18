@@ -1,6 +1,7 @@
 import { profileForState } from './conversion-state.js';
 // Rules: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
 import { profileProjection } from './conversion-effects.js';
+import { invertedEffects } from '@codemirror/commands';
 import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import type { Extension, Line, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -12,6 +13,7 @@ import {
 	formatAnchorTime,
 	holdReadingLine,
 	isStampableLine,
+	lineAnchorsChangedBy,
 	setPlayheadEffect,
 	suppressPlayheadFollow
 } from './line-anchors.js';
@@ -718,6 +720,20 @@ export function syncMoveTo(view: EditorView, pos: number): boolean {
 export function lyricSync(options: LyricSyncOptions): Extension {
 	return [
 		lyricSyncField,
+		// A tap and a step back are steps of the editor's history (the anchors
+		// see to that, in `line-anchors.ts`), and `armed` has to travel with them:
+		// undo puts the caret back on the line it left, and whether the next tap
+		// times that line or the one after is exactly what the flag says. Taken
+		// back without it, the run's first tap would leave its line untimed and
+		// time the second. Only steps that changed a time are answered here: a
+		// skip or a line-number press arms without writing anything, and must not
+		// become an undo step of its own.
+		invertedEffects.of((transaction) =>
+			lineAnchorsChangedBy(transaction) &&
+			transaction.effects.some((effect) => effect.is(armEffect))
+				? [armEffect.of(transaction.startState.field(lyricSyncField).armed)]
+				: []
+		),
 		// **A scoped run does not scroll, and that includes the playhead follow.**
 		// The reading-line hold exists for a pass over the whole song, where the
 		// caret descends out of view; a scoped run's lines were on screen when the

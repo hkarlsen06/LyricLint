@@ -1,11 +1,15 @@
-import { EditorState } from '@codemirror/state';
+import { history, redo, undo } from '@codemirror/commands';
+import { EditorState, Transaction } from '@codemirror/state';
+import type { TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import {
 	anchorLineEffect,
 	anchorTimeAt,
+	clearAllLineAnchorsEffect,
 	clearLineAnchorEffect,
 	hasAnchorAt,
 	lineAnchorField,
+	lineAnchorHistory,
 	lineAnchorsFor,
 	setLineAnchorsEffect,
 	setPlayheadEffect
@@ -224,5 +228,214 @@ describe('line anchors and the playhead', () => {
 		const unchanged = state.update({ selection: { anchor: 3 } }).state;
 
 		expect(unchanged.field(lineAnchorField)).toBe(state.field(lineAnchorField));
+	});
+});
+
+/**
+ * A document with a history, driven without a view: each `apply` is one
+ * transaction, and `undo`/`redo` are the commands the keymap runs.
+ */
+function historied(anchors: readonly LineAnchor[] = [], doc = document) {
+	let state = EditorState.create({
+		doc,
+		// A wide join window would fold separate test edits into one step; zero
+		// keeps every transaction its own, as a pause between keystrokes does.
+		extensions: [lineAnchorField, lineAnchorHistory, history({ newGroupDelay: 0 })]
+	});
+	const dispatch = (transaction: Transaction): void => {
+		state = transaction.state;
+	};
+	const editor = {
+		get state() {
+			return state;
+		},
+		apply(spec: TransactionSpec): void {
+			dispatch(state.update(spec));
+		},
+		undo: (): boolean => undo({ state, dispatch }),
+		redo: (): boolean => redo({ state, dispatch }),
+		anchors: (): LineAnchor[] => lineAnchorsFor(state),
+		text: (): string => state.doc.toString()
+	};
+	// The draft being read back: never a step, exactly as the handle restores it.
+	if (anchors.length > 0) {
+		editor.apply({
+			effects: setLineAnchorsEffect.of(anchors),
+			annotations: Transaction.addToHistory.of(false)
+		});
+	}
+	return editor;
+}
+
+describe('line anchors in the undo history', () => {
+	// The reported failure: timing rode effects history never saw, so the undo
+	// that should have taken a tap back took back the last *text* edit instead,
+	// wherever in the document it was.
+	it('takes back a time and leaves an earlier text edit alone', () => {
+		const editor = historied();
+		editor.apply({ changes: { from: editor.state.doc.length, insert: ' again' } });
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 12 }) });
+
+		expect(editor.undo()).toBe(true);
+
+		expect(editor.anchors()).toEqual([]);
+		expect(editor.text()).toBe(`${document} again`);
+
+		editor.undo();
+		expect(editor.text()).toBe(document);
+	});
+
+	it('gives each time its own step, newest first', () => {
+		const editor = historied();
+		for (const [line, time] of [
+			[2, 10],
+			[3, 20],
+			[4, 30]
+		] as const) {
+			editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, line), time }) });
+		}
+
+		editor.undo();
+		expect(editor.anchors()).toEqual([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+		editor.undo();
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
+	});
+
+	it('puts a corrected time back to what it was', () => {
+		const editor = historied([{ line: 2, time: 10 }]);
+		editor.apply({
+			effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 10.25 })
+		});
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 10.5 }) });
+
+		editor.undo();
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10.25 }]);
+		editor.undo();
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
+	});
+
+	it('brings a cleared time back', () => {
+		const editor = historied([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+		editor.apply({ effects: clearLineAnchorEffect.of({ pos: lineStart(editor.state, 3) }) });
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
+
+		editor.undo();
+
+		expect(editor.anchors()).toEqual([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+	});
+
+	// A linked fill writes a section in one transaction, and `Delete line
+	// timings` empties the column in one: each is one press and one step back.
+	it('takes several times written together back together', () => {
+		const editor = historied([{ line: 2, time: 10 }]);
+		editor.apply({
+			effects: [
+				anchorLineEffect.of({ pos: lineStart(editor.state, 3), time: 20 }),
+				anchorLineEffect.of({ pos: lineStart(editor.state, 4), time: 30 })
+			]
+		});
+
+		editor.undo();
+
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
+	});
+
+	it('brings every time back after they were all deleted', () => {
+		const timed = [
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 },
+			{ line: 4, time: 30 }
+		];
+		const editor = historied(timed);
+		editor.apply({ effects: clearAllLineAnchorsEffect.of(null) });
+		expect(editor.anchors()).toEqual([]);
+
+		editor.undo();
+		expect(editor.anchors()).toEqual(timed);
+
+		editor.redo();
+		expect(editor.anchors()).toEqual([]);
+	});
+
+	it('redoes a time that was taken back', () => {
+		const editor = historied();
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 12 }) });
+		editor.undo();
+
+		expect(editor.redo()).toBe(true);
+
+		expect(editor.anchors()).toEqual([{ line: 2, time: 12 }]);
+		editor.undo();
+		expect(editor.anchors()).toEqual([]);
+	});
+
+	// The remembered set is positions, and history applies it with the changes
+	// that bring the older document back, so a step taken back across an edit
+	// still lands each time on its own line.
+	it('keeps times on their lines when undo crosses an edit above them', () => {
+		const editor = historied();
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 3), time: 20 }) });
+		editor.apply({ changes: { from: 0, insert: 'intro\n' } });
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 5), time: 30 }) });
+		expect(editor.anchors()).toEqual([
+			{ line: 4, time: 20 },
+			{ line: 5, time: 30 }
+		]);
+
+		editor.undo();
+		expect(editor.anchors()).toEqual([{ line: 4, time: 20 }]);
+		editor.undo();
+		expect(editor.text()).toBe(document);
+		expect(editor.anchors()).toEqual([{ line: 3, time: 20 }]);
+		editor.undo();
+		expect(editor.anchors()).toEqual([]);
+	});
+
+	// Deleting a line deletes its time, and that is the edit's doing, so taking
+	// the edit back has to bring the time back with the words.
+	it('brings a deleted line back with its time', () => {
+		const editor = historied([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+		const second = editor.state.doc.line(2);
+		editor.apply({ changes: { from: second.from, to: second.to + 1 } });
+		expect(editor.anchors()).toEqual([{ line: 2, time: 20 }]);
+
+		editor.undo();
+
+		expect(editor.text()).toBe(document);
+		expect(editor.anchors()).toEqual([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+	});
+
+	// An edit that only carried the times along with the text remembers no set
+	// of its own: its inverse moves them back.
+	it('adds no timing step for an edit that only moved the times', () => {
+		const editor = historied([{ line: 3, time: 20 }]);
+		editor.apply({ changes: { from: 0, insert: 'intro\n' } });
+
+		editor.undo();
+		expect(editor.anchors()).toEqual([{ line: 3, time: 20 }]);
+		// One step was all there was.
+		expect(editor.undo()).toBe(false);
+	});
+
+	it('never makes a step of the draft being read back', () => {
+		const editor = historied([{ line: 2, time: 10 }]);
+
+		expect(editor.undo()).toBe(false);
+		expect(editor.anchors()).toEqual([{ line: 2, time: 10 }]);
 	});
 });

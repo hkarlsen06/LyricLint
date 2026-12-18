@@ -21,7 +21,22 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   verdict cannot tell a deletion from an edit). On a merge the earlier time wins.
 - Anchors live on the draft; every `DraftRecord` copier must carry them (see
   `docs/subsystems/drafts.md`); setting one schedules its own save through
-  `onLineAnchorsChanged` (quiet for document changes and for `setLineAnchorsEffect`).
+  `onLineAnchorsChanged`. The hook stays quiet for the draft being read back, which is
+  `setLineAnchorsEffect` outside history (`addToHistory` off), and for nothing else.
+- Every timing change is one step of the editor's history. A tap, a stamp, a nudge and a
+  cleared time are one step each. A linked fill is one transaction and one step.
+  `Delete line timings` is one step (`deleteLineAnchors`, `clearAllLineAnchorsEffect`); the
+  shell's `setLineAnchors` replacement is the draft being read back and is never a step.
+  `lineAnchorHistory` gives any recorded transaction that wrote, corrected or lost a time an
+  inverse holding the whole previous set as positions (`restoreLineAnchorsEffect`), so `Ctrl-Z`
+  takes back the timing change and no text, redo works, and undoing an edit that erased a
+  timed line brings its time back. An edit that only carried the times along records nothing.
+  Undo and redo report through `onLineAnchorsChanged`, so what is saved follows them, and the
+  conversion model's own inverse restores the same set for a draft with retained details.
+  A run's `armed` flag travels with a tap's step; a move that writes no time (skip, a
+  line-number press) is not a step. A timing-only undo brings the changed line nearest the
+  caret into view instead of the caret. Pinned in `line-anchors.test.ts`,
+  `line-anchoring.svelte.test.ts`, `conversion.svelte.test.ts` and `workbench.test.ts`.
 - Restore rides `pendingLineAnchors` → `setEditorHandle`; the capability is **checked**, not
   optionally called (`?.` once dropped a whole synced song into the headless placeholder
   handle), and `bindings.lineAnchors` falls back to the pending list, never `[]`.

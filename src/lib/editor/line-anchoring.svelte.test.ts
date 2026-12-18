@@ -1741,6 +1741,101 @@ describe('sync mode', () => {
 		expect(handle.getSnapshot().text).toBe(song);
 	});
 
+	// A tap is a step of the editor's history. Taking it back is not leaving the
+	// run: nothing was typed, so the mode holds, the caret returns to the line
+	// it left, and the next tap times the line that was just un-timed.
+	it('takes the last tap back on undo and keeps the run going', async () => {
+		const longer = [...song.split('\n'), 'third line'].join('\n');
+		const { handle, syncChanges, anchorsChanged } = await mount({
+			text: longer,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard('  ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+		anchorsChanged.mockClear();
+
+		handle.undo?.();
+
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		// What is saved follows undo: the shell is told, as it is for the tap.
+		expect(anchorsChanged).toHaveBeenCalled();
+
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+		expect(handle.getSnapshot().text).toBe(longer);
+	});
+
+	// `armed` travels with the step. The run's first tap arms the line it timed;
+	// taken back, that line is untimed again and the next tap has to time *it*,
+	// not walk on to the second line and leave a hole behind the caret.
+	it('times the first line again after its tap is undone', async () => {
+		const { handle } = await mount({
+			text: song,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard(' ');
+
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()).toEqual([]);
+
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
+
+		handle.undo?.();
+		handle.redo?.();
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+	});
+
+	// The reported failure, in the editor itself: a word typed far away, a run at
+	// the top, then `Ctrl+Z`. The times stayed and the word went.
+	it('undoes the tap and not the word typed before the run', async () => {
+		const { handle } = await mount({
+			text: song,
+			selection: { anchor: song.length, head: song.length },
+			mediaTime: () => 30
+		});
+		handle.focus();
+		await userEvent.keyboard(' again');
+		handle.setLyricSync?.(true);
+		await userEvent.keyboard(' ');
+		handle.setLyricSync?.(false);
+
+		await userEvent.keyboard('{Control>}z{/Control}');
+
+		expect(handle.getLineAnchors?.()).toEqual([]);
+		expect(handle.getSnapshot().text).toBe(`${song} again`);
+	});
+
+	// A skip and a line-number press arm the run without writing a time. Neither
+	// is a step: undo after one goes straight to the tap before it.
+	it('makes no undo step of a move that wrote no time', async () => {
+		const { handle } = await mount({
+			text: song,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		await withColumn(handle, 0);
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard(' ');
+		const depth = handle.getUndoDepth?.();
+
+		const first = lineNumberElements().find((element) => element.textContent === '2');
+		first?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+
+		expect(handle.getUndoDepth?.()).toBe(depth);
+	});
+
 	// A restore is the draft being read back, not a change worth writing. Left in,
 	// opening a draft would schedule a save of what had just been loaded.
 	it('says nothing when the anchors are being restored', async () => {
@@ -2189,6 +2284,28 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[15]).toBeCloseTo(210 - tapOffsetSeconds, 5);
 	});
 
+	// One tap wrote the section, so one undo takes the section back: the tapped
+	// line and every line derived from it, and nothing of the copy it came from.
+	it('takes a whole linked fill back in one undo', async () => {
+		let now = 0;
+		const { handle } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+		expect(Object.keys(times(handle)).map(Number)).toEqual([2, 5, 6, 7, 10, 13, 14, 15]);
+
+		handle.undo?.();
+
+		expect(times(handle)).toEqual({ 2: 5, 5: 10, 6: 12, 7: 14.5, 10: 20 });
+		// Back on the line the run resumed from, still armed, so the next tap is
+		// the repeat's first line again. It is a plain tap now: the section was
+		// refused once and is not written a second time.
+		expect(handle.getSnapshot().selection.head).toBe(linkedSong.indexOf('second line'));
+		now = 150;
+		handle.tapLyricSync?.();
+		expect(Object.keys(times(handle)).map(Number)).toEqual([2, 5, 6, 7, 10, 13]);
+	});
+
 	// The complaint this arrived as: hit sync, press a numbered line that already
 	// has a time, and the first tap went nowhere. It could not have gone anywhere:
 	// the press seeks to that line's own stored anchor, so a tap against it rewrites
@@ -2483,6 +2600,98 @@ describe('accessible line timing correction', () => {
 		expect(anchorsChanged).toHaveBeenCalledTimes(3);
 		expect(seek).not.toHaveBeenCalled();
 		expect(handle.getSnapshot().text).toBe(text);
+	});
+});
+
+describe('timing in the undo history', () => {
+	const timed = [
+		{ line: 2, time: 10 },
+		{ line: 3, time: 20 }
+	];
+
+	// Each press of the pair is one correction and one step back, and the pair
+	// stays open through it: the line is still timed, so the question it asks
+	// still has a subject.
+	it('takes one nudge back per undo and leaves the pair open', async () => {
+		const { handle } = await mount({ text: lyric, mediaTime: () => 0 });
+		await withColumn(handle, 0);
+		handle.setLineAnchors?.(timed);
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10'));
+		press(cellFor('first line'), '[data-anchor-stamp]');
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.00'));
+		press(cellFor('first line'), '[data-anchor-nudge="1"]');
+		press(cellFor('first line'), '[data-anchor-nudge="1"]');
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.50'));
+
+		handle.undo?.();
+
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.25'));
+		expect(handle.getLineAnchors?.()).toEqual([{ line: 2, time: 10.25 }, timed[1]]);
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()).toEqual(timed);
+		// The read-back was never a step, so there is nothing further to take back.
+		expect(handle.getUndoDepth?.()).toBe(0);
+	});
+
+	it('brings a time deleted in the column back', async () => {
+		const { handle, anchorsChanged } = await mount({ text: lyric, mediaTime: () => 0 });
+		await withColumn(handle, 0);
+		handle.setLineAnchors?.(timed);
+		await vi.waitFor(() => expect(cellFor('second line').textContent).toContain('0:20'));
+		press(cellFor('second line'), '[data-anchor-clear]');
+		expect(handle.getLineAnchors?.()).toEqual([timed[0]]);
+		anchorsChanged.mockClear();
+
+		handle.undo?.();
+
+		expect(handle.getLineAnchors?.()).toEqual(timed);
+		expect(anchorsChanged).toHaveBeenCalledTimes(1);
+		handle.redo?.();
+		expect(handle.getLineAnchors?.()).toEqual([timed[0]]);
+	});
+
+	// `Delete line timings` is one press and one step, and the step is the
+	// editor's: the shell's replacement (`setLineAnchors`) stays out of history
+	// because it is also how a draft is read back.
+	it('deletes every time as one step and brings them all back', async () => {
+		const { handle, anchorsChanged } = await mount({ text: lyric, mediaTime: () => 0 });
+		handle.setLineAnchors?.(timed);
+		anchorsChanged.mockClear();
+
+		expect(handle.deleteLineAnchors?.()).toBe(true);
+		expect(handle.getLineAnchors?.()).toEqual([]);
+		expect(anchorsChanged).toHaveBeenCalledTimes(1);
+
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()).toEqual(timed);
+		expect(anchorsChanged).toHaveBeenCalledTimes(2);
+		expect(handle.getSnapshot().text).toBe(lyric);
+	});
+
+	// History scrolls the caret into view after an undo. A time is not where the
+	// caret is, so a timing step names its own place: the changed line, brought
+	// into view only when it is out of it.
+	it('shows the line whose time an undo changed, not the caret', async () => {
+		const long = ['[Verse 1]', ...Array.from({ length: 120 }, (_, index) => `line ${index + 1}`)];
+		const text = long.join('\n');
+		const { handle } = await mount({
+			text,
+			selection: { anchor: text.length, head: text.length },
+			mediaTime: () => 0
+		});
+		const scroller = document.querySelector<HTMLElement>('.cm-scroller');
+		if (!scroller) throw new Error('no scroller');
+		expect(handle.setLineTiming?.(3, 12)).toBe(true);
+		scroller.scrollTop = 0;
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+		handle.undo?.();
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+		expect(handle.getLineAnchors?.()).toEqual([]);
+		// Line 3 was on screen, so nothing moved, and the caret at the far end of
+		// the document did not pull the view down to it.
+		expect(scroller.scrollTop).toBe(0);
 	});
 });
 
