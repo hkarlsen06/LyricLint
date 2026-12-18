@@ -266,6 +266,11 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   it can overlap Open, New or the document commands. The complete title remains editable.
 - When Undo or Redo exhausts its history while holding focus, focus moves to the available
   opposite command. The phone Document menu stays open; history never opens the editor keyboard.
+- Undo and redo answer from the whole window. `create-editor.ts` binds the editor's own
+  history chords at the window (`windowHistory`, on the `windowFind` gate) and stands down
+  for a text field or contenteditable, which covers the lyrics and leaves every field its
+  native undo, and while a modal is open. The editor answers without taking focus.
+  `keyboard-commands.svelte.test.ts` (*undoes and redoes from outside the lyrics…*) pins it.
 - Diagnostics are inset rows separated by space, without hairlines. Resting rows are
   transparent; the active or expanded finding takes `--color-surface`, rounded corners,
   and `--shadow-raised` in both schemes, and an accent rail down its leading edge marks it

@@ -200,8 +200,25 @@ export interface CreateLyricEditorOptions {
 	 * caret is not), and it too belongs to the workbench and not to a figure in
 	 * an article: a marketing page popping a diagnostic card for a stray press
 	 * is the same wrong answer with a different key.
+	 *
+	 * So do undo and redo, which answer from outside the lyrics wherever nothing
+	 * is being typed into (`windowHistory`).
 	 */
 	windowFind?: boolean;
+}
+
+/**
+ * Whether this element is a field with a text history of its own. The inputs
+ * that draw no text (a checkbox, a slider, a button) have nothing to undo.
+ */
+function isTextField(target: Element): boolean {
+	if (target instanceof HTMLTextAreaElement) return true;
+	return (
+		target instanceof HTMLInputElement &&
+		!['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].includes(
+			target.type
+		)
+	);
 }
 
 function sameReferences<Value>(
@@ -1056,6 +1073,39 @@ export function createLyricEditor(
 		openAvailableFix(callbackProxy)(view);
 	};
 	if (windowFind) window.addEventListener('keydown', openFix, true);
+	// Undo and redo reach this editor's history from the whole window, for
+	// `openFix`'s reason: a fix pressed in Review, a batch and `Replace all` each
+	// leave focus outside the lyrics, where the keymap never hears the chord.
+	// The chords are `historyKeymap`'s own. Whatever is being typed into keeps
+	// its native undo, which covers the lyrics themselves (one implementation of
+	// the keystroke, the keymap's) and every field; an open modal owns its keys.
+	const windowHistory = (event: KeyboardEvent): void => {
+		const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+		const modifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+		if (!modifier || event.altKey || event.isComposing) {
+			return;
+		}
+		const key = event.key.toLowerCase();
+		const undo = key === 'z' && !event.shiftKey;
+		const redo = (key === 'z' && event.shiftKey) || (!mac && key === 'y' && !event.shiftKey);
+		if (!undo && !redo) {
+			return;
+		}
+		const target = event.target;
+		if (target instanceof HTMLElement && (target.isContentEditable || isTextField(target))) {
+			return;
+		}
+		if (
+			document.querySelector('dialog:modal') !== null ||
+			(target instanceof Element && target.closest('[aria-modal="true"]') !== null)
+		) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		(undo ? undoCommand : redoCommand)(view);
+	};
+	if (windowFind) window.addEventListener('keydown', windowHistory, true);
 
 	function contextEffects(
 		state: EditorState,
@@ -1399,6 +1449,7 @@ export function createLyricEditor(
 			if (windowFind) {
 				window.removeEventListener('keydown', openFind, true);
 				window.removeEventListener('keydown', openFix, true);
+				window.removeEventListener('keydown', windowHistory, true);
 			}
 			view.destroy();
 			host.replaceChildren();

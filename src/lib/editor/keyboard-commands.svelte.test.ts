@@ -409,6 +409,65 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		expect(page.getByRole('dialog', { name: 'Diagnostic details' }).query()).toBeNull();
 	});
 
+	// A fix pressed in Review, a batch and `Replace all` all leave focus outside
+	// the lyrics, so the history chords are bound to the window beside `Mod-F`.
+	it('undoes and redoes from outside the lyrics, leaving fields and modals their own keys', async () => {
+		const text = 'bad word';
+		const { handle } = await mount({ text });
+		handle.dispatchAtomic({ baseRevision: 0, edits: [{ from: 0, to: 3, insert: 'fixed' }] });
+		expect(handle.getSnapshot().text).toBe('fixed word');
+
+		const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+		const press = (target: HTMLElement, key: string, shiftKey = false): boolean => {
+			target.focus();
+			const chord = new KeyboardEvent('keydown', {
+				key,
+				shiftKey,
+				bubbles: true,
+				cancelable: true,
+				metaKey: mac,
+				ctrlKey: !mac
+			});
+			target.dispatchEvent(chord);
+			return chord.defaultPrevented;
+		};
+
+		const button = document.createElement('button');
+		const field = document.createElement('input');
+		const dialog = document.createElement('dialog');
+		const dialogButton = document.createElement('button');
+		dialog.append(dialogButton);
+		document.body.append(button, field, dialog);
+		try {
+			// A text field keeps its native undo.
+			expect(press(field, 'z')).toBe(false);
+			expect(handle.getSnapshot().text).toBe('fixed word');
+
+			expect(press(button, 'z')).toBe(true);
+			expect(handle.getSnapshot().text).toBe(text);
+			// The editor did not take the focus to answer.
+			expect(document.activeElement).toBe(button);
+
+			expect(press(button, 'Z', true)).toBe(true);
+			expect(handle.getSnapshot().text).toBe('fixed word');
+
+			dialog.showModal();
+			expect(press(dialogButton, 'z')).toBe(false);
+			expect(handle.getSnapshot().text).toBe('fixed word');
+			dialog.close();
+
+			if (!mac) {
+				expect(press(button, 'z')).toBe(true);
+				expect(press(button, 'y')).toBe(true);
+				expect(handle.getSnapshot().text).toBe('fixed word');
+			}
+		} finally {
+			button.remove();
+			field.remove();
+			dialog.remove();
+		}
+	});
+
 	it('prunes an unused legend slot in the same transaction and restores it with one undo', async () => {
 		const text = '[Verse: Mara, <i>Jun</i>]\nMara sings\n<i>Jun sings</i>';
 		const { handle } = await mount({ text });

@@ -2239,6 +2239,17 @@ describe('EditorPane', () => {
 			});
 			outsideEditor.dispatchEvent(fixShortcut);
 			expect(fixShortcut.defaultPrevented).toBe(false);
+
+			// And so does the window's undo.
+			const undoShortcut = new KeyboardEvent('keydown', {
+				key: 'z',
+				bubbles: true,
+				cancelable: true,
+				metaKey: mac,
+				ctrlKey: !mac
+			});
+			outsideEditor.dispatchEvent(undoShortcut);
+			expect(undoShortcut.defaultPrevented).toBe(false);
 		} finally {
 			outsideEditor.remove();
 		}
