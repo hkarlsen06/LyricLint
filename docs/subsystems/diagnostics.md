@@ -1,6 +1,7 @@
 # Diagnostics: the card, the popover, the preview, and the panel's order
 
 Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagnostics/decisions.ts`,
+`src/lib/diagnostics/excerpt.ts`, `src/lib/ui/linter/LyricExcerpt.svelte`,
 `src/lib/editor/extensions/fix-preview.ts`, `src/lib/core/fix-preview.ts`,
 `src/lib/rules/bulk-fix.ts`, `src/lib/ui/state/panel-view.svelte.ts`,
 `src/lib/rules/harper-ids.ts`
@@ -133,8 +134,9 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   explanation's height from the tallest of its places at the current width, measured from an
   `aria-hidden` stack of every place's explanation drawn by `attr()`, and separately the height
   under the explanation, so the rows below stay still when `Fix all` leaves with the last
-  sibling. Both are measured unrounded (never `offsetHeight`), grow while the row stays open at
-  one width, and are measured afresh when the width changes. A row that falls to one place
+  sibling, and the height of its lyric lines, so the fix button holds still when an answered
+  place leaves the list. All three are measured unrounded (never `offsetHeight`), grow while
+  the row stays open at one width, and are measured afresh when the width changes. A row that falls to one place
   keeps an empty slot of the stepper's height while it stays open. A row that opens with one
   place reserves nothing and draws exactly as it did before decisions. Pins:
   `LinterPanel.svelte.test.ts` (*keeps an answered row where it was drawn…*, *holds the actions
@@ -189,6 +191,22 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 - Show, don't ask: selecting a diagnostic previews its fix in the document as a diff; the card
   carries one control labelled with the fix itself (no `Apply`, no `Preview`, no `Cancel`).
   Previewing never scrolls and never focuses the editor.
+- The open card shows the lyric it decides. Between the meta line (or the place stepper) and
+  the explanation, the desktop card draws the flagged line in the lyrics' face, with the fix
+  the document is previewing as the same diff: the lead fix, or the alternate the reader
+  reaches for. `lyricExcerpt` in `excerpt.ts` cuts the line and `LyricExcerpt.svelte` draws
+  it; the strike, the wash and the stroke are the `--fix-preview-*` tokens that
+  `fixPreviewTheme` reads, so the card and the document cannot drift. A row with several
+  places lists every place under its line number and marks the open one (`aria-current`, a
+  filled number). A finding with nothing to write, and a fix computed for an older revision,
+  mark the flagged words instead: a fill and the severity's wavy underline. A removed or
+  added line break draws as `↵`. The lines are a preview and never the lyrics: they cannot
+  be selected, so a copy of the card never carries a half-applied fix, and the document's
+  own diff stays. The popover draws none, because it floats beside the real line, and
+  neither does a phone's open finding, whose lyrics are in the editor above it. Pins:
+  `excerpt.test.ts`, `LinterPanel.svelte.test.ts` (*draws every place of the open row…*,
+  *marks the flagged words…*, *draws the fix the reader reaches for…*, *leaves the lyric to
+  the real lyrics…*).
 - An open card can be collapsed by pressing its heading again. Collapsing it, leaving Review,
   or hiding the panels releases that card's preview; returning to Review resumes an expanded
   card's preview. Pins: `LinterPanel.svelte.test.ts` (*collapses the open finding…*,
@@ -257,7 +275,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 - One diagnostic, one implementation: `src/lib/diagnostics/` owns everything from the meta
   line down, shared by the panel card and the popover;
   `diagnostic-parity.svelte.test.ts` renders both and compares them. The directory sits
-  outside `src/lib/ui/` because the editor may not depend on the shell.
+  outside `src/lib/ui/` because the editor may not depend on the shell. The place stepper and
+  the lyric lines above the explanation are the panel's own (`DiagnosticList.svelte`).
 - The panel's rank (`orderDiagnostics`) puts provider first (native, then Harper), then
   severity, then position, a pure function of the findings, pinned in `order.test.ts`. Review
   draws that rank after each release and then keeps rows where they were drawn (above), so the

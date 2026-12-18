@@ -130,6 +130,14 @@
 	--inline-diff-padding: 0.15em;
 	--inline-diff-gap: 0.2em;
 
+	/* A proposed fix reads the same wherever it is drawn: struck through on one
+	   wash where it drops text, underlined on another where it writes. The
+	   document's diff and the lyric a Review card shows beside its decision both
+	   read these. */
+	--fix-preview-remove: color-mix(in oklch, var(--color-danger) 16%, transparent);
+	--fix-preview-insert: color-mix(in oklch, var(--color-suggestion) 24%, transparent);
+	--fix-preview-stroke: 2px;
+
 	/* The drawn caret is centered on the insertion coordinate using half its width. */
 	--editor-caret-width: 1.5px;
 	--editor-scroll-padding: var(--space-8);

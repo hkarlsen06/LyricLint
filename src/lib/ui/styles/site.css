@@ -95,6 +95,8 @@
 	--color-danger-soft: var(--color-danger-surface);
 	--color-playhead: var(--color-warning);
 	--color-playhead-soft: var(--color-warning-soft);
+	--fix-preview-remove: color-mix(in oklch, var(--color-danger) 16%, transparent);
+	--fix-preview-insert: color-mix(in oklch, var(--color-suggestion) 24%, transparent);
 
 	/* Product colors: the same dark block, unchanged. Severity, accent, focus and
 	   the performer identities are what the demo is a demonstration *of*, so a

@@ -8,11 +8,14 @@
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import CaretUpIcon from 'phosphor-svelte/lib/CaretUpIcon';
 	import ChecksIcon from 'phosphor-svelte/lib/ChecksIcon';
+	import { previewableFix } from '#lib/core/fix-preview.js';
 	import { groupDecisions, type Decision } from '#lib/diagnostics/decisions.js';
+	import { lyricExcerpt } from '#lib/diagnostics/excerpt.js';
 	import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import DiagnosticMeta from '#lib/diagnostics/DiagnosticMeta.svelte';
 	import DiagnosticDetails from './DiagnosticDetails.svelte';
+	import LyricExcerpt from './LyricExcerpt.svelte';
 
 	let {
 		diagnostics,
@@ -27,6 +30,7 @@
 		emptyState,
 		emptyActions,
 		lineFor,
+		lyrics,
 		onNavigate,
 		onChooseHeader,
 		canAssignPerformers = () => true,
@@ -73,6 +77,12 @@
 		 */
 		emptyActions?: Snippet;
 		lineFor?: (offset: number) => number;
+		/**
+		 * The document the findings were read from. With it, an open row draws the
+		 * lyric line of each of its places beside the decision, as the document's
+		 * own diff. A phone's open finding has the real lyrics above it instead.
+		 */
+		lyrics?: { text: string; revision: number };
 		onNavigate: (diagnostic: Diagnostic) => void;
 		onChooseHeader: (diagnostic: Diagnostic) => void;
 		/**
@@ -191,14 +201,20 @@
 			chosenKey = undefined;
 	});
 
-	// The open grouped row's reserved heights in pixels: its explanation's, the
-	// tallest of its places' at the current width, and what sits under the
-	// explanation, which loses `Fix all` when one place is left. Neither stepping
-	// nor answering moves its actions or the rows below. Each only grows while
-	// the row stays open at one width, and a new width measures afresh. A row
-	// that opens with one place reserves nothing.
+	// The open grouped row's reserved heights in pixels: its lyric lines', which
+	// lose one with each place answered, its explanation's, the tallest of its
+	// places' at the current width, and what sits under the explanation, which
+	// loses `Fix all` when one place is left. Neither stepping nor answering moves
+	// its actions or the rows below. Each only grows while the row stays open at
+	// one width, and a new width measures afresh. A row that opens with one place
+	// reserves nothing.
 	type Extent = { width: number; height: number };
-	let reserve = $state<{ key: string; explanation?: Extent; actions?: Extent }>();
+	let reserve = $state<{
+		key: string;
+		lyrics?: Extent;
+		explanation?: Extent;
+		actions?: Extent;
+	}>();
 	const openReserve = $derived(reserve?.key === expandedKey ? reserve : undefined);
 	const reserving = $derived(
 		expandedKey !== undefined &&
@@ -213,7 +229,7 @@
 	const measure =
 		(
 			key: string,
-			part: 'explanation' | 'actions',
+			part: 'lyrics' | 'explanation' | 'actions',
 			height: (element: HTMLElement) => number
 		): Attachment<HTMLElement> =>
 		(element) => {
@@ -239,6 +255,28 @@
 	const belowExplanation = (body: HTMLElement) =>
 		boxHeight(body.querySelector('.diagnostic-details')) -
 		boxHeight(body.querySelector('.diagnostic-explanation'));
+
+	// The lyric beside the decision. The card previews one fix at a time in the
+	// document, the lead one until the reader reaches for an alternate, and its
+	// lyric lines draw that same fix, at every place of the row.
+	const drawsLyrics = $derived(lyrics !== undefined && !overview && !focusedOnly);
+	let reached = $state<{ row: string; label: string }>();
+	function shownFix(row: Decision, member: Diagnostic) {
+		const label = reached?.row === row.key ? reached.label : undefined;
+		const fix =
+			(label === undefined
+				? undefined
+				: member.fixes?.find(
+						(candidate) => candidate.label === label && candidate.edit.edits.length > 0
+					)) ?? previewableFix(member);
+		// A fix read from an older document would be drawn at the wrong offsets.
+		return fix?.edit.baseRevision === lyrics?.revision ? fix : undefined;
+	}
+	const excerpt = (row: Decision, member: Diagnostic) =>
+		lyricExcerpt(lyrics?.text ?? '', member, shownFix(row, member)?.edit.edits);
+	/** The widest line number among a row's places, so every line starts on one edge. */
+	const lineDigits = (row: Decision) =>
+		Math.max(...row.members.map((member) => String(lineFor?.(member.from) ?? '').length));
 
 	/** Each distinct explanation among a row's places, the candidates for its tallest. */
 	const explanations = (row: Decision) => [
@@ -539,6 +577,31 @@
 							<span class="icon-button diagnostic-list__slot"></span>
 						</div>
 					{/if}
+					<!-- The words the decision is about, as the document draws their fix,
+					     so the card is read in one place. Every place of the row is
+					     listed and the open one is marked. The slot keeps the height of
+					     the places already answered while the row stays open. -->
+					{#if expanded && drawsLyrics}
+						<div
+							class="diagnostic-list__lyrics"
+							style:min-height={openReserve?.lyrics ? `${openReserve.lyrics.height}px` : undefined}
+						>
+							<ol
+								aria-label={row.members.length > 1 ? 'Lyric lines' : 'Lyric line'}
+								style:--lyric-line-digits={lineDigits(row)}
+								{@attach reserving && measure(row.key, 'lyrics', boxHeight)}
+							>
+								{#each row.members as member (rowKey(member))}
+									<li aria-current={row.members.length > 1 && member === diagnostic}>
+										{#if row.members.length > 1 && lineFor}
+											<span class="diagnostic-list__lyric-line">{lineFor(member.from)}</span>
+										{/if}
+										<LyricExcerpt parts={excerpt(row, member)} severity={member.severity} />
+									</li>
+								{/each}
+							</ol>
+						</div>
+					{/if}
 				</div>
 				{#if expanded}
 					<div
@@ -565,7 +628,10 @@
 									? () => onReviewConversion(diagnostic)
 									: undefined}
 								onSetLanguage={setLanguageAndMoveFocus}
-								onPreviewFix={(fix) => onPreviewFix(diagnostic, fix)}
+								onPreviewFix={(fix) => {
+									reached = { row: row.key, label: fix.label };
+									onPreviewFix(diagnostic, fix);
+								}}
 								{onCancelPreview}
 								onApplyFix={(fix) => fixAndMoveFocus(() => onApplyFix(diagnostic, fix))}
 								fixBatchSize={fixBatchSize ? (fix) => fixBatchSize(diagnostic, fix) : undefined}
@@ -860,6 +926,52 @@
 	.diagnostic-list__places > .diagnostic-list__slot {
 		margin: 0;
 		visibility: hidden;
+	}
+
+	/* Lyric text in the lyrics' own face on the card's surface, with no box of
+	   its own: the open row is already the one raised surface. */
+	.diagnostic-list__lyrics {
+		justify-self: stretch;
+		margin-block: var(--space-1);
+	}
+
+	.diagnostic-list__lyrics > ol {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		gap: var(--space-1);
+		list-style: none;
+	}
+
+	/* A row with several places: line number, then the line. The open place is
+	   the one the fix button acts on, marked by weight and a filled number. */
+	.diagnostic-list__lyrics li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: var(--space-2);
+		align-items: baseline;
+	}
+
+	.diagnostic-list__lyrics li > :global(.lyric-excerpt) {
+		grid-column: -2;
+	}
+
+	.diagnostic-list__lyric-line {
+		box-sizing: content-box;
+		min-width: calc(var(--lyric-line-digits, 1) * 1ch);
+		padding: 0 var(--space-1);
+		border-radius: var(--radius-xs);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-xs);
+		font-variant-numeric: tabular-nums;
+		line-height: var(--line-height-ui);
+		text-align: end;
+	}
+
+	.diagnostic-list__lyrics li[aria-current='true'] > .diagnostic-list__lyric-line {
+		background: var(--color-fill-strong);
+		color: var(--color-text);
+		font-weight: var(--font-weight-semibold);
 	}
 
 	.diagnostic-list__body :global(.diagnostic-explanation) {

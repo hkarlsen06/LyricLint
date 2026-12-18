@@ -365,6 +365,7 @@
 					{emptyState}
 					{emptyActions}
 					{lineFor}
+					lyrics={controller.snapshot}
 					onNavigate={(diagnostic) => {
 						if (mobile) onOpenFinding?.(diagnostic);
 						else controller.navigateToDiagnostic(diagnostic, { focus: false });

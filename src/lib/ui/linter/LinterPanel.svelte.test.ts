@@ -1110,6 +1110,123 @@ describe('one row per decision', () => {
 		expect(rowFor(apostrophe).classList.contains('diagnostic-card--expanded')).toBe(true);
 	});
 
+	const lyricLines = () =>
+		Array.from(
+			document.querySelectorAll<HTMLElement>(
+				'.diagnostic-card--expanded .diagnostic-list__lyrics li'
+			)
+		);
+
+	test('draws every place of the open row as its lyric line, with the fix as the document’s diff', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+
+		const lines = lyricLines();
+		expect(screen.getByRole('list', { name: 'Lyric lines' })).toBeTruthy();
+		expect(lines).toHaveLength(10);
+		const [first] = lines;
+		// The whole line as the lyrics have it, the comma struck and nothing added.
+		expect(first!.querySelector('.diagnostic-list__lyric-line')?.textContent).toBe('8');
+		expect(first!.querySelector('.lyric-excerpt')?.textContent).toBe(
+			cityLightsPasted.split('\n')[7]
+		);
+		expect(first!.querySelector('del')?.textContent).toBe(',');
+		expect(first!.querySelector('ins')).toBeNull();
+		expect(getComputedStyle(first!.querySelector('del')!).textDecorationLine).toBe('line-through');
+		// Between the facts and the reasoning, under the stepper.
+		const row = commaRow().closest('li')!;
+		const list = row.querySelector('.diagnostic-list__lyrics')!;
+		expect(list.previousElementSibling).toBe(screen.getByRole('group', { name: 'Places' }));
+		expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			row.querySelector('.diagnostic-explanation')!.getBoundingClientRect().top
+		);
+
+		// The open place is the marked one, and stepping moves the mark.
+		const current = () => lyricLines().findIndex((line) => line.ariaCurrent === 'true');
+		expect(current()).toBe(0);
+		await fireEvent.click(screen.getByRole('button', { name: 'Next place' }));
+		expect(current()).toBe(1);
+	});
+
+	test('keeps the fix button still while the lyric lines of answered places leave', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller });
+		await fireEvent.click(commaRow());
+		await frame();
+		const fix = () => screen.getByRole('button', { name: 'Remove the comma' });
+		const below = () =>
+			rowFor('Link these repeats so one correction reaches them all.').getBoundingClientRect().top;
+		const anchor = [fix().getBoundingClientRect().top, below()];
+
+		for (const left of [9, 8]) {
+			await fireEvent.click(fix());
+			await waitFor(() => expect(lyricLines()).toHaveLength(left));
+			await frame();
+			expect([fix().getBoundingClientRect().top, below()]).toEqual(anchor);
+		}
+	});
+
+	test('draws a lone finding’s lyric line without a line number, which its meta line has', async () => {
+		const { controller } = lintedWorkbench('[Verse]\nKeep going,\nStill here');
+		await render(LinterPanel, { controller });
+		await fireEvent.click(rowFor(comma).querySelector('button')!);
+		if (!rowFor(comma).classList.contains('diagnostic-card--expanded'))
+			await fireEvent.click(rowFor(comma).querySelector('button')!);
+
+		expect(screen.getByRole('list', { name: 'Lyric line' })).toBeTruthy();
+		const [line] = lyricLines();
+		expect(lyricLines()).toHaveLength(1);
+		expect(line!.querySelector('.diagnostic-list__lyric-line')).toBeNull();
+		expect(line!.textContent?.trim()).toBe('Keep going,');
+		expect(line!.querySelector('del')?.textContent).toBe(',');
+	});
+
+	test('marks the flagged words of a finding with no fix, and of a fix read from an older document', async () => {
+		const text = 'Imma go where the river goes\nStill here';
+		const stale = spelling(0, 4, "I'ma");
+		stale.fixes![0]!.edit.baseRevision = revision - 1;
+		const { controller } = createTestWorkbench({ text, diagnostics: [prose(29, 34), stale] });
+		await render(LinterPanel, { controller });
+
+		for (const [name, marked] of [
+			['Go to This line reads as prose.', 'Still'],
+			["Go to Genius prefers “I'ma”.", 'Imma']
+		]) {
+			const row = screen.getByRole('button', { name }).closest('li')!;
+			if (!row.classList.contains('diagnostic-card--expanded'))
+				await fireEvent.click(row.querySelector('button')!);
+			const [line] = lyricLines();
+			expect(line!.querySelector('mark')?.textContent).toBe(marked);
+			expect(line!.querySelector('del, ins')).toBeNull();
+		}
+	});
+
+	test('draws the fix the reader reaches for, as the document does', async () => {
+		const finding = spelling(0, 4, "I'ma");
+		finding.fixes!.push({
+			kind: 'preview',
+			label: 'Replace with I am',
+			edit: { baseRevision: revision, edits: [{ from: 0, to: 4, insert: 'I am' }] }
+		});
+		const { controller } = createTestWorkbench({ text: 'Imma go', diagnostics: [finding] });
+		await render(LinterPanel, { controller });
+		const written = () => lyricLines()[0]!.querySelector('ins')?.textContent;
+		expect(written()).toBe("I'ma");
+
+		await fireEvent.pointerEnter(screen.getByRole('button', { name: 'Replace with I am' }));
+		expect(written()).toBe('I am');
+		await fireEvent.focus(screen.getByRole('button', { name: "Replace with I'ma" }));
+		expect(written()).toBe("I'ma");
+	});
+
+	test('leaves the lyric to the real lyrics above a phone’s open finding', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller, mobile: true, reviewFocused: true });
+		expect(document.querySelector('.diagnostic-card--expanded')).not.toBeNull();
+		expect(document.querySelector('.diagnostic-list__lyrics')).toBeNull();
+	});
+
 	test('keeps a lone finding’s row free of a stepper and reads its line', async () => {
 		const { controller } = createTestWorkbench({ diagnostics: [spelling(0, 4, "I'ma")] });
 		await render(LinterPanel, { controller });

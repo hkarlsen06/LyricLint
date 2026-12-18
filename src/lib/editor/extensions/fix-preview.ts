@@ -135,24 +135,24 @@ export const fixPreviewTheme = EditorView.baseTheme({
 		marginInline: 'calc(var(--inline-diff-gap) / 2)',
 		paddingInline: 'var(--inline-diff-padding)',
 		borderRadius: 'var(--radius-xs)',
-		background: 'color-mix(in oklch, var(--color-suggestion) 24%, transparent)',
-		boxShadow: 'inset 0 -2px 0 var(--color-suggestion)',
+		background: 'var(--fix-preview-insert)',
+		boxShadow: 'inset 0 calc(-1 * var(--fix-preview-stroke)) 0 var(--color-suggestion)',
 		color: 'var(--color-text)',
 		whiteSpace: 'pre-wrap'
 	},
 	'.ll-fix-preview-remove': {
 		borderRadius: 'var(--radius-xs)',
-		background: 'color-mix(in oklch, var(--color-danger) 16%, transparent)',
+		background: 'var(--fix-preview-remove)',
 		color: 'var(--color-text-muted)',
 		textDecoration: 'line-through',
 		textDecorationColor: 'var(--color-danger)',
-		textDecorationThickness: '2px'
+		textDecorationThickness: 'var(--fix-preview-stroke)'
 	},
 	'.ll-fix-preview-blank-line': {
 		display: 'inline-block',
 		paddingInline: 'var(--inline-diff-padding)',
 		color: 'var(--color-text-muted)',
 		textDecoration: 'none',
-		boxShadow: 'inset 0 -2px 0 var(--color-danger)'
+		boxShadow: 'inset 0 calc(-1 * var(--fix-preview-stroke)) 0 var(--color-danger)'
 	}
 });

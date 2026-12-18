@@ -92,10 +92,11 @@
 </p>
 
 <p>
-	Press a decision in the list to open it and read the explanation. A decision with several places
-	opens on its first place, and <strong>Place 1 of 10, line 8</strong> under its line of facts steps
-	to the others with <strong>Previous place</strong> and <strong>Next place</strong>. In the lyrics, point at an
-	underline to see the same finding in a popover. When a line has several findings, a count at the
+	Press a decision in the list to open it and read the explanation. The open decision shows the
+	lyric line it is about, with the flagged words marked. A decision with several places lists every
+	one of its lines, opens on the first, and <strong>Place 1 of 10, line 8</strong> under its line of
+	facts steps to the others with <strong>Previous place</strong> and <strong>Next place</strong>. In
+	the lyrics, point at an underline to see the same finding in a popover. When a line has several findings, a count at the
 	end of the line lists them.
 </p>
 
@@ -125,7 +126,9 @@
 
 <p>
 	When you open a finding that has a fix, the lyrics show the fix as a preview: struck-out text for
-	what goes, and new text for what arrives. Nothing changes until you choose.
+	what goes, and new text for what arrives. The open decision in the <strong>Review</strong> tab
+	shows the same line with the same marks, so you can read the change without finding it in the
+	lyrics. Nothing changes until you choose.
 </p>
 
 <ol>
