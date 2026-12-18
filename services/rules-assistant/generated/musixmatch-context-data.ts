@@ -2,11 +2,11 @@
 import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
-	formatVersion: 6,
+	formatVersion: 7,
 	profile: 'musixmatch',
 	ruleSetVersion: '2026.09.16.1',
-	generatedAt: '2026-12-18T10:53:15.424Z',
-	contentHash: '50dcec506807386ccf9c33e8df500e0e98b439482b5044a73a695f8bbd7ab40f',
+	generatedAt: '2026-12-18T11:37:20.583Z',
+	contentHash: '17a0b31d9a99dcb887552388ebe3afd4d7443583f2d5ad8ab81794e5bb80f08d',
 	rules: [
 		{
 			id: 'mxm.transcription.labels',
@@ -442,6 +442,8 @@ export const corpus = {
 			group: 'syntax',
 			groupTitle: 'Syntax and markup',
 			severity: 'warning',
+			detects: 'A parenthesis in a lyric line that never closes, or closes without opening',
+			fixBehavior: 'No fix; where the vocal ends is a judgment call',
 			message: 'This parenthesis is never closed.',
 			explanation:
 				'Parentheses wrap a vocal sitting behind the lead, so every opening mark needs its closing half on the same line. Detecting the imbalance is a product-safety check derived from that convention, not an explicit platform catalog of every malformed case. Where the mark should close is a judgment about the vocal, so no automatic repair is offered.',
@@ -459,6 +461,10 @@ export const corpus = {
 			group: 'contraction',
 			groupTitle: 'Contractions',
 			severity: 'warning',
+			detects:
+				"In English lyrics, one of twenty contractions written with no apostrophe, such as `dont`, `cant`, `im`, `youre` or `thats`; the rule's lookup table lists all twenty. Spellings that are also words (`ill`, `well`, `were`, `its`) are outside the list, and a token that already opens with an apostrophe (`'im` for `him`) is left alone",
+			fixBehavior:
+				"Preview the apostrophe form, keeping the token's capitalization; `im` always becomes `I'm`",
 			message: '“Dont” looks like a contraction missing an apostrophe.',
 			explanation:
 				'This list excludes especially ambiguous forms such as “ill” and “well.” Confirm the intended meaning before applying the punctuation.',
@@ -477,6 +483,9 @@ export const corpus = {
 			group: 'grammar',
 			groupTitle: 'Grammar',
 			severity: 'suggestion',
+			detects:
+				'The standalone first-person `i`, including common contractions, is lowercase. The tail of a stretched syllable (`Hi-i-i`) is not the pronoun',
+			fixBehavior: 'Preview capitalization because lowercase styling can be intentional',
 			message: 'The English first-person pronoun “I” should be capitalized.',
 			explanation:
 				'Capitalize the standalone pronoun and its initial letter in contractions such as “I’m,” “I’ve,” “I’d,” and “I’ll.”',
@@ -495,6 +504,8 @@ export const corpus = {
 			group: 'spelling',
 			groupTitle: 'Spelling',
 			severity: 'suggestion',
+			detects: 'A frequent misspelling such as `definately`, `tommorrow`, or `freind` occurs',
+			fixBehavior: 'Preview the standard English spelling',
 			message: '“definately” is a common English spelling error.',
 			explanation: 'The standard spelling is “definitely.”',
 			fix: 'preview',
@@ -512,6 +523,9 @@ export const corpus = {
 			group: 'text',
 			groupTitle: 'Text spacing and invisible characters',
 			severity: 'warning',
+			detects:
+				'A non-breaking, narrow non-breaking, figure, or zero-width space, a byte-order mark, or trailing whitespace occurs',
+			fixBehavior: 'Safely replace space-like characters with a normal space and remove the rest',
 			message: 'This line ends with invisible whitespace.',
 			explanation:
 				'Trailing spaces survive copying without ever being visible in the editor. Removing them changes nothing a reader can see, and the parser already treats a whitespace-only line as a blank one, so no section boundary moves.',
@@ -530,6 +544,8 @@ export const corpus = {
 			group: 'text',
 			groupTitle: 'Text spacing and invisible characters',
 			severity: 'suggestion',
+			detects: 'Two or more ordinary spaces occur between words on a lyric line',
+			fixBehavior: 'Safely collapse the run to one space',
 			message: 'Use one space between these words.',
 			explanation:
 				'Consecutive ordinary spaces between words are mechanically detectable formatting residue. LyricLint offers this as a text-hygiene suggestion, not a platform rule about every intentional space.',
@@ -548,6 +564,9 @@ export const corpus = {
 			group: 'punctuation',
 			groupTitle: 'Punctuation',
 			severity: 'warning',
+			detects:
+				'A matched parenthesis sits flush against a letter or digit; stray marks belong to `syntax.unbalanced-parentheses`',
+			fixBehavior: 'Safe insertion of the missing space',
 			message: 'Add a space before this parenthesis.',
 			explanation:
 				'A parenthesized vocal is a word of its own, so the parenthesis does not sit flush against the letter beside it. Inserting the space is mechanically safe. This spacing check is derived from how the reviewed ad-lib examples are set, not an explicit platform rule.',

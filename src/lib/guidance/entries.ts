@@ -482,6 +482,18 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		note: "This is the Nordic communities' convention as reported to LyricLint, not yet backed by a registered Genius page, so the claim carries LyricLint's name. The Genius Norge and Genius Danmark guide pages still ask for typewriter quotation marks and have not been updated to it. While a Nordic language is selected the linter turns every other double quote into a guillemet, previewing the straight ones because they carry no direction."
 	},
 	{
+		id: 'guidance.punctuation.german-quotes',
+		topic: 'punctuation',
+		title: 'German lyrics quote with „ and “',
+		statement:
+			'In a German transcription, quoted speech, titles, and mentioned words open with the low `„` and close with `“` rather than straight double quotes; single marks stay the straight apostrophe.',
+		example: { correct: 'Sie sagt: „Komm her“', incorrect: 'Sie sagt: "Komm her"' },
+		authority: 'editorial',
+		sourceIds: ['G-DE-QUOTES'],
+		relatedRuleIds: ['quotes.typewriter'],
+		note: 'While German is selected the linter previews the German pair for straight and ambiguous double quotes, reading direction from the marks already open on the line. A closing mark with nothing open on its line is left alone, because it can end a quotation begun on a line above.'
+	},
+	{
 		id: 'guidance.punctuation.performance-hyphens',
 		topic: 'punctuation',
 		title: 'Hyphenate scatting and stutters',

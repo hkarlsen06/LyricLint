@@ -43,6 +43,15 @@ export interface AssistantCorpusRule {
 	group: string;
 	groupTitle: string;
 	severity: 'error' | 'warning' | 'suggestion' | 'manual-review';
+	/**
+	 * Everything the rule flags, from its row in the rule catalog. The message,
+	 * explanation, fix label and examples below describe one worked case, which
+	 * for a rule with several branches is not the rule. Absent in pre-v7 corpora
+	 * and on a Musixmatch platform check, which has no catalog row.
+	 */
+	detects?: string;
+	/** Every repair the rule offers and when each is safe, from the same row. */
+	fixBehavior?: string;
 	message: string;
 	explanation: string;
 	fix: 'safe' | 'preview' | 'none';

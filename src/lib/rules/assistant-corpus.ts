@@ -11,13 +11,18 @@
  * `reviewStatus === 'reviewed'`, and the 64-language inventory of unreviewed
  * Genius annotations is deliberately absent.
  *
- * **A rule enters as one worked example, which for a table-shaped rule is not
- * the rule.** `ruleReferences()` derives a page by running the rule against its
- * reviewed `invalid` case, so `spelling.standardized` arrived here as the single
- * pair `Imma` → `I'ma` and the assistant, asked what the standardized spellings
- * are, could only answer with that pair. `lookups` is the rest of it: the seven
- * catalog tables in full, from `lookup-tables.ts`, derived from the same
- * constants the rules check against so an added spelling cannot go missing here.
+ * **A rule enters as one worked example, which is not the rule.**
+ * `ruleReferences()` derives a page by running the rule against its reviewed
+ * `invalid` case, so `spelling.standardized` arrived here as the single pair
+ * `Imma` → `I'ma` and the assistant, asked what the standardized spellings are,
+ * could only answer with that pair. Two things carry the rest. `lookups` is the
+ * catalog's tables in full, from `lookup-tables.ts`, derived from the same
+ * constants the rules check against so an added spelling cannot go missing
+ * here. `detects` and `fixBehavior` are the rule's row in the catalog table of
+ * `docs/rules.md`, for the rules that are several checks under one id:
+ * `punctuation.dropped-word-dash` reached the assistant as a comma after an em
+ * dash, `quotes.typewriter` as one curly quote with nothing on its German and
+ * Nordic branches, and `section.verse-numbering` as an unnumbered verse.
  * A pointer to a guideline is deliberately still all a source carries. The
  * registry stores no Genius prose, and transcribing some would make this the one
  * hand-written thing in an artifact whose whole design is that it is generated.
@@ -52,8 +57,9 @@ export type { AssistantCorpus } from './assistant-corpus-types.js';
 
 /** 2 added `lookups`; 3 added `guidance` and source `authority`; 4 made
  * guidance examples labeled correct/incorrect pairs; 5 added the `lyriclint`
- * advisory tier to guidance authorities; 6 added the reviewed unflagged cases. */
-export const CORPUS_FORMAT_VERSION = 6;
+ * advisory tier to guidance authorities; 6 added the reviewed unflagged cases;
+ * 7 added each rule's `detects` and `fixBehavior` and the catalog's notes. */
+export const CORPUS_FORMAT_VERSION = 7;
 
 const HARPER_BEHAVIOR =
 	'Alongside the active lyric-format rules, LyricLint runs Harper, a local English proofreader, ' +
@@ -68,25 +74,81 @@ const HARPER_LIMITATIONS = [
 	"It is seeded with the active profile’s reviewed preferred spellings and the 'scribe’s performer names; Genius-specific spellings are not imported for Musixmatch."
 ];
 
-/** Sections of docs/rules.md that bear on rule interpretation. The catalog
- * table and data sections are already represented by the rules themselves. */
+/** Sections of docs/rules.md that bear on rule interpretation and enter whole.
+ * The catalog section enters differently: its table row by row on the rules,
+ * and the prose under the table as one more note. */
 const POLICY_SECTION_HEADINGS = ['Policy', 'Reviewed guidance without a text-only diagnostic'];
+const CATALOG_SECTION_HEADING = 'MVP rule catalog';
 
-export function policyNotesFromRulesDoc(rulesMd: string): string[] {
-	const notes: string[] = [];
-	const sections = rulesMd.split(/^## /m);
-	for (const section of sections) {
+/** A `## ` section of docs/rules.md, without its heading line. */
+function rulesDocSection(rulesMd: string, heading: string): string | undefined {
+	for (const section of rulesMd.split(/^## /m)) {
 		const newline = section.indexOf('\n');
-		if (newline === -1) continue;
-		const heading = section.slice(0, newline).trim();
-		if (POLICY_SECTION_HEADINGS.includes(heading)) {
-			notes.push(`${heading}\n${section.slice(newline + 1).trim()}`);
+		if (newline !== -1 && section.slice(0, newline).trim() === heading) {
+			return section.slice(newline + 1).trim();
 		}
 	}
-	if (notes.length !== POLICY_SECTION_HEADINGS.length) {
-		throw new Error('docs/rules.md is missing a policy section the corpus expects');
+	return undefined;
+}
+
+export interface RuleCatalogRow {
+	detects: string;
+	fixBehavior: string;
+}
+
+export interface RuleCatalog {
+	rows: Map<string, RuleCatalogRow>;
+	/** The prose under the table: what the table's own columns leave out. */
+	notes: string;
+}
+
+/**
+ * The catalog table of docs/rules.md by rule id, and the prose that follows it.
+ *
+ * The table is the one place a rule's whole scope is written down in words:
+ * every branch it flags and every repair it offers. A row that is not five
+ * cells is refused rather than read, because a pipe typed into a cell would
+ * shift a neighbour's text into `detects` without failing anything.
+ */
+export function ruleCatalogFromRulesDoc(rulesMd: string): RuleCatalog {
+	const section = rulesDocSection(rulesMd, CATALOG_SECTION_HEADING);
+	if (section === undefined) throw new Error('docs/rules.md is missing its rule catalog section');
+	const rows = new Map<string, RuleCatalogRow>();
+	const prose: string[] = [];
+	for (const line of section.split('\n')) {
+		if (!line.startsWith('|')) {
+			prose.push(line);
+			continue;
+		}
+		const cells = line
+			.replace(/^\|/u, '')
+			.replace(/\|\s*$/u, '')
+			.split('|')
+			.map((cell) => cell.trim());
+		const id = /^`([^`]+)`$/u.exec(cells[0] ?? '')?.[1];
+		// The header row and its rule of dashes name no rule.
+		if (id === undefined) continue;
+		const [, , detects, fixBehavior] = cells;
+		if (cells.length !== 5 || !detects || !fixBehavior) {
+			throw new Error(`docs/rules.md: the catalog row for ${id} is not five filled cells`);
+		}
+		if (rows.has(id)) throw new Error(`docs/rules.md: ${id} has two catalog rows`);
+		rows.set(id, { detects, fixBehavior });
 	}
-	return notes;
+	return { rows, notes: prose.join('\n').trim() };
+}
+
+export function policyNotesFromRulesDoc(rulesMd: string): string[] {
+	const notes = POLICY_SECTION_HEADINGS.map((heading) => {
+		const body = rulesDocSection(rulesMd, heading);
+		if (body === undefined) {
+			throw new Error('docs/rules.md is missing a policy section the corpus expects');
+		}
+		return `${heading}\n${body}`;
+	});
+	const catalogNotes = ruleCatalogFromRulesDoc(rulesMd).notes;
+	if (!catalogNotes) throw new Error('docs/rules.md has no notes under its rule catalog');
+	return [...notes, `Rule catalog notes\n${catalogNotes}`];
 }
 
 function corpusSource(source: SourceReference): AssistantCorpusSource {
@@ -111,10 +173,12 @@ export function buildAssistantCorpusContent(
 	profile: ProfileId = 'genius'
 ): Omit<AssistantCorpus, 'generatedAt' | 'contentHash'> {
 	const policyCaseById = new Map(policyCases.map((policy) => [policy.id, policy]));
+	const catalog = ruleCatalogFromRulesDoc(rulesMd).rows;
 	// `corpusContentHash` hashes `JSON.stringify`, which writes keys in insertion
 	// order, so where an optional key sits is part of the artifact, and an
-	// absent one has to be absent rather than `undefined`. That is why the two
-	// halves either side of `fixLabel` are named: appending it would move it.
+	// absent one has to be absent rather than `undefined`. That is why the
+	// pieces either side of the optional keys are named: appending one would
+	// move it.
 	const sharedIds = new Set(sharedTranscriptionRules.map((rule) => rule.id));
 	const references = [
 		...ruleReferences(profile),
@@ -123,17 +187,28 @@ export function buildAssistantCorpusContent(
 			: [])
 	];
 	const rules = references.map((reference) => {
-		const head = {
+		const identity = {
 			id: reference.id,
 			slug: reference.slug,
 			title: reference.title,
 			group: reference.group,
 			groupTitle: reference.groupTitle,
-			severity: reference.severity,
+			severity: reference.severity
+		};
+		// Every Genius rule has a catalog row, and a shared check keeps its row in
+		// the Musixmatch corpus. A Musixmatch platform check has none: its scope
+		// is its own guidance clause.
+		const row =
+			profile === 'genius' || sharedIds.has(reference.id) ? catalog.get(reference.id) : undefined;
+		if (profile === 'genius' && !row) {
+			throw new Error(`docs/rules.md has no catalog row for ${reference.id}`);
+		}
+		const worked = {
 			message: reference.message,
 			explanation: reference.explanation,
 			fix: reference.fix?.kind ?? ('none' as const)
 		};
+		const head = row ? { ...identity, ...row, ...worked } : { ...identity, ...worked };
 		const example = {
 			language: reference.language,
 			flaggedExample: reference.invalid,
@@ -147,7 +222,7 @@ export function buildAssistantCorpusContent(
 	});
 	if (profile === 'musixmatch') {
 		return {
-			formatVersion: 6,
+			formatVersion: CORPUS_FORMAT_VERSION,
 			profile,
 			ruleSetVersion: profilePolicyVersions.musixmatch,
 			rules,

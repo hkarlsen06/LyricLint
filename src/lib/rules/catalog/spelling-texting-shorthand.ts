@@ -71,7 +71,7 @@ export const expansions: CatalogLookup<readonly string[]> = {
  * The rest (`pls`, `thx`, `ur`) are clipped spellings nobody says letter by
  * letter, so they have no such form.
  */
-const initialisms = new Set([
+export const initialisms: ReadonlySet<string> = new Set([
 	'brb',
 	'btw',
 	'fr',

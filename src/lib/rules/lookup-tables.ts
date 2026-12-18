@@ -1,7 +1,7 @@
 /**
  * The catalog's lookup tables, flattened into replacement pairs.
  *
- * Seven rules are a table rather than a predicate: the reviewed spellings, the
+ * Eight rules are a table rather than a predicate: the reviewed spellings, the
  * common English misspellings, the texting-shorthand expansions, the two
  * contraction maps, the digits, the curly quotes, and the Norwegian header
  * preferences. What the rule reference publishes about each of them is *one*
@@ -47,7 +47,10 @@ import { numberWords } from './catalog/numbers-spell-out.js';
 import { quoteMarks } from './catalog/quotes-typewriter.js';
 import { norwegianPreferences } from './catalog/section-localized-header-preference.js';
 import { replacements as commonEnglishMisspellings } from './catalog/spelling-english-common.js';
-import { expansions as shorthandExpansions } from './catalog/spelling-texting-shorthand.js';
+import {
+	expansions as shorthandExpansions,
+	initialisms as shorthandInitialisms
+} from './catalog/spelling-texting-shorthand.js';
 import { standardizedSpellings, type SpellingContextGate } from './data/spelling.js';
 
 /** One replacement pair out of a rule's lookup table. */
@@ -222,7 +225,9 @@ export function ruleLookupTables(): RuleLookupTable[] {
 			'spelling.texting-shorthand',
 			'Written-only shorthand and the words it stands in for. An entry carries more than ' +
 				'one wording where the shorthand genuinely reads more than one way. The expansion ' +
-				'is never shouted to match an initialism-cased token: only a leading capital survives.',
+				'is never shouted to match an initialism-cased token: only a leading capital survives. ' +
+				'Where the vocal says the letters instead of the words, the capitalized acronym is ' +
+				`what is written, and LyricLint offers it as the last choice for ${[...shorthandInitialisms].join(', ')}.`,
 			'preview',
 			Object.entries(shorthandExpansions)
 		),
@@ -240,9 +245,10 @@ export function ruleLookupTables(): RuleLookupTable[] {
 		),
 		pairTable(
 			'numbers.spell-out',
-			'Digits a lyric spells out. Numbers reading as data rather than as words (times, ' +
-				'money, percentages, and anything joined by a separator) are exempt, as is a ' +
-				'digit inside a written-out song part label.',
+			"English 'scribes only. Digits from 0 to 10 a lyric spells out. Numbers reading " +
+				"as data rather than as words (times, including the hour before o'clock, money, " +
+				'percentages, a height in feet and inches, and anything joined by a separator) are ' +
+				'exempt, as is a digit inside a written-out song part label.',
 			'preview',
 			numberWords.map((word, digit) => [String(digit), word] as const)
 		),
@@ -255,7 +261,9 @@ export function ruleLookupTables(): RuleLookupTable[] {
 				'LyricLint also checks spacing acute accents beside words as possible apostrophe ' +
 				'typos, with a previewed replacement. Actual accented letters are unchanged. In a Nordic ' +
 				'language the double marks run the other way: every double quote, the straight one ' +
-				'included, becomes « or ».',
+				'included, becomes « or ». In German they become „ to open and “ to close, and a closing ' +
+				'mark with nothing open on its line is left alone because it can end a quotation ' +
+				'begun on a line above. The apostrophe stays straight in every language.',
 			entries: Object.entries(quoteMarks).map(([mark, { straight, name, fix }]) => {
 				const entry: RuleLookupEntry = {
 					preferred: [straight],
@@ -292,7 +300,7 @@ export function ruleLookupTables(): RuleLookupTable[] {
 
 const byRuleId = new Map(ruleLookupTables().map((table) => [table.ruleId, table]));
 
-/** The table a rule checks against, where it is one of the seven that has one. */
+/** The table a rule checks against, where it is one of the eight that has one. */
 export function ruleLookupTable(ruleId: string): RuleLookupTable | undefined {
 	return byRuleId.get(ruleId);
 }

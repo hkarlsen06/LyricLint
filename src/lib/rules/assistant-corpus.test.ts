@@ -17,7 +17,11 @@ import { profileSourceRegistry } from '#lib/profiles/sources.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { guidanceEntries } from '#lib/guidance/entries.js';
 import { reviewedLanguagePacks } from '#lib/languages/registry.js';
-import { buildAssistantCorpusContent, corpusContentHash } from './assistant-corpus.js';
+import {
+	buildAssistantCorpusContent,
+	corpusContentHash,
+	ruleCatalogFromRulesDoc
+} from './assistant-corpus.js';
 import type { AssistantCorpus } from './assistant-corpus-types.js';
 import { policyCases } from './catalog/policy-cases.js';
 import { currentRuleSet } from './data/rule-set.js';
@@ -129,6 +133,37 @@ describe('assistant corpus parity', () => {
 		).toHaveProperty(
 			'ambiguousExample',
 			'[Verse: A & <i>B</i>]\n<i>Sung words (echo) in one passage</i>'
+		);
+	});
+
+	it('gives every rule its whole scope, not only the branch its worked example runs', () => {
+		const { rows } = ruleCatalogFromRulesDoc(rulesMd);
+		expect([...rows.keys()].sort()).toEqual(enabledRules.map((rule) => rule.id).sort());
+		for (const rule of committed.rules) {
+			expect(rule, rule.id).toMatchObject(rows.get(rule.id) ?? {});
+		}
+		// The regression this shipped for: the dash rule flags four things and
+		// reached the assistant as the one its worked example runs, the double
+		// hyphen, so asked what the rule covers it could name only that.
+		const dash = committed.rules.find((rule) => rule.id === 'punctuation.dropped-word-dash');
+		expect(dash?.detects).toContain('double hyphen');
+		expect(dash?.detects).toContain('em dash is followed by a comma');
+	});
+
+	it('refuses a catalog row it cannot read as five cells, and a rule listed twice', () => {
+		const catalog = (rows: string) =>
+			`## MVP rule catalog\n\n| Rule ID | Severity | Detection | Fixability | Sources |\n| --- | --- | --- | --- | --- |\n${rows}\n\nNotes under the table.\n\n## Next`;
+		const row = '| `a.rule` | Warning | Flags a thing | Preview | `G-X` |';
+		expect(ruleCatalogFromRulesDoc(catalog(row))).toEqual({
+			rows: new Map([['a.rule', { detects: 'Flags a thing', fixBehavior: 'Preview' }]]),
+			notes: 'Notes under the table.'
+		});
+		// A pipe typed into a cell shifts its neighbour's text into `detects`.
+		expect(() =>
+			ruleCatalogFromRulesDoc(catalog('| `a.rule` | Warning | Flags a | b | Preview | `G-X` |'))
+		).toThrow('a.rule is not five filled cells');
+		expect(() => ruleCatalogFromRulesDoc(catalog(`${row}\n${row}`))).toThrow(
+			'a.rule has two catalog rows'
 		);
 	});
 

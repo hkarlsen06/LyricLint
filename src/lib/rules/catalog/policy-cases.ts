@@ -207,7 +207,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'section.verse-numbering',
-		title: 'Distinct verses left unnumbered',
+		title: 'Section numbers that are missing or wrong',
 		invalid: '[Verse]\nFirst\n\n[Verse]\nSecond',
 		valid: '[Verse 1]\nFirst\n\n[Verse 2]\nSecond',
 		// One distinct verse, sung twice. Genius leaves that unnumbered, so the
@@ -331,7 +331,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'quotes.typewriter',
-		title: 'A non-typewriter quote or apostrophe',
+		title: 'A quote or apostrophe in the wrong style',
 		invalid: '[Verse]\n“Hello”',
 		valid: '[Verse]\n"Hello"',
 		ambiguous: '[Verse]\n<u>“Hello”</u>'
@@ -478,7 +478,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'censored.mask',
-		title: 'A censor mask that is not four stars',
+		title: 'A censored word with letters left in',
 		invalid: '[Verse]\nf*** this',
 		valid: '[Verse]\n**** this',
 		ambiguous: '[Verse]\n***'
@@ -532,7 +532,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'punctuation.dropped-word-dash',
-		title: 'A comma straight after an em dash',
+		title: 'A dropped-word dash in the wrong form',
 		invalid: '[Verse]\nA word—, then silence',
 		valid: '[Verse]\nA word—then silence',
 		ambiguous: '[Verse]\nA well--being note'
