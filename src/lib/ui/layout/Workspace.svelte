@@ -918,8 +918,9 @@
 		// closes from `Escape` and from its own control, so the tray's glyph would
 		// otherwise burn accent over a bar that had already gone.
 		onSearchOpenChange: (open) => controller.noteSearchOpen(open),
-		// Keyboard diagnostic navigation travels to the diagnostic; hovering one in
-		// the editor only marks its card, leaving the text under the pointer still.
+		// Keyboard diagnostic navigation travels to the diagnostic. A pointer
+		// resting on one in the editor never arrives here: it opens the popover
+		// in place and leaves Review on the row it had open.
 		onDiagnosticActivate: (diagnostic, range) => {
 			if (!phone.current) {
 				controller.navigateToDiagnostic(diagnostic);
