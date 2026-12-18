@@ -123,6 +123,29 @@ export interface ConversionReviewRequest {
 	profile: string;
 }
 
+/** One aimed request for the link review. */
+export interface LinkReviewRequest {
+	/** The header the review was asked from. */
+	headerFrom: number;
+	/** Sections to tick as well, for an `Add` pressed in the overview. */
+	add?: readonly number[];
+	/**
+	 * Asked for a whole set from Linking, where `headerFrom` only stands for the
+	 * set. A request made on a section itself may also offer that section's own
+	 * controls.
+	 */
+	fromOverview: boolean;
+}
+
+/** What a link review wrote, in the words and line numbers the writer checks it by. */
+export interface LinkOutcome {
+	message: string;
+	/** 1-based lines that read differently now, in the text below. */
+	lines: number[];
+	/** The lyrics as the review left them. */
+	text: string;
+}
+
 export interface WorkbenchController {
 	applyClipboardReview(): boolean;
 	dismissClipboardReview(): void;
@@ -261,15 +284,24 @@ export interface WorkbenchController {
 	onSectionLinksChanged(): void;
 	/** Current groups, addressed by their persisted 1-based header lines. */
 	readonly sectionLinks: readonly SectionLink[];
-	/** Explicitly chosen section; the caret never retargets Linking. */
-	readonly linkingHeaderFrom: number | undefined;
-	readonly linkingFromOverview: boolean;
-	readonly linkingComparedHeaders: readonly number[] | undefined;
+	/**
+	 * The link review that is open over the editor, aimed at the section it was
+	 * asked from. Only an explicit request sets it; the caret never retargets it.
+	 */
+	readonly linkReview: LinkReviewRequest | undefined;
+	/** Opens the review for one section, without changing the open tool. */
 	openLinking(
 		headerFrom: number,
-		options?: { fromOverview?: boolean; comparedHeaders?: readonly number[] }
+		options?: { add?: readonly number[]; fromOverview?: boolean }
 	): void;
 	closeLinking(): void;
+	/**
+	 * What the last link review wrote into the lyrics, for as long as the lyrics
+	 * still read that way. A toast passes; this is what Linking keeps showing, so
+	 * a changed line is never something the writer has to have caught in time.
+	 */
+	readonly linkOutcome: LinkOutcome | undefined;
+	setLinkOutcome(outcome: LinkOutcome | undefined): void;
 	/**
 	 * How many lines in this draft are timed. Read by the two surfaces that act on
 	 * them (the delete and the timed-lyrics export), so each draws only where
@@ -426,13 +458,10 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	let requestedSection = $state<WorkbenchController['requestedSection']>();
 	let requestedConversionReview = $state<ConversionReviewRequest>();
 	let conversionPassageRequest = $state<WorkbenchController['conversionPassageRequest']>();
-	let linkingHeaderFrom = $state<number | undefined>();
-	let linkingFromOverview = $state(false);
-	let linkingComparedHeaders = $state<readonly number[] | undefined>();
+	let linkReview = $state<LinkReviewRequest>();
+	let linkOutcome = $state<LinkOutcome>();
 	function resetLinking(): void {
-		linkingHeaderFrom = undefined;
-		linkingFromOverview = false;
-		linkingComparedHeaders = undefined;
+		linkReview = undefined;
 	}
 
 	const draft = createDraftStore({
@@ -503,6 +532,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				draftSession += 1;
 				pendingProfile = undefined;
 				resetLinking();
+				linkOutcome = undefined;
 				roster.reset(nextDraft.performers);
 				panel.refreshIgnoredDiagnostics();
 				// The song is the draft, so the audio travels with it: switching
@@ -1444,14 +1474,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			void knownSectionLinks;
 			return editorSession.editor.getSectionLinks?.() ?? knownSectionLinks;
 		},
-		get linkingHeaderFrom() {
-			return linkingHeaderFrom;
-		},
-		get linkingFromOverview() {
-			return linkingFromOverview;
-		},
-		get linkingComparedHeaders() {
-			return linkingComparedHeaders;
+		get linkReview() {
+			return linkReview;
 		},
 		openLinking(headerFrom, options) {
 			const header = editorSession.editor
@@ -1463,13 +1487,21 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.addToast({ message });
 				return;
 			}
-			linkingHeaderFrom = header.from;
-			linkingFromOverview = options?.fromOverview ?? false;
-			linkingComparedHeaders = options?.comparedHeaders ? [...options.comparedHeaders] : undefined;
-			panel.setActiveTab('linking');
+			linkReview = {
+				headerFrom: header.from,
+				add: options?.add ? [...options.add] : undefined,
+				fromOverview: options?.fromOverview ?? false
+			};
 		},
 		closeLinking() {
 			resetLinking();
+		},
+		get linkOutcome() {
+			// Undo takes the lyrics back and this with them; redo brings both back.
+			return linkOutcome?.text === editorSession.snapshot.text ? linkOutcome : undefined;
+		},
+		setLinkOutcome(outcome) {
+			linkOutcome = outcome;
 		},
 		clearLineAnchors() {
 			// Both halves, in this order: the editor's own field is what the next

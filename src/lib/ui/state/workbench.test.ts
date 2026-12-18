@@ -1112,39 +1112,40 @@ describe('workbench draft safety', () => {
 	});
 });
 
-describe('workbench linking navigation', () => {
-	test('keeps the explicitly opened section when the caret moves', () => {
+describe('workbench link review', () => {
+	test('opens over whatever tool is showing and survives a caret move', () => {
 		const initial = draft('draft-a', '[Chorus]\nHold on\n\n[Chorus]\nHold on');
 		const { controller } = setup({ initial });
 		const header = initial.text.lastIndexOf('[Chorus]');
+		controller.setActiveTab('song');
 		controller.openLinking(header);
 		controller.onSnapshot({ ...snapshot(initial), selection: { anchor: 0, head: 0 } });
-		expect(controller.activeTab).toBe('linking');
-		expect(controller.linkingHeaderFrom).toBe(header);
-		controller.setActiveTab('song');
-		controller.setActiveTab('linking');
-		expect(controller.linkingHeaderFrom).toBe(header);
+		expect(controller.activeTab).toBe('song');
+		expect(controller.linkReview).toEqual({
+			headerFrom: header,
+			add: undefined,
+			fromOverview: false
+		});
 	});
 
-	test('retires a comparison when its document changes and rejects missing headers', () => {
+	test('retires a review when its document changes and rejects missing headers', () => {
 		const initial = draft('draft-a', '[Chorus]\nHold on');
 		const { controller } = setup({ initial });
 		controller.openLinking(0);
 		controller.onSnapshot(snapshot(initial, 1, '[Verse]\nNew words'));
-		expect(controller.linkingHeaderFrom).toBeUndefined();
+		expect(controller.linkReview).toBeUndefined();
 		controller.openLinking(999);
-		expect(controller.linkingHeaderFrom).toBeUndefined();
+		expect(controller.linkReview).toBeUndefined();
 		expect(controller.toasts.at(-1)?.message).toContain('section has changed');
 	});
 
-	test('returns to the overview when another draft opens', async () => {
+	test('closes when another draft opens', async () => {
 		const initial = draft('draft-a', '[Chorus]\nHold on');
 		const other = draft('draft-b', '[Chorus]\nDifferent song');
 		const { controller } = setup({ initial, drafts: [initial, other] });
 		controller.openLinking(0);
 		await controller.openDraft('draft-b');
-		expect(controller.activeTab).toBe('linking');
-		expect(controller.linkingHeaderFrom).toBeUndefined();
+		expect(controller.linkReview).toBeUndefined();
 	});
 });
 
@@ -2280,61 +2281,60 @@ describe('workbench performer renames', () => {
 	});
 });
 
-describe('linking navigation origin', () => {
+describe('link review request and outcome', () => {
 	const text = '[Chorus]\nHold on\n\n[Chorus 2]\nHold on';
 	const secondHeader = text.indexOf('[Chorus 2]');
 
-	test('retains an overview request through selection-only snapshots and replaces it on an explicit section request', () => {
+	test('an explicit request replaces the open one, and a stale header leaves it alone', () => {
 		const initial = draft('draft-a', text);
 		const { controller } = setup({ initial });
-		controller.openLinking(0, { fromOverview: true, comparedHeaders: [0, secondHeader] });
+		controller.openLinking(0, { add: [secondHeader], fromOverview: true });
 		controller.onSnapshot({
 			...snapshot(initial),
 			selection: { anchor: secondHeader, head: secondHeader }
 		});
-		expect(controller.linkingHeaderFrom).toBe(0);
-		expect(controller.linkingFromOverview).toBe(true);
-		expect(controller.linkingComparedHeaders).toEqual([0, secondHeader]);
+		expect(controller.linkReview).toEqual({
+			headerFrom: 0,
+			add: [secondHeader],
+			fromOverview: true
+		});
 
-		controller.openLinking(secondHeader);
-		expect(controller.linkingHeaderFrom).toBe(secondHeader);
-		expect(controller.linkingFromOverview).toBe(false);
-		expect(controller.linkingComparedHeaders).toBeUndefined();
-	});
-
-	test('rejects a stale explicit header without relabelling the current overview comparison', () => {
-		const { controller } = setup({ initial: draft('draft-a', text) });
-		controller.openLinking(0, { fromOverview: true, comparedHeaders: [0, secondHeader] });
 		controller.openLinking(2);
-		expect(controller.linkingHeaderFrom).toBe(0);
-		expect(controller.linkingFromOverview).toBe(true);
-		expect(controller.linkingComparedHeaders).toEqual([0, secondHeader]);
+		expect(controller.linkReview).toEqual({
+			headerFrom: 0,
+			add: [secondHeader],
+			fromOverview: true
+		});
 		expect(controller.feedback.announcement).toBe(
 			'That section has changed. Choose it again in Linking.'
 		);
+
+		controller.openLinking(secondHeader);
+		expect(controller.linkReview).toEqual({
+			headerFrom: secondHeader,
+			add: undefined,
+			fromOverview: false
+		});
+		controller.closeLinking();
+		expect(controller.linkReview).toBeUndefined();
 	});
 
-	test('clears the origin with a closed comparison, a text revision, and a draft switch', async () => {
+	test('shows what a review wrote only while the lyrics still read that way', async () => {
 		const initial = draft('draft-a', text);
 		const next = draft('draft-b', text);
 		const { controller } = setup({ initial, drafts: [initial, next] });
-		controller.openLinking(0, { fromOverview: true, comparedHeaders: [0, secondHeader] });
-		controller.closeLinking();
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		expect(controller.linkingFromOverview).toBe(false);
-		expect(controller.linkingComparedHeaders).toBeUndefined();
+		const outcome = { message: 'Changed 1 line.', lines: [2], text };
+		controller.setLinkOutcome(outcome);
+		expect(controller.linkOutcome).toEqual(outcome);
 
-		controller.openLinking(0, { fromOverview: true, comparedHeaders: [0, secondHeader] });
+		// Typing moves the lyrics on; undoing back to them brings the line back.
 		controller.onSnapshot(snapshot(initial, 1, text + '!'));
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		expect(controller.linkingFromOverview).toBe(false);
-		expect(controller.linkingComparedHeaders).toBeUndefined();
+		expect(controller.linkOutcome).toBeUndefined();
+		controller.onSnapshot(snapshot(initial, 2, text));
+		expect(controller.linkOutcome).toEqual(outcome);
 
-		controller.openLinking(0, { fromOverview: true, comparedHeaders: [0, secondHeader] });
 		await controller.openDraft(next.id);
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		expect(controller.linkingFromOverview).toBe(false);
-		expect(controller.linkingComparedHeaders).toBeUndefined();
+		expect(controller.linkOutcome).toBeUndefined();
 	});
 });
 

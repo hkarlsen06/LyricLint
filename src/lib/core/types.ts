@@ -618,6 +618,32 @@ export interface SectionLinkChoice {
 	replaceFrom?: number;
 	/** Explicit winners for individual differences, overriding the group-wide choice. */
 	replaceFromByDifference?: readonly (number | undefined)[];
+	/**
+	 * Line-level answers from the review dialog (`core/link-compare.ts`).
+	 *
+	 * Each makes every listed range read `text` and joins those ranges as one
+	 * connection. The ranges are in the document the dialog was reading, one per
+	 * member that has the line; a member whose range already reads `text` is
+	 * joined without being rewritten.
+	 */
+	unify?: readonly LinkUnification[];
+	/**
+	 * Wholly empty members that take another member's lyrics, as that member
+	 * reads once `unify` has been applied. A member with lyrics is never filled.
+	 */
+	fills?: readonly { header: number; from: number }[];
+	/**
+	 * Members that leave their group in the same action, lyrics untouched.
+	 * Naming them is what tells an unticked member of the group being managed
+	 * apart from a section that was simply never part of it.
+	 */
+	unlink?: readonly number[];
+}
+
+/** One line made to read the same in every member that has it. */
+export interface LinkUnification {
+	text: string;
+	ranges: readonly (TextRange & { header: number })[];
 }
 
 /** In-memory list metadata and search text, never persisted as a separate record. */

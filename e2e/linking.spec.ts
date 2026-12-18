@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // These cases exercise editing and history; normal-motion startup stays covered
 // by the desktop integration and CSP cases in lyriclint.spec.ts.
@@ -6,6 +6,13 @@ test.use({ reducedMotion: 'reduce' });
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Lyrics editor' });
+const linkingTab = (page: Page) => page.getByRole('tab', { name: 'Linking', exact: true });
+const reviewTab = (page: Page) => page.getByRole('tab', { name: /^Review/u });
+const linkingPanel = (page: Page) => page.getByRole('tabpanel', { name: 'Linking', exact: true });
+/** The link icon the editor draws on every linked section's header. */
+const linkIcons = (page: Page) => editor(page).locator('.ll-section-link-marker');
+const toolbarUndo = (page: Page) =>
+	page.locator('.document-toolbar').getByRole('button', { name: 'Undo', exact: true });
 const original =
 	'[Chorus 1]\nHold on tight\nCarry me home\n\n[Verse]\nWalk with me\n\n[Chorus 2]\nHold on tighht\nCarry me home (Oh)';
 
@@ -34,107 +41,194 @@ async function openWorkspace(page: Page, text: string): Promise<void> {
 	await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 600));
 }
 
-test('Linking keeps lyrics intact, stages one correction, and stays on the chosen section', async ({
+type EditorState = {
+	selection: { main: { from: number } };
+	doc: { lineAt(pos: number): { number: number } };
+};
+type EditorView = {
+	state: EditorState;
+	dispatch(spec: { selection: { anchor: number } }): void;
+};
+
+/** The 1-based line the caret is on, read from the document, not the screen. */
+async function caretLine(page: Page): Promise<number | undefined> {
+	return page.evaluate(() => {
+		type Handle = { view: EditorView };
+		const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
+			'.cm-content'
+		);
+		const state = (content?.cmView ?? content?.cmTile)?.view.state;
+		return state?.doc.lineAt(state.selection.main.from).number;
+	});
+}
+
+/** Moves the caret without asking for focus, so it also works under a modal. */
+async function moveCaret(page: Page, at: number): Promise<void> {
+	await page.evaluate((anchor) => {
+		type Handle = { view: EditorView };
+		const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
+			'.cm-content'
+		);
+		(content?.cmView ?? content?.cmTile)?.view.dispatch({ selection: { anchor } });
+	}, at);
+}
+
+async function placeCaret(page: Page, at: number): Promise<void> {
+	await editor(page).focus();
+	await moveCaret(page, at);
+}
+
+/**
+ * The link review: a modal dialog over the editor. Its host is loaded on first
+ * use, so every case waits for the dialog before acting on it.
+ */
+async function openReview(page: Page, opener: Locator): Promise<Locator> {
+	await opener.click();
+	const review = page.getByRole('dialog');
+	await expect(review).toBeVisible();
+	return review;
+}
+
+test('Linking keeps lyrics intact, changes only the chosen line, and stays on the chosen section', async ({
 	page
 }) => {
 	await openWorkspace(page, original);
-	await page.getByRole('tab', { name: 'Linking', exact: true }).click();
-	const panel = page.getByRole('tabpanel', { name: 'Linking', exact: true });
-	await panel
-		.getByRole('button', { name: /Set up link/u })
-		.first()
-		.click();
-	const detail = page.locator('.linking-detail');
-	const peer = detail.getByRole('checkbox', { name: /^Chorus 2/u });
-	await expect(peer).toBeChecked();
-	await expect(detail.getByRole('checkbox', { name: /^Chorus 1/u })).toBeEnabled();
-	await expect(detail.getByText('This section', { exact: false })).toHaveCount(0);
-	await expect(detail.locator('.difference')).toHaveCount(0);
-	await expect(detail.getByRole('radio')).toHaveCount(0);
+	await linkingTab(page).click();
+	const panel = linkingPanel(page);
+	// A set that differs is read before it is linked: it gets no one-press Link.
+	await expect(panel.getByText('2 choruses, 2 lines differ', { exact: true })).toBeVisible();
+	await expect(panel.getByRole('button', { name: 'Link Chorus 1 & 2', exact: true })).toHaveCount(
+		0
+	);
+	const review = await openReview(
+		page,
+		panel.getByRole('button', { name: 'Review and link Chorus 1 & 2', exact: true })
+	);
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Link 2 choruses');
+	// Both copies start ticked and either can be left out: neither is the fixed one.
+	for (const name of [/^Chorus 1/u, /^Chorus 2/u]) {
+		await expect(review.getByRole('checkbox', { name })).toBeChecked();
+		await expect(review.getByRole('checkbox', { name })).toBeEnabled();
+	}
+	// Every differing line is on screen with each wording, and none is chosen:
+	// nothing to expand and no approach to pick before linking.
+	await expect(review.locator('.line--differs')).toHaveCount(2);
+	await expect(review.locator('[data-use]')).toHaveCount(4);
+	await expect(review.locator('[data-use][aria-pressed="true"]')).toHaveCount(0);
+	await expect(review.getByRole('radio')).toHaveCount(0);
+	await expect(review.locator('.link-review__summary')).toHaveText(
+		'2 lines differ, none changing.'
+	);
+	await expect(review.getByRole('button', { name: 'Link 2 choruses', exact: true })).toBeFocused();
+	// Nothing is written until that button is pressed.
+	await expectLyrics(page, original);
+	await expect(linkIcons(page)).toHaveCount(0);
+	await page.keyboard.press('Enter');
+	await expect(review).toBeHidden();
+	await expectLyrics(page, original);
+	await expect(linkIcons(page)).toHaveCount(2);
 	await expect(
-		detail.getByRole('button', { name: 'Review differences', exact: true })
-	).toHaveAttribute('aria-expanded', 'false');
-	await detail.getByRole('button', { name: 'Link 2 sections', exact: true }).click();
-	await expectLyrics(page, original);
-	await expect(editor(page).locator('.ll-section-link-marker')).toHaveCount(2);
-	await panel.getByRole('button', { name: 'Manage Chorus 1, Chorus 2', exact: true }).click();
-	const heading = detail.getByRole('heading', { level: 2 });
-	await expect(heading).toBeVisible();
-	await expect(heading).toHaveText('Manage linked sections');
-	await detail.getByRole('button', { name: 'Review differences', exact: true }).click();
-	await expect(detail.locator('.difference')).toHaveCount(2);
-	await expect(detail.locator('.version__choice input')).toHaveCount(0);
-	await detail.getByRole('button', { name: 'Choose wording per difference', exact: true }).click();
+		panel.getByText('Linked: 2 choruses, 2 lines differ', { exact: true })
+	).toBeVisible();
+	// No lyric changed, so Linking has nothing to offer taking back.
+	await expect(panel.getByRole('group', { name: 'Last link change' })).toHaveCount(0);
 
-	// Moving the caret to the other chorus must not take over the current decision.
-	await editor(page).focus();
-	await editor(page).press(`${mod}+End`);
-	await expect(heading).toHaveText('Manage linked sections');
-	await expect(detail.locator('.difference').last()).toBeVisible();
-	await detail
-		.getByRole('checkbox', { name: 'Use Chorus 1 wording for difference 1 in all 2 sections' })
+	await openReview(page, panel.getByRole('button', { name: 'Manage Chorus 1 & 2', exact: true }));
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	// With nothing pending the only action is to leave.
+	await expect(review.getByRole('button', { name: 'Done', exact: true })).toBeFocused();
+	await expect(review.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+	await expect(review.locator('.line--differs')).toHaveCount(2);
+	await review
+		.getByRole('button', { name: 'Use Chorus 1 wording for line 1', exact: true })
 		.click();
-	await expect(detail.locator('del')).toHaveText('tighht');
-	await expect(detail.locator('ins')).toHaveText('tight');
-	await expectLyrics(page, original);
-	await detail.getByRole('button', { name: 'Apply 1 change', exact: true }).click();
-	await expectLyrics(page, original.replace('tighht', 'tight'));
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expectLyrics(page, original);
+	await expect(
+		review.getByRole('button', { name: 'Using Chorus 1 wording for line 1', exact: true })
+	).toHaveAttribute('aria-pressed', 'true');
 
-	// The lock controls section-only editing without leaving the current tool;
-	// the original link marker still opens the respective section in Linking.
-	await page.getByRole('tab', { name: /^Review/u }).click();
-	const marker = editor(page).locator('.ll-section-link-marker').last();
-	const lock = editor(page).locator('.ll-section-local-toggle').last();
-	await marker.hover();
-	await expect(page.getByRole('tab', { name: /^Review/u })).toHaveAttribute(
-		'aria-selected',
-		'true'
+	// Only an explicit request retargets the review: a caret landing in the
+	// other chorus leaves the pending decision where it is.
+	await moveCaret(page, original.length);
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	await expect(review.getByRole('deletion')).toHaveText('tighht');
+	await expect(review.getByRole('insertion')).toHaveText('tight');
+	await expect(review.locator('.link-review__summary')).toHaveText(
+		'1 line will change. 1 stays as written.'
 	);
-	await lock.focus();
-	await lock.press('Enter');
-	await expect(lock).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByRole('tab', { name: /^Review/u })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	await lock.press(' ');
-	await expect(lock).toHaveAttribute('aria-pressed', 'false');
 	await expectLyrics(page, original);
-	await marker.click();
-	await expect(page.getByRole('tab', { name: 'Linking', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	await expect(detail.getByRole('heading', { name: 'Manage Chorus 2', exact: true })).toBeVisible();
-	await expect(page.getByRole('dialog', { name: /Link this/u })).toHaveCount(0);
+	await review.getByRole('button', { name: 'Change 1 line', exact: true }).click();
+	await expect(review).toBeHidden();
+	await expectLyrics(page, original.replace('tighht', 'tight'));
+	await toolbarUndo(page).click();
+	await expectLyrics(page, original);
+	// The link was its own earlier step, so it stands.
+	await expect(linkIcons(page)).toHaveCount(2);
+
+	// The lock controls section-only editing without leaving the current tool,
+	// and neither it nor a hover opens the review.
+	await reviewTab(page).click();
+	const icon = linkIcons(page).last();
+	const locks = editor(page).locator('.ll-section-local-toggle');
+	await icon.hover();
+	await expect(reviewTab(page)).toHaveAttribute('aria-selected', 'true');
+	await locks.last().focus();
+	await locks.last().press('Enter');
+	await expect(locks.last()).toHaveAttribute('aria-pressed', 'true');
+	await expect(reviewTab(page)).toHaveAttribute('aria-selected', 'true');
+	await locks.last().press(' ');
+	await expect(locks.last()).toHaveAttribute('aria-pressed', 'false');
+	await expectLyrics(page, original);
+	await expect(review).toHaveCount(0);
+
+	// A header's link icon opens the review for that section, wherever the caret
+	// is: the second chorus is the one its own mode switch names and acts on.
+	await placeCaret(page, original.indexOf('Hold on tight'));
+	await openReview(page, icon);
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	const sectionOnly = review.getByRole('switch', { name: 'Edit Chorus 2 only', exact: true });
+	await expect(sectionOnly).toHaveAttribute('aria-checked', 'false');
+	await sectionOnly.click();
+	await expect(sectionOnly).toHaveAttribute('aria-checked', 'true');
+	await expect(locks.last()).toHaveAttribute('aria-pressed', 'true');
+	await expect(locks.first()).toHaveAttribute('aria-pressed', 'false');
+	await review.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(review).toBeHidden();
+	await expectLyrics(page, original);
 });
 
-test('Linking can use a later section’s full version and undo all replacements together', async ({
+test('Linking can bring every copy to a later section’s wording and undo all replacements together', async ({
 	page
 }) => {
 	const lyrics = `${original}\n\n[Chorus 3]\nHold on tight\nCarry me home (Yeah)`;
 	await openWorkspace(page, lyrics);
-	await page.getByRole('tab', { name: 'Linking', exact: true }).click();
-	await page
-		.getByRole('tabpanel', { name: 'Linking', exact: true })
-		.getByRole('button', { name: /Set up link/u })
-		.first()
+	await linkingTab(page).click();
+	const review = await openReview(
+		page,
+		linkingPanel(page).getByRole('button', {
+			name: 'Review and link Chorus 1, 2 & 3',
+			exact: true
+		})
+	);
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Link 3 choruses');
+	await expect(review.getByRole('radio')).toHaveCount(0);
+	// Identical copies are one wording, so one typo among three choruses is two
+	// rows to choose between, and the third chorus's ad-lib is a wording of its own.
+	await expect(review.locator('.line--differs')).toHaveCount(2);
+	await expect(review.locator('[data-use]')).toHaveCount(5);
+	await review
+		.getByRole('button', { name: 'Use Chorus 1 & 3 wording for line 1', exact: true })
 		.click();
-	const detail = page.locator('.linking-detail');
-	await expect(detail.getByRole('heading', { name: 'Link sections', exact: true })).toBeVisible();
-	await expect(detail.getByRole('radio')).toHaveCount(0);
-	await detail.getByRole('button', { name: 'Review differences', exact: true }).click();
-	await detail.getByRole('button', { name: 'Use one section’s full version', exact: true }).click();
-	await detail.getByRole('radio', { name: 'Use Chorus 3’s full version', exact: true }).check();
-	await expect(
-		detail.getByRole('button', { name: 'Choose wording per difference', exact: true })
-	).toHaveAttribute('aria-pressed', 'false');
-	await expect(detail.locator('.difference')).toHaveCount(2);
-	await expect(detail.locator('del')).toContainText(['tighht', '(Oh)']);
+	await review
+		.getByRole('button', { name: 'Use Chorus 3 wording for line 2', exact: true })
+		.click();
+	await expect(review.getByRole('deletion')).toHaveText(['tighht', 'Oh']);
+	await expect(review.locator('.link-review__summary')).toHaveText(
+		'All 2 differing lines will change.'
+	);
 	await expectLyrics(page, lyrics);
-	await detail.getByRole('button', { name: 'Link and apply 2 changes', exact: true }).click();
+	await expect(linkIcons(page)).toHaveCount(0);
+	await review.getByRole('button', { name: 'Change 2 lines and link', exact: true }).click();
+	await expect(review).toBeHidden();
 	await expectLyrics(
 		page,
 		lyrics
@@ -142,10 +236,120 @@ test('Linking can use a later section’s full version and undo all replacements
 			.replace('tighht', 'tight')
 			.replace('(Oh)', '(Yeah)')
 	);
-	await expect(editor(page).locator('.ll-section-link-marker')).toHaveCount(3);
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expect(linkIcons(page)).toHaveCount(3);
+	// One press was one step: a single undo takes back every line and the link.
+	await editor(page).press(`${mod}+z`);
 	await expectLyrics(page, lyrics);
-	await expect(editor(page).locator('.ll-section-link-marker')).toHaveCount(0);
+	await expect(linkIcons(page)).toHaveCount(0);
+});
+
+test('The link review opens over the lyrics without changing tools, and closing returns to its opener', async ({
+	page
+}) => {
+	await openWorkspace(page, original);
+	await linkingTab(page).click();
+	const panel = linkingPanel(page);
+	const review = page.getByRole('dialog');
+	const fromOverview = panel.getByRole('button', {
+		name: 'Review and link Chorus 1 & 2',
+		exact: true
+	});
+	// Escape and the dialog's own control both hand focus back to the opener.
+	for (const close of [
+		() => page.keyboard.press('Escape'),
+		() => review.getByRole('button', { name: 'Close', exact: true }).click()
+	]) {
+		await openReview(page, fromOverview);
+		expect(await review.evaluate((element) => element.matches('dialog:modal'))).toBe(true);
+		// The overview it was asked from is still there behind it.
+		await expect(linkingTab(page)).toHaveAttribute('aria-selected', 'true');
+		await expect(panel.locator('[data-linking-heading]')).toBeVisible();
+		await close();
+		await expect(review).toBeHidden();
+		await expect(fromOverview).toBeFocused();
+	}
+	// A press outside dismisses it too.
+	await openReview(page, fromOverview);
+	await page.mouse.click(8, 8);
+	await expect(review).toBeHidden();
+	await expectLyrics(page, original);
+	await expect(linkIcons(page)).toHaveCount(0);
+
+	// The primary button holds the focus on open, so Enter links as written.
+	await openReview(page, fromOverview);
+	await page.keyboard.press('Enter');
+	await expect(review).toBeHidden();
+	await expect(linkIcons(page)).toHaveCount(2);
+
+	// From a header's link icon, with another tool showing: the dock stays put.
+	await reviewTab(page).click();
+	const icon = linkIcons(page).last();
+	await openReview(page, icon);
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	await expect(reviewTab(page)).toHaveAttribute('aria-selected', 'true');
+	await expect(linkingTab(page)).toHaveAttribute('aria-selected', 'false');
+	await page.keyboard.press('Escape');
+	await expect(review).toBeHidden();
+	await expect(icon).toBeFocused();
+	await expect(reviewTab(page)).toHaveAttribute('aria-selected', 'true');
+	await expectLyrics(page, original);
+});
+
+// A real press: the mousedown that follows the closing pointerdown must not leave focus on <body>.
+test('A press outside the link review returns focus to its opener', async ({ page }) => {
+	await openWorkspace(page, original);
+	await linkingTab(page).click();
+	const opener = linkingPanel(page).getByRole('button', {
+		name: 'Review and link Chorus 1 & 2',
+		exact: true
+	});
+	const review = await openReview(page, opener);
+	await page.mouse.click(8, 8);
+	await expect(review).toBeHidden();
+	await expect(opener).toBeFocused();
+});
+
+test('A review that changes lyrics leaves the changed line and an Undo in Linking', async ({
+	page
+}) => {
+	await openWorkspace(page, original);
+	await linkingTab(page).click();
+	const panel = linkingPanel(page);
+	const outcome = panel.getByRole('group', { name: 'Last link change' });
+	const reviewAndLink = panel.getByRole('button', {
+		name: 'Review and link Chorus 1 & 2',
+		exact: true
+	});
+	await expect(outcome).toHaveCount(0);
+	const review = await openReview(page, reviewAndLink);
+	await review
+		.getByRole('button', { name: 'Use Chorus 1 wording for line 1', exact: true })
+		.click();
+	// The button names the whole press: the correction and the link.
+	await review.getByRole('button', { name: 'Change 1 line and link', exact: true }).click();
+	await expect(review).toBeHidden();
+	// Only the chosen line changed; the other difference is kept as written.
+	await expectLyrics(page, original.replace('tighht', 'tight'));
+	await expect(linkIcons(page)).toHaveCount(2);
+
+	await expect(
+		outcome.getByText('Linked 2 choruses. Changed 1 line.', { exact: true })
+	).toBeVisible();
+	// The toast says the same sentence and offers the same way back.
+	await expect(
+		page
+			.getByRole('group', { name: 'Notification' })
+			.filter({ hasText: 'Linked 2 choruses. Changed 1 line.' })
+			.getByRole('button', { name: 'Undo', exact: true })
+	).toBeVisible();
+	await outcome.getByRole('button', { name: 'Show changed line 9', exact: true }).click();
+	await expect.poll(() => caretLine(page)).toBe(9);
+
+	await outcome.getByRole('button', { name: 'Undo', exact: true }).click();
+	await expectLyrics(page, original);
+	await expect(linkIcons(page)).toHaveCount(0);
+	await expect(outcome).toHaveCount(0);
+	await expect(reviewAndLink).toBeVisible();
 });
 
 const passageSong = [
@@ -170,36 +374,48 @@ const passageSong = [
 	'Lever livet hver dag (Oh)'
 ].join('\n');
 
-async function placeCaret(page: Page, at: number): Promise<void> {
-	await editor(page).focus();
-	await page.evaluate((anchor) => {
-		type View = { dispatch(spec: { selection: { anchor: number } }): void };
-		type Handle = { view: View };
-		const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
-			'.cm-content'
-		);
-		(content?.cmView ?? content?.cmTile)?.view.dispatch({ selection: { anchor } });
-	}, at);
-}
-
 test('Passage scope identifies real recipients and reconnects an explicitly local matching word', async ({
 	page
 }) => {
 	await openWorkspace(page, passageSong);
-	await page.getByRole('tab', { name: 'Linking', exact: true }).click();
-	const panel = page.getByRole('tabpanel', { name: 'Linking', exact: true });
-	await panel.getByRole('button', { name: 'Set up link Intro, Chorus 1, Chorus 2, Outro' }).click();
-	await panel.getByRole('button', { name: 'Link 4 sections', exact: true }).click();
+	await linkingTab(page).click();
+	const panel = linkingPanel(page);
+	const review = page.getByRole('dialog');
+	// The two choruses are identical, so one press links them with nothing to
+	// read first. The intro and outro only share lines with them: named beside
+	// the set, never offered as members of it.
+	await expect(panel.getByText('2 choruses, identical', { exact: true })).toBeVisible();
+	await expect(panel.getByText('Also similar: Intro, Outro', { exact: true })).toBeVisible();
+	await panel.getByRole('button', { name: 'Link Chorus 1 & 2', exact: true }).click();
+	await expect(panel.getByText('Linked: 2 choruses, all match', { exact: true })).toBeVisible();
+	await expect(review).toHaveCount(0);
 	await expectLyrics(page, passageSong);
-	await expect(panel.getByText('Not linked together', { exact: true })).toHaveCount(0);
-	await expect(panel.getByText(/\d+ differences? kept/u)).toHaveCount(0);
 
-	await panel.getByRole('button', { name: 'Manage Intro, Chorus 1, Chorus 2, Outro' }).click();
+	// Adding the similar sections is a choice made in the review.
+	await openReview(page, panel.getByRole('button', { name: 'Manage Chorus 1 & 2', exact: true }));
+	for (const name of [/^Intro/u, /^Outro/u]) {
+		await expect(review.getByRole('checkbox', { name })).not.toBeChecked();
+		await review.getByRole('checkbox', { name }).check();
+	}
+	await review.getByRole('button', { name: 'Add Intro & Outro', exact: true }).click();
+	await expect(review).toBeHidden();
+	await expectLyrics(page, passageSong);
+	await expect(linkIcons(page)).toHaveCount(4);
 	await expect(
-		panel.getByRole('button', { name: 'Link matching lyrics again', exact: true })
+		panel.getByText('Linked: 4 sections, 2 lines differ', { exact: true })
+	).toBeVisible();
+	await expect(panel.getByRole('region', { name: 'Available to link' })).toHaveCount(0);
+
+	const manageAll = panel.getByRole('button', {
+		name: 'Manage Intro, Chorus 1, Chorus 2 & Outro',
+		exact: true
+	});
+	await openReview(page, manageAll);
+	await expect(
+		review.getByRole('button', { name: 'Link matching lyrics again', exact: true })
 	).toHaveCount(0);
-	await expect(panel.getByText('Already connected', { exact: true })).toHaveCount(0);
-	await panel.getByRole('button', { name: '← Back to linking', exact: true }).click();
+	await review.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(review).toBeHidden();
 
 	const chorusAt = passageSong.indexOf('drikker') + 3;
 	await placeCaret(page, chorusAt);
@@ -208,12 +424,12 @@ test('Passage scope identifies real recipients and reconnects an explicitly loca
 	).toHaveCount(1);
 	await editor(page).press('x');
 	await expectLyrics(page, passageSong.replaceAll('drikker', 'drixkker'));
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await toolbarUndo(page).click();
 	await expectLyrics(page, passageSong);
 
 	const suffix = passageSong.indexOf('badekar') + 'badekar'.length;
 	await placeCaret(page, suffix);
-	const intro = editor(page).locator('.ll-section-link-marker').first();
+	const intro = linkIcons(page).first();
 	await expect(intro).toHaveAttribute(
 		'aria-label',
 		/Typing also edits Chorus 1, Chorus 2, and Outro/u
@@ -224,15 +440,19 @@ test('Passage scope identifies real recipients and reconnects an explicitly loca
 	await editor(page).press('r');
 	await expectLyrics(page, passageSong);
 	await editor(page).press(`${mod}+Shift+L`);
-	await page.getByRole('tab', { name: 'Linking', exact: true }).click();
-	await panel.getByRole('button', { name: 'Manage Intro, Chorus 1, Chorus 2, Outro' }).click();
-	await panel.getByRole('button', { name: 'Link matching lyrics again', exact: true }).click();
-	await expect(panel.getByText('Already connected', { exact: true })).toHaveCount(0);
+	await openReview(page, manageAll);
+	await review.getByRole('button', { name: 'Link matching lyrics again', exact: true }).click();
 	await expect(
-		panel.getByRole('region', { name: 'Lyrics to link again', exact: true })
+		review.getByRole('region', { name: 'Lyrics to link again', exact: true })
 	).toContainText('badekar');
-	await panel.getByRole('button', { name: 'Link these lyrics again', exact: true }).click();
+	await review.getByRole('button', { name: 'Link these lyrics again', exact: true }).click();
 	await expectLyrics(page, passageSong);
+	// Linked again, the offer has nothing left to name and stands down.
+	await expect(
+		review.getByRole('button', { name: 'Link matching lyrics again', exact: true })
+	).toHaveCount(0);
+	await review.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(review).toBeHidden();
 	await placeCaret(page, suffix);
 	await editor(page).press('s');
 	await expectLyrics(page, passageSong.replaceAll('badekar', 'badekars'));

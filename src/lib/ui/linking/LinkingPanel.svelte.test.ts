@@ -1,11 +1,13 @@
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import { tick } from 'svelte';
+import { userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import type { DraftRecord, EditorHandle } from '#lib/core/types.js';
+import type { EditorHandle } from '#lib/core/types.js';
 import EditorPane from '#lib/editor/EditorPane.svelte';
 import { englishLanguagePack } from '#lib/languages/en.js';
 import { createTestWorkbench } from '../test-utils.js';
+import LinkReviewHost from './LinkReviewHost.svelte';
 import LinkingPanel from './LinkingPanel.svelte';
 
 const SONG = [
@@ -23,6 +25,11 @@ const SONG = [
 	'Never let go (Woo)'
 ].join('\n');
 
+const SAME = ['[Chorus]', '[Chorus 2]', '[Chorus 3]']
+	.map((header) => `${header}\nHold on tight\nNever let go`)
+	.join('\n\n');
+
+/** The editor, the Linking panel and the review host, sharing one controller. */
 async function setup(text = SONG) {
 	const workbench = createTestWorkbench({
 		text,
@@ -60,142 +67,153 @@ async function setup(text = SONG) {
 	});
 	await waitFor(() => expect(handle).toBeDefined());
 	const view = await render(LinkingPanel, { controller: workbench.controller });
-	const panel = within(view.container);
+	const host = await render(LinkReviewHost, { controller: workbench.controller });
 	return {
 		...workbench,
 		handle: handle!,
-		panel,
+		panel: within(view.container),
 		view,
 		container: view.container,
+		host: host.container,
 		pauseSnapshotPublication: () => (publishSnapshots = false)
 	};
 }
 
-async function openComparison(panel: ReturnType<typeof within>) {
-	await fireEvent.click(panel.getByRole('button', { name: /Set up link Chorus, Chorus 2/ }));
-	const peer = panel.getByRole('checkbox', { name: /^Chorus 2/ });
-	expect(peer).toBeChecked();
-	expect(peer).not.toBeDisabled();
-	expect(panel.queryByText(/This section/)).toBeNull();
-	expect(panel.queryByRole('heading', { name: 'Differences' })).toBeNull();
-	expect(panel.queryAllByRole('radio')).toHaveLength(0);
-	expect(panel.getByRole('button', { name: 'Review differences' })).toBeTruthy();
+function openDialog(host: HTMLElement) {
+	const dialog = host.querySelector('dialog');
+	if (!dialog) throw new Error('The link review is not open.');
+	return { dialog, review: within(dialog) };
 }
 
-describe('Linking panel with the real editor', () => {
+describe('Linking overview with the real editor', () => {
+	it('states what a set is and how much of it differs before anything is opened', async () => {
+		const { panel, container, controller } = await setup();
+		const groups = container.querySelectorAll('.linking-group');
+		expect(groups).toHaveLength(1);
+		expect(groups[0]?.classList.contains('linking-group--linked')).toBe(false);
+		const members = within(panel.getByRole('list', { name: 'Sections to link' })).getAllByRole(
+			'listitem'
+		);
+		expect(
+			members.map((member) => member.querySelector('.linked-member__name')?.textContent)
+		).toEqual(['Chorus', 'Chorus 2']);
+		for (const member of members) {
+			expect(getComputedStyle(member).borderInlineStartStyle).toBe('dashed');
+		}
+		expect(panel.getByText('2 choruses, 2 lines differ')).toBeTruthy();
+		// A set that differs is reviewed; it is never linked blind.
+		expect(panel.queryByRole('button', { name: /^Link Chorus/ })).toBeNull();
+		expect(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' })).toBeTruthy();
+		expect(controller.linkReview).toBeUndefined();
+	});
+
 	it('keeps hidden analysis still and catches up to current ranges when activated', async () => {
 		const { panel, view, handle, controller } = await setup();
-		const firstLine = panel.getByRole('button', { name: 'Line 1' });
+		const firstLine = panel.getByRole('button', { name: 'Show Chorus, line 1' });
 		await view.rerender({ controller, active: false });
 		handle.dispatchAtomic({
 			baseRevision: handle.getSnapshot().revision,
 			edits: [{ from: 0, to: 0, insert: '[Intro]\nA new opening\n\n' }]
 		});
 		await tick();
-		expect(panel.getByRole('button', { name: 'Line 1' })).toBe(firstLine);
-		expect(panel.queryByRole('button', { name: 'Line 4' })).toBeNull();
+		expect(panel.getByRole('button', { name: 'Show Chorus, line 1' })).toBe(firstLine);
+		expect(panel.queryByRole('button', { name: 'Show Chorus, line 4' })).toBeNull();
 		await view.rerender({ controller, active: true });
-		await fireEvent.click(panel.getByRole('button', { name: 'Line 4' }));
+		await fireEvent.click(panel.getByRole('button', { name: 'Show Chorus, line 4' }));
 		expect(handle.getSnapshot().selection.anchor).toBe(
 			handle.getSnapshot().text.indexOf('[Chorus]')
 		);
-		expect(panel.getByRole('button', { name: 'Line 12' })).toBeTruthy();
+		expect(panel.getByRole('button', { name: 'Show Chorus 2, line 12' })).toBeTruthy();
 	});
 
-	it('jumps from overview and detail line buttons without changing linking choices', async () => {
-		const { panel, handle, controller } = await setup();
-		await fireEvent.click(panel.getByRole('button', { name: /^Line 9$/ }));
+	it('jumps to a member without opening a review', async () => {
+		const { panel, handle, controller, host } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Show Chorus 2, line 9' }));
 		await waitFor(() =>
 			expect(handle.getSnapshot().selection.anchor).toBe(SONG.indexOf('[Chorus 2]'))
 		);
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Use one section’s full version' }));
-		await fireEvent.click(panel.getByRole('radio', { name: 'Use Chorus 2’s full version' }));
-		await fireEvent.click(panel.getByRole('button', { name: /^Line 1$/ }));
-		await waitFor(() => expect(handle.getSnapshot().selection.anchor).toBe(0));
-		expect(panel.getByRole('checkbox', { name: 'Chorus Line 1' })).toBeChecked();
-		expect(panel.getByRole('radio', { name: 'Use Chorus 2’s full version' })).toBeChecked();
-		expect(handle.getSnapshot().text).toBe(SONG);
+		expect(controller.linkReview).toBeUndefined();
+		expect(host.querySelector('dialog')).toBeNull();
 	});
 
-	it('numbers repeated cross-name sources consistently in groups, choices, and differences', async () => {
-		const { panel, container } = await setup(
-			'[Intro]\nHold on tight\n\n[Pre-Chorus]\nHold on tight (Oh)\n\n[Pre-Chorus]\nHold on tight (Yeah)'
+	it('links an identical set in one press, with no review to read', async () => {
+		const { panel, handle, host, feedback, container } = await setup(SAME);
+		expect(panel.getByText('3 choruses, identical')).toBeTruthy();
+		await fireEvent.click(panel.getByRole('button', { name: 'Link Chorus, Chorus 2 & Chorus 3' }));
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 5, 9]);
+		expect(handle.getSnapshot().text).toBe(SAME);
+		expect(feedback.announcement).toBe('Linked 3 choruses. No lyrics changed.');
+		await waitFor(() =>
+			expect(container.querySelectorAll('.linking-group--linked')).toHaveLength(1)
 		);
-		expect(
-			[...container.querySelectorAll('.linked-member__name')].map((item) => item.textContent)
-		).toEqual(['Intro', 'Pre-Chorus 1', 'Pre-Chorus 2']);
-		await fireEvent.click(
-			panel.getByRole('button', { name: 'Set up link Intro, Pre-Chorus 1, Pre-Chorus 2' })
-		);
-		expect(panel.getByRole('checkbox', { name: 'Pre-Chorus 2 Line 7' })).toBeChecked();
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Use one section’s full version' }));
-		expect(panel.getByRole('radio', { name: 'Use Pre-Chorus 1’s full version' })).toBeTruthy();
-		expect(panel.getByRole('radio', { name: 'Use Pre-Chorus 2’s full version' })).toBeTruthy();
-		await fireEvent.click(panel.getByRole('checkbox', { name: 'Pre-Chorus 1 Line 4' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Use one section’s full version' }));
-		await fireEvent.click(panel.getByRole('radio', { name: 'Use Pre-Chorus 2’s full version' }));
-		expect(panel.getByRole('heading', { name: /^Pre-Chorus 2$/ })).toBeTruthy();
+		expect(panel.getByText('Linked: 3 choruses, all match')).toBeTruthy();
+		// Nothing was written, so there is nothing to take back.
+		expect(panel.queryByRole('group', { name: 'Last link change' })).toBeNull();
 	});
 
-	it('keeps stored groups visible when an ordinary edit moves their header lines', async () => {
-		const { panel, handle, controller } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link 2 sections' }));
+	it('offers a copy pasted after linking as an addition to its link', async () => {
+		const { panel, handle, host } = await setup(SAME);
+		await fireEvent.click(panel.getByRole('button', { name: 'Link Chorus, Chorus 2 & Chorus 3' }));
+		const end = handle.getSnapshot().text.length;
 		handle.dispatchAtomic({
 			baseRevision: handle.getSnapshot().revision,
-			edits: [{ from: 0, to: 0, insert: '[Intro]\nA new opening\n\n' }]
+			edits: [{ from: end, to: end, insert: '\n\n[Chorus 4]\nHold on tight\nNever let go' }]
 		});
-		controller.onSnapshot(handle.getSnapshot());
-		await tick();
-		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([4, 12]);
-		expect(panel.getByRole('heading', { name: 'Linked sections' })).toBeTruthy();
-		await fireEvent.click(panel.getByRole('button', { name: /Manage Chorus, Chorus 2/ }));
-		expect(panel.getByRole('checkbox', { name: 'Chorus Line 4' })).toBeChecked();
-		expect(panel.getByRole('checkbox', { name: 'Chorus 2 Line 12' })).toBeChecked();
+		await fireEvent.click(await waitFor(() => panel.getByRole('button', { name: 'Add Chorus 4' })));
+		const { review } = openDialog(host);
+		expect(review.getByRole('checkbox', { name: /^Chorus 4/ })).toBeChecked();
+		expect(review.getByText('Will be added')).toBeTruthy();
+		await fireEvent.click(review.getByRole('button', { name: 'Add Chorus 4' }));
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 5, 9, 13]);
 	});
+});
 
-	it('links directly with differences preserved, then mirrors shared edits', async () => {
-		const { panel, handle, controller, container } = await setup();
-		const candidates = container.querySelectorAll('.linking-group');
-		expect(candidates).toHaveLength(1);
-		expect(candidates[0]?.classList.contains('linking-group--linked')).toBe(false);
-		const memberList = panel.getByRole('list', { name: 'Sections in this group' });
-		const members = within(memberList).getAllByRole('listitem');
-		expect(members).toHaveLength(2);
+describe('the link review over the editor', () => {
+	it('opens focused on the action, and one press links without writing a word', async () => {
+		const { panel, handle, host, feedback, container, controller } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
+		const { dialog, review } = openDialog(host);
+		expect(dialog.open).toBe(true);
+		expect(dialog.matches(':modal')).toBe(true);
+		expect(review.getByRole('heading', { name: 'Link 2 choruses' })).toBeTruthy();
+		const action = review.getByRole('button', { name: 'Link 2 choruses' });
+		expect(document.activeElement).toBe(action);
+		expect(review.getByText('2 lines differ, none changing.')).toBeTruthy();
+		// The whole lyric is on screen once: the shared line, and each wording of
+		// the two that differ.
 		expect(
-			members.map((member) => member.querySelector('.linked-member__name')?.textContent)
-		).toEqual(['Chorus', 'Chorus 2']);
-		expect(
-			members.map((member) => member.querySelector('.linked-member__line')?.textContent)
-		).toEqual(['Line 1', 'Line 9']);
-		for (const member of members) {
-			expect(member.textContent).not.toContain('·');
-			expect(getComputedStyle(member).borderInlineStartStyle).toBe('dashed');
-		}
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link 2 sections' }));
-		await waitFor(() =>
-			expect(panel.getByRole('heading', { name: 'Linked sections' })).toBeTruthy()
-		);
+			[...dialog.querySelectorAll('.line')].map((line) =>
+				[...line.querySelectorAll('.wording')].map(
+					(wording) =>
+						wording.querySelector('.variant:not(.variant--hidden)')?.textContent?.trim() ?? ''
+				)
+			)
+		).toEqual([
+			['Hold on tight'],
+			['And I will be there tonight', 'And I will be there again'],
+			['Never let go (Yeah)', 'Never let go (Woo)']
+		]);
+		expect([...dialog.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+			'tonight',
+			'again',
+			'Yeah',
+			'Woo'
+		]);
+
+		await fireEvent.click(action);
+		expect(host.querySelector('dialog')).toBeNull();
+		expect(controller.linkReview).toBeUndefined();
 		expect(handle.getSnapshot().text).toBe(SONG);
 		expect(handle.getSectionLinks?.()).toHaveLength(1);
-		expect(
-			panel.getByText('Matching passages stay in sync. Each section keeps its own variations.')
-		).toBeTruthy();
-		expect(panel.queryByText(/differences? kept/)).toBeNull();
-		expect(panel.queryByText('Not linked together')).toBeNull();
-		const linked = container.querySelectorAll('.linking-group--linked');
-		expect(linked).toHaveLength(1);
-		expect(linked[0]?.querySelectorAll('.linked-member')).toHaveLength(2);
-		for (const member of linked[0]!.querySelectorAll('.linked-member')) {
+		expect(feedback.announcement).toBe('Linked 2 choruses. No lyrics changed.');
+		await waitFor(() =>
+			expect(container.querySelectorAll('.linking-group--linked')).toHaveLength(1)
+		);
+		for (const member of container.querySelectorAll('.linking-group--linked .linked-member')) {
 			expect(getComputedStyle(member).borderInlineStartStyle).toBe('solid');
 		}
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		expect(controller.linkingFromOverview).toBe(false);
+		expect(panel.getByText('Linked: 2 choruses, 2 lines differ')).toBeTruthy();
 
 		const from = SONG.indexOf('tight');
 		handle.dispatchAtomic({
@@ -207,240 +225,155 @@ describe('Linking panel with the real editor', () => {
 		expect(handle.getSnapshot().text).toContain('again');
 	});
 
-	it('applies only the reviewed wording and restores the existing differences with one undo', async () => {
-		const { panel, handle } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link 2 sections' }));
-		const originalLinks = handle.getSectionLinks?.();
-		await fireEvent.click(panel.getByRole('button', { name: /Manage Chorus, Chorus 2/ }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		await fireEvent.click(
-			panel.getByRole('checkbox', {
-				name: 'Use Chorus 2 wording for difference 1 in all 2 sections'
-			})
-		);
+	it('changes only the chosen line and leaves its line number and an Undo in Linking', async () => {
+		const { panel, handle, host, feedback } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
+		const { review } = openDialog(host);
+		const use = review.getByRole('button', { name: 'Use Chorus 2 wording for line 2' });
+		expect(use).toHaveAttribute('aria-pressed', 'false');
+		expect(use).toHaveAccessibleDescription('And I will be there again');
+		const before = use.getBoundingClientRect();
+		await fireEvent.click(use);
+		const chosen = review.getByRole('button', {
+			name: 'Using Chorus 2 wording for line 2'
+		});
+		expect(chosen).toHaveAttribute('aria-pressed', 'true');
+		// Choosing moves nothing: the pressed control is where the pointer left it.
+		expect(chosen.getBoundingClientRect().top).toBe(before.top);
+		expect(chosen.getBoundingClientRect().left).toBe(before.left);
+		expect(review.getByRole('deletion').textContent).toBe('tonight');
+		expect(review.getByRole('insertion').textContent).toBe('again');
+		expect(review.getByText('1 line will change. 1 stays as written.')).toBeTruthy();
 		expect(handle.getSnapshot().text).toBe(SONG);
-		expect(panel.getByRole('deletion').textContent).toBe('tonight');
-		expect(panel.getByRole('insertion').textContent).toBe('again');
-		expect(panel.queryByText('Change preview')).toBeNull();
-		expect(panel.queryByRole('button', { name: 'Hide differences' })).toBeNull();
-		expect(panel.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-		await fireEvent.click(panel.getByRole('button', { name: 'Apply 1 change' }));
 
+		await fireEvent.click(review.getByRole('button', { name: 'Change 1 line and link' }));
 		expect(handle.getSnapshot().text.split('And I will be there again')).toHaveLength(3);
 		expect(handle.getSnapshot().text).toContain('(Yeah)');
 		expect(handle.getSnapshot().text).toContain('(Woo)');
-		const changed = handle.getSnapshot().text;
-		expect(
-			handle
-				.getLinkDifferences?.([0, changed.indexOf('[Chorus 2]')])
-				?.map((difference) => difference.wordings.map((wording) => wording.text))
-		).toEqual([['(Yeah)', '(Woo)']]);
-		handle.undo();
+		expect(feedback.announcement).toBe('Linked 2 choruses. Changed 1 line.');
+		expect(feedback.toasts.at(-1)).toEqual(
+			expect.objectContaining({
+				message: 'Linked 2 choruses. Changed 1 line.',
+				actionLabel: 'Undo'
+			})
+		);
+
+		const outcome = within(
+			await waitFor(() => panel.getByRole('group', { name: 'Last link change' }))
+		);
+		expect(outcome.getByText('Linked 2 choruses. Changed 1 line.')).toBeTruthy();
+		await fireEvent.click(outcome.getByRole('button', { name: 'Show changed line 3' }));
+		expect(handle.getSnapshot().selection.anchor).toBe(SONG.indexOf('And I will be there'));
+
+		await fireEvent.click(outcome.getByRole('button', { name: 'Undo' }));
 		expect(handle.getSnapshot().text).toBe(SONG);
-		expect(handle.getSectionLinks?.()).toEqual(originalLinks);
-		expect(handle.getLinkDifferences?.([0, SONG.indexOf('[Chorus 2]')])).toHaveLength(2);
-	});
-
-	it('opens the actual linked members from Manage and all row members from an available comparison', async () => {
-		const text = `${SONG}\n\n[Chorus 3]\nHold on tight\nAnd I will be there tonight\nNever let go (Yeah)`;
-		const { panel, handle, controller } = await setup(text);
-		const second = text.indexOf('[Chorus 2]');
-		const third = text.indexOf('[Chorus 3]');
-		handle.linkSections?.({ headers: [0, second] });
-		await tick();
-		expect(
-			within(panel.getByRole('list', { name: 'Sections to add' })).getAllByRole('listitem')
-		).toHaveLength(1);
-		expect(panel.getAllByRole('button', { name: /^Line 1$/ })).toHaveLength(1);
-		await fireEvent.click(panel.getByRole('button', { name: 'Manage Chorus, Chorus 2' }));
-		expect(controller.linkingComparedHeaders).toEqual([0, second]);
-		expect(panel.getByRole('checkbox', { name: /^Chorus Line/ })).toBeChecked();
-		expect(panel.getByRole('checkbox', { name: /^Chorus 2/ })).toBeChecked();
-		expect(panel.getByRole('checkbox', { name: /^Chorus 3/ })).not.toBeChecked();
-		await fireEvent.click(panel.getByRole('button', { name: /Back to linking/ }));
-		await fireEvent.click(
-			panel.getByRole('button', { name: 'Add sections Chorus, Chorus 2, Chorus 3' })
-		);
-		expect(controller.linkingComparedHeaders).toEqual([0, second, third]);
-		for (const checkbox of panel.getAllByRole('checkbox')) {
-			expect(checkbox).toBeChecked();
-			expect(checkbox).not.toBeDisabled();
-		}
-		await fireEvent.click(panel.getByRole('button', { name: 'Update links' }));
-		expect(handle.getSnapshot().text).toBe(text);
-		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 9, 14]);
-	});
-
-	it.each([320, 640])(
-		'summarizes combining groups without listing their members twice at %ipx',
-		async (width) => {
-			const text =
-				'[Intro with a particularly long section name]\nHold on tight\n\n[Chorus]\nHold on tight\n\n[Chorus]\nHold on tight\n\n[Outro]\nHold on tight';
-			const { panel, handle, controller, container } = await setup(text);
-			container.style.width = `${width}px`;
-			const firstChorus = text.indexOf('[Chorus]');
-			const secondChorus = text.indexOf('[Chorus]', firstChorus + 1);
-			const outro = text.indexOf('[Outro]');
-			handle.linkSections?.({ headers: [0, outro] });
-			handle.linkSections?.({ headers: [firstChorus, secondChorus] });
-			await tick();
-			expect(
-				panel.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
-			).toEqual(['Linked sections', 'Available to link']);
-			expect(container.querySelectorAll('.linked-member')).toHaveLength(4);
-			expect(panel.queryByText('Not linked together')).toBeNull();
-			expect(panel.queryByText(/differences? kept/)).toBeNull();
-			const combine = panel.getByRole('button', { name: /^Combine groups / });
-			expect(combine.getBoundingClientRect().right).toBeLessThanOrEqual(
-				container.getBoundingClientRect().right + 1
-			);
-			await fireEvent.click(combine);
-			expect(controller.linkingComparedHeaders).toEqual([0, firstChorus, secondChorus, outro]);
-			for (const checkbox of panel.getAllByRole('checkbox')) expect(checkbox).toBeChecked();
-		}
-	);
-
-	it('can exclude the overview representative and link only the remaining selected sections', async () => {
-		const text = `${SONG}\n\n[Chorus 3]\nHold on tight\nAnd I will be there tonight\nNever let go (Yeah)`;
-		const { panel, handle } = await setup(text);
-		await fireEvent.click(
-			panel.getByRole('button', { name: 'Set up link Chorus, Chorus 2, Chorus 3' })
-		);
-		const first = panel.getByRole('checkbox', { name: /^Chorus Line/ });
-		expect(first).not.toBeDisabled();
-		await fireEvent.click(first);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link 2 sections' }));
-		expect(handle.getSnapshot().text).toBe(text);
-		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([9, 14]);
-	});
-
-	it('navigates from a diff gutter to the actual lyric line while retaining choices', async () => {
-		const { panel, handle } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		const choice = panel.getByRole('checkbox', {
-			name: 'Use Chorus 2 wording for difference 1 in all 2 sections'
-		});
-		await fireEvent.click(choice);
-		await fireEvent.click(panel.getByRole('button', { name: 'Go to Chorus 2, line 11' }));
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
 		await waitFor(() =>
-			expect(handle.getSnapshot().selection).toEqual({
-				anchor: SONG.indexOf('And I will be there again'),
-				head: SONG.indexOf('And I will be there again') + 'And I will be there again'.length
-			})
+			expect(panel.queryByRole('group', { name: 'Last link change' })).toBeNull()
 		);
-		expect(choice).toBeChecked();
-		expect(handle.getSnapshot().text).toBe(SONG);
 	});
 
-	it('uses a non-first section’s full version for all selected copies with one undo', async () => {
-		const { panel, handle } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		expect(panel.getByRole('heading', { name: 'Difference 1' })).toBeTruthy();
-		expect(panel.getByRole('heading', { name: 'Difference 2' })).toBeTruthy();
-		await fireEvent.click(panel.getByRole('button', { name: 'Hide differences' }));
-		expect(panel.queryByRole('heading', { name: 'Differences' })).toBeNull();
-		expect(panel.queryAllByRole('radio')).toHaveLength(0);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Use one section’s full version' }));
-		await fireEvent.click(panel.getByRole('radio', { name: 'Use Chorus 2’s full version' }));
+	it('closes on Escape, on its own control and on a press outside, changing nothing', async () => {
+		const { panel, handle, host, controller } = await setup();
+		const opener = panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' });
+		for (const close of [
+			() => userEvent.keyboard('{Escape}'),
+			() => fireEvent.click(openDialog(host).review.getByRole('button', { name: 'Close' })),
+			() => fireEvent.click(openDialog(host).review.getByRole('button', { name: 'Cancel' })),
+			() => fireEvent.pointerDown(openDialog(host).dialog)
+		]) {
+			opener.focus();
+			await fireEvent.click(opener);
+			expect(openDialog(host).dialog.open).toBe(true);
+			await close();
+			await waitFor(() => expect(host.querySelector('dialog')).toBeNull());
+			expect(controller.linkReview).toBeUndefined();
+			expect(document.activeElement).toBe(opener);
+		}
 		expect(handle.getSnapshot().text).toBe(SONG);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link and apply 2 changes' }));
-		const changed = handle.getSnapshot().text;
-		expect(changed.split('And I will be there again')).toHaveLength(3);
-		expect(changed.split('Never let go (Woo)')).toHaveLength(3);
-		expect(changed).not.toContain('tonight');
-		expect(changed).not.toContain('(Yeah)');
-		expect(changed).toContain('[Verse]\nA second thing entirely');
-		const headers = [0, changed.indexOf('[Chorus 2]')];
-		expect(handle.getLinkDifferences?.(headers)).toEqual([]);
-		const connections = handle.getLinkConnections?.(headers) ?? [];
-		expect(connections.length).toBeGreaterThan(0);
-		expect(connections.every((connection) => !connection.added)).toBe(true);
-		handle.undo();
-		expect(handle.getSnapshot().text).toBe(SONG);
-		expect(handle.getSectionLinks?.()).toEqual([]);
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
 	});
 
-	it('keeps the explicitly requested second section as the source instead of the overview representative', async () => {
-		const { panel, handle, controller } = await setup();
-		await openComparison(panel);
-		const caret = SONG.indexOf('And I will be there again');
-		handle.setSelection({ anchor: caret, head: caret });
-		handle.requestSectionLink?.();
-		await tick();
-		expect(controller.linkingHeaderFrom).toBe(SONG.indexOf('[Chorus 2]'));
-		expect(controller.linkingFromOverview).toBe(false);
-		const source = panel.getByRole('checkbox', { name: /^Chorus 2 This section/ });
-		expect(source).toBeChecked();
-		expect(source).toBeDisabled();
-		expect(panel.getByRole('checkbox', { name: /^Chorus Line/ })).not.toBeChecked();
-	});
-
-	it('refuses a reviewed choice if the editor has newer text than the shell snapshot', async () => {
-		const { panel, handle, feedback, pauseSnapshotPublication } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
+	it('manages a link: an unticked member is unlinked and the rest stay linked', async () => {
+		const { panel, handle, host, feedback } = await setup(SAME);
+		await fireEvent.click(panel.getByRole('button', { name: 'Link Chorus, Chorus 2 & Chorus 3' }));
 		await fireEvent.click(
-			panel.getByRole('checkbox', {
-				name: 'Use Chorus 2 wording for difference 1 in all 2 sections'
-			})
+			await waitFor(() => panel.getByRole('button', { name: 'Manage Chorus, Chorus 2 & Chorus 3' }))
 		);
-		// Reproduce the real handoff gap: the document has advanced while its
-		// settled snapshot has not reached the panel yet.
+		const { review } = openDialog(host);
+		expect(review.getByRole('heading', { name: 'Linked choruses' })).toBeTruthy();
+		// Nothing is pending, so the only action is to leave.
+		expect(review.getByRole('button', { name: 'Done' })).toBeTruthy();
+		expect(review.queryByRole('button', { name: 'Cancel' })).toBeNull();
+		// Asked for from the list, the review is about the set, not one section.
+		expect(review.queryByRole('switch')).toBeNull();
+
+		await fireEvent.click(review.getByRole('checkbox', { name: /^Chorus 2/ }));
+		expect(review.getByText('Will be unlinked')).toBeTruthy();
+		await fireEvent.click(review.getByRole('button', { name: 'Unlink Chorus 2' }));
+		expect(handle.getSectionLinks?.().map((link) => link.lines)).toEqual([[1, 9]]);
+		expect(handle.getSnapshot().text).toBe(SAME);
+		expect(feedback.announcement).toBe('Unlinked Chorus 2. Lyrics stayed as written.');
+	});
+
+	it('unlinks a whole link from its own control', async () => {
+		const { panel, handle, host, feedback } = await setup(SAME);
+		await fireEvent.click(panel.getByRole('button', { name: 'Link Chorus, Chorus 2 & Chorus 3' }));
+		await fireEvent.click(
+			await waitFor(() => panel.getByRole('button', { name: 'Manage Chorus, Chorus 2 & Chorus 3' }))
+		);
+		await fireEvent.click(openDialog(host).review.getByRole('button', { name: 'Unlink all' }));
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
+		expect(feedback.announcement).toBe('Unlinked 3 choruses. Lyrics stayed as written.');
+		handle.undo();
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 5, 9]);
+	});
+
+	it('offers a section its own mode when the review was asked for on that section', async () => {
+		const { panel, handle, host, controller } = await setup(SAME);
+		await fireEvent.click(panel.getByRole('button', { name: 'Link Chorus, Chorus 2 & Chorus 3' }));
+		const second = SAME.indexOf('[Chorus 2]');
+		controller.openLinking(second);
+		await waitFor(() => expect(host.querySelector('dialog')).not.toBeNull());
+		const { review } = openDialog(host);
+		const mode = review.getByRole('switch', { name: 'Edit Chorus 2 only' });
+		expect(mode).toHaveAttribute('aria-checked', 'false');
+		await fireEvent.click(mode);
+		expect(handle.isTypeOnlyHere?.(second)).toBe(true);
+		await waitFor(() =>
+			expect(review.getByRole('switch', { name: 'Edit Chorus 2 only' })).toHaveAttribute(
+				'aria-checked',
+				'true'
+			)
+		);
+	});
+
+	it('refuses an answer when the editor holds newer lyrics than the review read', async () => {
+		const { panel, handle, host, feedback, pauseSnapshotPublication } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
 		pauseSnapshotPublication();
 		handle.dispatchAtomic({
 			baseRevision: handle.getSnapshot().revision,
 			edits: [{ from: SONG.length, to: SONG.length, insert: '!' }]
 		});
-		await fireEvent.click(panel.getByRole('button', { name: 'Link and apply 1 change' }));
-
+		await fireEvent.click(openDialog(host).review.getByRole('button', { name: 'Link 2 choruses' }));
 		expect(handle.getSnapshot().text).toBe(`${SONG}!`);
-		expect(handle.getSectionLinks?.()).toEqual([]);
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
 		expect(feedback.announcement).toBe(
 			'The lyrics or links changed. Review the sections again before applying.'
 		);
-		expect(feedback.toasts.at(-1)?.message).toBe(feedback.announcement);
-		expect(panel.getByRole('heading', { name: 'Link repeated sections' })).toBeTruthy();
+		expect(host.querySelector('dialog')).toBeNull();
 	});
 
-	it('keeps the current comparison on caret movement and retires it when the draft changes', async () => {
-		const { panel, handle, controller, repository, initialDraft } = await setup();
-		await openComparison(panel);
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		await fireEvent.click(
-			panel.getByRole('checkbox', {
-				name: 'Use Chorus 2 wording for difference 1 in all 2 sections'
-			})
-		);
-		const caret = SONG.indexOf('[Chorus 2]');
-		handle.setSelection({ anchor: caret, head: caret });
-		controller.onSnapshot(handle.getSnapshot());
-		await tick();
-		expect(controller.linkingHeaderFrom).toBe(0);
-		expect(controller.linkingFromOverview).toBe(true);
-		expect(panel.getByRole('heading', { name: 'Link sections' })).toBeTruthy();
-		expect(panel.getByRole('button', { name: 'Link and apply 1 change' })).toBeTruthy();
-
-		const nextDraft: DraftRecord = {
-			...initialDraft,
-			id: 'draft-2',
-			title: 'Other song',
-			text: '[Verse]\nAnother song'
-		};
-		await repository.save(nextDraft);
-		await controller.openDraft(nextDraft.id);
-		await tick();
-		expect(controller.linkingHeaderFrom).toBeUndefined();
-		expect(controller.linkingFromOverview).toBe(false);
-		expect(panel.getByRole('heading', { name: 'Link repeated sections' })).toBeTruthy();
-		expect(panel.queryByRole('button', { name: 'Link and apply 1 change' })).toBeNull();
+	it('closes when the draft it was reading is replaced', async () => {
+		const { panel, host, controller, handle } = await setup();
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
+		expect(openDialog(host).dialog.open).toBe(true);
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: 0, to: 0, insert: 'x' }]
+		});
+		await waitFor(() => expect(host.querySelector('dialog')).toBeNull());
+		expect(controller.linkReview).toBeUndefined();
 	});
 });

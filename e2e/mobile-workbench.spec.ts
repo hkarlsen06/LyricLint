@@ -201,10 +201,9 @@ test('a related chorus tap keeps that occurrence as the mobile linking source', 
 	page
 }) => {
 	await openWorkspace(page);
-	await replaceLyrics(
-		page,
-		'[Chorus]\nHold on tight\n\n[Verse]\nWalk with me\n\n[Chorus]\nHold on tight'
-	);
+	const lyrics =
+		'[Chorus]\nHold on tight\n\n[Verse]\nWalk with me\n\n[Chorus]\nHold on tight\n\n[Bridge]\nStay a while\n\n[Chorus]\nHold on tight';
+	await replaceLyrics(page, lyrics);
 	await lyricsEditor(page).blur();
 	const header = lyricsEditor(page).locator(
 		'.ll-diagnostic-range[aria-label*="Link these repeats"]'
@@ -230,19 +229,70 @@ test('a related chorus tap keeps that occurrence as the mobile linking source', 
 				return state?.doc.lineAt(state.selection.main.from).number;
 			})
 		)
-		.toBe(7);
-	await expect(page.locator('.diagnostic-card--expanded')).toContainText('Line 7');
+		.toBe(13);
+	const card = page.locator('.diagnostic-card--expanded');
+	await expect(card).toContainText('Line 13');
+
+	// The review opens over the view the phone is on: the whole screen, with
+	// Review still the current view behind it.
+	const manage = page.getByRole('button', { name: 'Manage linking', exact: true });
+	const reviewView = mobileNavigation(page).getByRole('button', { name: /^Review/u });
+	const review = page.getByRole('dialog');
+	await manage.tap();
+	await expect(review).toBeVisible();
+	expect(await review.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+	await expect(reviewView).toHaveAttribute('aria-pressed', 'true');
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Link 3 choruses');
+	await expect(review.getByRole('checkbox', { name: /^Chorus 3 line 13/u })).toBeChecked();
+
+	// Link the tapped copy to the second one and leave the first out, so the
+	// finding stays, anchored on a first copy that belongs to no link.
+	await review.getByRole('checkbox', { name: /^Chorus 1/u }).tap();
+	const link = review.getByRole('button', { name: 'Link 2 choruses', exact: true });
+	await expect(link).toBeInViewport();
+	await link.tap();
+	await expect(review).toBeHidden();
+	await expectLyrics(page, lyrics);
+	await expect(lyricsEditor(page).locator('.ll-section-link-marker')).toHaveCount(2);
+	await expect(reviewView).toHaveAttribute('aria-pressed', 'true');
+	await expect(manage).toBeFocused();
+	await expect(card).toContainText('Line 13');
+
+	// Asked for again from the same occurrence, the review manages the link that
+	// copy is in and names it, instead of offering to set one up from the first.
+	await manage.tap();
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	await expect(
+		review.getByRole('switch', { name: 'Edit Chorus 3 only', exact: true })
+	).toBeVisible();
+	await expect(review.getByRole('checkbox', { name: /^Chorus 1/u })).not.toBeChecked();
+	await review.getByRole('button', { name: 'Close', exact: true }).tap();
+	await expect(review).toBeHidden();
+	await expect(manage).toBeFocused();
+	await expect(reviewView).toHaveAttribute('aria-pressed', 'true');
+	await expectLyrics(page, lyrics);
+});
+
+// Linking removes the finding that opened the review; focus must not fall into the lyrics and raise the keyboard.
+test('linking from a phone Review finding keeps focus out of the lyrics', async ({ page }) => {
+	await openWorkspace(page);
+	await replaceLyrics(
+		page,
+		'[Chorus]\nHold on tight\n\n[Verse]\nWalk with me\n\n[Chorus]\nHold on tight'
+	);
+	await lyricsEditor(page).blur();
+	await lyricsEditor(page)
+		.locator('.ll-diagnostic-range[aria-label*="Link these repeats"]')
+		.last()
+		.tap();
 	await page.getByRole('button', { name: 'Manage linking', exact: true }).tap();
-	await expect(page.getByRole('tab', { name: 'Linking', exact: true })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
-	const detail = page.locator('.linking-detail');
-	await expect(detail.getByRole('heading', { name: 'Link Chorus 2', exact: true })).toBeVisible();
-	await expect(detail.locator('.member').filter({ hasText: 'This section' })).toContainText(
-		'Line 7'
-	);
-	await expect(page.getByRole('dialog', { name: 'Link this chorus' })).toHaveCount(0);
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: 'Link 2 choruses', exact: true })
+		.tap();
+	await expect(lyricsEditor(page).locator('.ll-section-link-marker')).toHaveCount(2);
+	await expect(lyricsEditor(page)).not.toBeFocused();
+	await expect(mobileNavigation(page).getByRole('button', { name: /^Review/u })).toBeFocused();
 });
 
 test('phone Linking preserves variations and previews one correction before applying', async ({
@@ -255,59 +305,62 @@ test('phone Linking preserves variations and previews one correction before appl
 	await mobileNavigation(page).getByRole('button', { name: 'Tools', exact: true }).tap();
 	await page.getByRole('tab', { name: 'Linking', exact: true }).tap();
 	const panel = page.getByRole('tabpanel', { name: 'Linking', exact: true });
-	await panel
-		.getByRole('button', { name: /Set up link/u })
-		.first()
-		.tap();
-	const detail = page.locator('.linking-detail');
-	await expect(detail.getByRole('checkbox', { name: /^Chorus 2/u })).toBeChecked();
-	await expect(detail.getByText('This section', { exact: false })).toHaveCount(0);
-	await expect(detail.locator('.difference')).toHaveCount(0);
-	await expect(detail.getByRole('radio')).toHaveCount(0);
-	await expect(
-		detail.getByRole('button', { name: 'Link 2 sections', exact: true })
-	).toBeInViewport();
-	await detail.getByRole('button', { name: 'Link 2 sections', exact: true }).tap();
+	await panel.getByRole('button', { name: 'Review and link Chorus 1 & 2', exact: true }).tap();
+	// On a phone the review takes the whole screen.
+	const review = page.getByRole('dialog');
+	await expect(review).toBeVisible();
+	expect(await review.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+	await expect(review.getByRole('checkbox', { name: /^Chorus 2/u })).toBeChecked();
+	// Both differing lines are already shown with each wording, and none is chosen.
+	await expect(review.locator('.line--differs')).toHaveCount(2);
+	await expect(review.locator('[data-use][aria-pressed="true"]')).toHaveCount(0);
+	await expect(review.getByRole('radio')).toHaveCount(0);
+	const link = review.getByRole('button', { name: 'Link 2 choruses', exact: true });
+	await expect(link).toBeInViewport();
+	await link.tap();
+	await expect(review).toBeHidden();
 	await expectLyrics(page, original);
-	await panel.getByRole('button', { name: 'Manage Chorus 1, Chorus 2', exact: true }).tap();
-	await expect(detail.getByRole('heading', { level: 2 })).toBeVisible();
-	await detail.getByRole('button', { name: 'Review differences', exact: true }).tap();
-	await expect(detail.locator('.difference')).toHaveCount(2);
-	await expect(detail.locator('.version__choice input')).toHaveCount(0);
-	await detail.getByRole('button', { name: 'Choose wording per difference', exact: true }).tap();
-	const wordingChoice = detail.getByRole('checkbox', {
-		name: 'Use Chorus 1 wording for difference 1 in all 2 sections'
+	await panel.getByRole('button', { name: 'Manage Chorus 1 & 2', exact: true }).tap();
+	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Linked choruses');
+	await expect(review.locator('.line--differs')).toHaveCount(2);
+	const wordingChoice = review.getByRole('button', {
+		name: 'Use Chorus 1 wording for line 1',
+		exact: true
 	});
 	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 	await wordingChoice.scrollIntoViewIfNeeded();
 	const positions = () =>
-		detail.locator('.version__choice, .difference').evaluateAll((elements) =>
+		review.locator('.wording').evaluateAll((elements) =>
 			elements.map((element) => {
 				const rect = element.getBoundingClientRect();
 				return [rect.x, rect.y, rect.width, rect.height];
 			})
 		);
 	const beforeChoice = await positions();
+	expect(beforeChoice).toHaveLength(4);
 	await wordingChoice.tap();
-	await expect(detail.locator('del')).toHaveText('tighht');
+	await expect(review.getByRole('deletion')).toHaveText('tighht');
 	expect(await positions()).toEqual(beforeChoice);
-	await detail.getByRole('button', { name: 'Line 8', exact: true }).tap();
+	// The choice is only staged: nothing is written until the action is pressed.
+	await expectLyrics(page, original);
+	const apply = review.getByRole('button', { name: 'Change 1 line', exact: true });
+	await expect(apply).toBeInViewport();
+	await apply.tap();
+	await expect(review).toBeHidden();
+	await expectLyrics(page, original.replace('tighht', 'tight'));
+	// Linking keeps the changed line findable. Its button returns to Write and
+	// focuses the Write control instead of opening the typing keyboard.
+	const outcome = panel.getByRole('group', { name: 'Last link change' });
+	await expect(outcome.getByText('Changed 1 line.', { exact: true })).toBeVisible();
+	await expect(outcome.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+	await outcome.getByRole('button', { name: 'Show changed line 9', exact: true }).tap();
 	await expect(
 		mobileNavigation(page).getByRole('button', { name: 'Write', exact: true })
 	).toBeFocused();
 	await expect(lyricsEditor(page)).toBeVisible();
 	await expect(lyricsEditor(page)).not.toBeFocused();
-	await mobileNavigation(page).getByRole('button', { name: 'Tools', exact: true }).tap();
-	await expect(detail.locator('del')).toHaveText('tighht');
-	await expectLyrics(page, original);
-	const apply = detail.getByRole('button', { name: 'Apply 1 change', exact: true });
-	await apply.scrollIntoViewIfNeeded();
-	await expect(apply).toBeInViewport();
-	await apply.tap();
-	await expectLyrics(page, original.replace('tighht', 'tight'));
-	await mobileNavigation(page).getByRole('button', { name: 'Write', exact: true }).tap();
 	await page.getByRole('button', { name: 'Document', exact: true }).tap();
-	await page.getByRole('button', { name: 'Undo', exact: true }).tap();
+	await page.locator('#document-commands').getByRole('button', { name: 'Undo', exact: true }).tap();
 	await expectLyrics(page, original);
 	await expect
 		.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

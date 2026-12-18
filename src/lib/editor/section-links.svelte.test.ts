@@ -17,6 +17,12 @@ import {
 import { germanLanguagePack } from '#lib/languages/de.js';
 import { norwegianLanguagePack } from '#lib/languages/no.js';
 import { englishLanguagePack } from '#lib/languages/en.js';
+import {
+	reviewModel,
+	reviewState,
+	type ReviewModel,
+	type ReviewState
+} from '#lib/ui/linking/review.js';
 import { shownControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { bindTransportShortcuts } from '#lib/ui/state/media-shortcuts.js';
 import type { EditorDisplayContext, LyricEditorCallbacks } from './contracts.js';
@@ -1743,5 +1749,171 @@ describe('chosen wording for individual link differences', () => {
 		expect(handle.getSnapshot().text.split('(again)')).toHaveLength(2);
 		handle.undo();
 		expect(handle.getSnapshot().text).toBe(text);
+	});
+});
+
+describe('answers from the link review', () => {
+	const TEXT = [
+		'[Chorus]',
+		'Hold on tight',
+		'Never let go',
+		'',
+		'[Verse]',
+		'Something else',
+		'',
+		'[Chorus 2]',
+		'Hold on tigth',
+		'Never let go (hey)',
+		'',
+		'[Chorus 3]',
+		'Hold on tight',
+		'Never let go'
+	].join('\n');
+
+	/** The review as the dialog reads it, answered by wording text per line. */
+	function answer(
+		handle: EditorHandle,
+		openedHeader: string,
+		wordings: readonly string[] = [],
+		adjust: (keys: string[], model: ReviewModel) => string[] = (keys) => keys,
+		fillFrom?: number
+	): ReviewState {
+		const snapshot = handle.getSnapshot();
+		const model = reviewModel(
+			snapshot.parsed,
+			englishLanguagePack,
+			handle.getSectionLinks?.() ?? [],
+			{ headerFrom: offsetOf(snapshot.text, openedHeader) }
+		);
+		if (!model) throw new Error(`${openedHeader} has no review.`);
+		const checked = adjust([...model.initial], model);
+		const open = reviewState(model, checked);
+		const choices: Record<string, string> = {};
+		for (const text of wordings) {
+			const row = open.rows.find((candidate) =>
+				candidate.wordings.some((wording) => wording.text === text)
+			);
+			if (!row) throw new Error(`No line reads ${text}.`);
+			choices[row.key] = text;
+		}
+		return reviewState(model, checked, choices, fillFrom);
+	}
+
+	function commit(handle: EditorHandle, state: ReviewState): void {
+		handle.linkSections?.({
+			headers: state.plan.headers,
+			unify: state.plan.unify,
+			fills: state.plan.fills,
+			unlink: state.plan.unlink
+		});
+	}
+
+	function type(handle: EditorHandle, at: number, insert: string): void {
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: at, to: at, insert }]
+		});
+	}
+
+	it('links without writing a word when no wording is chosen', async () => {
+		const handle = await mount(TEXT);
+		const state = answer(handle, '[Chorus]');
+		expect(state.differing).toBe(2);
+		expect(state.plan.edits).toBe(false);
+		commit(handle, state);
+		expect(handle.getSnapshot().text).toBe(TEXT);
+		expect(handle.getSectionLinks?.()).toHaveLength(1);
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 8, 12]);
+	});
+
+	it('corrects only the copy that differs, then keeps the corrected word in sync', async () => {
+		const handle = await mount(TEXT);
+		commit(handle, answer(handle, '[Chorus]', ['Hold on tight']));
+
+		const linked = handle.getSnapshot().text;
+		expect(linked).toBe(TEXT.replace('tigth', 'tight'));
+		// The line nobody answered keeps its own ad-lib.
+		expect(linked.split('(hey)')).toHaveLength(2);
+
+		// The word that was a difference a moment ago is shared now.
+		separateUndoEvent();
+		type(handle, offsetOf(linked, 'tight') + 'tight'.length, 'er');
+		expect(handle.getSnapshot().text.split('Hold on tighter')).toHaveLength(4);
+
+		handle.undo();
+		handle.undo();
+		expect(handle.getSnapshot().text).toBe(TEXT);
+		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
+	});
+
+	it('gives every copy a chosen ad-lib, and takes it from every copy when the plain line is chosen', async () => {
+		const added = await mount(TEXT);
+		commit(added, answer(added, '[Chorus]', ['Never let go (hey)']));
+		expect(added.getSnapshot().text.split('Never let go (hey)')).toHaveLength(4);
+		// The typo was not answered, so it stays.
+		expect(added.getSnapshot().text).toContain('tigth');
+		added.undo();
+		expect(added.getSnapshot().text).toBe(TEXT);
+
+		commit(added, answer(added, '[Chorus]', ['Never let go']));
+		expect(added.getSnapshot().text).toBe(TEXT.replace(' (hey)', ''));
+	});
+
+	it('fills an empty copy with the lyrics the others will read, in one undo step', async () => {
+		const handle = await mount(SONG);
+		const state = answer(handle, '[Chorus 3]', ['Hold on tight']);
+		expect(state.filled.map((section) => section.name)).toEqual(['Chorus 3']);
+		commit(handle, state);
+
+		const linked = handle.getSnapshot().text;
+		expect(linked).toContain('[Chorus 3]\nHold on tight\nNever let go');
+		expect(linked).toContain('[Chorus 2]\nHold on tight\nNever let go');
+		expect(linked).toContain('[Outro]\nFading now');
+
+		handle.undo();
+		expect(handle.getSnapshot().text).toBe(SONG);
+	});
+
+	it('fills from the copy the writer names while the others keep their difference', async () => {
+		const handle = await mount(SONG);
+		const second = offsetOf(SONG, '[Chorus 2]');
+		const state = answer(handle, '[Chorus 3]', [], (keys) => keys, second);
+		expect(state.fillSources.map((source) => source.label)).toEqual(['Chorus', 'Chorus 2']);
+		commit(handle, state);
+		const linked = handle.getSnapshot().text;
+		expect(linked).toContain('[Chorus 3]\nHold on tigth\nNever let go');
+		expect(linked).toContain('[Chorus]\nHold on tight\nNever let go');
+	});
+
+	it('unlinks the unticked members without grouping them together', async () => {
+		const four = ['[Chorus]', '[Chorus 2]', '[Chorus 3]', '[Chorus 4]']
+			.map((header) => `${header}\nHold on tight`)
+			.join('\n\n');
+		const handle = await mount(four);
+		commit(handle, answer(handle, '[Chorus]'));
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 4, 7, 10]);
+
+		const second = String(offsetOf(four, '[Chorus 2]'));
+		const fourth = String(offsetOf(four, '[Chorus 4]'));
+		const state = answer(handle, '[Chorus]', [], (keys) =>
+			keys.filter((key) => key !== second && key !== fourth)
+		);
+		expect(state.action).toBe('Unlink Chorus 2 & 4');
+		commit(handle, state);
+		expect(handle.getSectionLinks?.().map((link) => link.lines)).toEqual([[1, 7]]);
+		expect(handle.getSnapshot().text).toBe(four);
+
+		handle.undo();
+		expect(handle.getSectionLinks?.()[0]?.lines).toEqual([1, 4, 7, 10]);
+	});
+
+	it('refuses an answer read from a different document', async () => {
+		const handle = await mount(TEXT);
+		const state = answer(handle, '[Chorus]', ['Hold on tight']);
+		// The lyrics moved under the answer: every offset in it is now wrong.
+		type(handle, 0, 'Intro words\n\n');
+		const moved = handle.getSnapshot().text;
+		commit(handle, state);
+		expect(handle.getSnapshot().text).toBe(moved);
 	});
 });

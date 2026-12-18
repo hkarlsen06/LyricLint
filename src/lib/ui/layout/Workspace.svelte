@@ -1128,8 +1128,13 @@
 			// Only an explicit request navigates. Reading or selecting lyrics keeps
 			// the current tool and its pending decision in place.
 			if (origin?.takesFocus === false) return;
-			if (controller.profile === 'musixmatch') controller.setActiveTab('linking');
-			else controller.openLinking(request.range.from);
+			// A Genius link is reviewed over the lyrics it compares, so asking for
+			// one leaves the open tool, the dock and the phone view where they are.
+			if (controller.profile !== 'musixmatch') {
+				controller.openLinking(request.range.from);
+				return;
+			}
+			controller.setActiveTab('linking');
 			editorExpanded = false;
 			if (phone.current) mobileView = 'tools';
 			void tick().then(() => {
@@ -1602,6 +1607,16 @@
 		     pencil: the triggers live where they act, the dialog mounts once at
 		     the workspace root so it survives either surface. -->
 		<MediaPicker bind:this={mediaPicker} media={controller.media} draftTitle={controller.title} />
+	{/if}
+
+	{#if controller.linkReview}
+		<!-- Mounted here rather than in the Linking panel: a header's link icon and
+		     a Review finding ask for it too, with any tool (or none) showing. -->
+		<LazyContent
+			name="the link review"
+			load={() => import('../linking/LinkReviewHost.svelte')}
+			panelProps={{ controller }}
+		/>
 	{/if}
 </main>
 

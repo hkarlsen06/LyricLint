@@ -289,15 +289,24 @@ export async function filmHeroScene({
 	await click(page.getByRole('button', { name: 'Use [Verse 1]', exact: true }));
 	await at('link', 'open');
 	await click(page.getByRole('button', { name: 'Manage linking', exact: true }));
+	// The link review is a modal dialog over the lyrics, loaded on first use. It
+	// leaves the dock on Review, so there is no tab to come back to afterwards.
+	const review = page.getByRole('dialog');
+	await review.waitFor({ state: 'visible' });
 	await at('link', 'select');
-	const secondChorus = page.getByRole('checkbox', { name: /^Chorus 2/ });
+	const secondChorus = review.getByRole('checkbox', { name: /^Chorus 2/ });
 	if (!(await secondChorus.isChecked())) await click(secondChorus);
 	const beforeLink = await lyrics(page);
 	await at('link', 'link');
-	await click(page.getByRole('button', { name: 'Link 2 sections', exact: true }));
+	// Both copies are choruses, so the action names them. No wording is chosen:
+	// the ad-libs that differ stay exactly as written.
+	await click(review.getByRole('button', { name: 'Link 2 choruses', exact: true }));
+	await review.waitFor({ state: 'hidden' });
 	await expectLyrics(beforeLink, 'Linking preserves both choruses');
 	await at('link', 'review');
-	await click(page.getByRole('tab', { name: /^Review/ }));
+	if ((await page.getByRole('tab', { name: /^Review/ }).getAttribute('aria-selected')) !== 'true') {
+		throw new Error('Linking moved the dock away from Review');
+	}
 	await settle();
 
 	const showOtherChorus = async () => {

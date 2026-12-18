@@ -2,9 +2,7 @@ import { fireEvent, within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { LinkConnectionPreview } from '#lib/core/types.js';
-import type { LinkOccurrence } from '#lib/editor/section-links.js';
 import PassageConnections from './PassageConnections.svelte';
-import LinkingDetail from './LinkingDetail.svelte';
 
 const documentText = '[Intro]\ni et badekar\nmatching ending';
 const connections: LinkConnectionPreview[] = [
@@ -161,75 +159,4 @@ describe('passage connection review', () => {
 			expect(panel.queryByRole('region', { name: 'Lyrics to link again' })).toBeNull();
 		}
 	);
-});
-
-const occurrences: LinkOccurrence[] = [
-	{ headerFrom: 0, line: 1, label: 'Intro', ordinal: 1, sameKind: false, comparison: 'source' },
-	{
-		headerFrom: 20,
-		line: 4,
-		label: 'Chorus 1',
-		ordinal: 1,
-		sameKind: false,
-		comparison: 'different'
-	},
-	{ headerFrom: 40, line: 7, label: 'Outro', ordinal: 1, sameKind: false, comparison: 'same' }
-];
-
-describe('connection review in linking detail', () => {
-	it('applies refresh through the existing choice callback and clears review when membership changes', async () => {
-		const onApply = vi.fn();
-		const view = await render(LinkingDetail, {
-			occurrences,
-			currentHeaderFrom: 0,
-			initialSelected: [20],
-			fromOverview: true,
-			comparedHeaders: [0, 20],
-			differencesFor: () => [],
-			connectionsFor: () => connections,
-			onApply,
-			onBack: vi.fn(),
-			documentText
-		});
-		const panel = within(view.container);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link matching lyrics again' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Link these lyrics again' }));
-		expect(onApply).toHaveBeenCalledWith({ headers: [0, 20], refreshConnections: true });
-		await fireEvent.click(panel.getByRole('checkbox', { name: /^Outro/ }));
-		expect(panel.queryByRole('button', { name: 'Link matching lyrics again' })).toBeNull();
-		expect(panel.queryByRole('button', { name: 'Link these lyrics again' })).toBeNull();
-		await fireEvent.click(panel.getByRole('checkbox', { name: /^Outro/ }));
-		expect(panel.getByRole('button', { name: 'Link matching lyrics again' })).toHaveAttribute(
-			'aria-expanded',
-			'false'
-		);
-	});
-
-	it('retires connection review before opening wording decisions', async () => {
-		const view = await render(LinkingDetail, {
-			occurrences,
-			currentHeaderFrom: 0,
-			initialSelected: [20],
-			fromOverview: true,
-			comparedHeaders: [0, 20],
-			differencesFor: () => [
-				{
-					index: 0,
-					wordings: [
-						{ headerFrom: 0, from: 8, text: 'badekar', before: '', after: '' },
-						{ headerFrom: 20, from: 28, text: 'badeker', before: '', after: '' }
-					]
-				}
-			],
-			connectionsFor: () => connections,
-			onApply: vi.fn(),
-			onBack: vi.fn(),
-			documentText
-		});
-		const panel = within(view.container);
-		await fireEvent.click(panel.getByRole('button', { name: 'Link matching lyrics again' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		expect(panel.queryByRole('button', { name: 'Link these lyrics again' })).toBeNull();
-		expect(panel.queryByRole('button', { name: 'Link matching lyrics again' })).toBeNull();
-	});
 });

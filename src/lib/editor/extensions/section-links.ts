@@ -1283,11 +1283,19 @@ function winningWording(
 export function linkSections(view: EditorView, choice: SectionLinkChoice): number {
 	const { headers } = choice;
 	const parsed = parsedDocumentForState(view.state);
+	// Each leaves on an effect of its own, ahead of the group that stays: named
+	// together they would simply become a second group of their own.
+	const leaving = (choice.unlink ?? [])
+		.filter((header) => !headers.includes(header))
+		.map((header) => setSectionLinkEffect.of({ headers: [header] }));
 	if (headers.length < 2) {
 		view.dispatch({
 			selection: { anchor: headers[0] ?? view.state.selection.main.head },
 			effects: [
-				setSectionLinkEffect.of({ headers: [...headers] }),
+				...leaving,
+				...(headers.length > 0 || leaving.length === 0
+					? [setSectionLinkEffect.of({ headers: [...headers] })]
+					: []),
 				setLinkHolesEffect.of(
 					holesOutside(view.state, groupShape(view.state, parsed, headers) ?? [])
 				)
@@ -1354,6 +1362,50 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 			}
 		}
 	}
+	// The review dialog's answers name whole lines' differing words directly, in
+	// this document's coordinates, so nothing here depends on how the group's
+	// shape happened to cut them. A range outside its member's lyrics means the
+	// answer was given against a different document, and nothing is applied.
+	for (const answer of choice.unify ?? []) {
+		const ranges = answer.ranges.filter((range) => headers.includes(range.header));
+		for (const range of ranges) {
+			const body = shaped.find((member) => member.header === range.header)?.body;
+			if (!body || range.from > range.to || range.from < body.from || range.to > body.to) return 0;
+		}
+		if (ranges.length < 2) continue;
+		reconnected.push(ranges.map(({ header, from, to }) => ({ header, from, to })));
+		for (const range of ranges) {
+			if (view.state.doc.sliceString(range.from, range.to) !== answer.text) {
+				changes.push({ from: range.from, to: range.to, insert: answer.text });
+			}
+		}
+	}
+	changes.sort((left, right) => left.from - right.from);
+	if (changes.some((change, index) => index > 0 && change.from < changes[index - 1]!.to)) return 0;
+
+	// An empty copy takes its source's lyrics as they will read, corrections
+	// included. It is written whole and joined by the alignment that follows, the
+	// same way two identical choruses are: there is no older wording to keep.
+	const fills: TextEdit[] = [];
+	for (const fill of choice.fills ?? []) {
+		const target = shaped.find((member) => member.header === fill.header);
+		const source = shaped.find((member) => member.header === fill.from);
+		if (!target || !source || target === source) continue;
+		if (view.state.doc.sliceString(target.body.from, target.body.to).trim()) continue;
+		const lyrics = applyTextEdits(
+			view.state.doc.sliceString(source.body.from, source.body.to),
+			changes
+				.filter((change) => source.body.from <= change.from && change.to <= source.body.to)
+				.map((change) => ({
+					from: change.from - source.body.from,
+					to: change.to - source.body.from,
+					insert: change.insert
+				}))
+		);
+		if (!lyrics.trim()) continue;
+		fills.push({ from: target.body.from, to: target.body.to, insert: lyrics });
+	}
+	changes.push(...fills);
 	changes.sort((left, right) => left.from - right.from);
 
 	// Translated against the shape as it stood, because that is the layout the
@@ -1379,6 +1431,7 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 	const spec: TransactionSpec = {
 		selection: { anchor: caret },
 		effects: [
+			...leaving,
 			setSectionLinkEffect.of({ headers: [...headers], refresh: choice.refreshConnections }),
 			setLinkHolesEffect.of([...holesOutside(view.state, shaped), ...absoluteHoles(surviving)]),
 			...reconnected.map((members) => reconnectPassageEffect.of(members)),

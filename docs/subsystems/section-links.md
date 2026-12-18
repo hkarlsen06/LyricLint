@@ -1,7 +1,7 @@
 # Section links: shared passages retain their actual copies
 
 Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.ts`,
-`src/lib/core/link-record.ts`, `src/lib/core/link-shape.ts`,
+`src/lib/core/link-record.ts`, `src/lib/core/link-shape.ts`, `src/lib/core/link-compare.ts`,
 `src/lib/editor/link-passage-edits.ts`, `src/lib/editor/pasted-section-links.ts`,
 `src/lib/editor/section-links.ts`,
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
@@ -18,27 +18,30 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   lyrics or the remaining peers. Rendering the panel or switching profiles discovers nothing.
   `RichLinking.svelte.test.ts` and `conversion/links.test.ts` cover projected navigation,
   explicit membership, mirroring, retained variations, exact projections and undo.
-  Manage opens one retained group in the shared `LinkingDetail` comparison while the writer
-  stays in Musixmatch. Membership stays fixed during wording review; the overview owns linking
-  and each section's Unlink action. Genius overview Manage exposes a named Unlink control
-  for every existing member, independent of the pending link selection. Unlinking that member
-  preserves the other members' connections and every lyric word. `conversionLinkDifferences` supplies projected bounds from
-  retained IDs to the existing alignment and comparison formatter. An explicit wording choice
-  uses one atomic `reconcileEdit` action with preplanned edits, preserving unchosen variations, exclusions
-  and retained markup. Equal corrected words do not acquire an implicit connection. The task
-  captures draft, revision, profile and model; Apply and both section and lyric navigation refuse
-  changes to that basis, including after an asynchronous editor handoff. The refusal asks the
-  writer to open Manage again. Corrections narrow unchanged prefixes and suffixes through
-  `narrowEdit`, retaining complete transformed wording units. Explicit empty fills carry section
-  IDs into reconciliation, which owns separators and collocated boundaries. When a choice
+  Manage opens one retained group in the shared link review dialog (`LinkReviewDialog`, below)
+  while the writer stays in Musixmatch. The dialog gets a `locked` model built from the retained
+  IDs and the projection's own text: membership is fixed there (no tick boxes, no `Unlink all`);
+  the overview owns linking and each section's Unlink action. Unlinking a member preserves the
+  other members' connections and every lyric word. A chosen wording arrives as the dialog's line
+  answers (`unify`, `fills` on `SectionLinkChoice`) in projection coordinates, and
+  `resolveLinkDecision` turns them into one atomic `reconcileEdit` action, preserving unchosen
+  variations, exclusions and retained markup. A range outside its member's projected lyrics is a
+  stale basis and nothing is applied. Equal corrected words do not acquire an implicit
+  connection. The task captures draft, revision, profile and model; Apply refuses a changed
+  basis, closes the review, and asks the writer to open Manage again. A change that was applied
+  is announced and raises a toast with `Undo` (`reportLinkEdit`), which refuses once anything
+  else has been written. An answer that would cut
+  through a transformed unit is widened to that unit's whole line, never cut. Explicit empty
+  fills carry section IDs into reconciliation, which owns separators and collocated boundaries.
+  The older per-difference choice (`keepDifferent`, `replaceFromByDifference`, narrowed through
+  `narrowEdit`) is still resolved for callers that send it. When a choice
   corrects existing words and fills empty copies together, pure correction reconciliation
   precedes pure filling, and the returned editor changes address the original projection.
   Metadata follows each phase's actual words rather than a merged replacement span.
   Stored empty occurrences map by their exact identity and section-owned boundary before
   equality grouping or coalescing. A preceding section's end stays at that end; a section
-  start follows its own insertion slot. No section-only lookup repairs passages afterward. Comparison gutters
-  retain separate controls for collocated empty sections rather than keying them by offset. Each filled copy
-  receives fresh untimed lyric records; source annotations and voices stay on the source. Genius keeps its existing comparison and edit path.
+  start follows its own insertion slot. No section-only lookup repairs passages afterward. Each filled copy
+  receives fresh untimed lyric records; source annotations and voices stay on the source.
 - A section group records which performances belong together. Each stored **passage** names
   the actual subset sharing exact text; a chorus-only passage remains connected when an intro
   joins the group. Occurrences have non-overlapping absolute ranges and at most one occurrence
@@ -109,8 +112,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   it can turn the mode off. The mode control and `Mod-Shift-L` remain explicit ways to exit.
   The chord answers with a selection as well as a caret: `create-editor.ts` drops search's own
   `Mod-Shift-l` (select every match), which used to take it whenever text was selected.
-  The persistent panel renders a switch; the header retains its danger rail, wash, and explicit
-  `Editing this section only` label. `makeDifferent` likewise records a source-only exclusion.
+  The link review renders the switch only when it was asked for on that section (its header's
+  link icon or a finding), never from the overview, where no one section was named; it waits
+  while a change is pending, and the dialog answers `Mod-Shift-L` itself so the hint beside the
+  switch stays true while the dialog holds the keyboard. The header retains its danger rail,
+  wash, and explicit `Editing this section only` label. `makeDifferent` likewise records a source-only exclusion.
 - Only the active linked section shows ordinary caret/selection scope beside its header:
   `Also edits …` or `Only this section`. If directional deletion differs from insertion, use
   `Typing also edits …` / `Typing only in this section` and disclose Backspace/Delete scopes in
@@ -121,24 +127,77 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   hints state only their action, without repeating the adjacent scope. Scope changes briefly highlight without changing text geometry, respect reduced motion,
   and do not restart the highlight for an unchanged label. Selection-driven scope changes are
   announced; typing does not announce every character. Provisional IME retains settled scope.
-- The persistent Linking panel follows explicit navigation, never caret movement or hover. Its
-  overview lists existing groups first and distinguishes `Set up link`, `Add sections`, and
-  `Combine groups`. Existing members are summarized in discovery actions rather than repeated
-  as unlinked sections. Explain once: matching passages stay in sync and variations stay local;
-  internal diff counts are not an outstanding-work status.
+- **A link is reviewed over the lyrics, in one dialog, from every entry.** The header's link
+  icon, a finding's `Manage linking` and the Linking overview all call `controller.openLinking`,
+  which sets one `linkReview` request and nothing else: no tab switch, no dock change, no phone
+  view change. `LinkReviewHost` (mounted at the workspace root, because two of the three entries
+  have no panel open) builds the model and mounts `LinkReviewDialog`, a native modal. Only an
+  explicit request opens or retargets it, never caret movement or hover; a text change or a
+  draft switch closes it. It dismisses on Escape, `Close`, `Cancel` and a press outside
+  (`dismissOnOutside`), and focus returns to what opened it.
+- **One rule decides what starts ticked, whatever the entry.** `reviewModel` ticks the sections
+  of the opened one's own kind whose lyrics are copies of it (identical, similar enough, or
+  empty). A section that only shares a phrase (an intro quoting the chorus) is listed under
+  `Also similar:` unticked; a same-kind section with unrelated lyrics is shown unticked and
+  says `Different lyrics`. Opened on a linked section the review manages that link: its
+  members are individually untickable (unlink), unlinked candidates are tickable (add), and any
+  other link is one box that joins whole or not at all, because taking part of a link would
+  silently take it apart. A section that is the only one of its kind may reach for the largest
+  set it resembles; the overview turns that off (`reach: false`) so one set is offered once.
+- **The review is one merged lyric.** `compareSections` (`core/link-compare.ts`) aligns the
+  ticked copies line by line: a line every copy shares is drawn once, and a differing line
+  stacks its distinct wordings, each with who sings it and the differing words marked.
+  Identical copies are one wording, so three choruses with one typo read as two rows, not
+  three. Nothing is hidden behind a disclosure and no approach has to be chosen first; past
+  eight lines a filter can fold the matching ones into a count. No nested scrollbar inside the
+  lyric, and no mandatory review: the primary button is focused on open and links as written.
+- **A wording is chosen with `Use`, per line, and nothing is written until the one press.**
+  `Use` is a toggle (`aria-pressed`, `Use` / `✓ Using`, named `Use <who> wording for line <n>`
+  and described by the wording itself); pressing it again takes the choice back. Once chosen,
+  the other wordings preview the change as deletions and insertions. Every reading of a wording
+  occupies one grid cell so choosing moves no row. A choice whose row no longer reads the same
+  (a section was unticked) lapses by not being found; nothing clears it. A populated copy's
+  absent phrase can win; a wholly empty copy is filled, never compared, and can never erase
+  populated peers. Where the remaining copies will still differ, the writer says whose lyrics
+  the empty one takes.
+- **The words on the dialog are arithmetic in `review.ts`, not markup.** `reviewState` returns
+  the title, the live summary (`4 lines differ, none changing.`), the primary label
+  (`Link 3 choruses`, `Change 1 line and link`, `Fill Chorus 3 and link`, `Unlink Chorus 2`,
+  `Done` when a managed link has nothing pending), the outcome sentence, and the `ReviewPlan`
+  the press commits. The component draws those and decides nothing, which is also what lets the
+  Musixmatch projection feed the same dialog. The label always states the whole action, and a
+  press that would link fewer than two sections is disabled with the reason beside it.
+- **One press is one transaction.** The plan goes to `linkSections` as `headers`, `unify`
+  (per line: the text every copy will read and each member's range, addressed on whole lexical
+  words), `fills` and `unlink`. The engine validates every range against its member's body and
+  applies nothing if one is outside it or two overlap; unified ranges become one passage
+  (`reconnectPassageEffect`), so a word that was a difference a moment ago mirrors afterwards.
+  Each `unlink` member leaves on its own effect so the leavers are not regrouped together. The
+  whole press is one undo step. `commitLinkReview` (`ui/linking/commit.ts`) is the only caller
+  from the shell: it refuses against any text or links but the ones the answer was read from,
+  announces the outcome, and (when lyrics changed) records `linkOutcome` and raises a toast
+  with `Undo`.
+- **A changed lyric is never only a toast.** While the lyrics still read as the review left
+  them, the Linking tab shows the outcome sentence, a jump per changed line and `Undo`
+  (`Last link change`). Undo in the editor removes it; redo brings it back; any other edit
+  retires it. A link that wrote nothing only announces.
+- **The Linking tab is an overview of sets, and each row is the review it opens.**
+  `linkingOverview` builds every row from `reviewModel` and `reviewFact`, so the members and
+  the count of differing lines a row states are the ones its review shows. Existing links come
+  first (`Manage`, and `Add …` for an unlinked copy of the same kind); then sets that could be
+  links. A set with nothing differing links in one press (`Link`); any other opens the review
+  (`Review and link`). Sections that are not copies of each other are not offered as a set.
+  Explain once: matching lines stay in sync and variations stay local; a count of differing
+  lines states what is there, it is not an outstanding-work status.
 - `Link matching lyrics again` appears only when compatible exact connections can be added.
   It previews only the affected lyrics and named sections, explaining that future edits will
   update those copies even where the user previously edited them separately. `Link these lyrics
   again` clears only covered exclusions and changes no wording. Do not list already-connected
   lyrics or draw an empty recovery surface. There is no arbitrary manual pairing of ambiguous
   repeated occurrences. Wording alternatives remain the explicit comparison flow.
-- Comparisons preserve readable lyric context, real line breaks, named destinations, and clickable
-  lyric gutters. `Review differences` is optional. Individual wording choices and choosing one
-  whole version are exclusive; switching clears pending choices. A populated copy's absent phrase
-  can win, but a wholly empty copy cannot erase populated peers. Empty-copy filling is separately
-  disclosed. No nested comparison scrollbar or mandatory review to preserve variations.
-- The picker offers same-semantic chorus/pre-/post-chorus sets plus sufficiently similar differently
-  named sections, and always retains existing peers. `section.unlinked-repeat` remains a
+- Discovery itself stays with `linkOccurrences`: same-semantic chorus/pre-/post-chorus sets plus
+  sufficiently similar differently named sections, always retaining existing peers.
+  `reviewModel` only decides which of those start ticked. `section.unlinked-repeat` remains a
   same-semantic suggestion with no fix, gated by the same core similarity owner. Its action uses
   the exact primary or related occurrence that opened it. `filterForEditorState` suppresses it
   only when one group covers every reported occurrence; link-only changes republish the snapshot.
@@ -158,7 +217,7 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   and lyric evidence identify their new sections. Ambiguous or unrelated members drop; existing
   local exclusions remain local. Validated clipboard metadata takes precedence over recovery.
   Deletion followed by a separate plain paste retains no hidden link history.
-  The link icon opens that section in Linking on click,
+  The link icon opens the link review for that section on click,
   Enter, or Space. The management icon is Phosphor `Link` during shared editing and `LinkBreak`
   during local editing; both open management rather than unlinking the section. The adjacent
   mode control uses `Pen` for shared editing and `PencilLine` for `Edit this section only`, with a

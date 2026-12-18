@@ -64,16 +64,27 @@ describe('Musixmatch stable section linking', () => {
 		await fireEvent.click(panel.getByRole('button', { name: 'Set up link' }));
 		const original = handle.getSnapshot().text;
 		const model = JSON.parse(JSON.stringify(controller.snapshot.conversion!.model));
-		await fireEvent.click(panel.getByRole('button', { name: /^Manage /u }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		const choice = panel.getByRole('checkbox', { name: /Use Chorus .*section 1.*difference 1/u });
+		const manage = panel.getByRole('button', { name: /^Manage /u });
+		manage.focus();
+		await fireEvent.click(manage);
+		// The same review a Genius draft gets, with membership fixed: Musixmatch
+		// sections are chosen in the list, so here only wording is decided.
+		const review = within(panel.getByRole('dialog'));
+		expect(review.queryAllByRole('checkbox')).toHaveLength(0);
+		expect(review.queryByRole('button', { name: 'Unlink all' })).toBeNull();
+		expect(review.getByText('2 lines differ, none changing.')).toBeTruthy();
+		const choice = review.getByRole('button', {
+			name: 'Use Chorus · section 1 wording for line 1'
+		});
 		const before = choice.getBoundingClientRect();
 		await fireEvent.click(choice);
 		expect(choice.getBoundingClientRect().top).toBe(before.top);
 		expect(handle.getSnapshot().text).toBe(original);
 		expect(controller.profile).toBe('musixmatch');
-		await fireEvent.click(panel.getAllByRole('button', { name: 'Apply 1 change' })[0]);
+		await fireEvent.click(review.getByRole('button', { name: 'Change 1 line' }));
+		await waitFor(() => expect(panel.queryByRole('dialog')).toBeNull());
+		expect(controller.feedback.announcement).toBe('Changed 1 line.');
+		expect(document.activeElement).toBe(panel.getByRole('button', { name: /^Manage /u }));
 		expect(handle.getSnapshot().text).toBe(original.replace('tighht', 'tight'));
 		expect(controller.snapshot.conversion!.model.sections.map((section) => section.id)).toEqual(
 			ids
@@ -83,6 +94,12 @@ describe('Musixmatch stable section linking', () => {
 		expect(handle.getSnapshot().text).toBe(original);
 		handle.redo();
 		expect(handle.getSnapshot().text).toBe(original.replace('tighht', 'tight'));
+		// The change is also on screen, with its own way back.
+		const receipt = controller.feedback.toasts.at(-1)!;
+		expect(receipt).toMatchObject({ message: 'Changed 1 line.', actionLabel: 'Undo' });
+		receipt.action?.();
+		expect(handle.getSnapshot().text).toBe(original);
+		handle.redo();
 		await waitFor(() => expect(controller.getExport()).toBe(source.replace('tighht', 'tight')));
 	});
 
@@ -91,9 +108,8 @@ describe('Musixmatch stable section linking', () => {
 		for (const checkbox of panel.getAllByRole('checkbox')) await fireEvent.click(checkbox);
 		await fireEvent.click(panel.getByRole('button', { name: 'Set up link' }));
 		await fireEvent.click(panel.getByRole('button', { name: /^Manage /u }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-		await fireEvent.click(panel.getByRole('button', { name: 'Choose wording per difference' }));
-		await fireEvent.click(panel.getAllByRole('checkbox', { name: /^Use /u })[0]);
+		const review = within(panel.getByRole('dialog'));
+		await fireEvent.click(review.getAllByRole('button', { name: /^Use /u })[0]);
 		const snapshot = handle.getSnapshot();
 		const at = snapshot.text.indexOf('tonight');
 		handle.dispatchAtomic({
@@ -101,11 +117,12 @@ describe('Musixmatch stable section linking', () => {
 			edits: [{ from: at, to: at + 7, insert: 'tomorrow' }]
 		});
 		const changed = handle.getSnapshot().text;
-		await fireEvent.click(panel.getAllByRole('button', { name: 'Apply 1 change' })[0]);
+		await fireEvent.click(review.getByRole('button', { name: 'Change 1 line' }));
 		expect(handle.getSnapshot().text).toBe(changed);
 		expect(controller.profile).toBe('musixmatch');
 		expect(controller.feedback.announcement).toContain('Open Manage again');
-		expect(panel.getAllByRole('button', { name: 'Apply 1 change' })).not.toHaveLength(0);
+		// An answer to lyrics that are gone is dropped with the review that held it.
+		await waitFor(() => expect(panel.queryByRole('dialog')).toBeNull());
 	});
 	it('links hidden-header sections explicitly, mirrors shared lyrics, and preserves independent endings and undo', async () => {
 		const { panel, handle, controller } = await setup();
@@ -183,44 +200,4 @@ describe('Musixmatch stable section linking', () => {
 			)
 		).toBeNull();
 	});
-});
-
-it('refuses stale comparison lyric and section navigation after clearing the live document', async () => {
-	const { panel, handle, controller } = await setup();
-	for (const checkbox of panel.getAllByRole('checkbox')) await fireEvent.click(checkbox);
-	await fireEvent.click(panel.getByRole('button', { name: 'Set up link' }));
-	await fireEvent.click(panel.getByRole('button', { name: /^Manage /u }));
-	await fireEvent.click(panel.getByRole('button', { name: 'Review differences' }));
-	const snapshot = handle.getSnapshot();
-	handle.dispatchAtomic({
-		baseRevision: snapshot.revision,
-		edits: [{ from: 0, to: snapshot.text.length, insert: '' }]
-	});
-	for (const button of panel.getAllByRole('button', { name: /line [2-9]/iu })) {
-		await fireEvent.click(button);
-		expect(controller.feedback.announcement).toContain('Open Manage again');
-		expect(handle.getSnapshot().selection.anchor).toBe(0);
-	}
-	expect(controller.feedback.announcement).toContain('Open Manage again');
-});
-
-it('revalidates section handoff after asynchronously showing the editor', async () => {
-	let change: () => void = () => {};
-	const { panel, handle, controller } = await setup(song, async () => {
-		await Promise.resolve();
-		change();
-	});
-	for (const checkbox of panel.getAllByRole('checkbox')) await fireEvent.click(checkbox);
-	await fireEvent.click(panel.getByRole('button', { name: 'Set up link' }));
-	await fireEvent.click(panel.getByRole('button', { name: /^Manage /u }));
-	change = () => {
-		const snapshot = handle.getSnapshot();
-		handle.dispatchAtomic({
-			baseRevision: snapshot.revision,
-			edits: [{ from: 0, to: snapshot.text.length, insert: '' }]
-		});
-	};
-	await fireEvent.click(panel.getAllByRole('button', { name: /^Line /u }).at(-1)!);
-	await waitFor(() => expect(controller.feedback.announcement).toContain('Open Manage again'));
-	expect(handle.getSnapshot().selection.anchor).toBe(0);
 });

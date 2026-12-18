@@ -1,11 +1,13 @@
 <script lang="ts">
-	import LinkingDetail from './LinkingDetail.svelte';
+	import LinkReviewDialog from './LinkReviewDialog.svelte';
 	import { tick, untrack } from 'svelte';
 	import { lineNumberAt } from '#lib/core/line-numbers.js';
 	import { projectOffset, renderProfile } from '#lib/conversion/index.js';
-	import { conversionLinkDifferences, conversionSectionRanges } from '#lib/conversion/links.js';
-	import type { SectionLinkChoice, TextRange } from '#lib/core/types.js';
+	import { conversionSectionRanges } from '#lib/conversion/links.js';
+	import type { TextRange } from '#lib/core/types.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
+	import { reportLinkEdit } from './commit.js';
+	import type { ReviewModel, ReviewPlan } from './review.js';
 
 	let {
 		controller,
@@ -62,8 +64,51 @@
 		model: NonNullable<typeof model>;
 		projection: NonNullable<typeof projection>;
 	}>();
+	/**
+	 * The link being managed, as the review reads it: its sections in the order
+	 * the link holds them, addressed by position, with the lyrics the writer sees.
+	 * Membership is fixed here because Musixmatch sections are chosen in the list.
+	 */
+	const reviewed = $derived.by((): ReviewModel | undefined => {
+		const baseline = management;
+		if (!baseline) return undefined;
+		const bounds = conversionSectionRanges(baseline.model);
+		const sections = baseline.sectionIds.map((id, index) => {
+			const range = bounds.get(id);
+			const from = range ? projectOffset(baseline.projection, range.from, 1) : 0;
+			const to = range ? projectOffset(baseline.projection, range.to, -1) : 0;
+			const text = baseline.projection.text.slice(from, Math.max(from, to));
+			return {
+				id: index,
+				name: names.get(id) ?? 'Section',
+				kind: baseline.model.sections.find((section) => section.id === id)?.type?.toLowerCase(),
+				line: lineNumberAt(baseline.projection.text, from),
+				from,
+				text,
+				group: 0,
+				empty: !text.trim()
+			};
+		});
+		return {
+			sections,
+			units: sections.map((section) => ({
+				key: String(section.id),
+				ids: [section.id],
+				label: section.name,
+				line: section.line,
+				primary: true,
+				home: true,
+				elsewhere: false,
+				empty: section.empty,
+				unlike: false
+			})),
+			initial: sections.map((section) => String(section.id)),
+			home: sections.map((section) => section.id),
+			locked: true
+		};
+	});
 	let root: HTMLDivElement;
-	async function manage(groupId: string): Promise<void> {
+	function manage(groupId: string): void {
 		const group = model?.links.find((link) => link.id === groupId);
 		if (!group || !model || !projection) return;
 		management = {
@@ -74,11 +119,10 @@
 			model,
 			projection
 		};
-		await tick();
-		root.querySelector<HTMLElement>('[data-linking-heading]')?.focus();
 	}
 	async function closeManagement(): Promise<void> {
 		const groupId = management?.groupId;
+		if (!groupId) return;
 		management = undefined;
 		await tick();
 		root.querySelector<HTMLButtonElement>(`[data-manage="${groupId}"]`)?.focus();
@@ -96,26 +140,23 @@
 		controller.feedback.addToast({ message });
 		return false;
 	}
-	async function navigateComparison(
-		baseline: NonNullable<typeof management>,
-		target: TextRange
-	): Promise<void> {
-		if (!currentBasis(baseline)) return;
-		await onShowEditor?.();
-		if (!currentBasis(baseline)) return;
-		controller.showConversionPassage(target);
-	}
-	function correct(choice: SectionLinkChoice): void {
+	function correct(plan: ReviewPlan, outcome: string): void {
 		const baseline = management;
-		if (!baseline || !currentBasis(baseline)) return;
+		if (!baseline) return;
+		if (!currentBasis(baseline)) {
+			void closeManagement();
+			return;
+		}
 		if (
 			controller.applyConversionAction({
 				kind: 'reviewLinkDifferences',
 				sectionIds: baseline.sectionIds,
-				choice
+				choice: { headers: plan.headers, unify: plan.unify, fills: plan.fills }
 			})
-		)
+		) {
+			reportLinkEdit(controller, outcome);
 			void closeManagement();
+		}
 	}
 
 	function select(ids: string[], checked: boolean): void {
@@ -163,177 +204,146 @@
 </script>
 
 <div class="panel-content rich-linking" bind:this={root}>
-	{#if management}
-		{@const baseline = management}
-		<LinkingDetail
-			membershipLocked
-			occurrences={baseline.sectionIds.map((id, index) => ({
-				headerFrom: index,
-				line: line(id),
-				label: names.get(id) ?? 'Section',
-				ordinal: index + 1,
-				sameKind: false,
-				comparison: lyrics(id) ? 'different' : 'empty'
-			}))}
-			sectionNames={new Map(
-				baseline.sectionIds.map((id, index) => [index, names.get(id) ?? 'Section'])
-			)}
-			currentHeaderFrom={0}
-			initialSelected={baseline.sectionIds.map((_, index) => index).slice(1)}
-			fromOverview
-			documentText={baseline.projection.text}
-			differencesFor={() =>
-				conversionLinkDifferences(baseline.model, baseline.projection, baseline.sectionIds)}
-			onApply={correct}
-			onBack={closeManagement}
-			onNavigate={(index) => {
-				const range = conversionSectionRanges(baseline.model).get(baseline.sectionIds[index]);
-				if (range)
-					void navigateComparison(baseline, {
-						from: projectOffset(baseline.projection, range.from, 1),
-						to: projectOffset(baseline.projection, range.to, -1)
-					});
-			}}
-			onNavigateLyric={(from) => navigateComparison(baseline, { from, to: from })}
-		/>
-	{:else}
-		<h2 tabindex="-1" data-linking-heading>Link repeated sections</h2>
-		<p>Matching passages stay in sync. Each section keeps its own variations.</p>
-		{#if model && model.sections.length > 0}
-			{#if model.links.length > 0}
-				<section aria-label="Linked sections">
-					<h3>Linked sections</h3>
-					{#each model.links as group (group.id)}
-						<div class="rich-linking__group">
-							<label class="rich-linking__choice">
-								<input
-									type="checkbox"
-									checked={group.sectionIds.some((id) => selected.includes(id))}
-									onchange={(event) => select(group.sectionIds, event.currentTarget.checked)}
-								/>
-								<span
-									>Include linked group: {group.sectionIds
-										.map((id) => names.get(id))
-										.join(', ')}</span
-								>
-							</label>
-							<button
-								type="button"
-								class="button"
-								data-manage={group.id}
-								aria-label={`Manage ${group.sectionIds.map((id) => names.get(id)).join(', ')}`}
-								onclick={() => manage(group.id)}>Manage</button
+	<h2 tabindex="-1" data-linking-heading>Link repeated sections</h2>
+	<p>Matching passages stay in sync. Each section keeps its own variations.</p>
+	{#if model && model.sections.length > 0}
+		{#if model.links.length > 0}
+			<section aria-label="Linked sections">
+				<h3>Linked sections</h3>
+				{#each model.links as group (group.id)}
+					<div class="rich-linking__group">
+						<label class="rich-linking__choice">
+							<input
+								type="checkbox"
+								checked={group.sectionIds.some((id) => selected.includes(id))}
+								onchange={(event) => select(group.sectionIds, event.currentTarget.checked)}
+							/>
+							<span
+								>Include linked group: {group.sectionIds
+									.map((id) => names.get(id))
+									.join(', ')}</span
 							>
-							<ul aria-label="Sections in this group">
-								{#each group.sectionIds as id (id)}
-									<li>
-										<strong>{names.get(id)}</strong>
-										<details class="disclosure">
-											<summary>Section options</summary>
-											<div class="rich-linking__actions">
-												<button
-													type="button"
-													class="button button--quiet"
-													onclick={() => show(ranges.get(id))}>Show line {line(id)}</button
-												>
-												<button
-													type="button"
-													class="button button--quiet"
-													aria-label={`Unlink ${names.get(id)}`}
-													onclick={() =>
-														controller.applyConversionAction({
-															kind: 'unlinkSection',
-															sectionId: id
-														})}>Unlink section</button
-												>
-											</div>
+						</label>
+						<button
+							type="button"
+							class="button"
+							data-manage={group.id}
+							aria-label={`Manage ${group.sectionIds.map((id) => names.get(id)).join(', ')}`}
+							onclick={() => manage(group.id)}>Manage</button
+						>
+						<ul aria-label="Sections in this group">
+							{#each group.sectionIds as id (id)}
+								<li>
+									<strong>{names.get(id)}</strong>
+									<details class="disclosure">
+										<summary>Section options</summary>
+										<div class="rich-linking__actions">
 											<button
 												type="button"
 												class="button button--quiet"
-												role="switch"
-												aria-checked={controller.isConversionSectionLocal(id)}
-												onclick={() => controller.toggleConversionSectionLocal(id)}
-												aria-label={`Edit ${names.get(id)} only`}
+												onclick={() => show(ranges.get(id))}>Show line {line(id)}</button
 											>
-												{controller.isConversionSectionLocal(id)
-													? 'Editing this section only'
-													: 'Edit this section only'}
-											</button>
-										</details>
-									</li>
-								{/each}
-							</ul>
-							{#if group.passages?.length}
-								<details class="disclosure">
-									<summary>Connected lyrics</summary>
-									<ul class="rich-linking__passages">
-										{#each group.passages as passage, index (index)}
-											<li>
-												<p class="rich-linking__lyrics">
-													{model.content.slice(passage.members[0].from, passage.members[0].to) ||
-														'Shared insertion point'}
-												</p>
-												<div class="rich-linking__actions">
-													{#each passage.members as member (member.sectionId)}
-														<button
-															type="button"
-															class="button button--quiet"
-															onclick={() => show(member)}
-															>Show in {names.get(member.sectionId)}</button
-														>
-													{/each}
-												</div>
-											</li>
-										{/each}
-									</ul>
-								</details>
-							{:else}
-								<p>No exact passage is currently connected. Each section keeps its wording.</p>
-							{/if}
-						</div>
-					{/each}
-				</section>
-			{/if}
-			{#if model.sections.some((section) => !linked.has(section.id))}
-				<section aria-label="Available to link">
-					<h3>Available to link</h3>
-					{#each model.sections.filter((section) => !linked.has(section.id)) as section (section.id)}
-						<div class="rich-linking__section">
-							<label class="rich-linking__choice">
-								<input
-									type="checkbox"
-									checked={selected.includes(section.id)}
-									onchange={(event) => select([section.id], event.currentTarget.checked)}
-								/>
-								<span>{names.get(section.id)}</span>
-							</label>
+											<button
+												type="button"
+												class="button button--quiet"
+												aria-label={`Unlink ${names.get(id)}`}
+												onclick={() =>
+													controller.applyConversionAction({
+														kind: 'unlinkSection',
+														sectionId: id
+													})}>Unlink section</button
+											>
+										</div>
+										<button
+											type="button"
+											class="button button--quiet"
+											role="switch"
+											aria-checked={controller.isConversionSectionLocal(id)}
+											onclick={() => controller.toggleConversionSectionLocal(id)}
+											aria-label={`Edit ${names.get(id)} only`}
+										>
+											{controller.isConversionSectionLocal(id)
+												? 'Editing this section only'
+												: 'Edit this section only'}
+										</button>
+									</details>
+								</li>
+							{/each}
+						</ul>
+						{#if group.passages?.length}
 							<details class="disclosure">
-								<summary>Lyrics in {names.get(section.id)}</summary>
-								<p class="rich-linking__lyrics">{lyrics(section.id) || 'Empty section'}</p>
-								<button
-									type="button"
-									class="button button--quiet"
-									onclick={() => show(ranges.get(section.id))}>Show line {line(section.id)}</button
-								>
+								<summary>Connected lyrics</summary>
+								<ul class="rich-linking__passages">
+									{#each group.passages as passage, index (index)}
+										<li>
+											<p class="rich-linking__lyrics">
+												{model.content.slice(passage.members[0].from, passage.members[0].to) ||
+													'Shared insertion point'}
+											</p>
+											<div class="rich-linking__actions">
+												{#each passage.members as member (member.sectionId)}
+													<button
+														type="button"
+														class="button button--quiet"
+														onclick={() => show(member)}
+														>Show in {names.get(member.sectionId)}</button
+													>
+												{/each}
+											</div>
+										</li>
+									{/each}
+								</ul>
 							</details>
-						</div>
-					{/each}
-				</section>
-			{/if}
-			<div class="rich-linking__submit">
-				<p>
-					Choose sections or existing groups. Linking keeps their current lyrics and connects only
-					unambiguous matching passages.
-				</p>
-				<button type="button" class="button button--contrast" disabled={!canLink} onclick={apply}
-					>{actionLabel}</button
-				>
-			</div>
-		{:else}
-			<p>Add section boundaries in Song details to choose the performances you want to link.</p>
+						{:else}
+							<p>No exact passage is currently connected. Each section keeps its wording.</p>
+						{/if}
+					</div>
+				{/each}
+			</section>
 		{/if}
+		{#if model.sections.some((section) => !linked.has(section.id))}
+			<section aria-label="Available to link">
+				<h3>Available to link</h3>
+				{#each model.sections.filter((section) => !linked.has(section.id)) as section (section.id)}
+					<div class="rich-linking__section">
+						<label class="rich-linking__choice">
+							<input
+								type="checkbox"
+								checked={selected.includes(section.id)}
+								onchange={(event) => select([section.id], event.currentTarget.checked)}
+							/>
+							<span>{names.get(section.id)}</span>
+						</label>
+						<details class="disclosure">
+							<summary>Lyrics in {names.get(section.id)}</summary>
+							<p class="rich-linking__lyrics">{lyrics(section.id) || 'Empty section'}</p>
+							<button
+								type="button"
+								class="button button--quiet"
+								onclick={() => show(ranges.get(section.id))}>Show line {line(section.id)}</button
+							>
+						</details>
+					</div>
+				{/each}
+			</section>
+		{/if}
+		<div class="rich-linking__submit">
+			<p>
+				Choose sections or existing groups. Linking keeps their current lyrics and connects only
+				unambiguous matching passages.
+			</p>
+			<button type="button" class="button button--contrast" disabled={!canLink} onclick={apply}
+				>{actionLabel}</button
+			>
+		</div>
+	{:else}
+		<p>Add section boundaries in Song details to choose the performances you want to link.</p>
 	{/if}
 </div>
+
+{#if management && reviewed}
+	<LinkReviewDialog model={reviewed} onApply={correct} onClose={closeManagement} />
+{/if}
 
 <style>
 	.rich-linking,

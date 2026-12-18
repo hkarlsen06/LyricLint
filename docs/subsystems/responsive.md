@@ -13,10 +13,13 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   Tools controls switch task views. They are one segmented control across the bar; the current
   view is raised out of the track and pressed, so the state never rests on color.
   The editor remains mounted; selection, undo history, and scroll position survive.
-  Linking is a tool within Tools: deliberate editor or Review requests open its detail and
-  focus its heading without opening the keyboard. Its comparison uses the panel scroll port.
-  Linking line buttons return to Write and reveal the header, retaining linking choices and
-  focusing the Write control instead of opening the typing keyboard.
+  Linking is a tool within Tools, and holds the overview. A deliberate editor or Review request
+  opens the link review as a full-screen sheet over the view that is showing, without switching
+  views or opening the keyboard. The sheet scrolls as one page: its title and its action band
+  stay, and the tick boxes leave with the lyric, so there is no scroller inside a scroller. When
+  the control that opened the review is gone after the press (a finding that linking settled),
+  focus goes to the showing view's control, never to the lyrics. Linking line buttons return to
+  Write and reveal the header, focusing the Write control instead of opening the typing keyboard.
   `e2e/mobile-workbench.spec.ts` pins the writing, tools, rotation, and recovery flow.
 - `PHONE_WORKSPACE_QUERY` selects task views only on primary coarse pointers at or below
   `68rem`. It aliases the shared interaction query used by the editor. The matching CSS
