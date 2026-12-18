@@ -84,7 +84,6 @@ export function passageTargets(
 				((member.from <= range.from && range.to <= member.to) ||
 					(range.from < member.to && member.from < range.to))
 		);
-	if (crossesLocal(header, range)) return [];
 	if (range.from === range.to) {
 		const passage = insertionPassage(passages, text, header, range.from, value.run);
 		const own = passage?.members.find((member) => member.header === header);
@@ -98,6 +97,17 @@ export function passageTargets(
 			continues &&
 			local.from < local.to &&
 			((at === local.from && at === member.to) || (at === local.to && at === member.from));
+		// The typing copy and every recipient answer alike, so a run reaches the
+		// same copies whichever of them holds the local words.
+		const refused = (member: PassageMember, at: number) =>
+			detached.some(
+				(local) =>
+					local.header === member.header &&
+					local.from <= at &&
+					at <= local.to &&
+					!beside(local, member, at)
+			);
+		if (refused(own, range.from)) return [];
 		// A break typed at a line end starts a line below that line. A recipient
 		// whose version of the line trails words of its own keeps them on it.
 		const endsLine =
@@ -132,18 +142,12 @@ export function passageTargets(
 			.filter((member) => member.header !== header)
 			.flatMap((member) => {
 				const mapped = member.from + range.from - own.from;
-				const refused = detached.some(
-					(local) =>
-						local.header === member.header &&
-						local.from <= mapped &&
-						mapped <= local.to &&
-						!beside(local, member, mapped)
-				);
-				if (refused) return [];
+				if (refused(member, mapped)) return [];
 				const at = endsLine ? ownLineEnd(member.header, mapped) : mapped;
 				return [{ header: member.header, from: at, to: at }];
 			});
 	}
+	if (crossesLocal(header, range)) return [];
 	const pieces = passages
 		.flatMap((passage) => {
 			const own = passage.members.find((member) => member.header === header);

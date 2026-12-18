@@ -73,11 +73,11 @@ async function setup(song = SONG) {
 			.split('\n')
 			.slice(1);
 	};
-	/** The scope readout beside the first chorus header, where every test types. */
-	const scope = () =>
+	/** The scope readout beside the header of the chorus being typed in. */
+	const scope = (number = 1) =>
 		view.container
-			.querySelector('.ll-section-link-marker')!
-			.parentElement!.querySelector('.ll-section-link-status')!.textContent;
+			.querySelectorAll('.ll-section-link-marker')
+			[number - 1]!.parentElement!.querySelector('.ll-section-link-status')!.textContent;
 	const select = async (from: number, to = from) => {
 		// Focus first, then place the selection, and wait for focus to settle: a
 		// keystroke that races the focus handler can land before the caret syncs.
@@ -273,6 +273,8 @@ describe('a typing run after undo', () => {
 });
 
 const EVERY_SHARED_COPY = 'Also edits Chorus 2 and Chorus 3';
+/** Read in the third chorus, where Delete would reach into its own ad-lib. */
+const OTHER_COPIES = 'Typing also edits Chorus 1 and Chorus 2';
 
 describe('a typing run beside an ad-lib typed with Edit this section only', () => {
 	/** The third chorus gains ` (Oh-oh)` after the shared line, typed there alone. */
@@ -386,6 +388,52 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 		expect(lines(1)[1]).toBe('Take');
 		expect(lines(2)[1]).toBe('Take');
 		expect(localWords()).toEqual([`n${AD_LIB}!`]);
+	});
+
+	it('rewrites the last shared word from the chorus that holds the ad-lib, key by key', async () => {
+		const { handle, lines, scope, select, localWords } = await withLocalAdLib();
+		const word = handle.getSnapshot().text.lastIndexOf('afterglow');
+		await select(word, word + 'afterglow'.length);
+		await waitFor(() => expect(scope(3)).toBe('Also edits Chorus 1 and Chorus 2'));
+		let typed = '';
+		for (const key of 'dawn') {
+			await userEvent.keyboard(key);
+			typed += key;
+			// The caret now stands where the ad-lib begins. Each key still reaches the
+			// copies the first one reached, and the readout says so before it is pressed.
+			const line = `Carry me home through the ${typed}`;
+			expect(lines(1)[1], typed).toBe(line);
+			expect(lines(2)[1], typed).toBe(line);
+			expect(lines(3)[1], typed).toBe(`${line}${AD_LIB}`);
+			expect(localWords(), typed).toEqual([AD_LIB]);
+			await waitFor(() => expect(scope(3), typed).toBe(OTHER_COPIES));
+		}
+	});
+
+	it('retypes in every copy a word Backspace removed from the chorus that holds the ad-lib', async () => {
+		const { handle, lines, scope, select, localWords } = await withLocalAdLib();
+		await select(handle.getSnapshot().text.lastIndexOf('afterglow') + 'afterglow'.length);
+		// A newly placed caret at the ad-lib's edge types into the ad-lib.
+		await waitFor(() => expect(scope(3)).toBe('Typing only in this section'));
+		const together = (label: string) => {
+			expect(lines(2)[1], label).toBe(lines(1)[1]);
+			expect(lines(3)[1], label).toBe(`${lines(1)[1]}${AD_LIB}`);
+			expect(localWords(), label).toEqual([AD_LIB]);
+		};
+		for (let press = 1; press <= 'afterglow'.length; press++) {
+			await userEvent.keyboard('{Backspace}');
+			together(`Backspace ${press}`);
+			expect(lines(1)[1]).toBe(LINE.slice(0, -press));
+		}
+		// The position the three copies emptied together takes the retype in all three.
+		await waitFor(() => expect(scope(3)).toBe(OTHER_COPIES));
+		let typed = '';
+		for (const key of 'dawn') {
+			await userEvent.keyboard(key);
+			typed += key;
+			together(`retyped ${key}`);
+			expect(lines(1)[1], typed).toBe(`Carry me home through the ${typed}`);
+		}
 	});
 
 	it('undoes and redoes the run with the ad-lib copy, restoring the stored link exactly', async () => {

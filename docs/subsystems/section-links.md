@@ -85,12 +85,15 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   continuous typing run or none of it. The scope label reports this insertion policy, the run
   included; Backspace and Delete can have different destinations at the same caret.
 - An insertion that continues a typing run, or refills a stored empty position, also lands at
-  the outer edge of a recipient's non-empty explicit local range: before a range that follows
-  its shared words, after one that precedes them. The range is never entered and never grows
-  over that text (`applyPassageTransfer` releases what mapping added), and in the copy that holds
-  it both edges stay its own local insertion points. A newly placed caret at that edge in another
-  copy is still refused, and a zero-width explicit local insertion point still refuses every
-  insertion from another copy.
+  the outer edge of a non-empty explicit local range: before a range that follows the shared
+  words, after one that precedes them. The typing copy and every recipient follow this alike, so
+  a run typed in the copy that holds the local words reaches the same copies as one typed in any
+  other. The range is never entered and never grows over that text (`applyPassageTransfer`
+  releases what mapping added, in the typing copy too). A newly placed caret at that edge has no
+  run. In the copy that holds the range it types into the local words, and from another copy it
+  is refused. A caret strictly inside the range stays local. A zero-width explicit local
+  insertion point keeps every insertion there in its own copy and refuses every insertion from
+  another.
 - The run is `PassageState.run`, the caret offset, which `sectionPassageField` derives from each
   transaction. Text inserted up to the caret starts or continues it. A change that leaves the
   caret beside the same text (a Backspace, the other copies' half of an IME commit) carries it,
