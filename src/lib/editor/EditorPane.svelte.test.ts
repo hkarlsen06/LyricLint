@@ -1557,6 +1557,97 @@ describe('EditorPane', () => {
 		expect(badge.getAttribute('aria-expanded')).toBe('false');
 	});
 
+	// The other two thirds of the same rule. A mouse press on the badge leaves
+	// focus in the lyrics, so Escape arrives from the text rather than from the
+	// menu, and the menu has to hear it there. It also has to be the only thing
+	// that hears it: the same key plays and pauses the tape at rest.
+	it('closes the cluster menu on Escape, with the caret still in the lyrics', async () => {
+		const { handle } = await mountEditor({
+			text: 'hello world',
+			displayContext: context({
+				diagnostics: {
+					revision: 0,
+					items: [
+						testDiagnostic({ from: 0, to: 5 }),
+						testDiagnostic({ from: 6, to: 11, message: 'The other issue' })
+					]
+				}
+			})
+		});
+		const badge = document.querySelector<HTMLElement>('.ll-diagnostic-badge');
+		const menu = document.querySelector<HTMLElement>('.ll-diagnostic-cluster-menu');
+		if (!badge || !menu) {
+			throw new Error('Cluster badge or its menu was not rendered.');
+		}
+		const beyondTheMenu = vi.fn();
+		window.addEventListener('keydown', beyondTheMenu);
+		try {
+			handle.focus();
+			badge.click();
+			expect(menu.hidden).toBe(false);
+
+			await userEvent.keyboard('{Escape}');
+
+			expect(menu.hidden).toBe(true);
+			expect(badge.getAttribute('aria-expanded')).toBe('false');
+			expect(beyondTheMenu).not.toHaveBeenCalled();
+
+			// From inside the menu, focus goes back to the badge that opened it: the
+			// item it stood on is hidden now, and focus left there falls to the body.
+			badge.focus();
+			await userEvent.keyboard('{Enter}');
+			expect(menu.hidden).toBe(false);
+			menu.querySelector<HTMLButtonElement>('.ll-diagnostic-cluster-item')?.focus();
+
+			await userEvent.keyboard('{Escape}');
+
+			expect(menu.hidden).toBe(true);
+			expect(document.activeElement).toBe(badge);
+		} finally {
+			window.removeEventListener('keydown', beyondTheMenu);
+		}
+	});
+
+	// Lyric lines are short, so most badges sit near the sheet's leading edge. A
+	// menu hung from the badge's trailing edge ran off that edge and was cut by
+	// the scroller, with the line numbers drawn through what was left.
+	it.each([
+		['a short line', 'oh oh'],
+		['a line that reaches the far edge', Array.from({ length: 30 }, () => 'hold on').join(' ')]
+	])('keeps the cluster menu inside the sheet beside %s', async (_name, text) => {
+		await page.viewport(900, 600);
+		try {
+			await mountEditor({
+				text,
+				displayContext: context({
+					diagnostics: {
+						revision: 0,
+						items: [
+							testDiagnostic({ from: 0, to: 2 }),
+							testDiagnostic({ from: 3, to: 5, message: 'The other issue' })
+						]
+					}
+				})
+			});
+			const badge = document.querySelector<HTMLElement>('.ll-diagnostic-badge');
+			const menu = document.querySelector<HTMLElement>('.ll-diagnostic-cluster-menu');
+			const sheet = document.querySelector<HTMLElement>('.cm-content');
+			if (!badge || !menu || !sheet) {
+				throw new Error('Cluster badge, its menu, or the editor content was not rendered.');
+			}
+
+			badge.click();
+
+			const menuBox = menu.getBoundingClientRect();
+			const sheetBox = sheet.getBoundingClientRect();
+			expect(menuBox.width).toBeGreaterThan(0);
+			expect(menuBox.left).toBeGreaterThanOrEqual(sheetBox.left);
+			expect(menuBox.right).toBeLessThanOrEqual(sheetBox.right);
+		} finally {
+			await page.viewport(414, 896);
+		}
+	});
+
 	it('dismisses a hovered diagnostic when the editor scrolls', async () => {
 		// The line stays rendered, so this is the scroll itself closing the card
 		// rather than the anchor disappearing from the viewport.

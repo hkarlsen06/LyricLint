@@ -159,6 +159,13 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 - A line's cluster count is a small tinted tag in its severity's color: a tint and a hairline
   of the same hue, a semibold tabular count in the hue itself, `--radius-xs` corners. It is
   not a filled disc; the count sits with the type rather than over it.
+- A cluster badge's menu opens from the badge's leading edge and is held between the text's two
+  edges (`placeClusterMenu`), so it is never cut by the scroller or drawn under the line numbers.
+  It closes on its badge, on an outside press through the shared `dismissOnOutside`, and on
+  Escape. Escape is a window capture listener that exists only while a menu is open: a mouse
+  press on the badge leaves focus in the lyrics, so the key arrives from the text, and the menu
+  takes it before the editor's own Escape bindings or the transport. From inside the menu, focus
+  returns to the badge. `EditorPane.svelte.test.ts` pins the bounds and all three exits.
 - In phone task views, tapping an editor underline or count badge opens that finding in
   Review, with the real lyric context and shared actions, inside the decision row that holds
   the tapped place and on that place. A count badge starts with its first finding. Previous

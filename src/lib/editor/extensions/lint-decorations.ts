@@ -3,6 +3,7 @@ import type { EditorState, Extension, Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import { severityRank, type Diagnostic, type Severity, type TextRange } from '#lib/core/types.js';
+import { dismissOnOutside, modalOwnsEscape } from '#lib/interaction/dismiss.js';
 import { diagnosticTriggerAttribute } from '../contracts.js';
 import type { RevisionedDiagnostics } from '../contracts.js';
 import {
@@ -74,6 +75,31 @@ function diagnosticLabel(cluster: DiagnosticCluster): string {
 	return `${cluster.diagnostics.length} diagnostics on this line, highest severity ${severityWord[cluster.severity].toLocaleLowerCase()}`;
 }
 
+/**
+ * Hold an opened cluster menu inside the sheet.
+ *
+ * The menu hangs from its badge, and a badge sits wherever its line ends: a
+ * few characters in for most lyric lines, at the far edge for a long one. So
+ * the menu opens from the badge's leading edge and is then held between the
+ * text's own two edges, which is also what keeps it clear of the line numbers:
+ * the gutter is outside the content it is clamped to.
+ *
+ * Read and written in the press that opens it. The menu is a child of its
+ * line, so it scrolls and rewraps with the badge and needs no second look.
+ */
+function placeClusterMenu(view: EditorView, container: HTMLElement, menu: HTMLElement): void {
+	const sheet = view.contentDOM;
+	const padding = getComputedStyle(sheet);
+	const bounds = sheet.getBoundingClientRect();
+	const start = bounds.left + Number.parseFloat(padding.paddingLeft);
+	const end = bounds.right - Number.parseFloat(padding.paddingRight);
+	menu.style.maxWidth = `${Math.max(0, end - start)}px`;
+	const anchor = container.getBoundingClientRect();
+	const width = menu.getBoundingClientRect().width;
+	const left = Math.max(start, Math.min(anchor.left, end - width));
+	menu.style.left = `${left - anchor.left}px`;
+}
+
 function diagnosticClusterKey(cluster: DiagnosticCluster): string {
 	return cluster.diagnostics
 		.map(
@@ -87,8 +113,8 @@ class DiagnosticBadge extends WidgetType {
 	/** The badge's own pending reveal, for the diagnostic it leads with. */
 	private readonly hover = new HoverIntent<Diagnostic>((diagnostic) => this.activate?.(diagnostic));
 
-	/** The open cluster menu's outside-press watcher, while one is open. */
-	private outside?: (event: PointerEvent) => void;
+	/** Takes down the open cluster menu's dismissal listeners, while one is open. */
+	private stopDismissal?: () => void;
 
 	constructor(
 		readonly cluster: DiagnosticCluster,
@@ -106,41 +132,57 @@ class DiagnosticBadge extends WidgetType {
 	}
 
 	/**
-	 * Close the cluster menu on a press anywhere else.
+	 * Close the cluster menu the ways every transient surface closes: a press
+	 * anywhere else, and Escape. The badge is its own control and the third way.
 	 *
-	 * The rule every transient surface in the workbench follows, and the same two
-	 * decisions `dismissOnOutside` and the timestamp column's own watcher make:
-	 * `pointerdown` in the capture phase, because waiting for `click` leaves the
-	 * menu up through the press and the bubble phase never arrives for a press
-	 * CodeMirror cancels; and nothing here moves focus, because the press has
-	 * already said where the user is going.
+	 * The press is the shared `dismissOnOutside`, attached by hand because a
+	 * widget is not a component: it listens on the document (most of what is
+	 * "anywhere else" is outside the editor), exempts the badge and its items,
+	 * and moves no focus, since the press has already said where the user is
+	 * going.
 	 *
-	 * It listens on the document rather than the editor, since most of what is
-	 * "anywhere else" (the panel, the toolbar, the transport) is outside it. The
-	 * badge and its items are exempt: the menu has to survive being pressed, and
-	 * the badge is its own way back out.
+	 * Escape is read on the window in the capture phase, and only while a menu
+	 * is open. A mouse press on the badge leaves focus in the lyrics, so the key
+	 * arrives from the text and the editor's own Escape bindings would answer it
+	 * first; it is also the key that plays and pauses the tape at rest. The menu
+	 * is the surface on top, so it takes the key and nothing under it does. From
+	 * inside the menu focus goes back to the badge, because the item it stood on
+	 * is about to be hidden. A modal above the editor keeps its own Escape.
 	 */
-	private watchOutside(container: HTMLElement, close: () => void): void {
-		if (this.outside) return;
-		this.outside = (event: PointerEvent): void => {
-			const target = event.target;
-			if (target instanceof Node && container.contains(target)) return;
+	private watchDismissal(container: HTMLElement, badge: HTMLElement, close: () => void): void {
+		if (this.stopDismissal) return;
+		const stopOutside = dismissOnOutside(close)(container);
+		const escape = (event: KeyboardEvent): void => {
+			if (event.key !== 'Escape' || modalOwnsEscape(event.target)) return;
+			// A menu whose line was redrawn out from under it has nothing left to
+			// close, and must not keep a key that belongs to the transport.
+			if (!container.isConnected) {
+				close();
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			if (container.contains(document.activeElement)) badge.focus();
 			close();
 		};
-		document.addEventListener('pointerdown', this.outside, true);
+		window.addEventListener('keydown', escape, true);
+		this.stopDismissal = () => {
+			if (typeof stopOutside === 'function') stopOutside();
+			window.removeEventListener('keydown', escape, true);
+		};
 	}
 
-	private stopWatchingOutside(): void {
-		if (!this.outside) return;
-		document.removeEventListener('pointerdown', this.outside, true);
-		this.outside = undefined;
+	private stopWatchingDismissal(): void {
+		const stop = this.stopDismissal;
+		this.stopDismissal = undefined;
+		stop?.();
 	}
 
 	eq(other: DiagnosticBadge): boolean {
 		return diagnosticClusterKey(other.cluster) === diagnosticClusterKey(this.cluster);
 	}
 
-	toDOM(): HTMLElement {
+	toDOM(view: EditorView): HTMLElement {
 		const container = document.createElement('span');
 		container.className = 'll-diagnostic-badge-container';
 		// The whole container, not the badge alone: once the menu is open the
@@ -207,7 +249,7 @@ class DiagnosticBadge extends WidgetType {
 		menu.setAttribute('aria-label', 'Overlapping diagnostics');
 		badge.setAttribute('aria-expanded', 'false');
 		const closeMenu = (): void => {
-			this.stopWatchingOutside();
+			this.stopWatchingDismissal();
 			if (menu.hidden) return;
 			menu.hidden = true;
 			badge.setAttribute('aria-expanded', 'false');
@@ -224,7 +266,8 @@ class DiagnosticBadge extends WidgetType {
 			if (diagnostic && this.review?.(diagnostic)) return;
 			menu.hidden = false;
 			badge.setAttribute('aria-expanded', 'true');
-			this.watchOutside(container, closeMenu);
+			placeClusterMenu(view, container, menu);
+			this.watchDismissal(container, badge, closeMenu);
 		};
 		badge.addEventListener('click', toggleMenu);
 		// The disclosure the badge already was, now reachable: Enter and Space
@@ -260,7 +303,7 @@ class DiagnosticBadge extends WidgetType {
 	// document would outlive the menu it was closing.
 	destroy(): void {
 		this.hover.cancel();
-		this.stopWatchingOutside();
+		this.stopWatchingDismissal();
 	}
 
 	ignoreEvent(): boolean {
@@ -738,7 +781,8 @@ export const lintDecorationTheme = EditorView.baseTheme({
 		position: 'absolute',
 		zIndex: 'var(--layer-menu)',
 		top: 'calc(100% + var(--space-1))',
-		right: '0',
+		// The resting value only: `placeClusterMenu` sets the offset as it opens.
+		left: '0',
 		boxSizing: 'border-box',
 		width: 'min(22rem, calc(100vw - 1rem))',
 		padding: 'var(--space-1)',
