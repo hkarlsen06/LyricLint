@@ -2688,6 +2688,30 @@ describe('EditorPane touch assignment', () => {
 		}
 	});
 
+	// The field's scoped class outranks the shared input floor, so the picker
+	// has to repeat it. Under 16px, Safari on iOS zooms the page as the field
+	// takes focus, which it does the moment an empty roster opens the picker.
+	it('keeps the new performer name field at the touch floor', async () => {
+		await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+		try {
+			expect(matchMedia('(pointer: coarse)').matches).toBe(true);
+			await render(PerformerPicker, {
+				performers: [],
+				onApply: vi.fn(),
+				onCancel: vi.fn(),
+				returnFocus: () => {},
+				onAddPerformer: vi.fn()
+			});
+			const field = page.getByRole('textbox', { name: 'New performer name' });
+			await expect.element(field).toBeVisible();
+			const input = field.element() as HTMLInputElement;
+			expect(Number.parseFloat(getComputedStyle(input).fontSize)).toBeGreaterThanOrEqual(16);
+			expect(input.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+		} finally {
+			await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false });
+		}
+	});
+
 	it('keeps automatic assignment on wide touch layouts without the Assign voices control', async () => {
 		await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 		await page.viewport(1200, 800);

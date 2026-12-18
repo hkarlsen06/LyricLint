@@ -77,6 +77,9 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   the Assistant composer. Language search repeats the font floor in its component, where
   Svelte's scoped descendant selector otherwise outranks the shared rule.
   Language-choice rows repeat the touch-height floor in their scoped component styles.
+  The performer picker's name field repeats both floors for the same reason: its scoped
+  `.chip--input` class outranks the shared input rule (`EditorPane.svelte.test.ts` measures it
+  under touch emulation).
 - The media strip and visible YouTube frame have stable workspace lifetimes outside the
   editor and tool regions. Switching views never remounts playback. At narrow touch widths,
   Audio discloses artwork and secondary timing controls in its own surface; wider touch layouts

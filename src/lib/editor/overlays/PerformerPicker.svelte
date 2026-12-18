@@ -799,6 +799,17 @@
 		font: inherit;
 	}
 
+	/* The scoped class above outranks the shared input floor
+	   (responsive-shared.css), so the field repeats it here, as the language
+	   search does: under 16px, Safari on iOS zooms the page when the field
+	   takes focus. */
+	@media (pointer: coarse) {
+		.chip--input {
+			min-height: var(--control-height-touch);
+			font-size: var(--font-size-lg);
+		}
+	}
+
 	/* Colors, hover, and disabled treatment come from the global contrast tier;
 	   only the compact geometry of this one-row picker is local. */
 	.apply {
