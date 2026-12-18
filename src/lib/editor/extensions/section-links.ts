@@ -170,6 +170,7 @@ const restoreSectionLinksEffect = StateEffect.define<{
 			from: changes.mapPos(hole.from, -1),
 			to: changes.mapPos(hole.to, 1)
 		})),
+		// No `run`: it was read in coordinates this mapping leaves behind.
 		passages: {
 			passages: value.passages.passages.map((passage) => ({
 				members: passage.members.map((member) => ({
@@ -515,11 +516,19 @@ function passagesFromRecords(state: EditorState, records: readonly SectionLink[]
 /**
  * Where this transaction leaves a typing run (`PassageState.run`). Text inserted up to the
  * caret starts or continues one, an edit elsewhere (a mirrored copy, an IME commit's peers)
- * carries it with the caret, and any other caret move ends it.
+ * carries it with the caret, and any other caret move ends it. Undo and redo type nothing.
+ * They return `restored`, the run of the state they put back, when the caret is back on it.
+ * Read as typing, their changes would carry a run onto text that run never reached.
  */
-function typingRun(previous: number | undefined, transaction: Transaction): number | undefined {
+function typingRun(
+	previous: number | undefined,
+	transaction: Transaction,
+	restored: number | undefined
+): number | undefined {
 	const caret = transaction.newSelection.main;
 	if (!caret.empty) return undefined;
+	if (transaction.isUserEvent('undo') || transaction.isUserEvent('redo'))
+		return restored === caret.head ? restored : undefined;
 	if (!transaction.docChanged) return previous === caret.head ? previous : undefined;
 	let typed = false;
 	transaction.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
@@ -628,8 +637,9 @@ export const sectionPassageField = StateField.define<PassageState>({
 		}
 		const settled = validPassages(transaction.state, next);
 		// Restored and replaced states carry the run of the moment they were read.
-		// Only this transaction says where the caret now stands.
-		const run = typingRun(value.run, transaction);
+		// Only this transaction says where the caret now stands, and only history
+		// puts the caret back where that run was.
+		const run = typingRun(value.run, transaction, next.run);
 		return run === undefined ? settled : { ...settled, run };
 	}
 });

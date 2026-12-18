@@ -94,8 +94,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 - The run is `PassageState.run`, the caret offset, which `sectionPassageField` derives from each
   transaction. Text inserted up to the caret starts or continues it. A change that leaves the
   caret beside the same text (a Backspace, the other copies' half of an IME commit) carries it,
-  and any other caret move ends it. It is editing context: never stored, mapped by
-  `mapPassageState`, or restored by undo. The mirror and `sectionLinkScope` read the same field
+  and any other caret move ends it. Undo and redo type nothing, so their changes never start or
+  carry a run. They return the run of the state they restore when the caret returns to it, so
+  the next key reaches the copies that the key they took back, or replayed, reached. The run is
+  editing context. It is never saved, `mapPassageState` never maps it, and a history effect
+  mapped through a later change drops it. The mirror and `sectionLinkScope` read the same field
   value, so the label names the next key's recipients. The Musixmatch reconciler plans each
   change without a run and relies on the boundary preference alone.
 - A line break inserted at a line end lands at each recipient's own line end, below any words

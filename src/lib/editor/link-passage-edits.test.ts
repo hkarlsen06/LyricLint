@@ -1,7 +1,19 @@
-import { ChangeSet, Text } from '@codemirror/state';
+import { history, redo, undo } from '@codemirror/commands';
+import { ChangeSet, EditorState, Text, type Transaction } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { alignPassages, type PassageMember } from '#lib/core/link-passages.js';
 import type { TextEdit, TextRange } from '#lib/core/types.js';
+import {
+	applyOnlyHereAnnotation,
+	linkHolesField,
+	sectionLinkCompositionField,
+	sectionLinkField,
+	sectionLinkHistory,
+	sectionLinkMirror,
+	sectionPassageField,
+	setSectionLinkEffect,
+	typeOnlyHereField
+} from './extensions/section-links.js';
 import {
 	applyPassageTransfer,
 	detachPassageRange,
@@ -574,5 +586,135 @@ describe('stored passage edits', () => {
 		state = edit(state, 0, 'close', 'near');
 		expect(body(state, 1)).toBe('hold me close');
 		expect(body(state, 2)).toBe('hold me close');
+	});
+});
+
+/**
+ * Linked choruses on the editor's own passage field, mirror and history, without a view.
+ * Every key is an undo step of its own, as when the writer pauses between keys.
+ */
+function linkedChoruses(lines: string[]) {
+	const text = lines.map((line, index) => `[Chorus ${index + 1}]\n${line}`).join('\n\n');
+	let state = EditorState.create({
+		doc: text,
+		extensions: [
+			history({ newGroupDelay: 0 }),
+			sectionLinkCompositionField,
+			sectionLinkField,
+			linkHolesField,
+			sectionPassageField,
+			typeOnlyHereField,
+			sectionLinkHistory,
+			sectionLinkMirror()
+		]
+	});
+	const target = {
+		get state() {
+			return state;
+		},
+		dispatch(transaction: Transaction) {
+			state = transaction.state;
+		}
+	};
+	const headers = lines.map((_line, index) => text.indexOf(`[Chorus ${index + 1}]`));
+	target.dispatch(state.update({ effects: setSectionLinkEffect.of({ headers }) }));
+	return {
+		text: () => state.doc.toString(),
+		/** Each chorus's lyric line. */
+		lines: () =>
+			state.doc
+				.toString()
+				.split('\n\n')
+				.map((section) => section.slice(section.indexOf('\n') + 1)),
+		run: () => state.field(sectionPassageField).run,
+		select(anchor: number, head = anchor) {
+			target.dispatch(state.update({ selection: { anchor, head } }));
+		},
+		/** One transaction per key, replacing the selection like the keyboard does. */
+		type(keys: string) {
+			for (const key of keys) {
+				const { from, to } = state.selection.main;
+				target.dispatch(
+					state.update({
+						changes: { from, to, insert: key },
+						selection: { anchor: from + key.length },
+						userEvent: 'input.type'
+					})
+				);
+			}
+		},
+		/** Words added to one copy alone, as `Edit this section only` records them. */
+		typeOnlyHere(at: number, words: string) {
+			target.dispatch(
+				state.update({
+					changes: { from: at, insert: words },
+					annotations: applyOnlyHereAnnotation.of({ from: at, to: at }),
+					userEvent: 'input.type'
+				})
+			);
+		},
+		undo: () => undo(target),
+		redo: () => redo(target)
+	};
+}
+
+describe('the typing run across undo and redo', () => {
+	it('retypes in every copy once undo has taken back the first key of a run', () => {
+		const editor = linkedChoruses(['Oh Take me back', 'Yeah Take me back']);
+		editor.select(editor.text().indexOf('Take'));
+		editor.type('x');
+		expect(editor.lines()).toEqual(['Oh xTake me back', 'Yeah xTake me back']);
+		editor.undo();
+		expect(editor.lines()).toEqual(['Oh Take me back', 'Yeah Take me back']);
+		// No run stood here before `x`, so none stands here now: the next key reads
+		// the words beside the caret, as `x` did.
+		expect(editor.run()).toBeUndefined();
+		editor.type('y');
+		expect(editor.lines()).toEqual(['Oh yTake me back', 'Yeah yTake me back']);
+		editor.type('z');
+		expect(editor.lines()).toEqual(['Oh yzTake me back', 'Yeah yzTake me back']);
+	});
+
+	it('keeps a retyped key in the one copy whose own words the run began over', () => {
+		const editor = linkedChoruses(['Oh Take me back', 'Yeah Take me back']);
+		const own = editor.text().indexOf('Oh ');
+		editor.select(own, own + 'Oh '.length);
+		editor.type('Ah x');
+		expect(editor.lines()).toEqual(['Ah xTake me back', 'Yeah Take me back']);
+		editor.undo();
+		expect(editor.lines()).toEqual(['Ah Take me back', 'Yeah Take me back']);
+		// The caret stands before a shared word, in the run `Ah ` left there.
+		editor.type('y');
+		expect(editor.lines()).toEqual(['Ah yTake me back', 'Yeah Take me back']);
+	});
+
+	it('carries a retyped key past another copy’s ad-lib like the key undo took back', () => {
+		const editor = linkedChoruses(['Take me back', 'Take me back', 'Take me back']);
+		editor.typeOnlyHere(editor.text().length, ' (Oh-oh)');
+		expect(editor.lines()).toEqual(['Take me back', 'Take me back', 'Take me back (Oh-oh)']);
+		const line = editor.text().indexOf('Take me back');
+		editor.select(line, line + 'Take me back'.length);
+		editor.type('Go x');
+		expect(editor.lines()).toEqual(['Go x', 'Go x', 'Go x (Oh-oh)']);
+		editor.undo();
+		expect(editor.lines()).toEqual(['Go ', 'Go ', 'Go  (Oh-oh)']);
+		editor.type('y');
+		expect(editor.lines()).toEqual(['Go y', 'Go y', 'Go y (Oh-oh)']);
+		editor.type('z');
+		expect(editor.lines()).toEqual(['Go yz', 'Go yz', 'Go yz (Oh-oh)']);
+	});
+
+	it('continues the run in every copy after undo and redo of its last key', () => {
+		const editor = linkedChoruses(['Take me back', 'Take me back', 'Take me back']);
+		editor.typeOnlyHere(editor.text().length, ' (Oh-oh)');
+		const line = editor.text().indexOf('Take me back');
+		editor.select(line, line + 'Take me back'.length);
+		editor.type('Go ');
+		editor.undo();
+		expect(editor.lines()).toEqual(['Go', 'Go', 'Go (Oh-oh)']);
+		editor.redo();
+		expect(editor.lines()).toEqual(['Go ', 'Go ', 'Go  (Oh-oh)']);
+		editor.type('on');
+		expect(editor.lines()).toEqual(['Go on', 'Go on', 'Go on (Oh-oh)']);
 	});
 });
