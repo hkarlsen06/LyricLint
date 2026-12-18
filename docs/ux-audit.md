@@ -475,9 +475,30 @@ Checked on a production preview of the final build:
 - `e2e/linking.spec.ts` (6 tests) and `e2e/mobile-workbench.spec.ts` (16 tests, WebKit) pass
   against that build.
 
-Not checked: a real screen reader, a real phone and its keyboard, IME composition, songs past six
-sections or 16 lines, and whether a transcriber unfamiliar with the old flow reads the stacked
-wordings as intended. No one but its builder has used it.
+An independent reviewer then read the three linking commits and ran the real engine in Node:
+about 5,000 random reviews (documents, existing links, ticks, choices and fills) with no lost
+lyric, no broken link record and no undo that failed to restore, and about 9,000 typing runs. It
+found five defects, all fixed:
+
+- The receipt's `Undo` checked the lyrics alone, so after a later step that left them reading the
+  same (a link made or removed, a letter typed and deleted) it took that step back and left the
+  review's rewrite standing. The receipt now holds the editor's undo depth and retires while any
+  later step stands.
+- Another link ticked on its own offered `Link 3 choruses` and ended in an error. That press is
+  disabled, with `These 3 choruses are already linked.` beside it.
+- Three ways a typing run could leave a copy with part of an edit: typed in the copy that holds
+  an ad-lib of its own (the others got `Take me h`), typed over a line only one copy held (the
+  rest of the run landed in another copy), and retyped after an undo (it reached fewer copies).
+  A fourth, found by the typing fuzzer while fixing those: text typed on an emptied trailing line
+  sent the copy's later lines to the other copies.
+
+A second model (Sol) was meant to review the same range. Its run never started on this machine,
+so that review did not happen.
+
+Not checked: a real screen reader, a real phone and its keyboard, a real input method (one
+composed character is covered by a test), songs past six sections or 16 lines, and whether a
+transcriber unfamiliar with the old flow reads the stacked wordings as intended. No one but its
+builder has used it.
 
 ### Findings that remain
 
@@ -502,14 +523,17 @@ What stays open after the redesign:
   exists (`.ll-link-divergent` in `src/lib/editor/extensions/section-link-marker.ts`), and
   LINKEDGE-2 found it too faint to tell a word shared with two of three copies from one shared
   with all.
-- Cases beside LINKEDGE-1 that its fixes left alone. Where an ad-lib was typed under
-  `Edit this section only`, a line typed over from another copy now reaches that copy whole
-  (`Take me back (Oh-oh)`). The run still divides in two variants: when the ad-lib was typed and
-  then deleted, the copy reads the same as the others but takes the first key only (`T`), and
-  when the caret leaves the line and comes back in the middle of the rewrite, the second run
-  stays out of that copy, which the scope label says. A line break typed at the end of a copy's
-  own ad-lib line stays local, which its scope label says. In Musixmatch a continuing key still
-  stops at that edge; that was read from the code, not walked.
+- Cases beside LINKEDGE-1 that its fixes left alone. A run now reaches a copy whole from either
+  side of an ad-lib typed under `Edit this section only`. It still divides in two variants: when
+  the ad-lib was typed and then deleted, the copy reads the same as the others but takes the first
+  key only (`T`), and when the caret leaves the line and comes back in the middle of the rewrite,
+  the second run stays out of that copy, which the scope label says. A line break typed at the end
+  of a copy's own ad-lib line stays local, which its scope label says. Deleting a copy's own line
+  and typing on the blank line appends the text to the other copies' matching line, as the label
+  says it will. In Musixmatch a continuing key still stops at an ad-lib's edge; that was read from
+  the code, not walked.
+- After a review that changed a line is undone and redone, the stored link holds one extra empty
+  position. The lyrics are identical; the reviewer's fuzzer found it and it is not fixed.
 - Musixmatch: LINKEDGE-4 and LINKEDGE-5. The Musixmatch `Manage` review is the new dialog, but its
   list still has no discovery, and the editor still shows no link control or scope.
 - The same consequence reached from other areas: the performer picker's scope (PERFORMERS-3), the
