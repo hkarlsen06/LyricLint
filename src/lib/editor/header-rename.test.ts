@@ -450,3 +450,76 @@ describe('header rename receipt', () => {
 		expect(undone?.doc.toString()).toBe(state.doc.toString());
 	});
 });
+
+// The session and receipt effects carry positions in the document the mirrored
+// edits leave behind. On one spec with those edits CodeMirror maps them
+// against the document before the edits, and a position past its end throws,
+// which drops the keystroke.
+describe('mirrored edits that change the length of the document', () => {
+	const short = [
+		'[Verse 1: Mara Lune]',
+		'One',
+		'',
+		'[Chorus: Mara Lune]',
+		'Two',
+		'',
+		'[Outro: Mara Lune]',
+		'Oh'
+	].join('\n');
+	const pair = roster('Mara Lune', 'Kito');
+	const first = short.indexOf('Mara Lune');
+
+	it('types another performer over a name without throwing on the last letter', () => {
+		let state = follow(
+			createState(short, pair).update({
+				changes: { from: first, to: first + 'Mara Lune'.length, insert: 'K' }
+			})
+		);
+		state = typeEach(state, '[Verse 1: ', 'it');
+		expect(state.doc.toString()).toBe(short.replaceAll('Mara Lune', 'Kit'));
+
+		// The `o` completes Kito's name: the other headers grow back to
+		// `Mara Lune`, past the end of the document the letter was typed into.
+		expect(() => typeEach(state, '[Verse 1: ', 'o')).not.toThrow();
+		const typed = typeEach(state, '[Verse 1: ', 'o');
+		expect(typed.doc.toString()).toBe(short.replace('Mara Lune', 'Kito'));
+		expect(typed.field(editorContextField)?.performers).toEqual(pair);
+		const receipt = typed.field(headerRenameReceiptField);
+		expect(receipt?.kind).toBe('reassigned');
+		expect(typed.doc.sliceString(receipt!.source.from, receipt!.source.to)).toBe('Kito');
+		expect(
+			receipt!.targets.map((target) => typed.doc.sliceString(target.from, target.to))
+		).toEqual(['Mara Lune', 'Mara Lune']);
+	});
+
+	it('renames in a draft of headers alone, where one letter outgrows the document', () => {
+		const headers = '[Verse 1: Mara]\n[Chorus: Mara]\n[Outro: Mara]';
+		const state = createState(headers, roster('Mara'));
+		const at = headers.indexOf(']');
+
+		expect(() => type(state, at, 'h')).not.toThrow();
+		const typed = type(state, at, 'h').state;
+		expect(typed.doc.toString()).toBe(headers.replaceAll('Mara', 'Marah'));
+		const session = typed.field(headerRenameSessionField);
+		expect(
+			[session!.source, ...session!.targets].map((range) =>
+				typed.doc.sliceString(range.from, range.to)
+			)
+		).toEqual(['Marah', 'Marah', 'Marah']);
+	});
+
+	it('keeps the session on the names when the mirrored edits shrink the text', () => {
+		const headers = '[Verse 1: Mara]\n[Chorus: Mara]\n[Outro: Mara]';
+		const state = createState(headers, roster('Mara'));
+		const from = headers.indexOf('Mara');
+		const typed = state.update({ changes: { from: from + 1, to: from + 4 } }).state;
+
+		expect(typed.doc.toString()).toBe(headers.replaceAll('Mara', 'M'));
+		const session = typed.field(headerRenameSessionField);
+		expect(
+			[session!.source, ...session!.targets].map((range) =>
+				typed.doc.sliceString(range.from, range.to)
+			)
+		).toEqual(['M', 'M', 'M']);
+	});
+});

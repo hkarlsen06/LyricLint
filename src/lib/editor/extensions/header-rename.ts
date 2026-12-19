@@ -76,9 +76,10 @@ function mapRange(range: TextRange, changes: ChangeDesc): TextRange {
 }
 
 // Mapped so a session set by this filter follows changes another filter
-// appends to the same transaction (legend cleanup pruning a group, say). The
-// specs carrying it are `sequential`, so its positions are already in the
-// post-edit document and are only mapped through what comes after.
+// appends to the same transaction (legend cleanup pruning a group, say). Its
+// positions are in the document the mirrored edits leave, so it rides a
+// `sequential` spec of its own after them (`appended`), and is only mapped
+// through what comes after.
 const setHeaderRenameSessionEffect = StateEffect.define<HeaderRenameSession | undefined>({
 	map: (session, changes) =>
 		session && {
@@ -378,12 +379,29 @@ export function headerRenameFilter(): Extension {
 				? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
 				: [])
 		];
-		const spec: TransactionSpec =
-			edits.length === 0
-				? { effects, sequential: true }
-				: { changes: edits, sequential: true, effects };
-		return [transaction, spec];
+		return appended(transaction, edits, effects);
 	});
+}
+
+/**
+ * The transaction with mirrored edits and the effects that describe them.
+ *
+ * The effects hold positions in the document after the edits. CodeMirror maps
+ * the effects of a `sequential` spec against the document that spec's own
+ * changes start from, so on one spec with edits that grow the text a position
+ * past the old end throws and the keystroke is lost. The edits and the effects
+ * are therefore two specs, each sequential to the one before.
+ */
+function appended(
+	transaction: Transaction,
+	edits: readonly TextEdit[],
+	effects: readonly StateEffect<unknown>[]
+): readonly TransactionSpec[] {
+	return [
+		transaction,
+		...(edits.length > 0 ? [{ changes: [...edits], sequential: true }] : []),
+		{ effects, sequential: true }
+	];
 }
 
 type ReceiptAction = 'undo' | 'only-here';

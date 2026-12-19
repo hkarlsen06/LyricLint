@@ -267,8 +267,11 @@ format itself: `docs/performer-tagging.md`
   section they land in. The memory is editor state and not clipboard payload, so it does not
   cross to another draft or survive a reload. Pins: `legend-cleanup-edges.test.ts` (*a cut
   passage brings its legend voice back…*).
-- The rename session effect maps through changes other filters append, and the specs carrying it
-  are `sequential`. A structural character that leaves the old name whole beside it
+- The rename session and receipt effects hold positions in the document the mirrored edits
+  leave, and map through changes other filters append. They ride a `sequential` spec of their
+  own after the edits (`appended`): on one spec with edits that grow the text, CodeMirror maps
+  them against the document before those edits, and a position past its end throws and drops
+  the keystroke. A structural character that leaves the old name whole beside it
   (`Kim, Mara`) was a new group, not a rename: the mirrored headers go back to the old name. An
   emptied name keeps the session open. Names reach the roster decoded (`decodeLegendText`), and
   `headerNameAtoms` groups legends through import's `logicalHeaderGroups`, so `Tyler, The Creator`
