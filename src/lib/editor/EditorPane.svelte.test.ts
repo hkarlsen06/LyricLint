@@ -689,7 +689,9 @@ describe('EditorPane', () => {
 		await expect
 			.element(page.getByText('Renamed Avery to Averyn in 1 other header.'))
 			.toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Undo rename', exact: true }))
+			.toBeVisible();
 
 		await userEvent.click(page.getByRole('button', { name: 'Only this header', exact: true }));
 		expect(handle.getSnapshot().text).toBe(text.replace('[Verse 1: Avery]', '[Verse 1: Averyn]'));
@@ -717,7 +719,7 @@ describe('EditorPane', () => {
 		handle.setSelection({ anchor: 15, head: 15 });
 		handle.focus();
 		await userEvent.keyboard('n');
-		await userEvent.click(page.getByRole('button', { name: 'Undo', exact: true }));
+		await userEvent.click(page.getByRole('button', { name: 'Undo rename', exact: true }));
 		expect(handle.getSnapshot().text).toBe(text);
 
 		handle.setSelection({ anchor: 15, head: 15 });

@@ -99,7 +99,8 @@ format itself: `docs/performer-tagging.md`
   record. The name left in one header is then an ordinary unknown name, which import adds to
   the roster. The widget sits in the line's flow after the caret and ahead of the linked
   marker (`side: 0.5`); on a narrow line it wraps under the header and never covers a lyric.
-  Its buttons restate the coarse-pointer touch floor. A clearing receipt effect is `null`,
+  Its buttons restate the coarse-pointer touch floor, and its `Undo` is named `Undo rename` for
+  assistive tech, because the toolbar has an `Undo` of its own. A clearing receipt effect is `null`,
   because an effect whose `map` returns `undefined` is dropped. Pins: `header-rename.test.ts`
   (*header rename receipt*), `EditorPane.svelte.test.ts` (*keeps the rename receipt…*).
 - Atomic domain edits (`input.atomic`), including performer assignments and lint fixes, never

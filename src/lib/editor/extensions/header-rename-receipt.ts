@@ -60,14 +60,17 @@ class HeaderRenameReceiptWidget extends WidgetType {
 		text.textContent = this.text;
 		receipt.append(text);
 		if (!this.answerable) return receipt;
-		for (const [label, action] of [
-			['Undo', 'undo'],
-			['Only this header', 'only-here']
+		// The toolbar has an `Undo` of its own, so this one says what it undoes
+		// to anyone who hears the two by name.
+		for (const [label, action, name] of [
+			['Undo', 'undo', 'Undo rename'],
+			['Only this header', 'only-here', 'Only this header']
 		] as const) {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.className = 'button ll-rename-receipt-action';
 			button.textContent = label;
+			if (name !== label) button.setAttribute('aria-label', name);
 			const run = () => answerHeaderRenameReceipt(view, action);
 			// A press must not move the caret out of the name first: that would
 			// be a selection change under the button being pressed.
