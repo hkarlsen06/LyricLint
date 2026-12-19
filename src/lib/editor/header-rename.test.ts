@@ -1,6 +1,6 @@
 import { history, isolateHistory, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import type { Transaction, TransactionSpec } from '@codemirror/state';
+import type { Extension, Transaction, TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { PerformerRecord } from '#lib/core/types.js';
@@ -13,7 +13,8 @@ import {
 } from './extensions/editor-state.js';
 import {
 	applyPerformerRecordDelta,
-	conversionRosterEffect
+	conversionRosterEffect,
+	conversionRosterHistory
 } from './extensions/conversion-roster.js';
 import {
 	headerRenameEffect,
@@ -47,10 +48,15 @@ const document = [
 	'Jun alone at the end'
 ].join('\n');
 
-function createState(text = document, performers = roster('Mara', 'Jun')): EditorState {
+function createState(
+	text = document,
+	performers = roster('Mara', 'Jun'),
+	extensions: Extension = []
+): EditorState {
 	const state = EditorState.create({
 		doc: text,
 		extensions: [
+			extensions,
 			history(),
 			editorContextField,
 			editorComposingField,
@@ -840,5 +846,136 @@ describe('a composed character in the middle of a rename', () => {
 
 		expect(settled.state.doc.toString()).toBe(song.replace('Beyonce]', 'Beyonceé]'));
 		expect(settled.effects.some((effect) => effect.is(headerRenameEffect))).toBe(false);
+	});
+});
+
+describe("a find-bar replace in a performer's header name", () => {
+	const text = [
+		'[Verse 1: Mara Lune]',
+		'One',
+		'',
+		'[Chorus: Mara Lune]',
+		'Two',
+		'',
+		'[Verse 2: Mara Lune]',
+		'Three'
+	].join('\n');
+	const lunes = (source: string) =>
+		[...source.matchAll(/Lune/gu)].map((match) => ({
+			from: match.index,
+			to: match.index + 4,
+			insert: 'Luna'
+		}));
+	const replaceOne = (state: EditorState, index = 0) =>
+		state.update({
+			changes: lunes(state.doc.toString())[index]!,
+			userEvent: 'input.replace'
+		});
+	const replaceAll = (state: EditorState) =>
+		state.update({ changes: lunes(state.doc.toString()), userEvent: 'input.replace.all' });
+	const record = (state: EditorState) => state.field(editorContextField)?.performers ?? [];
+
+	it('changes the one match it was asked to, and renames nobody while the name is still used', () => {
+		const transaction = replaceOne(createState(text, roster('Mara Lune')));
+
+		expect(transaction.state.doc.toString()).toBe(text.replace('Lune', 'Luna'));
+		expect(transaction.effects.some((effect) => effect.is(headerRenameEffect))).toBe(false);
+		expect(transaction.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+		expect(transaction.state.field(headerRenameSessionField)).toBeUndefined();
+		expect(transaction.state.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('renames the performer when a replace leaves no header on the old name', () => {
+		const transaction = replaceAll(createState(text, roster('Mara Lune')));
+		const state = follow(transaction);
+
+		expect(state.doc.toString()).toBe(text.replaceAll('Lune', 'Luna'));
+		expect(record(state)).toEqual([
+			{
+				...roster('Mara Lune')[0],
+				displayName: 'Mara Luna',
+				normalizedKey: 'mara luna',
+				aliases: ['Mara Lune']
+			}
+		]);
+		expect(
+			transaction.effects.find((effect) => effect.is(headerRenameEffect))?.value
+		).toMatchObject({
+			performerId: 'performer-0',
+			previousName: 'Mara Lune',
+			displayName: 'Mara Luna',
+			started: false
+		});
+		// The press was the whole decision, so there is nothing to answer.
+		expect(state.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('gives the last single replace the result of a replace all of the same match', () => {
+		const one = ['[Verse 1: Mara Lune]', 'One', '', '[Chorus: Kito]', 'Two'].join('\n');
+		const single = follow(replaceOne(createState(one, roster('Mara Lune', 'Kito'))));
+		const every = follow(replaceAll(createState(one, roster('Mara Lune', 'Kito'))));
+
+		expect(single.doc.toString()).toBe(one.replace('Lune', 'Luna'));
+		expect(single.doc.toString()).toBe(every.doc.toString());
+		expect(names(single)).toEqual(['Mara Luna', 'Kito']);
+		expect(record(single)).toEqual(record(every));
+	});
+
+	it('puts the name and the record back in one undo', () => {
+		const transaction = replaceAll(createState(text, roster('Mara Lune'), conversionRosterHistory));
+		const restore: Transaction[] = [];
+		undo({ state: transaction.state, dispatch: (entry) => restore.push(entry) });
+
+		expect(restore[0]?.state.doc.toString()).toBe(text);
+		expect(
+			restore[0]?.effects.find((effect) => effect.is(conversionRosterEffect))?.value
+		).toMatchObject({ after: roster('Mara Lune') });
+	});
+
+	it('renames nobody where the new spelling is another performer or a joint of them', () => {
+		const taken = replaceAll(createState(text, roster('Mara Lune', 'Mara Luna')));
+		expect(taken.state.doc.toString()).toBe(text.replaceAll('Lune', 'Luna'));
+		expect(taken.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+
+		const state = createState(text, roster('Mara Lune', 'Kito', 'June'));
+		const joint = state.update({
+			changes: [...text.matchAll(/Mara Lune/gu)].map((match) => ({
+				from: match.index,
+				to: match.index + 9,
+				insert: 'Kito & June'
+			})),
+			userEvent: 'input.replace.all'
+		});
+		expect(joint.state.doc.toString()).toBe(text.replaceAll('Mara Lune', 'Kito & June'));
+		expect(joint.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+	});
+
+	it('renames nobody while another header keeps the old spelling, or two spellings change', () => {
+		const state = createState(text, roster('Mara Lune'));
+		const two = state.update({
+			changes: lunes(text).slice(0, 2),
+			userEvent: 'input.replace.all'
+		});
+		expect(two.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+
+		const spelled = text.replace('[Chorus: Mara Lune]', '[Chorus: M. Lune]');
+		const aliased = roster('Mara Lune').map((entry) => ({ ...entry, aliases: ['M. Lune'] }));
+		const both = replaceAll(createState(spelled, aliased));
+		expect(both.state.doc.toString()).toBe(spelled.replaceAll('Lune', 'Luna'));
+		expect(both.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+	});
+
+	it('leaves lyrics and unknown names to the replace alone', () => {
+		const lyrics = '[Verse 1: Mara Lune]\nLune, Lune\n\n[Chorus: Somebody Lune]\nLune';
+		const state = createState(lyrics, roster('Mara Lune'));
+		const body = state.update({
+			changes: lunes(lyrics).slice(1),
+			userEvent: 'input.replace.all'
+		});
+
+		expect(body.state.doc.toString()).toBe(
+			'[Verse 1: Mara Lune]\nLuna, Luna\n\n[Chorus: Somebody Luna]\nLuna'
+		);
+		expect(body.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
 	});
 });

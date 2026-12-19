@@ -348,3 +348,63 @@ it('mirrors a letter composed mid-rename into every header and the roster', () =
 	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Beyonce', 'Beyonc'));
 	expect(controller.performers.map((record) => record.displayName)).toEqual(['Beyonc']);
 });
+
+it('replaces only the header match it previewed, and renames the performer once no header keeps the name', () => {
+	const { editor, controller, refresh } = mount();
+	const song =
+		'[Verse 1: Mara Lune]\nOne\n\n[Chorus: Mara Lune]\nTwo\n\n[Verse 2: Mara Lune]\nThree';
+	insert(editor, song);
+	refresh();
+	const names = () => controller.performers.map((record) => record.displayName);
+	const [original] = controller.performers;
+	expect(names()).toEqual(['Mara Lune']);
+
+	editor.handle.toggleSearch!();
+	const bar = editor.view.dom.querySelector('.ll-find')!;
+	const fill = (label: string, value: string) => {
+		const input = bar.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+		input.value = value;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	};
+	const press = (label: string) => {
+		const button = [...bar.querySelectorAll('button')].find(
+			(entry) => !entry.hidden && entry.textContent === label
+		);
+		if (!button) throw new Error(`The bar offers no ${label}.`);
+		button.click();
+		refresh();
+	};
+	const status = () => bar.querySelector('.ll-find__status')?.textContent;
+	fill('Find', 'lune');
+	fill('Replace with', 'luna');
+	expect(status()).toBe('1 of 3');
+
+	// One press changes the one match. The other headers still say Mara Lune,
+	// so the changed header names somebody new and Mara Lune is who she was.
+	press('Replace');
+	expect(editor.handle.getSnapshot().text).toBe(song.replace('Lune', 'Luna'));
+	expect(status()).toBe('1 of 2');
+	expect(names()).toEqual(['Mara Lune', 'Mara Luna']);
+	expect(controller.performers[0]).toEqual(original);
+
+	editor.handle.undo();
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(song);
+	expect(names()).toEqual(['Mara Lune']);
+	expect(status()).toBe('1 of 3');
+
+	// Every header at once leaves nobody on the old name: she is renamed, and
+	// keeps her identity, her color and the old spelling as an alias.
+	press('Replace all 3');
+	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Lune', 'Luna'));
+	expect(controller.performers).toEqual([
+		{ ...original, displayName: 'Mara Luna', normalizedKey: 'mara luna', aliases: ['Mara Lune'] }
+	]);
+	expect(editor.view.dom.querySelector('.ll-rename-receipt')).toBeNull();
+
+	// One undo takes back the text and the name.
+	editor.handle.undo();
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(song);
+	expect(controller.performers).toEqual([original]);
+});

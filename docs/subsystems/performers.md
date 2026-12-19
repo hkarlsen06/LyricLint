@@ -137,6 +137,19 @@ format itself: `docs/performer-tagging.md`
   so a name typed entirely through an IME changes its own header only. Pins:
   `header-rename.test.ts` (*a composed character in the middle of a rename*),
   `named-performer-discovery.svelte.test.ts` (*mirrors a letter composed mid-rename…*).
+- The find bar's replace (`input.replace`, both `Replace` and `Replace all`) is never mirrored:
+  it changes the matches the bar counted, so a header the search did not match keeps its
+  spelling. The roster follows through `replacedRename`. When the replace leaves no header on
+  the spelling it changed, every header it changed reads one new name, and that name is not
+  another performer's or a joint of roster performers, the record is renamed
+  (`renamedPerformer`, so the identity, the color and the aliases stay and the old spelling
+  becomes an alias) in the same transaction: one undo puts back the text and the record. No
+  receipt is drawn, because the press was the whole decision. While another header still
+  carries the old spelling, or the replace changed two spellings of one performer, the
+  changed headers name somebody new, as any other edit there would. The answer reads only
+  the document and the changes, so `Replace all` and a `Replace` of the same matches agree.
+  Pins: `header-rename.test.ts` (*a find-bar replace in a performer's header name*),
+  `named-performer-discovery.svelte.test.ts` (*replaces only the header match it previewed…*).
 - Atomic domain edits (`input.atomic`), including performer assignments and lint fixes, never
   start or continue a header rename. They carry their complete scope; assigning a different
   voice in one section must not rename the previous performer across the document. Pins:

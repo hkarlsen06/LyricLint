@@ -5,9 +5,11 @@ import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/s
 import type { ChangeDesc, Extension, TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { PerformerId, PerformerRecord, TextEdit, TextRange } from '#lib/core/types.js';
+import { parseDocument } from '#lib/core/parser.js';
 import {
 	endsOnJointSeparator,
 	findHeaderRenameTargets,
+	headerNameAtoms,
 	isMirrorableHeaderName,
 	jointMembers,
 	nameBreaksHeaderStructure,
@@ -266,6 +268,8 @@ function sameRecord(left: PerformerRecord, right: PerformerRecord): boolean {
  * global renames. Undo and redo are exempt so history replays byte for byte.
  * Provisional IME text is never mirrored, so a composition is never
  * interrupted: `composedRename` settles the name when the composition ends.
+ * The find bar's replace is never mirrored either: it writes the matches it
+ * previewed and no others, and `replacedRename` follows it in the roster.
  */
 export function headerRenameFilter(): Extension {
 	return EditorState.transactionFilter.of((transaction) => {
@@ -287,6 +291,10 @@ export function headerRenameFilter(): Extension {
 			return transaction;
 		}
 
+		if (transaction.isUserEvent('input.replace')) {
+			return transaction.docChanged ? replacedRename(transaction) : transaction;
+		}
+
 		const active = transaction.startState.field(headerRenameSessionField, false);
 		if (composing) {
 			return composedRename(transaction, active, settles);
@@ -300,6 +308,72 @@ export function headerRenameFilter(): Extension {
 		const session = continues ? active : beginSession(transaction.startState, change);
 		return session ? mirroredRename(transaction, session, continues) : transaction;
 	});
+}
+
+/**
+ * A find-bar replace that lands in a performer's name in a header.
+ *
+ * `Replace` and `Replace all` change the matches the bar counted and nothing
+ * else, so a header the search did not match keeps its spelling. What follows
+ * is the roster. When the replace leaves no header on the spelling it changed,
+ * and every header it changed reads one new name that is nobody else's, that
+ * name is the performer's from now on: the record is renamed in the same
+ * transaction, so it keeps its color and aliases and one undo puts the text
+ * and the record back. While another header still carries the old spelling,
+ * the changed header names somebody new, as any other edit there would.
+ *
+ * Both commands come through here and the answer reads only the document and
+ * the changes, so `Replace all` and a `Replace` of the same matches agree.
+ */
+function replacedRename(transaction: Transaction): Transaction | readonly TransactionSpec[] {
+	const { startState, changes, newDoc } = transaction;
+	const roster = startState.field(editorContextField, false)?.performers ?? [];
+	const touched = headerNameAtoms(parsedDocumentForState(startState), roster).filter(
+		(atom) => atom.performerId !== undefined && changes.touchesRange(atom.from, atom.to)
+	);
+	if (touched.length === 0) {
+		return transaction;
+	}
+
+	const after = headerNameAtoms(parseDocument(newDoc.toString()), roster);
+	const effects: StateEffect<unknown>[] = [];
+	let renamed = roster;
+	for (const performer of roster) {
+		const spellings = touched
+			.filter((atom) => atom.performerId === performer.id)
+			.map((atom) => {
+				const range = mapRange(atom, changes);
+				return { old: atom.text, next: newDoc.sliceString(range.from, range.to) };
+			})
+			.filter((spelling) => spelling.next !== spelling.old);
+		const [first] = spellings;
+		if (
+			!first ||
+			spellings.some((spelling) => spelling.old !== first.old || spelling.next !== first.next) ||
+			!isMirrorableHeaderName(first.next) ||
+			after.some((atom) => atom.text === first.old)
+		) {
+			continue;
+		}
+		const previousName = decodeLegendText(first.old);
+		const displayName = decodeLegendText(first.next);
+		if (findExactPerformer(displayName, renamed) || jointMembers(first.next, renamed)) {
+			continue;
+		}
+		const record = renamedPerformer(performer, previousName, displayName);
+		renamed = renamed.map((entry) => (entry.id === performer.id ? record : entry));
+		effects.push(
+			headerRenameEffect.of({
+				performerId: performer.id,
+				previousName,
+				displayName,
+				occurrences: spellings.length - 1,
+				started: false
+			}),
+			conversionRosterEffect.of({ before: [performer], after: [record] })
+		);
+	}
+	return effects.length > 0 ? [transaction, { effects, sequential: true }] : transaction;
 }
 
 /** Whether a change stays inside the name a rename is editing. */
