@@ -1071,10 +1071,17 @@ export interface EditorHandle {
 	getUndoDepth?(): number;
 	/**
 	 * Whether the whole of `range` is drawn inside the part of the lyrics on
-	 * screen. A press that would change a line the reader cannot see shows the
-	 * line first, and asks through this.
+	 * screen, or with `partly`, whether any of it is. A press that would change
+	 * a line the reader cannot see shows the line first, and asks through this.
 	 */
-	isRangeVisible?(range: TextRange): boolean;
+	isRangeVisible?(range: TextRange, options?: { partly?: boolean }): boolean;
+	/**
+	 * How many times the lyrics have moved up or down on screen, by their own
+	 * scroller or by anything that holds it. Two equal readings mean they stood
+	 * still in between: a press that showed a line compares them before the next
+	 * one writes.
+	 */
+	getScrollCount?(): number;
 	/** Every section link, for the shell to write down. */
 	getSectionLinks?(): SectionLink[];
 	/** Replace every section link, for a draft being opened. */

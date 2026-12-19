@@ -1515,24 +1515,30 @@ describe('workbench diagnostic navigation', () => {
 			]
 		};
 
+		// `lyrics` is what the reader sees: whether the whole place is on screen,
+		// whether any of it is, and how many times the lyrics have moved, which a
+		// reveal that moves them adds to.
 		function looking(visible: boolean) {
 			const record = draft('draft-a', text);
 			const { controller, editor } = setup({ initial: record });
 			const dispatched: unknown[] = [];
 			const revealed: unknown[] = [];
 			const asked: unknown[] = [];
+			const lyrics = { visible, partly: visible, scrolls: 0 };
 			editor.dispatchAtomic = (edit) => dispatched.push(edit);
 			editor.revealRange = (range) => revealed.push(range);
-			editor.isRangeVisible = (range) => {
+			editor.isRangeVisible = (range, options) => {
+				if (options?.partly) return lyrics.partly;
 				asked.push(range);
-				return visible;
+				return lyrics.visible;
 			};
+			editor.getScrollCount = () => lyrics.scrolls;
 			controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [other, finding] });
-			return { controller, dispatched, revealed, asked };
+			return { controller, dispatched, revealed, asked, lyrics };
 		}
 
 		test('shows the place on the first press and writes on the next', () => {
-			const { controller, dispatched, revealed, asked } = looking(false);
+			const { controller, dispatched, revealed, asked, lyrics } = looking(false);
 
 			controller.applyFix(finding, finding.fixes![0]!);
 			// Where the fix writes, which is where its diff is drawn.
@@ -1544,9 +1550,63 @@ describe('workbench diagnostic navigation', () => {
 			);
 			expect(controller.fixReceipt).toBeUndefined();
 
-			// The same press again writes, whatever the lyrics have scrolled to since.
+			// The reveal scrolled the line into view, and the same press writes.
+			Object.assign(lyrics, { visible: true, partly: true, scrolls: 1 });
 			controller.applyFix(finding, finding.fixes![0]!);
 			expect(dispatched).toEqual([finding.fixes![0]!.edit]);
+			expect(revealed).toHaveLength(1);
+		});
+
+		// The hold used to last until another fix was pressed: scroll away, open
+		// other rows, come back, and the press wrote with its line off screen.
+		test('shows the place again when the lyrics have left it since', () => {
+			const { controller, dispatched, revealed, lyrics } = looking(false);
+			const fix = finding.fixes![0]!;
+
+			controller.applyFix(finding, fix);
+			// The reveal's own scroll, then the reader's, and a look at another row.
+			lyrics.scrolls += 2;
+			controller.navigateToDiagnostic(other, { focus: false });
+			revealed.length = 0;
+
+			controller.applyFix(finding, fix);
+			expect(dispatched).toEqual([]);
+			expect(revealed).toEqual([{ from: 19, to: 19 }]);
+			expect(controller.feedback.announcement).toBe(
+				'Line 3 is in view now. Press again to apply “Capitalize”.'
+			);
+
+			Object.assign(lyrics, { visible: true, partly: true, scrolls: 3 });
+			controller.applyFix(finding, fix);
+			expect(dispatched).toEqual([fix.edit]);
+		});
+
+		// An editor too short to hold a whole line never answers that the place
+		// is on screen. Showing it again would hold the fix for good.
+		test('writes after showing a place that the editor can only draw part of', () => {
+			const { controller, dispatched, revealed, lyrics } = looking(false);
+			const fix = finding.fixes![0]!;
+
+			// Part of a line that no press of this fix showed is not enough.
+			lyrics.partly = true;
+			controller.applyFix(finding, fix);
+			expect(dispatched).toEqual([]);
+			expect(revealed).toHaveLength(1);
+
+			lyrics.scrolls += 1;
+			controller.applyFix(finding, fix);
+			expect(dispatched).toEqual([fix.edit]);
+			expect(revealed).toHaveLength(1);
+		});
+
+		// An editor with nothing on screen at all: no reveal can change that.
+		test('writes after showing a place when the lyrics could not move', () => {
+			const { controller, dispatched, revealed } = looking(false);
+			const fix = finding.fixes![0]!;
+
+			controller.applyFix(finding, fix);
+			controller.applyFix(finding, fix);
+			expect(dispatched).toEqual([fix.edit]);
 			expect(revealed).toHaveLength(1);
 		});
 

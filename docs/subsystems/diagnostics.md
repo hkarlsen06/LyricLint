@@ -266,14 +266,20 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   card's fix writes to is not drawn inside the lyrics on screen (`isRangeVisible` on the
   editor handle, the test the find bar's `Replace` makes), the press scrolls the lyrics to
   it, where the fix's diff is drawn, announces `Line 2 is in view now. Press again to apply
-  “Remove the period”.`, and writes nothing. The button keeps its place and its focus, and the
-  next press on it writes (`showsPlaceFirst` in the panel view). The place is where the fix
-  first writes. The reveal is a scroll: the caret and the selection stay. Only the card's own
-  fix is held. A popover floats beside the line it changes; `Fix all N`, `Apply to all N` and
-  the bulk fix change places that are out of view by nature, and answer for them with their
-  listed lines, their preview and the receipt. Pins: `workbench.test.ts` (*a fix whose place
-  is out of view*), `LinterPanel.svelte.test.ts` (*shows a fix’s line before writing it…*),
-  `range-visible.svelte.test.ts`.
+  “Remove the period”.`, and writes nothing. The button keeps its place and its focus
+  (`showsPlaceFirst` in the panel view). Every press asks again, so the next one writes only
+  with the place on screen at that moment and shows it again otherwise, however long ago the
+  line was shown and whatever was scrolled, opened or ignored since. A place the same fix's
+  last press showed is accepted as far as the editor can draw it, so no fix is held for good:
+  with any part of it on screen (`isRangeVisible` with `partly`), which is all a window
+  shorter than a line can show, or with none of it on screen and the lyrics standing still
+  since that press (`getScrollCount`), which means that showing it moved nothing. The place
+  is where the fix first writes. The reveal is a scroll: the caret and the selection stay.
+  Only the card's own fix is held. A popover floats beside the line it changes; `Fix all N`,
+  `Apply to all N` and the bulk fix change places that are out of view by nature, and answer
+  for them with their listed lines, their preview and the receipt. Pins: `workbench.test.ts`
+  (*a fix whose place is out of view*), `LinterPanel.svelte.test.ts` (*shows a fix’s line
+  before writing it…*), `range-visible.svelte.test.ts`.
 - Every fix leaves a receipt where it was pressed. A single fix, `Fix all N`, `Apply to all N`
   and `Fix N issues automatically` each record what they wrote (`lastFix` on the panel view):
   the words (`Applied “Use [Verse 1]”.`, `Applied “Replace with don't” to 4 places.`,

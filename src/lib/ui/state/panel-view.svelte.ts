@@ -511,17 +511,19 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		return true;
 	}
 
-	// The fix whose place was just brought into view by its own press, so the
-	// next press on it writes. See `showsPlaceFirst`.
-	let revealedFix: string | undefined;
+	// The fix whose press last showed its place, and how often the lyrics had
+	// moved when it did. See `showsPlaceFirst`.
+	let revealedFix: { key: string; scrolls: number | undefined } | undefined;
 
 	/**
 	 * A fix pressed while the line it changes is off screen shows that line and
-	 * writes nothing, so a change is never made unseen; the next press writes,
-	 * the way `Replace` behaves in the find bar. The place is where the fix
-	 * first writes, which is where its diff is drawn. Only the card's own fix is
-	 * held: a popover floats beside the line it changes, and a batch has its
-	 * lines listed and its receipt to answer for the places out of view.
+	 * writes nothing, so a change is never made unseen; a press with the line on
+	 * screen writes, the way `Replace` behaves in the find bar. Every press asks
+	 * again, so one made long after the line was shown, with the lyrics scrolled
+	 * elsewhere since, shows it again. The place is where the fix first writes,
+	 * which is where its diff is drawn. Only the card's own fix is held: a
+	 * popover floats beside the line it changes, and a batch has its lines
+	 * listed and its receipt to answer for the places out of view.
 	 */
 	function showsPlaceFirst(diagnostic: Diagnostic, fix: DiagnosticFix): boolean {
 		const editor = deps.editor();
@@ -533,11 +535,20 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		if (from > current.text.length) return false;
 		const key = `${current.revision}\0${diagnosticKey(diagnostic)}\0${fix.label}`;
 		const place = { from, to: from };
-		if (revealedFix === key || editor.isRangeVisible(place)) {
+		const scrolls = editor.getScrollCount?.();
+		// A place this fix's last press showed is accepted as far as the editor
+		// can draw it, or showing it would hold the fix for good. Part of the
+		// line on screen is all an editor shorter than a line can manage. None of
+		// it on screen with the lyrics standing still since means that showing it
+		// moved nothing, and would move nothing again.
+		const shown =
+			revealedFix?.key === key &&
+			(editor.isRangeVisible(place, { partly: true }) || revealedFix.scrolls === scrolls);
+		if (shown || editor.isRangeVisible(place)) {
 			revealedFix = undefined;
 			return false;
 		}
-		revealedFix = key;
+		revealedFix = { key, scrolls };
 		editor.revealRange(place);
 		const line = current.text.slice(0, from).split('\n').length;
 		feedback.announce(`Line ${line} is in view now. Press again to apply “${fix.label}”.`);

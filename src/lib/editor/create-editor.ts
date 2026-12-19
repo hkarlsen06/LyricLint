@@ -1048,6 +1048,29 @@ export function createLyricEditor(
 		root,
 		dispatchTransactions: dispatchConversionTransactions
 	});
+	// Every scroll that moves the lyrics up or down on screen: the scroller's
+	// own, and one of anything that holds it, the page included. Scroll events
+	// do not bubble, so they are caught on their way down. A move of less than
+	// a pixel is not one: showing a place where it already stands can nudge the
+	// scroller by a fraction. See `getScrollCount`.
+	let scrollCount = 0;
+	let scrolledTo: number | undefined;
+	const countScroll = (event: Event): void => {
+		for (
+			let node: Node | null = view.scrollDOM;
+			node;
+			node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null)
+		) {
+			if (node !== event.target) continue;
+			// Where the first line of the lyrics would be drawn, scrolled or not.
+			const at = view.scrollDOM.getBoundingClientRect().top - view.scrollDOM.scrollTop;
+			if (scrolledTo !== undefined && Math.abs(at - scrolledTo) < 1) return;
+			scrolledTo = at;
+			scrollCount += 1;
+			return;
+		}
+	};
+	window.addEventListener('scroll', countScroll, { capture: true, passive: true });
 	// Read once, beside the extension list's own options: a listener bound at
 	// mount is not something a pane can take back without remounting.
 	const windowFind = options.windowFind ?? true;
@@ -1377,7 +1400,7 @@ export function createLyricEditor(
 		getUndoDepth() {
 			return undoDepth(view.state);
 		},
-		isRangeVisible(range) {
+		isRangeVisible(range, options) {
 			assertRange(range, view.state.doc.length);
 			// `coordsAtPos` answers null for a position CodeMirror has not rendered.
 			const start = view.coordsAtPos(range.from, 1);
@@ -1386,8 +1409,13 @@ export function createLyricEditor(
 			const port = view.scrollDOM.getBoundingClientRect();
 			const top = Math.max(port.top, 0);
 			const bottom = Math.min(port.bottom, window.innerHeight);
-			// One pixel of grace for fractional line boxes.
+			// One pixel of grace for fractional line boxes; a part of the range is
+			// more than that pixel of it.
+			if (options?.partly) return start.top < bottom - 1 && end.bottom > top + 1;
 			return start.top >= top - 1 && end.bottom <= bottom + 1;
+		},
+		getScrollCount() {
+			return scrollCount;
 		},
 		revealRange(range) {
 			assertRange(range, view.state.doc.length);
@@ -1574,6 +1602,7 @@ export function createLyricEditor(
 			}
 			destroyed = true;
 			options.onSelectionAnchor?.(undefined);
+			window.removeEventListener('scroll', countScroll, true);
 			if (windowFind) {
 				window.removeEventListener('keydown', openFind, true);
 				window.removeEventListener('keydown', openFix, true);
