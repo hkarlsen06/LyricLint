@@ -25,6 +25,7 @@ import {
 import { ownsChange, type LinkedRun, type LinkedSource, type OwnedSpan } from './linked-scope.js';
 import { renderLinkScope } from './section-link-marker.js';
 import {
+	changesSectionLinks,
 	keepOnlyHereAnnotation,
 	linkedEditEffect,
 	localizedPassages,
@@ -92,6 +93,7 @@ const sectionLinkSource: LinkedSource = {
 		};
 		return run;
 	},
+	ends: changesSectionLinks,
 	toggleLocal(view, scope) {
 		const turnsOn = !scope.local;
 		return typeOnlyHere(view, scope.header)
@@ -328,11 +330,21 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 	provide: (field) => lineNumberMarkers.from(field, (value) => value.marks)
 });
 
-/** Undo takes the receipt back with the edit, and redo returns both. */
+/**
+ * Undo takes the receipt back with the edit, and redo returns both. A step
+ * that changes the links and no lyric ends the receipt, and undoing that step
+ * returns it.
+ */
 const linkedEditHistory = invertedEffects.of((transaction) => {
-	if (!transaction.docChanged) return [];
 	const before = transaction.startState.field(linkedEditField, false);
 	if (!before) return [];
+	if (!transaction.docChanged) {
+		// Undoing such a step puts the receipt back, so redoing it has to take it away again.
+		const restores = transaction.effects.some((effect) => effect.is(restoreLinkedEditsEffect));
+		return restores || before.receipt?.source.ends?.(transaction)
+			? [restoreLinkedEditsEffect.of(before)]
+			: [];
+	}
 	const mirrored = transaction.effects.some((effect) => effect.is(linkedEditEffect));
 	return before.receipt || mirrored ? [restoreLinkedEditsEffect.of(before)] : [];
 });

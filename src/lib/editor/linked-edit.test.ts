@@ -31,6 +31,7 @@ import {
 	sectionLinkScope,
 	sectionLinksFor,
 	sectionPassageField,
+	typeOnlyHere,
 	typeOnlyHereField
 } from './extensions/section-links.js';
 
@@ -261,5 +262,86 @@ describe('Keep only here and the headers of a link', () => {
 		expect(doc()).toBe(
 			`${intro}${['[Chorus 1]', 'Holds on tight', '', '[Chorus 2]', 'Holds on'].join('\n')}`
 		);
+	});
+});
+
+const VERSED = [
+	'[Chorus 1]',
+	'Hold on',
+	'',
+	'[Verse 1]',
+	'Radio is playing',
+	'',
+	'[Chorus 2]',
+	'Hold on',
+	'',
+	'[Verse 2]',
+	'Radio is playing'
+].join('\n');
+
+describe('a receipt and a later change to the links', () => {
+	/** Two linked choruses, two unlinked verses, and `X` typed into the first chorus. */
+	function mirrored() {
+		const editor = draft(VERSED, headersOf(/^\[Chorus \d\]/gmu));
+		editor.caret(VERSED.indexOf('Hold on') + 'Hold on'.length);
+		editor.type('X');
+		expect(editor.summary()?.message).toBe('Also changed Chorus 2');
+		const verses = () => [...editor.doc().matchAll(/^\[Verse \d\]/gmu)].map((match) => match.index);
+		return { ...editor, verses };
+	}
+
+	it('ends when sections are linked from the Linking tab, so neither answer acts on that link', () => {
+		const { view, verses, summary, keep, refused, doc, caret, scope, type, links } = mirrored();
+		linkSections(view, { headers: verses() });
+		expect(links()).toHaveLength(2);
+		expect(summary()).toBeUndefined();
+
+		const before = doc();
+		keep();
+		expect(refused).toHaveLength(1);
+		expect(doc()).toBe(before);
+		// The verse link has its passages: a key in one verse reaches the other.
+		caret(doc().indexOf('Radio') + 'Radio'.length);
+		expect(scope()?.scope.label).toBe('Also edits Verse 2');
+		type('s');
+		expect(doc().match(/Radios is playing/gu)).toHaveLength(2);
+	});
+
+	it('comes back when that change is undone, and goes again when it is redone', () => {
+		const { view, verses, summary, undo, redo, keep, doc, links, section } = mirrored();
+		linkSections(view, { headers: verses() });
+		expect(summary()).toBeUndefined();
+
+		undo();
+		expect(links()).toHaveLength(1);
+		expect(summary()?.message).toBe('Also changed Chorus 2');
+		redo();
+		expect(links()).toHaveLength(2);
+		expect(summary()).toBeUndefined();
+
+		undo();
+		keep();
+		expect(section('[Chorus 1]')).toBe('[Chorus 1]\nHold onX');
+		expect(section('[Chorus 2]')).toBe('[Chorus 2]\nHold on');
+		expect(summary()).toMatchObject({ message: 'Kept only in Chorus 1', kept: true });
+		expect(doc().match(/X/gu)).toHaveLength(1);
+	});
+
+	it('ends when a section leaves the link, and when the link is taken apart', () => {
+		for (const alone of [true, false]) {
+			const { view, summary, links, doc } = mirrored();
+			const second = doc().indexOf('[Chorus 2]');
+			linkSections(view, alone ? { headers: [second] } : { headers: [], unlink: [second] });
+			expect(links()).toHaveLength(0);
+			expect(summary()).toBeUndefined();
+		}
+	});
+
+	it('stays through a caret move and through the mode switch, which change no link', () => {
+		const { view, caret, summary, doc } = mirrored();
+		caret(doc().indexOf('Radio'));
+		expect(summary()?.message).toBe('Also changed Chorus 2');
+		typeOnlyHere(view, 0);
+		expect(summary()?.message).toBe('Also changed Chorus 2');
 	});
 });

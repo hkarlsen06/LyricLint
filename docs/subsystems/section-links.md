@@ -360,8 +360,13 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   and then its key hint to fit there. With no room, or with that line out of view, it is a row
   of the bar on the editor's edge, which shows it in place of the scope while the caret stands
   where the edit left it. Neither seat moves a line or covers the edited one. It stays through
-  caret moves and scrolling until the next edit outside the run. Undo and redo restore the
-  receipt they pass (`invertedEffects`).
+  caret moves and scrolling until the next edit outside the run, or until the links change
+  without an edit of the run (`LinkedSource.ends`). In a Genius draft that is linking, unlinking,
+  a passage change from the Linking panel, the draft's links being replaced, and the undo or redo
+  of any of those (`changesSectionLinks`): the receipt's two answers act on the links it was read
+  from and on the last undo step, and after such a change neither is the run's. Undo and redo
+  restore the receipt they pass (`invertedEffects`), so undoing the change that ended a receipt
+  brings it back and redoing it ends it again, in both formats.
 - **`Keep only here` (`Ctrl-Alt-H`) takes the run back out of the other sections.**
   `keepLinkedEditHere` reverts the other sections' changes to the run's base text, checks that
   the result equals the typing section's own changes applied to that base, and installs the link

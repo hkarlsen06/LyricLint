@@ -147,6 +147,28 @@ export const linkedEditEffect = StateEffect.define<{
 export const keepOnlyHereAnnotation = Annotation.define<true>();
 
 /**
+ * Whether a transaction that leaves the lyrics alone changed the links: which
+ * sections are linked, or what they share. Linking and unlinking, a passage
+ * change from the Linking panel, a draft's links being replaced, and the undo
+ * or redo of any of those. The mirror's own effects travel with an edit and
+ * never match, and neither does a composition settling its text.
+ */
+export function changesSectionLinks(transaction: Transaction): boolean {
+	return (
+		!transaction.docChanged &&
+		transaction.effects.some(
+			(effect) =>
+				effect.is(setSectionLinkEffect) ||
+				effect.is(setSectionLinksEffect) ||
+				effect.is(setLinkHolesEffect) ||
+				effect.is(reconnectPassageEffect) ||
+				effect.is(detachPassageEffect) ||
+				effect.is(restoreSectionLinksEffect)
+		)
+	);
+}
+
+/**
  * Replace every divergent run in the document, in pre-change coordinates.
  *
  * The whole list rather than one group's, because the caller already holds the
