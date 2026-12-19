@@ -328,7 +328,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   fine pointer the lyrics take focus at the draft's caret, and at a caret only: a range
   that came back with the draft, or that the panel put over its leading finding after a
   paste, collapses to its caret end first, so the first keystroke never writes over text
-  nobody chose just now. On a coarse pointer nothing moves, in the phone layout and on a
+  nobody chose just now. Choosing the draft that is already open loads nothing and changes
+  nothing: the lyrics take focus and a range the user is holding there stays selected. On a
+  coarse pointer nothing moves, in the phone layout and on a
   tablet in the desktop one: focus there raises the keyboard for a press that asked for no
   typing. An open modal keeps its focus, and a page load never takes focus the reader has
   already placed. The focus is the workbench's own move and does not retire the entrance

@@ -3653,6 +3653,31 @@ describe('the keyboard is owed to the lyrics on arrival', () => {
 		expect(focus).toHaveBeenCalledTimes(2);
 	});
 
+	// The range is the user's own, made in the draft they never left, so the
+	// press that chose that draft again must not take it from them.
+	test('keeps a live selection when the open draft is chosen again', async () => {
+		const first = draft('draft-a', '[Verse]\nfirst line of the song');
+		const second = draft('draft-b', '[Verse]\nanother song entirely');
+		const { controller, editor } = setup({ initial: first, drafts: [first, second] });
+		const selections: unknown[] = [];
+		const focus = vi.fn();
+		editor.setSelection = (selection) => selections.push(selection);
+		editor.focus = focus;
+		controller.onSnapshot({ ...snapshot(first, 1), selection: { anchor: 8, head: 13 } });
+
+		await controller.openDraft('draft-a');
+		controller.settleArrival(true);
+		expect(selections).toEqual([]);
+		expect(focus).toHaveBeenCalledTimes(1);
+
+		// A draft that does arrive is answered at a caret, as before.
+		await controller.openDraft('draft-b');
+		controller.onSnapshot({ ...snapshot(second, 1), selection: { anchor: 8, head: 15 } });
+		controller.settleArrival(true);
+		expect(selections).toEqual([{ anchor: 15, head: 15 }]);
+		expect(focus).toHaveBeenCalledTimes(2);
+	});
+
 	// Focus on a touch screen raises the keyboard for a press that asked for no
 	// typing, so the phone's answer moves nothing, the selection included.
 	test('moves nothing when the keyboard is not taken', () => {

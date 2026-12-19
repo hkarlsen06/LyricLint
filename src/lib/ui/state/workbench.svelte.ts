@@ -273,9 +273,11 @@ export interface WorkbenchController {
 	 * draft's caret, and at a caret only: a range that came back with the draft,
 	 * or that the panel put over its leading finding after a paste, collapses
 	 * to its caret end first, so the next keystroke lands beside text nobody
-	 * chose just now instead of over it. Without it nothing moves, which is the
-	 * phone's answer: focus there raises the keyboard for a press that asked
-	 * for no typing.
+	 * chose just now instead of over it. The draft that was already open is the
+	 * exception: choosing it again loaded nothing, so a range there is one the
+	 * user is holding, and it stays. Without `takeKeyboard` nothing moves, which
+	 * is the phone's answer: focus there raises the keyboard for a press that
+	 * asked for no typing.
 	 */
 	settleArrival(takeKeyboard: boolean): void;
 	readonly title: string;
@@ -560,8 +562,13 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	// The page's own load is the first arrival.
 	let lyricsArrivals = $state(1);
 	let focusStays = 0;
-	function noteArrival(): void {
-		if (focusStays === 0) lyricsArrivals += 1;
+	// Whether the latest arrival came back to the draft that was already open.
+	// Its selection is the user's own and is left as it is.
+	let arrivalKeepsSelection = false;
+	function noteArrival(keepSelection = false): void {
+		if (focusStays > 0) return;
+		lyricsArrivals += 1;
+		arrivalKeepsSelection = keepSelection;
 	}
 	/** Run a command whose own control keeps the focus through the load it causes. */
 	async function keepingFocus<T>(run: () => Promise<T>): Promise<T> {
@@ -1416,7 +1423,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		settleArrival(takeKeyboard) {
 			if (!takeKeyboard) return;
 			const { anchor, head } = editorSession.snapshot.selection;
-			if (anchor !== head) editorSession.editor.setSelection({ anchor: head, head });
+			if (anchor !== head && !arrivalKeepsSelection)
+				editorSession.editor.setSelection({ anchor: head, head });
 			editorSession.editor.focus();
 		},
 		get geniusUrl() {
@@ -1848,10 +1856,11 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		createDraft: draft.createDraft,
 		async openDraft(id) {
 			// Choosing the draft that is already open loads nothing, and the press
-			// still asked to be in it.
+			// still asked to be in it: the keyboard goes to the lyrics, and nothing
+			// in them moves, a selection the user is holding included.
 			const alreadyOpen = id === draft.draftId;
 			await draft.openDraft(id);
-			if (alreadyOpen) noteArrival();
+			if (alreadyOpen) noteArrival(true);
 		},
 		renameDraft: draft.renameDraft,
 		duplicateDraft: draft.duplicateDraft,
