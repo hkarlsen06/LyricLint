@@ -421,6 +421,8 @@ export interface LinkedEditSummary {
 	at: number;
 	/** The caret still stands where the edit left it. */
 	fresh: boolean;
+	/** The typing run the receipt belongs to: one object per run, shared by all its keys. */
+	run: object;
 }
 
 const summaries = new WeakMap<LinkedEditReceipt, LinkedEditSummary | null>();
@@ -437,7 +439,16 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 	const at = parts.own.at(-1)?.toB ?? receipt.total.mapPos(receipt.baseSpan.from, 1);
 	let summary: LinkedEditSummary | null = null;
 	if (receipt.kept) {
-		summary = { message: receipt.kept, kept: true, source, names: [], lines: [], at, fresh: false };
+		summary = {
+			message: receipt.kept,
+			kept: true,
+			source,
+			names: [],
+			lines: [],
+			at,
+			fresh: false,
+			run: receipt.baseDoc
+		};
 	} else {
 		const lines = new Map<number, { line: number; from: number; name: string }>();
 		for (const chunk of parts.peers) {
@@ -456,7 +467,9 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 				names: reached.map((entry) => entry.name),
 				lines: reached,
 				at,
-				fresh: receipt.caret !== undefined
+				fresh: receipt.caret !== undefined,
+				// A run starts from the document before its first key, and keeps it.
+				run: receipt.baseDoc
 			};
 		}
 	}
@@ -650,6 +663,7 @@ class LinkedEditSurface {
 	private widths: Record<Seat, number> | undefined;
 	private placed: Placement | undefined;
 	private announced: string | undefined;
+	private announcedRun: object | undefined;
 	private open = false;
 	/** Kept clear of the caret by CodeMirror while the dock is showing. */
 	margins = { top: 0, bottom: 0 };
@@ -855,11 +869,17 @@ class LinkedEditSurface {
 		});
 	}
 
-	/** Once per run: the sentence, and the key that takes it back out. */
+	/**
+	 * Once per run: the sentence, and the key that takes it back out. A later
+	 * run is heard even when it reaches the same copies and so reads the same,
+	 * and so is a run whose sentence changes as it reaches another copy.
+	 */
 	private announce(summary: LinkedEditSummary | undefined): void {
-		const message = summary && !summary.kept ? summary.message : undefined;
-		if (message === this.announced) return;
+		const said = summary && !summary.kept ? summary : undefined;
+		const message = said?.message;
+		if (message === this.announced && said?.run === this.announcedRun) return;
 		this.announced = message;
+		this.announcedRun = said?.run;
 		if (!message) return;
 		const callbacks = this.view.state.field(editorCallbacksField, false);
 		callbacks?.onAnnouncement(`${message}. ${keepOnlyHereShortcut} keeps the change only here.`);

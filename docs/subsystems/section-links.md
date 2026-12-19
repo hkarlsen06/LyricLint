@@ -363,7 +363,8 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   legend name cleanup takes from the typing section's header in the same edit is that section's
   own change: the receipt never names the section being typed in, and its header gets no mark. A run that leaves the other copies as they were (a letter typed and deleted) has no
   receipt. It is drawn and announced once per run, never per key, and its controls never take
-  focus. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
+  focus. The announcement is keyed on the run and its sentence (`LinkedEditSummary.run`), so a
+  second run that reaches the same copies is heard again. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
   and then its key hint to fit there. With no room, or with that line out of view, it is a row
   of the bar on the editor's edge, which shows it in place of the scope while the caret stands
   where the edit left it. Neither seat moves a line or covers the edited one. It stays through

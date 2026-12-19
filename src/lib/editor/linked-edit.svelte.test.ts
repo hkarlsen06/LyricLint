@@ -233,6 +233,26 @@ describe('the receipt for a linked edit', () => {
 		);
 	});
 
+	it('says its sentence again for a second run that reaches the same copies', async () => {
+		const { select, lineEnd, type, text, section, onAnnouncement } = await setup();
+		const said = () =>
+			onAnnouncement.mock.calls.filter(([message]) => message.startsWith('Also changed'));
+		await select(lineEnd());
+		await type(' oh');
+		await waitFor(() => expect(said()).toHaveLength(1));
+
+		// The caret goes to another word of the chorus: what is typed there is a run of its own.
+		await select(text().indexOf('Carry') + 'Carry'.length);
+		await type('s');
+		for (const number of [1, 2, 3]) expect(section(number)).toContain('Carrys me home');
+		await waitFor(() => expect(said()).toHaveLength(2));
+		// Still once per run, however many keys it has.
+		await type('s');
+		for (const number of [1, 2, 3]) expect(section(number)).toContain('Carryss me home');
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(said()).toHaveLength(2);
+	});
+
 	it('stays through caret moves and leaves on the next edit outside the run', async () => {
 		const { select, lineEnd, type, receipt, text } = await setup();
 		await select(lineEnd());
