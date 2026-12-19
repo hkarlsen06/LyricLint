@@ -17,7 +17,7 @@ import {
 	editorRevisionField,
 	setComposingEffect
 } from './extensions/editor-state.js';
-import { legendCleanupFilter, voicesInFlightField } from './extensions/legend-cleanup.js';
+import { legendCleanupFilter } from './extensions/legend-cleanup.js';
 import {
 	keepLinkedEditHere,
 	linkedEditField,
@@ -67,7 +67,6 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 		editorRevisionField,
 		editorComposingField,
 		conversionState(),
-		voicesInFlightField,
 		legendCleanupFilter(),
 		sectionLinkCompositionField,
 		typeOnlyHereField,
