@@ -7,6 +7,7 @@ import type { LyricEditorCallbacks } from '#lib/editor/contracts.js';
 import { lyricSync } from '#lib/editor/extensions/lyric-sync.js';
 import {
 	matchEscapeAction,
+	matchSyncChord,
 	matchTransportAction,
 	type TransportKeyEvent
 } from '#lib/ui/state/media-shortcuts.js';
@@ -82,6 +83,7 @@ function transportKeys(): string[] {
 			};
 			const answered =
 				matchEscapeAction(event) !== undefined ||
+				matchSyncChord(event) ||
 				['MacIntel', 'Win32'].some((platform) => matchTransportAction(event, platform) !== undefined);
 			if (!answered) continue;
 			const modifiers = [
@@ -117,7 +119,15 @@ describe('the shortcuts page', () => {
 
 	test('reads the transport through its matchers', () => {
 		const keys = transportKeys().map(normalize);
-		for (const expected of ['Ctrl-Alt-j', 'Ctrl-k', 'Alt-l', 'F8', 'Shift-Escape', 'Space']) {
+		for (const expected of [
+			'Ctrl-Alt-j',
+			'Ctrl-k',
+			'Alt-l',
+			'F8',
+			'Shift-Escape',
+			'Space',
+			'Ctrl-Alt-s'
+		]) {
 			expect(keys).toContain(normalize(expected));
 		}
 	});

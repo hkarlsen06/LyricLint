@@ -12,8 +12,8 @@
 </p>
 <ol>
 	<li>
-		Press <strong>Sync lyrics</strong> in the player. The song plays from the start, and the caret
-		waits on the first lyric line.
+		Press <strong>Sync lyrics</strong> in the player, or <Keys combo="Ctrl-Alt-s" /> from anywhere.
+		The song plays from the start, and the caret waits on the first lyric line.
 	</li>
 	<li>
 		Press <Keys combo="Space" /> as each line starts, or press <strong>Tap</strong>. Section headers
@@ -24,8 +24,9 @@
 		up to the line before, so you can tap it again.
 	</li>
 	<li>
-		The run ends after the last line. <Keys combo="Escape" /> or <strong>Stop syncing</strong> ends it
-		sooner.
+		The run ends after the last line. <strong>Stop syncing</strong>, or
+		<Keys combo="Ctrl-Alt-s" />, ends it sooner. <Keys combo="Escape" /> pauses and resumes without
+		leaving the run, as it does everywhere else.
 	</li>
 </ol>
 <DocsFigure

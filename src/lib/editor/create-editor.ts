@@ -70,6 +70,7 @@ import {
 import {
 	answerLyricSyncRetime,
 	lyricSync,
+	lyricSyncRetime,
 	lyricSyncSkip,
 	lyricSyncTap,
 	lyricSyncTheme,
@@ -1429,7 +1430,16 @@ export function createLyricEditor(
 			});
 		},
 		setLyricSync(active) {
+			const was = lyricSyncActive(view.state);
 			setLyricSync(view, active);
+			// Leaving through the strip's control or the sync chord. The chord
+			// answers from anywhere, so nothing under the user's focus need have
+			// changed, and the exit is said. Where stopping left the retime
+			// question standing, the editor has just asked it and that is the
+			// sentence to leave in the live region.
+			if (was && !lyricSyncActive(view.state) && !lyricSyncRetime(view.state)) {
+				callbackProxy.onAnnouncement('Sync stopped.');
+			}
 		},
 		// The tap, for a pointer that has no `Space`. It does not focus the editor:
 		// the press is already in the transport, and a run driven from there stays

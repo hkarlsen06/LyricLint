@@ -67,7 +67,9 @@
 
 <h2 id="sync">Timing and sync</h2>
 <p>
-	The sync keys answer only during a sync run. At any other time, Space, Enter, Backspace, and the
-	arrow keys edit as usual. See <a href={resolve('docs/sync/')}>Synced lyrics</a>.
+	<Keys combo="Ctrl-Alt-s" /> starts a sync run and stops it, from anywhere in the workbench. The tap
+	and take-back keys answer only during a run. At any other time, Space, Enter, Backspace, and the
+	arrow keys edit as usual. Escape plays and pauses during a run exactly as outside one. See
+	<a href={resolve('docs/sync/')}>Synced lyrics</a>.
 </p>
 {@render table('sync', 'Timing and sync shortcuts')}

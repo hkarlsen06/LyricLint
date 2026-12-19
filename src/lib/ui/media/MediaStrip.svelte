@@ -14,6 +14,7 @@
 	import { dismissOnOutside, openListOwnsEscape } from '#lib/interaction/dismiss.js';
 	import { Select } from '../primitives/select/index.js';
 	import { describeControl } from '../state/control-tooltip.svelte.js';
+	import { syncChordLabel } from '../state/media-shortcuts.js';
 	import { drawsCoverBand, formatTime } from '../state/media-player.svelte.js';
 	import type { MediaStore } from '../state/media-store.svelte.js';
 	import { pendingMediaLabel } from './pending-media-label.js';
@@ -110,6 +111,19 @@
 	 * to keep the keyboard down, so following it would ring the question after
 	 * a touch that never asked for focus at all.
 	 */
+	// What a press on the sync control does, and the chord that makes the same
+	// press from anywhere. The chord is named on the control it operates, as
+	// every transport key is.
+	const syncChord = syncChordLabel();
+	const syncTitle = $derived(
+		sync?.active
+			? 'Stop timing and go back to editing'
+			: sync?.scopesSelection
+				? 'Play and tap Space at each selected line to time it. The run stops after the last selected line'
+				: sync?.complete
+					? 'Every line is timed. Play the song from the start and tap Space to time it again'
+					: 'Play the song from the start and tap Space at each line to time it. Slowing the playback rate makes fast lines easier to tap'
+	);
 	const slotShows = $derived(retime ? 'question' : sync?.active ? 'run' : 'control');
 	let slotKeyed = false;
 	let slotHeldFocus = false;
@@ -535,13 +549,8 @@
 							type="button"
 							class="button media-strip__sync"
 							bind:this={syncButton}
-							title={sync.active
-								? 'Stop timing and go back to editing'
-								: sync.scopesSelection
-									? 'Play and tap Space at each selected line to time it. The run stops after the last selected line'
-									: sync.complete
-										? 'Every line is timed. Play the song from the start and tap Space to time it again'
-										: 'Play the song from the start and tap Space at each line to time it. Slowing the playback rate makes fast lines easier to tap'}
+							aria-keyshortcuts="Control+Alt+S"
+							title={`${syncTitle} (${syncChord})`}
 							onclick={sync.toggle}
 						>
 							{#if !sync.active && sync.complete && !sync.scopesSelection}
@@ -626,7 +635,7 @@
 							<CursorClickIcon aria-hidden="true" size={14} weight="bold" />
 							Tap
 						</button>
-						<span class="media-strip__hint">Esc stops</span>
+						<span class="media-strip__hint">Esc pauses</span>
 					{/if}
 				</div>
 				{#if !sync?.active && !retime}
@@ -671,11 +680,16 @@
 			label plus a generic "Reconnect" would be two controls' worth of words
 			for one control.
 		-->
-			<!-- A bare Escape loads the pending source, the fallback under the
-		     transport's toggle, which the listener binds while a source is merely
-		     pending. The keystroke was in `aria-keyshortcuts` alone, which made it
-		     the one binding in the workbench nothing on screen could teach; the
-		     shared box is where every other named control already says it. -->
+			<!-- A bare Escape loads a pending catalogue source, the fallback under
+		     the transport's toggle, which the listener binds while a source is
+		     merely pending. The keystroke was in `aria-keyshortcuts` alone, which
+		     made it the one binding in the workbench nothing on screen could
+		     teach; the shared box is where every other named control already says
+		     it.
+
+		     A remembered local file names no key, because no key can do it:
+		     reopening the file takes a permission prompt or a file chooser, and the
+		     browser grants those to a press on this control and never to Escape. -->
 			<span class="media-strip__pending-name" title={media.pendingName}>{media.pendingName}</span>
 			<button
 				type="button"
@@ -684,9 +698,14 @@
 				aria-busy={media.busy}
 				onclick={() => void media.reconnect()}
 				disabled={media.busy}
-				aria-keyshortcuts="Escape"
+				aria-keyshortcuts={media.pendingSource === 'file' ? undefined : 'Escape'}
 				{@attach describeControl(() =>
-					pendingLabel ? { label: pendingLabel, shortcut: 'Esc' } : undefined
+					pendingLabel
+						? {
+								label: pendingLabel,
+								shortcut: media.pendingSource === 'file' ? undefined : 'Esc'
+							}
+						: undefined
 				)}
 			>
 				{#if media.busy}

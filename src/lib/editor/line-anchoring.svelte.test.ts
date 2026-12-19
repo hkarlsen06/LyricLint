@@ -2067,14 +2067,47 @@ describe('sync mode', () => {
 		});
 	});
 
-	it('leaves on Escape', async () => {
+	// Escape plays and pauses, in a run exactly as outside one, and the window's
+	// transport binding is what answers it. The run's own keymap once took the
+	// key and ended the run, so the reflex taught everywhere else (pause with
+	// Escape) threw the user out mid-song. The editor must leave the key alone:
+	// not handled, not prevented, the run still on.
+	it('leaves Escape to the transport and stays in the run', async () => {
 		const { handle, syncChanges } = await mount({ text: song, mediaTime: () => 30 });
 		handle.setLyricSync?.(true);
 		handle.focus();
+		const seen: boolean[] = [];
+		const listen = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') seen.push(event.defaultPrevented);
+		};
+		window.addEventListener('keydown', listen);
 
-		await userEvent.keyboard('{Escape}');
+		await userEvent.keyboard(' {Escape}');
+		window.removeEventListener('keydown', listen);
+
+		expect(seen).toEqual([false]);
+		expect(syncChanges.map(({ active }) => active)).toEqual([true]);
+		// And the run carries on from where it was.
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+	});
+
+	// Leaving is its own press: the strip's control and the sync chord, both
+	// through the handle. The chord answers from anywhere, so the exit is said.
+	it('leaves through the handle, and says so', async () => {
+		const { handle, syncChanges, announcements } = await mount({
+			text: song,
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+
+		handle.setLyricSync?.(false);
 
 		expect(syncChanges.map(({ active }) => active)).toEqual([true, false]);
+		expect(announcements.at(-1)).toBe('Sync stopped.');
+		// Asked to stop a run that is not on, it has nothing to say.
+		handle.setLyricSync?.(false);
+		expect(announcements.filter((message) => message === 'Sync stopped.')).toHaveLength(1);
 	});
 
 	// The run changes what `Space`, `Enter` and `Backspace` mean, so the editor

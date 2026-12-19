@@ -55,8 +55,16 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   Pointer interaction with YouTube returns focus to its video group; Tab entry and fullscreen
   keep provider keyboard access (`media-youtube.md`).
   A bare `Escape` with nothing attached loads
-  the pending source. Only the one-modifier fallback is named on screen, in the shared
-  tooltip.
+  a pending catalogue source, and never a pending local file: reopening a file takes a
+  permission prompt or a file chooser, both need user activation, and `Escape` is the one
+  key that never grants it. So the shell's `load` refuses a file, and `Reconnect audio`
+  carries no `Esc` in its tooltip and no `aria-keyshortcuts`, while `Load audio` keeps both.
+  `Escape` plays and pauses during a sync run exactly as outside one, from the lyric and
+  from every other focus alike; no sync binding claims it. `Ctrl+Alt+S` (`matchSyncChord`,
+  physical `KeyS`, capture phase, AltGr refused, standing down under a modal, once per
+  press) starts a run where the strip offers one and stops a run wherever it is, and the
+  sync control names it in its `title` and `aria-keyshortcuts`. Only the one-modifier
+  fallback is named on screen, in the shared tooltip.
 - `bindTransportShortcuts` is window-level, capture phase, physical-key matched
   (`event.code`), and prevents nothing it did not handle; the editor does not know these keys
   exist. Alt-letter bindings never fire on a mac (`Alt-p` history). The alias tests pin

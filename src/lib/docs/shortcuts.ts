@@ -93,8 +93,8 @@ export const shortcuts = {
 		{ combos: ['Alt-l'], action: 'Forward', context: 'Windows and Linux only' },
 		{
 			combos: ['Escape'],
-			action: "Load or reconnect the 'scribe's remembered audio",
-			context: 'The player shows Load audio or Reconnect audio'
+			action: "Load the 'scribe's remembered streaming song",
+			context: 'The player shows Load audio'
 		},
 		{
 			combos: ['Ctrl-Alt-Enter'],
@@ -102,6 +102,11 @@ export const shortcuts = {
 		}
 	],
 	sync: [
+		{
+			combos: ['Ctrl-Alt-s'],
+			action: 'Start syncing, or stop the run',
+			context: 'Audio attached; from anywhere in the workbench'
+		},
 		{ combos: ['Ctrl-Alt-m'], action: "Time the caret's line at the current playback position" },
 		{
 			combos: ['Space', 'Enter'],
@@ -113,6 +118,10 @@ export const shortcuts = {
 			action: 'Take back the last tap and back the audio up to the line before',
 			context: 'While syncing'
 		},
-		{ combos: ['Escape'], action: 'Stop syncing', context: 'While syncing' }
+		{
+			combos: ['Escape'],
+			action: 'Pause or resume without leaving the run',
+			context: 'While syncing'
+		}
 	]
 } satisfies Record<ShortcutSection, readonly Shortcut[]>;

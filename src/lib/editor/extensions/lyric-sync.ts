@@ -520,8 +520,18 @@ function end(
 			? [setLyricSyncEffect.of(false), settleRetimeEffect.of(null)]
 			: [setLyricSyncEffect.of(false)]
 	});
-	options.announce(message);
+	// Said after the dispatch, so it is the last word. Where stopping left the
+	// retime question standing, the question has to survive being the last
+	// word too, or a screen reader hears that the run stopped and never that
+	// there is something to answer.
+	const asked = lyricSyncRetime(view.state);
+	options.announce(asked ? `${message} ${retimeQuestion(asked)}` : message);
 	return true;
+}
+
+/** The retime question as it is read out, once, when it appears. */
+function retimeQuestion(retime: LyricSyncRetime): string {
+	return `${retime.changed} ${retime.changed === 1 ? 'line has a new time' : 'lines have new times'}. Keep the new timing or restore the previous timing in the player.`;
 }
 
 /**
@@ -951,6 +961,14 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// these commands returns true down every path it has, so the key is
 		// answered here and its default never runs.
 		//
+		// **`Escape` is not here, and must not come back.** It plays and pauses,
+		// in a run exactly as outside one, through the window's transport
+		// binding. Bound here it ended the run, so the reflex every other moment
+		// in the workbench teaches (pause with `Escape`) threw the user out
+		// mid-song, and only while the caret happened to be in the lyric. Leaving
+		// is its own press: the strip's control and the shell's sync chord, both
+		// through the handle's `setLyricSync`.
+		//
 		// **No `preventDefault: true` on any of these.** That option prevents the
 		// default even when the command returns *false*, so it would swallow the
 		// space bar, backspace and the up arrow in an editor that is not syncing,
@@ -961,14 +979,7 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 				{ key: 'Space', run: lyricSyncTap(options) },
 				{ key: 'Enter', run: lyricSyncTap(options) },
 				{ key: 'Backspace', run: stepBack(options) },
-				{ key: 'ArrowUp', run: stepBack(options) },
-				{
-					key: 'Escape',
-					run: (view) => {
-						if (!lyricSyncActive(view.state)) return false;
-						return end(view, options, 'Sync stopped.');
-					}
-				}
+				{ key: 'ArrowUp', run: stepBack(options) }
 			])
 		),
 		// The refusal, said. Once per burst: the first refused key speaks and the
@@ -999,14 +1010,12 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 			if (before?.changed === after?.changed) return;
 			options.onRetimeChange?.(after);
 			if (after && !before) {
-				options.announce(
-					`Sync stopped early. ${after.changed} ${after.changed === 1 ? 'line has a new time' : 'lines have new times'}. Keep the new timing or restore the previous timing in the player.`
-				);
+				options.announce(`Sync stopped early. ${retimeQuestion(after)}`);
 			}
 		}),
 		// One place the mode's change is reported, so it reads the same whether the
-		// shell turned it on, `Escape` turned it off, the document ran out, or the
-		// user typed a word into it.
+		// shell turned it on or off, the document ran out, or a change to the text
+		// ended it.
 		EditorView.updateListener.of((update) => {
 			const before = update.startState.field(lyricSyncField).active;
 			const state = update.state.field(lyricSyncField);

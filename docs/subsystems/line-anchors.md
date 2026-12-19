@@ -65,6 +65,13 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 - Sync mode: the editor owns the mode, the shell reacts (`onLyricSyncChange`); pausing holds
   the run and a tap against a paused tape is refused out loud; no `preventDefault: true` on
   any sync binding (it swallows keys when the command returns false, cost a green suite once).
+- The sync keymap binds `Space`, `Enter`, `Backspace` and `ArrowUp`, and never `Escape`.
+  `Escape` plays and pauses in a run as it does outside one (`media.md`, "Keys"). A run is
+  left by its own press: the strip's `Stop syncing`, the sync chord `Ctrl+Alt+S`, or timing
+  the last line. The control and the chord both go through the handle's `setLyricSync`, which
+  announces `Sync stopped.` unless stopping raised the retime question, and `end` appends
+  that question to its own message so it is never the sentence that gets overwritten.
+  `shortcuts.test.ts` fails if the keymap binds a key the shortcuts page does not name.
 - A run does not take typing. A `transactionFilter` refuses every edit the hands make straight
   into the lyric (`directEdit`: read off CodeMirror's user event, so a letter, a dead key, an
   IME composition, a paste, a cut, a drop and a delete key are all covered on any layout):

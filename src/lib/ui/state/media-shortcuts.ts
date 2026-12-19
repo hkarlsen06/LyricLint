@@ -112,7 +112,7 @@ export function matchTransportAction(
  *
  * The family is the bottom of the Escape stack, never the top. Every other Escape
  * in the workbench means "close the surface on top": dismiss a popover, cancel
- * a find, end a sync run, reset the draft's name. Each of those claims the
+ * a find, reset the draft's name. Each of those claims the
  * event by preventing its default or stopping its propagation. So the binding
  * reads `defaultPrevented` and stands down, and it stands down for an open modal
  * by modal state rather than by the flag, because a native `<dialog>`
@@ -127,6 +127,34 @@ export function matchEscapeAction(event: TransportKeyEvent): TransportAction | u
 	if (event.altKey) return 'forward';
 	if (event.shiftKey) return 'back';
 	return 'toggle';
+}
+
+/**
+ * The chord that starts a sync run and stops one: `Ctrl+Alt+S`.
+ *
+ * A run is driven from the keyboard (tap, take back, pause), and `Escape`,
+ * which once ended one, plays and pauses there as it does everywhere else. So
+ * leaving needs a key of its own, or the one thing a run cannot do without the
+ * pointer is stop. It is the same chord both ways: the press that starts a run
+ * is the press that ends it, like the strip's control it stands for.
+ *
+ * In the `Ctrl+Alt` family beside the transport's universal fallback and the
+ * editor's anchor pair, and bound here for the transport's own reason: a run
+ * is on the page at large the moment the user aims the scrubber. Matched on
+ * the physical key so Option on a Mac, which makes `S` a different character,
+ * does not hide it. AltGr is refused exactly as the triad refuses it: on a
+ * layout where AltGr+S writes a letter (Polish `ś`), that letter stays
+ * typeable.
+ */
+export function matchSyncChord(event: TransportKeyEvent): boolean {
+	if (!event.ctrlKey || !event.altKey || event.shiftKey || event.metaKey) return false;
+	if (event.getModifierState?.('AltGraph')) return false;
+	return event.code === 'KeyS' || (event.key.length === 1 && event.key.toLowerCase() === 's');
+}
+
+/** The sync chord as this platform's keyboard prints it. */
+export function syncChordLabel(platform = currentPlatform()): string {
+	return transportModifier(platform) === 'Control' ? '⌃⌥S' : 'Ctrl+Alt+S';
 }
 
 /**
@@ -193,10 +221,23 @@ interface TransportShortcutOptions {
 	 */
 	tap?: () => boolean;
 	/**
+	 * Start a sync run, or stop the one under way, and say whether there was a
+	 * run to start or stop. The sync chord spends this from anywhere. False
+	 * leaves the keystroke alone.
+	 */
+	sync?: () => boolean;
+	/**
 	 * Load a source that is remembered but not yet attached, and say whether there
-	 * was one to load. A bare Escape spends this when nothing is playing: the tape
-	 * is not here yet, so the reach-for key brings it, the same press the strip's
-	 * `Load …` / `Reconnect …` control makes. False leaves the keystroke alone.
+	 * was one this key can load. A bare Escape spends this when nothing is
+	 * playing: the tape is not here yet, so the reach-for key brings it, the same
+	 * press the strip's `Load audio` control makes. False leaves the keystroke
+	 * alone.
+	 *
+	 * A remembered local file is never one of these. Reopening it takes a
+	 * permission prompt or a file chooser, the browser grants either only to a
+	 * press that counts as user activation, and `Escape` is the one key that by
+	 * specification never does. The strip's `Reconnect audio` control is the
+	 * press for that, and names no key.
 	 */
 	load?: () => boolean;
 	/** Exact play and pause operations for the OS media-session buttons. */
@@ -250,6 +291,19 @@ export function bindTransportShortcuts(options: TransportShortcutOptions): () =>
 			return;
 		}
 
+		// The sync chord, from anywhere, but never under an open modal: a run
+		// started behind a dialog is a mode nobody can see. Once per press, for
+		// the toggle's own reason: held, it would start and stop the run for as
+		// long as the keys were down.
+		if (matchSyncChord(keystroke)) {
+			if (keystroke.repeat || modalOwnsEscape(keystroke.target)) return;
+			if (options.sync?.()) {
+				keystroke.preventDefault();
+				keystroke.stopPropagation();
+			}
+			return;
+		}
+
 		const action = matchTransportAction(keystroke);
 		if (action === undefined) return;
 
@@ -293,8 +347,9 @@ export function bindTransportShortcuts(options: TransportShortcutOptions): () =>
 	function handleEscape(event: Event): void {
 		// SAFETY: registered for `keydown` alone, exactly as `handle` is.
 		const keystroke = event as KeyboardEvent;
-		// Something above claimed it (a popover, a find bar, a sync run, the draft
-		// title's own reset), so leave the keystroke alone.
+		// Something above claimed it (a popover, a find bar, the draft title's own
+		// reset), so leave the keystroke alone. A sync run is not one of them: in
+		// a run this key plays and pauses exactly as it does outside one.
 		if (keystroke.defaultPrevented) return;
 		const action = matchEscapeAction(keystroke);
 		if (action === undefined) return;
@@ -311,9 +366,9 @@ export function bindTransportShortcuts(options: TransportShortcutOptions): () =>
 			return;
 		}
 		// Nothing playing took the press. A bare Escape then loads a source that is
-		// remembered but waiting on a gesture. The tape is not here yet, and the
-		// reach-for key is what brings it. The nudges have no such fallback: there
-		// is nothing to step through until something is loaded.
+		// remembered and that this key is able to load. The tape is not here yet,
+		// and the reach-for key is what brings it. The nudges have no such
+		// fallback: there is nothing to step through until something is loaded.
 		if (action === 'toggle' && options.load?.()) {
 			keystroke.preventDefault();
 			keystroke.stopPropagation();

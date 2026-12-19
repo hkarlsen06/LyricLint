@@ -362,15 +362,16 @@ describe('MediaStrip', () => {
 				// of the strip's own top edge.
 				expect(load.top - strip.top).toBeGreaterThanOrEqual(1);
 
-				// A bare Escape loads the pending source, the fallback under the
-				// transport's toggle. The keystroke used to live in `aria-keyshortcuts`
-				// alone, which made it the one binding in the workbench nothing on screen
-				// could teach; the shared box is where every other named control says it.
+				// A remembered file names no key. Reopening it takes a permission
+				// prompt or a file chooser, the browser grants those to a press on the
+				// control and never to Escape, and a hint naming a key that cannot do
+				// the job is a lie told on hover.
 				reconnect.element().dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
 				await expect
 					.poll(() => document.querySelector('.control-tooltip')?.textContent)
 					.toContain('Reconnect audio: sensommer.mp3');
-				expect(document.querySelector('.control-tooltip kbd')?.textContent).toBe('Esc');
+				expect(document.querySelector('.control-tooltip kbd')).toBeNull();
+				expect(reconnect.element().hasAttribute('aria-keyshortcuts')).toBe(false);
 
 				// Playback only adds height when its timing controls take a second row.
 				await media.attachFile(new File([''], 'sensommer.mp3', { type: 'audio/mpeg' }));
@@ -561,10 +562,18 @@ describe('MediaStrip', () => {
 
 		// Naming YouTube in the control is what makes the press the consent: a bare
 		// "Reconnect" would spend it without saying so.
-		await expect
-			.element(page.getByRole('button', { name: 'Load audio: Sensommer from YouTube' }))
-			.toBeVisible();
+		const load = page.getByRole('button', { name: 'Load audio: Sensommer from YouTube' });
+		await expect.element(load).toBeVisible();
 		expect(page.getByRole('button', { name: 'Reconnect Sensommer' }).elements()).toHaveLength(0);
+
+		// A catalogue source needs no file chooser, so a bare Escape can load it,
+		// and the control says so where every other named control names its key.
+		await render(ControlTooltip, { props: {} });
+		load.element().dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+		await expect
+			.poll(() => document.querySelector('.control-tooltip kbd')?.textContent)
+			.toBe('Esc');
+		expect(load.element().getAttribute('aria-keyshortcuts')).toBe('Escape');
 	});
 
 	// Timing the whole lyric is a transport activity, so its control is in the
@@ -599,7 +608,14 @@ describe('MediaStrip', () => {
 
 		expect(sync.active).toBe(true);
 		await expect.element(page.getByRole('button', { name: 'Stop syncing' })).toBeVisible();
-		await expect.element(page.getByText('Esc stops')).toBeVisible();
+		// The hint names what the key does in a run, which is what it does
+		// everywhere: it pauses. Leaving is the control beside it.
+		await expect.element(page.getByText('Esc pauses')).toBeVisible();
+		expect(page.getByText('Esc stops').elements()).toHaveLength(0);
+		// The control names the chord that makes its press from anywhere.
+		const stop = page.getByRole('button', { name: 'Stop syncing' }).element();
+		expect(stop.getAttribute('aria-keyshortcuts')).toBe('Control+Alt+S');
+		expect(stop.getAttribute('title')).toMatch(/\((Ctrl\+Alt\+S|⌃⌥S)\)$/u);
 		expect(page.getByText('track.mp3').elements()).toHaveLength(0);
 
 		// The press runs the run's own command, which is the whole point of the

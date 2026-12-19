@@ -3,7 +3,9 @@ import type { TransportAction } from './media-player.svelte.js';
 import {
 	bindTransportShortcuts,
 	matchEscapeAction,
+	matchSyncChord,
 	matchTransportAction,
+	syncChordLabel,
 	transportModifier
 } from './media-shortcuts.js';
 
@@ -123,6 +125,43 @@ describe('matchEscapeAction', () => {
 		expect(matchEscapeAction(keystroke({ key: 'Escape', ctrlKey: true }))).toBeUndefined();
 		expect(matchEscapeAction(keystroke({ key: 'Escape', metaKey: true }))).toBeUndefined();
 		expect(matchEscapeAction(keystroke({ key: 'k' }))).toBeUndefined();
+	});
+});
+
+describe('matchSyncChord', () => {
+	it('answers Ctrl+Alt+S by the physical key, and by the character without a code', () => {
+		expect(matchSyncChord(keystroke({ code: 'KeyS', ctrlKey: true, altKey: true }))).toBe(true);
+		// Option on a Mac makes the character `ß`; the key is still the S key.
+		expect(matchSyncChord(keystroke({ code: 'KeyS', key: 'ß', ctrlKey: true, altKey: true }))).toBe(
+			true
+		);
+		expect(matchSyncChord(keystroke({ key: 's', ctrlKey: true, altKey: true }))).toBe(true);
+		expect(matchSyncChord(keystroke({ code: 'KeyK', key: 'k', ctrlKey: true, altKey: true }))).toBe(
+			false
+		);
+	});
+
+	it('answers to no other modifier set, and stands down for AltGr', () => {
+		expect(matchSyncChord(keystroke({ code: 'KeyS', ctrlKey: true }))).toBe(false);
+		expect(matchSyncChord(keystroke({ code: 'KeyS', altKey: true }))).toBe(false);
+		expect(
+			matchSyncChord(keystroke({ code: 'KeyS', ctrlKey: true, altKey: true, shiftKey: true }))
+		).toBe(false);
+		expect(
+			matchSyncChord(keystroke({ code: 'KeyS', ctrlKey: true, altKey: true, metaKey: true }))
+		).toBe(false);
+		// On a layout where AltGr+S writes a letter, that letter stays typeable.
+		const altGr = keystroke({ code: 'KeyS', key: 'ś', ctrlKey: true, altKey: true });
+		Object.defineProperty(altGr, 'getModifierState', {
+			value: (name: string) => name === 'AltGraph'
+		});
+		expect(matchSyncChord(altGr)).toBe(false);
+	});
+
+	it('prints the chord as the platform does', () => {
+		expect(syncChordLabel('MacIntel')).toBe('⌃⌥S');
+		expect(syncChordLabel('Win32')).toBe('Ctrl+Alt+S');
+		expect(syncChordLabel('Linux x86_64')).toBe('Ctrl+Alt+S');
 	});
 });
 
@@ -331,6 +370,81 @@ describe('bindTransportShortcuts', () => {
 	// The tape is remembered but not attached yet, so a bare Escape loads it,
 	// the same press the strip's `Load …` control makes. Only the bare toggle
 	// does; the nudges have nothing to step through until something is loaded.
+	// A run is driven from the keyboard, and Escape pauses in one as it does
+	// everywhere else, so leaving has a chord of its own. It is bound to the
+	// window for the transport's own reason: the press lands wherever the user is.
+	it('starts and stops a run on the sync chord, from anywhere', () => {
+		const target = document.createElement('div');
+		const button = document.createElement('button');
+		const field = document.createElement('input');
+		target.append(button, field);
+		const sync = vi.fn(() => true);
+		const transport = vi.fn(() => true);
+		bindTransportShortcuts({ target, transport, sync });
+
+		const fromControl = press(button, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true });
+		const fromField = press(field, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true });
+
+		expect(sync).toHaveBeenCalledTimes(2);
+		expect(fromControl.defaultPrevented).toBe(true);
+		expect(fromField.defaultPrevented).toBe(true);
+		expect(transport).not.toHaveBeenCalled();
+	});
+
+	it('leaves the sync chord alone when there is no run to start or stop', () => {
+		const target = document.createElement('div');
+		bindTransportShortcuts({ target, transport: () => true, sync: () => false });
+
+		const event = press(target, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true });
+
+		expect(event.defaultPrevented).toBe(false);
+	});
+
+	// Held, it would start and stop the run for as long as the keys were down.
+	// And a run started behind a dialog is a mode nobody can see.
+	it('answers the sync chord once per press, and never under a modal', () => {
+		const target = document.createElement('div');
+		const dialog = document.createElement('dialog');
+		const field = document.createElement('input');
+		dialog.append(field);
+		target.append(dialog);
+		const sync = vi.fn(() => true);
+		bindTransportShortcuts({ target, transport: () => true, sync });
+
+		press(target, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true });
+		press(target, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true, repeat: true });
+		press(field, { code: 'KeyS', key: 's', ctrlKey: true, altKey: true });
+
+		expect(sync).toHaveBeenCalledTimes(1);
+	});
+
+	// In a run the Escape family is the transport's, exactly as outside one.
+	// Nothing about a run is passed to this binding that could change it, so
+	// what is pinned here is that a run's tap does not disturb the family.
+	it('plays and pauses on Escape while a run is under way', () => {
+		const target = document.createElement('div');
+		const actions: TransportAction[] = [];
+		const tap = vi.fn(() => true);
+		const sync = vi.fn(() => true);
+		bindTransportShortcuts({
+			target,
+			transport: (action) => {
+				actions.push(action);
+				return true;
+			},
+			tap,
+			sync
+		});
+
+		const paused = press(target, { key: 'Escape' });
+		press(target, { key: 'Escape' });
+
+		expect(actions).toEqual(['toggle', 'toggle']);
+		expect(paused.defaultPrevented).toBe(true);
+		expect(tap).not.toHaveBeenCalled();
+		expect(sync).not.toHaveBeenCalled();
+	});
+
 	it('loads a pending source on a bare Escape when nothing is playing', () => {
 		const target = document.createElement('div');
 		const load = vi.fn(() => true);

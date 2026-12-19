@@ -46,9 +46,9 @@
 	<li><Keys combo="Alt-Escape" /> goes forward.</li>
 </ul>
 <p>
-	These work while you type in the lyrics, and a fumbled press never types a character. When
-	something else is open, such as a finding's popover or the find bar, the first Escape closes that
-	instead.
+	These work while you type in the lyrics and during a sync run, and a fumbled press never types a
+	character. When something else is open, such as a finding's popover or the find bar, the first
+	Escape closes that instead.
 </p>
 <p>
 	Back and forward jump to the previous or next timed line when one is within 10 seconds, and move 2
@@ -102,7 +102,8 @@
 		In Chrome and Edge, the 'scribe keeps a handle to the file. While the browser still allows
 		access, the song comes back on its own. Otherwise the player shows <strong
 			>Reconnect audio</strong
-		>: press it, or <Keys combo="Escape" />, and allow access.
+		>: press it and allow access. The browser only asks after a press on the button itself, so
+		Escape does not reconnect a file.
 	</li>
 	<li>
 		Firefox and Safari cannot keep that handle. Press <strong>Reconnect audio</strong> and choose the

@@ -1400,13 +1400,30 @@
 				return true;
 			},
 			// The tape is remembered but not here yet, and a bare Escape is what the
-			// strip's `Load …` control makes, so the reach-for key makes it too.
+			// strip's `Load audio` control makes, so the reach-for key makes it too.
 			// Nothing to load while something is attached or a load is in flight.
+			//
+			// A remembered local file is left to its own control. Reopening one
+			// takes a permission prompt or a file chooser, and the browser gives
+			// neither to `Escape`, the one key that never counts as user
+			// activation. Answering it here spent the press on a reconnect that
+			// could only fail, in silence.
 			load: () => {
 				if (!media || media.player.attached || media.pendingName === undefined || media.busy) {
 					return false;
 				}
+				if (media.pendingSource === 'file') return false;
 				void media.reconnect();
+				return true;
+			},
+			// The sync chord starts a run where the strip would offer one and
+			// stops one wherever it is. It is the strip control's own press, so it
+			// asks the same things: an editor that can enter the mode, and a tape
+			// that loaded.
+			sync: () => {
+				if (!editorHandle?.setLyricSync) return false;
+				if (!syncing && (!player?.attached || player.error !== undefined)) return false;
+				lyricSync.toggle();
 				return true;
 			},
 			// While a run is under way, a bare space is the tap wherever it lands,
