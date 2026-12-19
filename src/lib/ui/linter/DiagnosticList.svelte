@@ -10,7 +10,7 @@
 	import ChecksIcon from 'phosphor-svelte/lib/ChecksIcon';
 	import { previewableFix } from '#lib/core/fix-preview.js';
 	import { groupDecisions, type Decision } from '#lib/diagnostics/decisions.js';
-	import { lyricExcerpt } from '#lib/diagnostics/excerpt.js';
+	import { lyricExcerpt, repeatSummary } from '#lib/diagnostics/excerpt.js';
 	import {
 		describeFixBatch,
 		type FixBatch,
@@ -637,7 +637,27 @@
 					>
 						<span class="diagnostic-list__title">{diagnostic.message}</span>
 					</button>
-					<DiagnosticMeta {diagnostic} {sources} location={row.location} />
+					{#if overview && lyrics}
+						<!-- A phone's list has no lyrics beside it, so each row says what it is
+						     about, where a desktop row says what it is drawn from: the flagged
+						     line with its words marked, or the song part a link row would tie.
+						     The sources are one tap in, on the open finding. -->
+						{@const summary = repeatSummary(lyrics.text, diagnostic)}
+						<DiagnosticMeta {diagnostic} {sources} location={row.location} cited={false}>
+							{#snippet detail()}
+								{#if summary}
+									<span class="diagnostic-list__summary">{summary}</span>
+								{:else}
+									<LyricExcerpt
+										parts={lyricExcerpt(lyrics.text, diagnostic)}
+										severity={diagnostic.severity}
+									/>
+								{/if}
+							{/snippet}
+						</DiagnosticMeta>
+					{:else}
+						<DiagnosticMeta {diagnostic} {sources} location={row.location} />
+					{/if}
 					<!-- Under the meta line that counts the places, above the explanation, so
 					     its position never depends on how long the explanation is. The
 					     buttons come first so the count's width cannot push them. A row that
@@ -1035,6 +1055,12 @@
 	}
 	.diagnostic-card--expanded .diagnostic-list__title {
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.diagnostic-list__summary {
+		color: var(--color-text);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
 	}
 
 	.diagnostic-list__places {

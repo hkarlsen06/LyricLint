@@ -1229,6 +1229,46 @@ describe('one row per decision', () => {
 		expect(document.querySelector('.diagnostic-list__lyrics')).toBeNull();
 	});
 
+	/** A cited source. The test workbench knows none, so each draws as unavailable. */
+	const citation = '.source-citation, .diagnostic-meta__missing';
+
+	test('says what each row is about on a phone, where no lyric is beside the list', async () => {
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		await render(LinterPanel, { controller, mobile: true });
+
+		// The flagged line with its words marked, in place of the source.
+		const row = commaRow().closest('li')!;
+		expect(row.querySelector('.diagnostic-meta__line')?.textContent).toBe('10 places');
+		expect(row.querySelector('.lyric-excerpt')?.textContent).toBe(cityLightsPasted.split('\n')[7]);
+		expect(row.querySelector('.lyric-excerpt mark')?.textContent).toBe(',');
+		expect(row.querySelector('.lyric-excerpt del, .lyric-excerpt ins')).toBeNull();
+		expect(
+			row.querySelector(`${citation}, .diagnostic-meta__disclosure, .diagnostic-meta__derivation`)
+		).toBeNull();
+		// A link row is about a song part, not a line.
+		const link = rowFor('Link these repeats so one correction reaches them all.');
+		expect(link.querySelector('.diagnostic-meta__line')?.textContent).toMatch(/^Line \d+$/u);
+		expect(link.querySelector('.diagnostic-list__summary')?.textContent).toMatch(
+			/^Chorus, \d copies$/u
+		);
+		expect(link.querySelector('.lyric-excerpt')).toBeNull();
+	});
+
+	test('keeps the source on a desktop row and inside a phone’s open finding', async () => {
+		const cites = (row: Element) =>
+			row.querySelector(`${citation}, .diagnostic-meta__disclosure`) !== null;
+		const { controller } = lintedWorkbench(cityLightsPasted);
+		const desktop = await render(LinterPanel, { controller });
+		const closed = rowFor('Link these repeats so one correction reaches them all.');
+		expect(closed.classList.contains('diagnostic-card--expanded')).toBe(false);
+		expect(cites(closed)).toBe(true);
+		expect(closed.querySelector('.lyric-excerpt, .diagnostic-list__summary')).toBeNull();
+		await desktop.unmount();
+
+		await render(LinterPanel, { controller, mobile: true, reviewFocused: true });
+		expect(cites(document.querySelector('.diagnostic-card--expanded')!)).toBe(true);
+	});
+
 	const tick = (line: number) =>
 		screen.getByRole('checkbox', { name: `Include line ${line}` }) as HTMLInputElement;
 	const finalCommas = (text: string) =>

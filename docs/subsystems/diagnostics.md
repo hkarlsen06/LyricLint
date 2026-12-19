@@ -311,7 +311,9 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   never pulls the WASM bridge's imports.
 - A diagnostic's facts are one line (severity glyph, line number, citation) with the
   citation's section and verified date in its tooltip (`aria-describedby` there, because the
-  visible tooltip is the only copy). Two or more citations fold behind `Sources ⌄`.
+  visible tooltip is the only copy). A row of a phone's Review list ends that line with the
+  flagged lyric instead of the citation (`cited` and `detail` on `DiagnosticMeta.svelte`; see
+  [Responsive](responsive.md)). Two or more citations fold behind `Sources ⌄`.
   The line number is a small tabular tag on a fill step. The citation is present but quiet:
   the meta line's muted tone, medium weight, no underline and a greyscale favicon at rest;
   under the pointer or focus it takes the text color, its underline and the favicon's color.

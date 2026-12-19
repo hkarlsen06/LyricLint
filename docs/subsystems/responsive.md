@@ -30,7 +30,14 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   so the outputs stay in the window (`docs/subsystems/shell.md`, the toolbar rule); under
   56rem the bar takes a second row and draws them all. `DesktopWorkspace.svelte.test.ts` pins narrow
   mouse-driven windows; `DocumentToolbar.svelte.test.ts` pins the fold; `MobileWorkspace.svelte.test.ts` uses real coarse-pointer task views. `Workspace.svelte.test.ts` pins expansion.
-- Review opens the list with no automatic preview. Selecting a finding reveals the real
+- Review opens the list with no automatic preview. The list replaces the editor, so each row
+  says what it is about where a desktop row says what it is drawn from: after the severity
+  glyph and `Line 53` (or `5 places`) comes the flagged lyric line with its words marked, the
+  first place's line for a row with several, and no source. A link row names the song part
+  and its copies instead (`Chorus, 3 copies`, `repeatSummary` in `diagnostics/excerpt.ts`).
+  The line wraps beside the location and never widens the page. The sources are on the open
+  finding. Pin: `LinterPanel.svelte.test.ts` (*says what each row is about on a phone…*,
+  *keeps the source on a desktop row…*). Selecting a finding reveals the real
   editor above one decision surface, sharing the ordinary diagnostic implementation and
   diff. Tapping an editor underline or count badge opens the chosen finding in this same
   Review surface and transfers focus out of the editor; mobile diagnostic popovers and

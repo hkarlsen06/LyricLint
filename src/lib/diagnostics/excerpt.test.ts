@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lyricExcerpt } from './excerpt.js';
+import { lyricExcerpt, repeatSummary } from './excerpt.js';
 
 const text = 'Hold on tight\nWe will hide behind the afternoon.\n\nCarry me home';
 const at = (needle: string) => {
@@ -91,5 +91,32 @@ describe('lyricExcerpt', () => {
 	it('answers an empty line with no parts', () => {
 		const blank = text.indexOf('\n\n') + 1;
 		expect(lyricExcerpt(text, { from: blank, to: blank })).toEqual([]);
+	});
+});
+
+describe('repeatSummary', () => {
+	const song = '[Chorus 2: Mara]\nHold on\n\n[Verse]\nGo\n\n[Chorus]\nHold on\n\n[Chorus]\nHold on';
+	const header = (from: number, raw: string) => ({ from, to: from + raw.length });
+	const finding = {
+		ruleId: 'section.unlinked-repeat',
+		...header(0, '[Chorus 2: Mara]'),
+		relatedRanges: [
+			header(song.indexOf('[Chorus]'), '[Chorus]'),
+			header(song.lastIndexOf('[Chorus]'), '[Chorus]')
+		]
+	};
+
+	it('names the song part and counts every copy', () => {
+		expect(repeatSummary(song, finding)).toBe('Chorus, 3 copies');
+	});
+
+	it('still counts the copies when the header names nothing', () => {
+		expect(
+			repeatSummary('[]\nla\n\n[]\nla', { ...finding, to: 2, relatedRanges: [header(7, '[]')] })
+		).toBe('2 copies');
+	});
+
+	it('is nothing for any other finding', () => {
+		expect(repeatSummary(song, { ...finding, ruleId: 'punctuation.line-ending' })).toBeUndefined();
 	});
 });

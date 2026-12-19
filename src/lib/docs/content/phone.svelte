@@ -29,7 +29,9 @@
 	and landscape both work, and pinch zoom is left on.
 </p>
 <p>
-	In Review, tap a finding to see its lyrics above the finding and its fix. <strong
+	In Review, each finding in the list shows the lyric line it is about, with the flagged words
+	marked. A finding that offers to link repeated sections names the section and how many copies it
+	has. Tap a finding to see its lyrics above the finding, its fix, and its sources. <strong
 		>All findings</strong
 	> takes you back to the list. Tapping an underline in the lyrics opens that finding in Review too.
 </p>

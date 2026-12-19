@@ -1,5 +1,5 @@
 // Rules: docs/subsystems/diagnostics.md.
-import type { TextEdit, TextRange } from '#lib/core/types.js';
+import type { Diagnostic, TextEdit, TextRange } from '#lib/core/types.js';
 
 /** One run of an excerpt: unchanged text, the flagged range, or a fix's two halves. */
 export interface ExcerptPart {
@@ -64,4 +64,26 @@ export function lyricExcerpt(
 	}
 	push('context', text.slice(cursor, end));
 	return parts;
+}
+
+/**
+ * What a link finding is about, for a list that shows no lyrics: the song part
+ * and how many copies of it the finding would tie together. Its range is the
+ * header it is anchored on and its related ranges are the other copies'.
+ */
+export function repeatSummary(
+	text: string,
+	diagnostic: Pick<Diagnostic, 'ruleId' | 'from' | 'to' | 'relatedRanges'>
+): string | undefined {
+	if (diagnostic.ruleId !== 'section.unlinked-repeat') return undefined;
+	const copies = 1 + (diagnostic.relatedRanges?.length ?? 0);
+	// `[Chorus 2: Mara]` names the part `Chorus`: the number tells copies apart
+	// and the legend says who sings, and neither is the part.
+	const name = text
+		.slice(diagnostic.from, diagnostic.to)
+		.replace(/^[[#]|\]$/gu, '')
+		.split(':')[0]!
+		.trim()
+		.replace(/\s+\d+$/u, '');
+	return name ? `${name}, ${copies} copies` : `${copies} copies`;
 }

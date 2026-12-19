@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon';
 	import type { Diagnostic, SourceReference } from '#lib/core/types.js';
 	import SeverityTag from './SeverityTag.svelte';
@@ -18,7 +19,9 @@
 	let {
 		diagnostic,
 		sources,
-		location
+		location,
+		cited = true,
+		detail
 	}: {
 		diagnostic: Diagnostic;
 		/** The panel holds its citations by id, the editor as a list; both work. */
@@ -30,6 +33,14 @@
 		 * so it passes nothing and the citation follows the severity.
 		 */
 		location?: string;
+		/**
+		 * Whether the line says what the finding is drawn from. A phone's Review
+		 * list says what the finding is about instead (`detail`), and leaves the
+		 * sources to the open finding.
+		 */
+		cited?: boolean;
+		/** What follows the location on a line that cites nothing. */
+		detail?: Snippet;
 	} = $props();
 
 	/** Which of the two shapes the surface handed over. */
@@ -73,7 +84,7 @@
 	on facts that read as a single sentence.
 -->
 <div class="diagnostic-meta">
-	<span class="diagnostic-meta__row">
+	<span class="diagnostic-meta__row" class:diagnostic-meta__row--detail={detail !== undefined}>
 		<!--
 			Glyph only, and therefore no interpunct after it: an interpunct separates
 			facts of the same kind, and the mark that opens the line is not one of the
@@ -85,7 +96,10 @@
 		{#if location !== undefined}
 			<span class="diagnostic-meta__line">{location}</span>
 		{/if}
-		{#if diagnostic.derivation}
+		{@render detail?.()}
+		{#if !cited}
+			<!-- Nothing: the open finding names the sources. -->
+		{:else if diagnostic.derivation}
 			{#if location !== undefined}
 				<span class="diagnostic-meta__separator" aria-hidden="true">·</span>
 			{/if}
@@ -106,7 +120,9 @@
 				LyricLint reading
 			</span>
 		{/if}
-		{#if folded}
+		{#if !cited}
+			<!-- As above. -->
+		{:else if folded}
 			{#if location !== undefined || diagnostic.derivation}
 				<span class="diagnostic-meta__separator" aria-hidden="true">·</span>
 			{/if}
@@ -143,7 +159,7 @@
 		{/if}
 	</span>
 
-	{#if folded && expanded}
+	{#if cited && folded && expanded}
 		<!-- A plain list, no box and no rules around it: the citations read the
 		     same unfolded as the single one does inline, tooltip included. -->
 		<ul class="diagnostic-meta__sources" aria-label="Sources">
@@ -186,5 +202,21 @@
 	.diagnostic-meta__derivation-mark :global(svg) {
 		width: 1em;
 		height: 1em;
+	}
+
+	/* A line that ends in what the finding is about: the glyph and the location
+	   keep their width and sit on its first line, and it wraps beside them. */
+	.diagnostic-meta__row--detail {
+		flex-wrap: nowrap;
+		align-items: baseline;
+	}
+
+	.diagnostic-meta__row--detail > :global(*) {
+		flex: none;
+	}
+
+	.diagnostic-meta__row--detail > :global(:last-child) {
+		flex: 1;
+		min-width: 0;
 	}
 </style>
