@@ -1177,6 +1177,11 @@ export interface EditorAnchorRequest {
 	 * common gesture in a text editor.
 	 */
 	selection?: TextRange;
+	/**
+	 * The retained section a control on its own rule asked from, in a draft
+	 * whose sections are tags outside the text and so have no header to resolve.
+	 */
+	sectionId?: string;
 }
 
 /** Events emitted by the editor without exposing CodeMirror state objects. */

@@ -61,25 +61,24 @@ function tickedSections(model: ReviewModel): ReviewSection[] {
  * the overview cannot promise a different review from the one it opens. A set
  * is offered once however many of its sections discover it, and a section that
  * merely quotes a set is named beside it instead of being offered as a member.
+ *
+ * `ids` names every section in document order, `groups` the members of each
+ * link, and `modelFor` the review a section opens. A Genius draft reads those
+ * from its headers and a Musixmatch draft from its tagged stanzas; the rows are
+ * built the same way from either.
  */
-export function linkingOverview(
-	parsed: ParsedDocument,
-	pack: LanguagePack | undefined,
-	links: readonly SectionLink[]
+export function overviewOf(
+	ids: readonly number[],
+	groups: readonly (readonly number[])[],
+	modelFor: (id: number, reach: boolean) => ReviewModel | undefined
 ): LinkingOverview {
-	const headers = parsed.sections.flatMap((section) =>
-		section.header
-			? [{ from: section.header.from, line: lineNumberAt(parsed.text, section.header.from) }]
-			: []
-	);
 	const inLink = new Set<number>();
 	const linked: OverviewRow[] = [];
-	for (const link of links) {
-		const group = headers.filter((header) => link.lines.includes(header.line));
+	for (const group of groups) {
 		const first = group[0];
-		if (!first || group.length < 2) continue;
-		for (const header of group) inLink.add(header.from);
-		const model = reviewModel(parsed, pack, links, { headerFrom: first.from, reach: false });
+		if (first === undefined || group.length < 2) continue;
+		for (const id of group) inLink.add(id);
+		const model = modelFor(first, false);
 		if (!model) continue;
 		const home = model.sections.filter((section) => model.home.includes(section.id));
 		const fact = reviewFact(model, true);
@@ -88,7 +87,7 @@ export function linkingOverview(
 		const similar = outside.filter((unit) => !unit.primary || unit.elsewhere);
 		linked.push({
 			key: `linked:${home.map((section) => section.id).join(',')}`,
-			headerFrom: first.from,
+			headerFrom: first,
 			members: members(home),
 			names: joinNames(home.map((section) => section.name)),
 			fact: fact.text,
@@ -108,7 +107,7 @@ export function linkingOverview(
 	const available: OverviewRow[] = [];
 	const covered = new Set<number>(linked.flatMap((row) => row.addable?.ids ?? []));
 	const offer = (headerFrom: number, reach: boolean): void => {
-		const model = reviewModel(parsed, pack, links, { headerFrom, reach });
+		const model = modelFor(headerFrom, reach);
 		if (!model) return;
 		const ticked = tickedSections(model);
 		// A set that takes in a link is that link's `Add`, and a reached set that
@@ -139,16 +138,36 @@ export function linkingOverview(
 					: undefined
 		});
 	};
-	for (const header of headers) {
-		if (!inLink.has(header.from) && !covered.has(header.from)) offer(header.from, false);
+	for (const id of ids) {
+		if (!inLink.has(id) && !covered.has(id)) offer(id, false);
 	}
 	// A section that is the only one of its kind (an intro repeated as the outro)
 	// has no set of its own above, so it may reach for the sections it resembles.
-	for (const header of headers) {
-		if (!inLink.has(header.from) && !covered.has(header.from)) offer(header.from, true);
+	for (const id of ids) {
+		if (!inLink.has(id) && !covered.has(id)) offer(id, true);
 	}
 	available.sort((left, right) => left.headerFrom - right.headerFrom);
 	return { linked, available };
+}
+
+/** The overview of a Genius draft, whose sections are its headers. */
+export function linkingOverview(
+	parsed: ParsedDocument,
+	pack: LanguagePack | undefined,
+	links: readonly SectionLink[]
+): LinkingOverview {
+	const headers = parsed.sections.flatMap((section) =>
+		section.header
+			? [{ from: section.header.from, line: lineNumberAt(parsed.text, section.header.from) }]
+			: []
+	);
+	return overviewOf(
+		headers.map((header) => header.from),
+		links.map((link) =>
+			headers.filter((header) => link.lines.includes(header.line)).map((header) => header.from)
+		),
+		(headerFrom, reach) => reviewModel(parsed, pack, links, { headerFrom, reach })
+	);
 }
 
 export { linkingSectionNames } from '#lib/editor/section-links.js';

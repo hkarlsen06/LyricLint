@@ -62,6 +62,7 @@ import type { ProfileId } from '#lib/profiles/types.js';
 import { applyPerformerRecordDelta } from '#lib/editor/extensions/conversion-roster.js';
 import { renamedPerformer, allocatePerformerColor } from '#lib/performers/index.js';
 import { renderProfile } from '#lib/conversion/index.js';
+import { linkableSectionAt } from '#lib/conversion/link-discovery.js';
 import { recognizedSectionHeaders, sectionType } from '#lib/conversion/section-types.js';
 
 /**
@@ -136,6 +137,12 @@ export interface LinkReviewRequest {
 	 * controls.
 	 */
 	fromOverview: boolean;
+	/**
+	 * In a Musixmatch draft, where a section is a tag and not a header: the
+	 * retained section the review was asked from, and any to add. `headerFrom`
+	 * names nothing there.
+	 */
+	section?: { id: string; add?: readonly string[] };
 }
 
 /** What a link review wrote, in the words and line numbers the writer checks it by. */
@@ -321,6 +328,16 @@ export interface WorkbenchController {
 		headerFrom: number,
 		options?: { add?: readonly number[]; fromOverview?: boolean }
 	): void;
+	/** The same review for one tagged section of a Musixmatch draft, by retained id. */
+	openSectionLinking(
+		sectionId: string,
+		options?: { add?: readonly string[]; fromOverview?: boolean }
+	): void;
+	/**
+	 * Opens that review for the tagged stanza a caret or selection sits in. False
+	 * where no stanza there is linked or has a copy to link, and nothing opens.
+	 */
+	openLinkingAt(range: TextRange): boolean;
 	closeLinking(): void;
 	/**
 	 * What the last link review wrote into the lyrics, for as long as the lyrics
@@ -1548,6 +1565,34 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				add: options?.add ? [...options.add] : undefined,
 				fromOverview: options?.fromOverview ?? false
 			};
+		},
+		openSectionLinking(sectionId, options) {
+			const conversion = editorSession.editor.getSnapshot().conversion;
+			if (
+				conversion?.profile !== 'musixmatch' ||
+				!conversion.model.sections.some((section) => section.id === sectionId)
+			) {
+				const message = 'That section has changed. Choose it again in Linking.';
+				feedback.announce(message);
+				feedback.addToast({ message });
+				return;
+			}
+			linkReview = {
+				headerFrom: -1,
+				fromOverview: options?.fromOverview ?? false,
+				section: { id: sectionId, add: options?.add ? [...options.add] : undefined }
+			};
+		},
+		openLinkingAt(range) {
+			const conversion = editorSession.editor.getSnapshot().conversion;
+			if (conversion?.profile !== 'musixmatch') return false;
+			const projection = renderProfile(conversion.model, 'musixmatch');
+			const sectionId = projection.ok
+				? linkableSectionAt(conversion.model, projection.value, range)
+				: undefined;
+			if (!sectionId) return false;
+			controller.openSectionLinking(sectionId);
+			return true;
 		},
 		closeLinking() {
 			resetLinking();

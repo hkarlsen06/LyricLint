@@ -9,35 +9,52 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 `src/lib/editor/extensions/linked-edit.ts`,
 `src/lib/ui/linking/`, `src/lib/rules/catalog/section-unlinked-repeat.ts`,
 `src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`,
-`src/lib/conversion/links.ts`, `src/lib/conversion/link-ranges.ts`
+`src/lib/conversion/links.ts`, `src/lib/conversion/link-ranges.ts`,
+`src/lib/conversion/link-discovery.ts`
 
 ## The rules
 
-- Musixmatch's Linking panel addresses retained sections by stable identity; hidden Genius
-  headings are never parsed out of Musixmatch lyric text. `conversion/links.ts` adapts those
-  identities to the existing passage aligner only after an explicit linking action. Adding a
+- **A Musixmatch draft links tagged stanzas, found from the stanza and never from a header.**
+  A section there is a stanza with a tag retained beside the text; hidden Genius headings are
+  never parsed out of Musixmatch lyric text. `linkStanzas` (`conversion/link-discovery.ts`) reads
+  every drawn section as its tag, its place among that tag (`Chorus 2`: kind and ordinal, the
+  tag alone where it does not repeat), the line of its first lyric and the stanza
+  `conversionLinkRanges` gives it. `discoverLink` applies the rule a Genius draft follows: every
+  stanza with the opened one's tag is listed when the tag names a repeating part (chorus,
+  pre-chorus, hook), any other stanza when its words share at least half of the shorter copy,
+  and a link a listed stanza belongs to comes whole. Those of the opened one's kind whose lyrics
+  are copies of it start ticked. Discovery reads and stores nothing: drawing the panel, a rule
+  or a finding changes no link, and only an explicit press does.
+- **The Musixmatch panel, review and rule are the Genius ones, fed from that discovery.**
+  `stanzaReviewModel` and `stanzaOverview` (`ui/linking/stanza-links.ts`) produce the
+  `ReviewModel` and the overview rows a Genius draft produces, so `LinkingPanel` and
+  `LinkReviewDialog` draw either format with one markup. A review addresses a section by its
+  position among the document's sections. `StanzaLinkReviewHost`, mounted at the workspace root
+  beside the Genius host, opens it for `controller.openSectionLinking` (a section's rule, a
+  Review finding, the overview). A link request that names only a caret (`requestSectionLink`)
+  opens it for the tagged stanza the caret is in when that stanza is linked or has a copy
+  (`openLinkingAt`); the caret anywhere else opens the Linking tab, which says what is missing.
+  The model is unlocked: a member is unticked to unlink it, a candidate ticked to add it,
+  `Unlink all` takes the link apart, and the opened section's `Edit … only` switch is offered
+  when the review was asked from that section and not from a list.
+- **One press of a Musixmatch review is one decision.** The plan goes to `resolveLinkDecision`
+  as `reviewLinks`, with every section id and the plan's positions. Wording answers (`unify`,
+  `fills`, in projection coordinates) are applied first, through one `reconcileEdit` with no
+  mirror; then each `unlink` member leaves; then `headers` are linked unless they are one link
+  already. A section that joins is therefore aligned on the lyrics it ends up with, and a line
+  corrected in the same press is shared from then on. The editor applies the result as one
+  transaction and one undo step. A range outside its member's stanza, a section that is gone or
+  a projection that changed is a stale basis and nothing is applied; the host also refuses any
+  document but the one the answer was read from, and a text change closes the review. Adding a
   member includes its entire existing group, and `extendPassages` preserves prior connections,
   local exclusions and independent wording. Unlinking removes that member without changing any
-  lyrics or the remaining peers. Rendering the panel or switching profiles discovers nothing.
-  `RichLinking.svelte.test.ts` and `conversion/links.test.ts` cover projected navigation,
-  explicit membership, mirroring, retained variations, exact projections and undo.
-  Manage opens one retained group in the shared link review dialog (`LinkReviewDialog`, below)
-  while the writer stays in Musixmatch. The dialog gets a `locked` model built from the retained
-  IDs and the projection's own text: membership is fixed there (no tick boxes, no `Unlink all`);
-  the overview owns linking and each section's Unlink action. Unlinking a member preserves the
-  other members' connections and every lyric word. A chosen wording arrives as the dialog's line
-  answers (`unify`, `fills` on `SectionLinkChoice`) in projection coordinates, and
-  `resolveLinkDecision` turns them into one atomic `reconcileEdit` action, preserving unchosen
-  variations, exclusions and retained markup. A range outside its member's projected lyrics is a
-  stale basis and nothing is applied. Equal corrected words do not acquire an implicit
-  connection. The task captures draft, revision, profile and model; Apply refuses a changed
-  basis, closes the review, and asks the writer to open Manage again. A change that was applied
-  is announced and raises a toast with `Undo` (`reportLinkEdit`), which refuses once anything
-  else has been written. An answer that would cut
-  through a transformed unit is widened to that unit's whole line, never cut. Explicit empty
+  lyrics or the remaining peers. In a link that already exists, equal corrected words do not
+  acquire an implicit connection. An answer that would cut through a transformed unit is
+  widened to that unit's whole line, never cut. Explicit empty
   fills carry section IDs into reconciliation, which owns separators and collocated boundaries.
-  The older per-difference choice (`keepDifferent`, `replaceFromByDifference`, narrowed through
-  `narrowEdit`) is still resolved for callers that send it. When a choice
+  The older choices (`reviewLinkDifferences` with `unify` and `fills`, or `keepDifferent` and
+  `replaceFromByDifference` narrowed through `narrowEdit`) are still resolved for callers that
+  send them. When a choice
   corrects existing words and fills empty copies together, pure correction reconciliation
   precedes pure filling, and the returned editor changes address the original projection.
   Metadata follows each phase's actual words rather than a merged replacement span.
@@ -45,6 +62,18 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   equality grouping or coalescing. A preceding section's end stays at that end; a section
   start follows its own insertion slot. No section-only lookup repairs passages afterward. Each filled copy
   receives fresh untimed lyric records; source annotations and voices stay on the source.
+  `link-discovery.test.ts`, `stanza-links.test.ts`, `StanzaLinking.svelte.test.ts` and
+  `conversion/links.test.ts` cover names, discovery, the overview, the one-press review,
+  mirroring, retained variations and undo.
+- **A repeat with no tag is found and named, never linked.** `untaggedRepeats` lists each
+  untagged stanza beside the tagged one it repeats (the same words whatever the spacing or
+  case, or at least half of the shorter copy) and each set of untagged stanzas that repeat only
+  each other. Linking shows them under `Repeats without a tag`: a jump to the line, what it
+  repeats, and `Tag as <Tag>`, which places that tag in one press (`insertSection`) so the
+  stanza joins the offered set. A twin with a custom name has no one-press tag.
+  `Tag sections in Song` opens the tab where tags are set. With no link and no set to offer the
+  panel says what a link needs in the words the Song tab uses (stanza, tag, section), with that
+  button whenever there is a stanza to tag and no control that would do nothing.
 - **In Musixmatch a link reaches a tagged section's own stanza** (`conversionLinkRanges`).
   Where an untagged stanza follows inside the section, the range ends on the last line of the
   tagged one, read from the projection the writer tags. Those lines are never compared, aligned,
@@ -253,10 +282,12 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   copied or exported (`settleLinkedEdits`, which the controller calls after `copy` and
   `exportText`) or the draft closing. Autosave is not one.
 - **A link is reviewed over the lyrics, in one dialog, from every entry.** The header's link
-  icon, a finding's `Manage linking` and the Linking overview all call `controller.openLinking`,
-  which sets one `linkReview` request and nothing else: no tab switch, no dock change, no phone
-  view change. `LinkReviewHost` (mounted at the workspace root, because two of the three entries
-  have no panel open) builds the model and mounts `LinkReviewDialog`, a native modal. Only an
+  icon, a finding's `Manage linking` and the Linking overview all call `controller.openLinking`
+  (`openSectionLinking` in a Musixmatch draft), which sets one `linkReview` request and nothing
+  else: no tab switch, no dock change, no phone view change. `LinkReviewHost`, or
+  `StanzaLinkReviewHost` for a Musixmatch draft (mounted at the workspace root, because two of
+  the three entries have no panel open), builds the model and mounts `LinkReviewDialog`, a
+  native modal. Only an
   explicit request opens or retargets it, never caret movement or hover; a text change or a
   draft switch closes it. It dismisses on Escape, `Close`, `Cancel` and a press outside
   (`dismissOnOutside`), and focus returns to what opened it.
@@ -308,11 +339,13 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   (`Last link change`). Undo in the editor removes it and redo brings it back. Any later undo
   step retires it for as long as that step stands, a link-only one and a letter typed and
   deleted included: the receipt holds the editor's undo depth (`getUndoDepth`) beside the text,
-  so its `Undo` only ever takes back the review. The Musixmatch toast guards the same way. A
+  so its `Undo` only ever takes back the review. A Musixmatch review leaves the same receipt. A
   link that wrote nothing only announces.
 - **The Linking tab is an overview of sets, and each row is the review it opens.**
-  `linkingOverview` builds every row from `reviewModel` and `reviewFact`, so the members and
-  the count of differing lines a row states are the ones its review shows. Existing links come
+  `overviewOf` builds every row from the review a section opens and `reviewFact`, so the
+  members and the count of differing lines a row states are the ones its review shows.
+  `linkingOverview` feeds it a Genius draft's headers and `reviewModel`; `stanzaOverview` feeds
+  it a Musixmatch draft's tagged stanzas and `stanzaReviewModel`. Existing links come
   first (`Manage`, and `Add …` for an unlinked copy of the same kind); then sets that could be
   links. A set with nothing differing links in one press (`Link`); any other opens the review
   (`Review and link`). Sections that are not copies of each other are not offered as a set.

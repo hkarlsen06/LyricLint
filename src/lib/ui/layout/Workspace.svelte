@@ -1136,6 +1136,15 @@
 				controller.openLinking(request.range.from);
 				return;
 			}
+			// A Musixmatch section is a tag: its rule names it, and a request that
+			// names only a caret means the tagged stanza the caret is in. Either
+			// opens the same review over the lyrics. With no linkable stanza there,
+			// Linking says why.
+			if (request.sectionId) {
+				controller.openSectionLinking(request.sectionId);
+				return;
+			}
+			if (controller.openLinkingAt(request.range)) return;
 			controller.setActiveTab('linking');
 			editorExpanded = false;
 			if (phone.current) mobileView = 'tools';
@@ -1612,13 +1621,23 @@
 	{/if}
 
 	{#if controller.linkReview}
-		<!-- Mounted here rather than in the Linking panel: a header's link icon and
-		     a Review finding ask for it too, with any tool (or none) showing. -->
-		<LazyContent
-			name="the link review"
-			load={() => import('../linking/LinkReviewHost.svelte')}
-			panelProps={{ controller }}
-		/>
+		<!-- Mounted here rather than in the Linking panel: a header's link icon, a
+		     section rule's link control and a Review finding ask for it too, with
+		     any tool (or none) showing. A Musixmatch draft's sections are tags, so
+		     its review is fed by its own host. -->
+		{#if controller.linkReview.section}
+			<LazyContent
+				name="the link review"
+				load={() => import('../linking/StanzaLinkReviewHost.svelte')}
+				panelProps={{ controller }}
+			/>
+		{:else}
+			<LazyContent
+				name="the link review"
+				load={() => import('../linking/LinkReviewHost.svelte')}
+				panelProps={{ controller }}
+			/>
+		{/if}
 	{/if}
 </main>
 

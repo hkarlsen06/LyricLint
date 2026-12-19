@@ -8,7 +8,7 @@ The [guideline comparison](platform-guidelines-comparison.md) defines the eviden
 policy questions these controls must respect.
 
 Implemented entry points are `ProfilePicker`, section widgets/Song details, retained metadata
-review, Musixmatch `RichLinking`, profile-scoped text findings, the dedicated Musixmatch guide,
+review, Musixmatch linking (`LinkingPanel`), profile-scoped text findings, the dedicated Musixmatch guide,
 and the shared assistant with profile-bound messages and proposals. Comparison uses the Genius
 projection and labels it accordingly while Musixmatch is active; caret navigation maps back to
 the active lyric view. It does not report missing Musixmatch tags as Genius comparison issues.
@@ -156,7 +156,8 @@ Retained details stay collapsed in the metadata tools.
 Listening diagnostics open only their requested quantity or instrumental task in Review.
 Song exposes saved decisions in a separate collapsed disclosure. Lyric findings precede retained-detail Review. Retained details
 show one finding at a time, with Previous detail and Next detail only when several remain.
-Linking keeps per-section operations in Section options.
+Linking lists links and the sets that could be links; per-section operations sit in the link
+review and on the section's own rule in the lyrics.
 
 ### Retained details
 
