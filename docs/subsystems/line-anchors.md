@@ -151,7 +151,10 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 - A time a linked fill copied is marked in the time column until it is heard or rewritten.
   `markDerivedAnchorsEffect` records the copied times in the anchor field (`derived`: carried
   through edits as the anchors are, never written to the draft, emptied when a draft is read
-  back). A line draws `ll-time-cell--derived`, a tilde hung off the start of the number, out
+  back or the lyric format changes, `setArrives`). A draft with a conversion model restates
+  the whole set beside every recorded step, its undo and its redo (`setLineAnchorsEffect`
+  inside history), and that restatement empties nothing: it rides the transaction that marks
+  a fill's copies. A line draws `ll-time-cell--derived`, a tilde hung off the start of the number, out
   of flow and with no width, while the time it carries is the copied one. So a tap, a stamp,
   a nudge or a cleared time takes the mark off with no bookkeeping, and undo of any of them
   puts it back. An entry is removed only when the tape has played `derivedHeardSeconds` of

@@ -2579,6 +2579,39 @@ describe('sync mode across linked sections', () => {
 		await vi.waitFor(() => expect(marked()).toEqual([false, false, false]));
 	});
 
+	// A draft that has been through a format switch keeps a conversion model,
+	// and the model restates the whole set of times beside every timing step.
+	// That restatement emptied the marks in the transaction that set them: the
+	// fill wrote its times and said so, and no line wore a tilde.
+	it('marks the copied times on a draft with a conversion model, through undo and redo', async () => {
+		let now = 0;
+		const { handle, fills } = await halfTimed(() => now);
+		expect(handle.switchProfile?.('musixmatch')).toEqual({ ok: true });
+		expect(handle.switchProfile?.('genius')).toEqual({ ok: true });
+		expect(handle.getSnapshot().conversion).toBeDefined();
+		expect(handle.getSnapshot().text).toBe(linkedSong);
+		await withColumn(handle, 0);
+
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+
+		expect(fills.at(-1)).toEqual({ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: true });
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+
+		// Undo takes the copied times and their marks back, and redo brings both.
+		handle.undo?.();
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(0)
+		);
+		handle.redo?.();
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+	});
+
 	// "Written by hand" is the time no longer being the copied one, so a nudge
 	// takes the mark off and undoing the nudge puts it back: the time is the
 	// copy again.

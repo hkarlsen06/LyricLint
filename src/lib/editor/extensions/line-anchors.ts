@@ -979,6 +979,18 @@ function derive(
 	};
 }
 
+/**
+ * Whether a whole set carried by this transaction (`setLineAnchorsEffect`) is
+ * a set arriving from somewhere else: the draft being read back, which stays
+ * out of history, or a format switch, which replaces every line.
+ */
+function setArrives(transaction: Transaction): boolean {
+	return (
+		transaction.annotation(Transaction.addToHistory) === false ||
+		profileForState(transaction.startState) !== profileForState(transaction.state)
+	);
+}
+
 export const lineAnchorField = StateField.define<LineAnchorState>({
 	create: () => derive(RangeSet.empty, undefined, undefined),
 	update(value, transaction) {
@@ -1000,11 +1012,18 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 			value.adjusting !== undefined && transaction.docChanged
 				? transaction.changes.mapPos(value.adjusting)
 				: value.adjusting;
-
 		for (const effect of transaction.effects) {
 			if (effect.is(setLineAnchorsEffect)) {
 				anchors = anchorsFromLines(transaction.state, effect.value);
-				derived = RangeSet.empty;
+				// The marks go when the set arrives from somewhere else: a draft
+				// read back, or another lyric format, whose lines are not these
+				// lines. A draft with a conversion model also restates the set
+				// beside every recorded step (a tap, a fill, an edit, their undo and
+				// redo), in the very transaction that marks a fill's copies, and
+				// that is the model following the step. Emptying there left a fill
+				// on such a draft with no marks at all. A mark left on a line that
+				// now holds another time is inert, so nothing needs removing.
+				if (setArrives(transaction)) derived = RangeSet.empty;
 				adjusting = undefined;
 			} else if (effect.is(markDerivedAnchorsEffect)) {
 				for (const mark of effect.value) {

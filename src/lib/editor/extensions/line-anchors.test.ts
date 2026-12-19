@@ -742,6 +742,44 @@ describe('times copied from a linked section', () => {
 		expect(anchorDerivedAt(editor.state, lineStart(editor.state, 4))).toBe(false);
 	});
 
+	// A draft with a conversion model restates the whole set beside every
+	// timing step (`setLineAnchorsEffect`, appended to the same transaction).
+	// That is the model following the step, not a draft arriving, and the
+	// marks belong to the step.
+	it('survives the set being restated in the step that marked it', () => {
+		const editor = historied([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+		const pos = lineStart(editor.state, 4);
+		const filled = [
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 },
+			{ line: 4, time: 30 }
+		];
+		editor.apply({
+			effects: [
+				anchorLineEffect.of({ pos, time: 30 }),
+				markDerivedAnchorsEffect.of([{ pos, time: 30 }]),
+				setLineAnchorsEffect.of(filled)
+			]
+		});
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+
+		// A correction by hand, restated the same way, takes the mark off, and
+		// its undo puts the copied time and the mark back.
+		editor.apply({
+			effects: [
+				anchorLineEffect.of({ pos, time: 30.25 }),
+				setLineAnchorsEffect.of([...filled.slice(0, 2), { line: 4, time: 30.25 }])
+			]
+		});
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
+		editor.undo();
+		expect(anchorTimeAt(editor.state, pos)).toBe(30);
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+	});
+
 	// A draft read back starts clean: the marks are this session's, and a set
 	// of times arriving from storage says nothing about how each was written.
 	it('is forgotten when the draft is read back', () => {
