@@ -412,7 +412,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   edit, for any edit made while lines are marked, and for every step that itself restores them
   (an undo, a redo, `Keep only here`), and the effect keeps its marks through the changes an
   IME commit joins to it. A line undo has put back as it was is therefore never left marked.
-  `linked-edit.test.ts` and `conversion-linked.test.ts` pin that. They clear at a save point. Here that is the lyrics being
+  `linked-edit.test.ts` and `conversion-linked.test.ts` pin that. A mark belongs to its line's
+  words (`carryMarks`): it goes when they are deleted with one of the line's breaks, and when
+  the break above them is deleted and they become the end of another line. It is never handed
+  to the line that takes the place. Text typed at the line's start leaves it on the line, and a
+  break typed there moves it down with the words. They clear at a save point. Here that is the lyrics being
   copied or exported (`settleLinkedEdits`, which the controller calls after `copy` and
   `exportText`) or the draft closing. Autosave is not one.
 - **A link is reviewed over the lyrics, in one dialog, from every entry.** The header's link

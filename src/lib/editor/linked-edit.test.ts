@@ -122,16 +122,23 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 			selection: { anchor: from },
 			userEvent: 'delete.backward'
 		});
-	/** The numbers of the lines that carry a linked-edit mark. */
+	/**
+	 * The numbers of the lines that carry a linked-edit mark, as the gutter
+	 * draws them: a mark stands at its line's start, and one anywhere else is
+	 * on no line.
+	 */
 	const marked = (): number[] => {
 		const lines: number[] = [];
 		const cursor = state.field(linkedEditField).marks.iter();
 		while (cursor.value) {
-			lines.push(state.doc.lineAt(cursor.from).number);
+			const line = state.doc.lineAt(cursor.from);
+			if (line.from === cursor.from) lines.push(line.number);
 			cursor.next();
 		}
 		return lines;
 	};
+	/** How many marks the field holds, drawn or not. */
+	const marks = (): number => state.field(linkedEditField).marks.size;
 	const lineOf = (needle: string, from = 0) => state.doc.lineAt(doc().indexOf(needle, from)).number;
 	return {
 		view,
@@ -142,6 +149,7 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 		type,
 		remove,
 		marked,
+		marks,
 		lineOf,
 		announced,
 		refused,
@@ -451,5 +459,93 @@ describe('the marks on lines undo has put back', () => {
 		expect(marked()).toEqual(lines);
 		undo();
 		expect(marked()).toEqual([]);
+	});
+});
+
+describe('a mark and the line it is on', () => {
+	/**
+	 * A word typed in Chorus 1 marks the line in the two copies. Chorus 2 is
+	 * then edited on its own, so what happens to its marked line is that edit's
+	 * and not a second mirror's.
+	 */
+	function copies() {
+		const song = draft(THREE, headersOf(/^\[Chorus \d\]/gmu));
+		song.caret(THREE.indexOf('Hold on') + 'Hold on'.length);
+		song.type('X');
+		expect(song.marked()).toEqual([6, 10]);
+		typeOnlyHere(song.view, song.doc().indexOf('[Chorus 2]'));
+		const line = () => song.state().doc.line(6);
+		expect(line().text).toBe('Hold onX');
+		return { ...song, line };
+	}
+
+	it('goes with a deleted line, and is not handed to the line that takes its place', () => {
+		const { caret, remove, line, marked, marks, state, undo } = copies();
+		// The caret goes there first, which makes the deletion an undo step of its own.
+		caret(line().from);
+		remove(line().from, line().to + 1);
+		expect(state().doc.line(6).text).toBe('Carry me home');
+		expect(marked()).toEqual([9]);
+		expect(marks()).toBe(1);
+		// The line comes back as the mirror left it, mark included.
+		undo();
+		expect(state().doc.line(6).text).toBe('Hold onX');
+		expect(marked()).toEqual([6, 10]);
+
+		const above = copies();
+		above.remove(above.line().from - 1, above.line().to);
+		expect(above.state().doc.line(6).text).toBe('Carry me home');
+		expect(above.marked()).toEqual([9]);
+	});
+
+	it('goes with an empty line that is closed up from either side', () => {
+		for (const backward of [true, false]) {
+			const { caret, type, line, remove, marked, marks, state } = copies();
+			// The copy's marked line is emptied, which leaves the mark on an empty line.
+			remove(line().from, line().to);
+			expect(marked()).toEqual([6, 10]);
+			const at = line().from;
+			if (backward) remove(at - 1, at);
+			else remove(at, at + 1);
+			expect(state().doc.line(6).text).toBe('Carry me home');
+			expect(marked()).toEqual([9]);
+			expect(marks()).toBe(1);
+			caret(at);
+			type('N');
+			expect(marked()).toEqual([9]);
+		}
+	});
+
+	it('goes when its line becomes the end of the line above', () => {
+		const { remove, line, marked, marks, state } = copies();
+		remove(line().from - 1, line().from);
+		expect(state().doc.line(5).text).toBe('[Chorus 2]Hold onX');
+		expect(marked()).toEqual([9]);
+		expect(marks()).toBe(1);
+	});
+
+	it('stays on its line through text typed at the line’s start', () => {
+		const { caret, type, line, marked, state } = copies();
+		caret(line().from);
+		type('Oh ');
+		expect(state().doc.line(6).text).toBe('Oh Hold onX');
+		expect(marked()).toEqual([6, 10]);
+		// A break typed there moves the words down a line, and the mark with them.
+		caret(line().from);
+		type('\n', 'input');
+		expect(state().doc.line(7).text).toBe('Oh Hold onX');
+		expect(marked()).toEqual([7, 11]);
+	});
+
+	it('stays through a word deleted at the line’s start, and through a line deleted above', () => {
+		const { remove, line, marked, state } = copies();
+		remove(line().from, line().from + 'Hold '.length);
+		expect(state().doc.line(6).text).toBe('onX');
+		expect(marked()).toEqual([6, 10]);
+		// The header line above goes, break and all: the marked line moves up as itself.
+		const header = state().doc.line(5);
+		remove(header.from, header.to + 1);
+		expect(state().doc.line(5).text).toBe('onX');
+		expect(marked()).toEqual([5, 9]);
 	});
 });

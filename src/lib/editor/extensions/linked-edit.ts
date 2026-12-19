@@ -1,7 +1,14 @@
 // Rules: docs/subsystems/section-links.md.
 import { invertedEffects, undo } from '@codemirror/commands';
-import { ChangeSet, MapMode, RangeSet, StateEffect, StateField } from '@codemirror/state';
-import type { EditorState, Extension, Text, Transaction } from '@codemirror/state';
+import { ChangeSet, RangeSet, StateEffect, StateField } from '@codemirror/state';
+import type {
+	ChangeDesc,
+	EditorState,
+	Extension,
+	Range,
+	Text,
+	Transaction
+} from '@codemirror/state';
 import {
 	BlockType,
 	EditorView,
@@ -146,10 +153,52 @@ class TouchedLine extends GutterMarker {
 		return other instanceof TouchedLine;
 	}
 }
-// A mark belongs to its line. When the line is joined to another or removed,
-// the mark goes with it and is not handed to a neighbour.
-TouchedLine.prototype.mapMode = MapMode.TrackDel;
 const touchedLine = new TouchedLine();
+
+/**
+ * The marks after `changes`, each still on the line it was on. A mark belongs
+ * to its line's words. It goes when they are taken out with one of the line's
+ * breaks, and when the break above them is taken out and they become the end
+ * of another line. It is never handed to the line that takes the place. Text
+ * typed at the line's start leaves the mark on the line, and a break typed
+ * there moves it down with the words.
+ *
+ * Mapping a position cannot tell these apart: the start of a deleted line and
+ * the start of the line below it map to one place. So this reads both
+ * documents. Where only the positions are known (`restoreLinkedEditsEffect`
+ * mapped through a later change) the gutter's own mapping stands in.
+ */
+function carryMarks(
+	marks: RangeSet<GutterMarker>,
+	changes: ChangeDesc,
+	before: Text,
+	after: Text
+): RangeSet<GutterMarker> {
+	if (!marks.size || changes.empty) return marks;
+	const replaced: { from: number; to: number }[] = [];
+	changes.iterChangedRanges((from, to) => {
+		replaced.push({ from, to });
+	});
+	const kept: Range<GutterMarker>[] = [];
+	let last = -1;
+	for (const cursor = marks.iter(); cursor.value; cursor.next()) {
+		const line = before.lineAt(cursor.from);
+		if (line.from !== cursor.from) continue;
+		const removed = replaced.some(
+			(range) =>
+				(range.from <= line.from && range.to > line.to) ||
+				(range.from < line.from && range.to >= line.to)
+		);
+		if (removed) continue;
+		const at = changes.mapPos(line.from, 1);
+		const start = after.lineAt(at).from;
+		const joined = replaced.some((range) => range.from < line.from && range.to >= line.from);
+		if ((joined && start !== at) || start === last) continue;
+		kept.push(cursor.value.range(start));
+		last = start;
+	}
+	return RangeSet.of(kept);
+}
 
 /**
  * Put the receipt and the marks back as they stood, in the coordinates of the
@@ -256,7 +305,9 @@ function startReceipt(
 		baseDoc: base.doc,
 		baseKey,
 		baseSpan,
-		baseMarks: back ? value.marks.map(back) : value.marks,
+		baseMarks: back
+			? carryMarks(value.marks, back, transaction.startState.doc, base.doc)
+			: value.marks,
 		total: committed ? composing.changes.compose(transaction.changes) : transaction.changes,
 		caret: caret.empty ? caret.head : undefined
 	};
@@ -293,7 +344,7 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 				receipt = { ...receipt, caret: undefined };
 			return receipt === value.receipt && marks === value.marks ? value : { receipt, marks };
 		}
-		marks = marks.map(transaction.changes);
+		marks = carryMarks(marks, transaction.changes, transaction.startState.doc, transaction.newDoc);
 		// History restores what it recorded. With nothing recorded, the document
 		// it produces is one no receipt was read from.
 		if (transaction.isUserEvent('undo') || transaction.isUserEvent('redo')) return { marks };
@@ -477,7 +528,7 @@ export function keepLinkedEditHere(view: EditorView): boolean {
 					caret: undefined,
 					kept
 				},
-				marks: receipt.baseMarks.map(ownChanges)
+				marks: carryMarks(receipt.baseMarks, ownChanges, receipt.baseDoc, expected)
 			})
 		],
 		annotations: keepOnlyHereAnnotation.of(true),
