@@ -1,4 +1,4 @@
-import { history, isolateHistory, undo } from '@codemirror/commands';
+import { history, isolateHistory, redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import type { Extension, Transaction, TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
@@ -977,5 +977,216 @@ describe("a find-bar replace in a performer's header name", () => {
 			'[Verse 1: Mara Lune]\nLuna, Luna\n\n[Chorus: Somebody Luna]\nLuna'
 		);
 		expect(body.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+	});
+});
+
+// A featured artist is usually named in one header. There is nothing to
+// mirror there, but the record follows the name through the same session, so
+// no spelling typed on the way is left for discovery to add as somebody new.
+describe('a performer named in only one header', () => {
+	const song = ['[Verse 1: Kito]', 'Walk with me', '', '[Verse 2: Mara]', 'Stay with me'].join(
+		'\n'
+	);
+	const pair = roster('Kito', 'Mara');
+	const [kito, mara] = pair;
+	const verse = song.indexOf('Kito');
+	const end = verse + 'Kito'.length;
+	const juno = { ...kito, displayName: 'Juno', normalizedKey: 'juno', aliases: ['Kito'] };
+	const record = (state: EditorState) => state.field(editorContextField)?.performers;
+
+	/** `letters` typed over the selected Verse 1 name, one key at a time. */
+	function over(letters: string, state = createState(song, pair)): EditorState {
+		const first = follow(
+			state.update({
+				changes: { from: verse, to: end, insert: letters.slice(0, 1) },
+				userEvent: 'input.type'
+			})
+		);
+		return typeEach(first, '[Verse 1: ', letters.slice(1));
+	}
+
+	it('renames the performer letter by letter, in its place, with its id and its color', () => {
+		expect(names(over('J'))).toEqual(['J', 'Mara']);
+		expect(names(over('Jun'))).toEqual(['Jun', 'Mara']);
+
+		const typed = over('Juno');
+		expect(typed.doc.toString()).toBe(song.replace('Kito', 'Juno'));
+		// No spelling typed on the way is an alias either.
+		expect(record(typed)).toEqual([juno, mara]);
+
+		const both = typeEach(typed, '[Verse 2: ', 'lyn');
+		expect(both.doc.toString()).toBe(song.replace('Kito', 'Juno').replace('Mara]', 'Maralyn]'));
+		expect(record(both)).toEqual([
+			juno,
+			{ ...mara, displayName: 'Maralyn', normalizedKey: 'maralyn', aliases: ['Mara'] }
+		]);
+	});
+
+	it('reports each step with no other header to count, and draws no receipt', () => {
+		const transaction = type(createState(song, pair), end, 's');
+
+		expect(transaction.state.doc.toString()).toBe(song.replace('Kito', 'Kitos'));
+		expect(transaction.effects.find((effect) => effect.is(headerRenameEffect))?.value).toEqual({
+			performerId: 'performer-0',
+			previousName: 'Kito',
+			displayName: 'Kitos',
+			occurrences: 0,
+			started: true
+		});
+		expect(transaction.state.field(headerRenameSessionField)).toMatchObject({
+			previousName: 'Kito',
+			targets: []
+		});
+		expect(transaction.state.field(headerRenameReceiptField)).toBeUndefined();
+		expect(headerRenameReceiptAction(transaction.state, 'undo')).toBeUndefined();
+	});
+
+	it('gives the header to another performer and the first one its record back', () => {
+		expect(names(over('Mar'))).toEqual(['Mar', 'Mara']);
+
+		const typed = over('Mara');
+		expect(typed.doc.toString()).toBe(song.replace('Kito', 'Mara'));
+		// Kito is who it was, named in no header now, and nobody was merged.
+		expect(record(typed)).toEqual(pair);
+		// Only this header could change, and it is the one being typed in.
+		expect(typed.field(headerRenameReceiptField)).toBeUndefined();
+
+		const past = typeEach(typed, '[Verse 1: ', 'h');
+		expect(past.doc.toString()).toBe(song.replace('Kito', 'Marah'));
+		expect(names(past)).toEqual(['Marah', 'Mara']);
+	});
+
+	it('reads a typed joint of roster performers as singers taking the header', () => {
+		const dangling = typeEach(createState(song, pair), '[Verse 1: ', ' &');
+		expect(dangling.field(headerRenameSessionField)).toBeDefined();
+		expect(record(dangling)).toEqual(pair);
+
+		const partial = typeEach(dangling, '[Verse 1: ', ' Mar');
+		expect(names(partial)).toEqual(['Kito & Mar', 'Mara']);
+
+		const typed = typeEach(partial, '[Verse 1: ', 'a');
+		expect(typed.doc.toString()).toBe(song.replace('Kito]', 'Kito & Mara]'));
+		expect(record(typed)).toEqual(pair);
+		expect(typed.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('keeps the rename open through an empty name, so the next name is still theirs', () => {
+		const cleared = createState(song, pair).update({
+			changes: { from: verse, to: end },
+			userEvent: 'delete.backward'
+		});
+		expect(cleared.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+		expect(cleared.state.field(headerRenameSessionField)).toBeDefined();
+
+		const typed = typeEach(follow(cleared), '[Verse 1: ', 'Juno');
+		expect(typed.doc.toString()).toBe(song.replace('Kito', 'Juno'));
+		expect(record(typed)).toEqual([juno, mara]);
+	});
+
+	it('renames in one step when the name is pasted over', () => {
+		const pasted = follow(
+			createState(song, pair).update({
+				changes: { from: verse, to: end, insert: 'Juno' },
+				userEvent: 'input.paste'
+			})
+		);
+
+		expect(pasted.doc.toString()).toBe(song.replace('Kito', 'Juno'));
+		expect(record(pasted)).toEqual([juno, mara]);
+	});
+
+	it('restores the record when the name is typed back to where it began', () => {
+		const renamed = follow(type(createState(song, pair), end, 's'));
+		expect(names(renamed)).toEqual(['Kitos', 'Mara']);
+
+		const back = follow(renamed.update({ changes: { from: end, to: end + 1 } }));
+		expect(back.doc.toString()).toBe(song);
+		expect(record(back)).toEqual(pair);
+	});
+
+	it('settles a letter composed inside the name as a step of the same rename', () => {
+		const shortened = follow(
+			createState(song, pair).update({
+				changes: { from: end - 1, to: end },
+				selection: { anchor: end - 1 },
+				userEvent: 'delete.backward'
+			})
+		);
+		expect(names(shortened)).toEqual(['Kit', 'Mara']);
+
+		const started = shortened.update({ effects: setComposingEffect.of(true) }).state;
+		const preedit = follow(
+			started.update({
+				changes: { from: end - 1, insert: '´' },
+				selection: { anchor: end },
+				userEvent: 'input.type.compose.start',
+				annotations: isolateHistory.of('before')
+			})
+		);
+		// Provisional text renames nobody, and the rename is still open.
+		expect(names(preedit)).toEqual(['Kit', 'Mara']);
+		expect(preedit.field(headerRenameSessionField)).toBeDefined();
+
+		const composed = follow(
+			preedit.update({
+				changes: { from: end - 1, to: end, insert: 'ó' },
+				selection: { anchor: end },
+				userEvent: 'input.type.compose'
+			})
+		);
+		const settled = follow(composed.update({ effects: setComposingEffect.of(false) }));
+		expect(settled.doc.toString()).toBe(song.replace('Kito', 'Kitó'));
+		expect(record(settled)).toEqual([
+			{ ...kito, displayName: 'Kitó', normalizedKey: 'kitó', aliases: ['Kito'] },
+			mara
+		]);
+	});
+
+	// A header that is already closed is complete at the first letter typed
+	// into it, so import adds `K` before the name is finished. `K` was nobody's
+	// name: kept as an alias it would answer for the next name that begins
+	// with it, and the letter after that would rename Kito in every header.
+	it('keeps no alias for the first letters of a name typed into a closed header', () => {
+		const text = '[Verse 1: ]\nWalk with me';
+		const [first] = roster('K');
+		// What import does with that first letter.
+		const discovered = follow(
+			createState(text, []).update({
+				changes: { from: text.indexOf(']'), insert: 'K' },
+				effects: conversionRosterEffect.of({ before: [], after: [first!] })
+			})
+		);
+		const second = type(discovered, discovered.doc.toString().indexOf(']'), 'i');
+		expect(second.effects.find((effect) => effect.is(headerRenameEffect))?.value).toMatchObject({
+			previousName: '',
+			displayName: 'Ki'
+		});
+
+		const typed = typeEach(follow(second), '[Verse 1: ', 'to');
+		expect(typed.doc.toString()).toBe('[Verse 1: Kito]\nWalk with me');
+		expect(record(typed)).toEqual([
+			{ ...first, displayName: 'Kito', normalizedKey: 'kito', aliases: [] }
+		]);
+
+		// Once the caret has left the name it is a name like any other.
+		const left = typed.update({ selection: { anchor: 0 } }).state;
+		const corrected = typeEach(left, '[Verse 1: ', 's');
+		expect(record(corrected)).toEqual([
+			{ ...first, displayName: 'Kitos', normalizedKey: 'kitos', aliases: ['Kito'] }
+		]);
+	});
+
+	it('undoes and redoes the whole typed name and the record in one step each', () => {
+		const typed = over('Juno', createState(song, pair, conversionRosterHistory));
+		const steps: Transaction[] = [];
+		undo({ state: typed, dispatch: (step) => steps.push(step) });
+		const undone = follow(steps[0]!);
+		expect(undone.doc.toString()).toBe(song);
+		expect(record(undone)).toEqual(pair);
+
+		redo({ state: undone, dispatch: (step) => steps.push(step) });
+		const redone = follow(steps[1]!);
+		expect(redone.doc.toString()).toBe(song.replace('Kito', 'Juno'));
+		expect(record(redone)).toEqual([juno, mara]);
 	});
 });

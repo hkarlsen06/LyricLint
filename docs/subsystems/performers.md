@@ -17,6 +17,8 @@ format itself: `docs/performer-tagging.md`
   extractor, never lyric words. Its additions travel with the source edit through roster
   history, before snapshot publication; Undo preserves unrelated identities. Incomplete
   brackets, unsupported legend markup, empty styled names and composition preedit create no identities.
+  Neither does a spelling typed over a roster performer's name in a header: the rename session
+  carries the record there (the two-way rename rules below).
   Composition completion joins discovery to its text history event in legacy and rich drafts.
   Native discovery reads the roster store's next position, including positions reserved by Undo.
   Placeholder retirement checks existing header and retained-model references independently
@@ -77,8 +79,35 @@ format itself: `docs/performer-tagging.md`
   `renamedPerformer` owns alias construction across the header, roster and controller paths.
   Names failing `isMirrorableHeaderName` are refused out loud. Regressions:
   `workbench performer renames` in `workbench.test.ts`.
-- A name typed over a performer in a header renames that performer only when nobody else has
-  the name. What the other headers read is a function of the name as it stands: when it is
+- A name typed over a performer in a header renames that performer whether or not another
+  header names them. `findHeaderRenameTargets` finds a performer named in the edited header
+  alone with no `targets`, and the session runs every step of the rules below with nothing to
+  mirror: the record follows the name letter by letter, in its place, with its id and its
+  color (`renamedPerformer`, so the spelling the session began on becomes an alias). Its delta
+  rides the keystroke's transaction ahead of discovery, which extracts against the roster the
+  delta leaves, so no spelling typed on the way is added as somebody new. Another performer's
+  name, or a joint of roster performers, gives the header away and returns the record the
+  session began with: that performer stays in the roster, named in no header. An empty or
+  padded name keeps the session open, a name typed back restores the record, a composition is
+  a step, and the letters share their undo group with their roster deltas. A name pasted over
+  the selected name is the same rename in one step. Pins: `header-rename.test.ts` (*a
+  performer named in only one header*), `named-performer-discovery.svelte.test.ts` (*renames a
+  performer typed over in the only header…*, *renames once through an emptied name…*).
+- A header that is already closed is complete at the first letter typed into it (`[Verse 1]`,
+  then `: Kito`), so discovery adds `K` before the name is finished. The letters after it
+  rename that one performer, and the session is `unfinished`: `typedDiscoveryField` holds the
+  performers the last document change discovered and the region it wrote, and a session that
+  begins on one of them inside that region keeps the spelling it began on as no alias.
+  `headerRenameEffect` then reports an empty `previousName`, so the shell's `adoptHeaderRename`
+  adds none either. An alias `K` would answer for the next name typed that begins with it, and
+  the letter after that would rename this performer in every header. The flag ends with the
+  session: once the caret has left the name, editing it is a rename that keeps the old
+  spelling. A header typed left to right is complete only at its `]` and is discovered once.
+  Pins: `header-rename.test.ts` (*keeps no alias for the first letters…*),
+  `named-performer-discovery.svelte.test.ts` (*adds one performer for a name typed into a
+  closed header…*).
+- A typed name renames the performer only when nobody else has the name. What the other
+  headers read is a function of the name as it stands: when it is
   another roster performer's (`otherPerformerNamed`: exact display name before alias, the
   renamed performer left out, and a spelling that performer itself answered to counts as a
   rename back), every other header reads the spelling it had when the session began, the
@@ -109,11 +138,15 @@ format itself: `docs/performer-tagging.md`
   typed in front of the name, and both receipt answers. The edited header's old spelling is
   written only into the edited header. Pin: `header-rename.test.ts` (*headers that spell one
   performer differently*).
-- A typed rename is never silent. `headerRenameReceiptField` holds what the name did to the
-  other headers, and `header-rename-receipt.ts` draws it as a widget at the end of the edited
-  header's line: `Renamed Jun to June in 2 other headers.` with `Undo` and `Only this header`,
-  or `Kito is already a performer, so only this header changed.` with no answers (a joint
-  names each performer who took the header). The receipt
+- A typed rename is never silent about a header the user is not typing in.
+  `headerRenameReceiptField` holds what the name did to the other headers, and
+  `header-rename-receipt.ts` draws it as a widget at the end of the edited header's line:
+  `Renamed Jun to June in 2 other headers.` with `Undo` and `Only this header`, or `Kito is
+  already a performer, so only this header changed.` with no answers (a joint names each
+  performer who took the header). A session with no other header (`targets` empty) draws no
+  receipt and announces nothing, for a rename and for a header that changed hands alike: the
+  header being typed in is the whole of the change in the document, and the roster has either
+  the name that header reads or the record it had when the session began. The receipt
   outlives the rename session (a caret move ends the session, not the receipt) and ends at the
   next document change that is not a step of the same rename, undo and redo included. It is
   not a toast and has no timer. `headerRenameReceiptAction` builds each answer as one atomic,

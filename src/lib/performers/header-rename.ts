@@ -37,7 +37,10 @@ export interface MirroredName extends TextRange {
 	original: string;
 }
 
-/** One performer name being edited plus every other header that spells it. */
+/**
+ * One performer name being edited plus every other header that spells it.
+ * `targets` is empty for a performer named in this header alone.
+ */
 interface HeaderRenameTargets {
 	performerId: PerformerId;
 	/** The exact name the edited header had before this edit. */
@@ -138,8 +141,10 @@ export function headerNameAtoms(
  * The edited range must sit inside one legend name that already resolves to an
  * exact roster identity; a name the roster does not know is a plain text edit,
  * not a rename, and is left alone. Boundary positions count as inside so that
- * typing at either end of a name extends it. Nothing is returned when the
- * performer is named in only one header, because there is nothing to mirror.
+ * typing at either end of a name extends it. A performer named in this header
+ * alone is found too, with no targets: nothing is mirrored, but the name is
+ * still theirs, and a rename that began nowhere would leave every spelling
+ * typed on the way for import to add as somebody new.
  */
 export function findHeaderRenameTargets(
 	document: ParsedDocument,
@@ -158,9 +163,6 @@ export function findHeaderRenameTargets(
 	const targets = atoms
 		.filter((atom) => atom !== source && atom.performerId === performerId)
 		.map((atom) => ({ from: atom.from, to: atom.to, original: atom.text }));
-	if (targets.length === 0) {
-		return undefined;
-	}
 
 	return {
 		performerId,

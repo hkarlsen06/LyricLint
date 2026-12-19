@@ -33,11 +33,18 @@ interface HeaderRenameSession {
 	previousName: string;
 	/** The roster record as it stood when this rename began. */
 	original?: PerformerRecord;
+	/**
+	 * True when import added the performer for this name as it was being typed
+	 * (`typedDiscoveryField`). The spelling it began with was a letter on the
+	 * way to the name and nobody's name before, so it is kept as no alias.
+	 */
+	unfinished?: true;
 	/** The edited occurrence, in current-document coordinates. */
 	source: TextRange;
 	/**
 	 * Every mirrored occurrence, in current-document coordinates, with the
-	 * spelling it had when this rename began.
+	 * spelling it had when this rename began. Empty for a performer named in
+	 * the edited header alone: the record follows the name and nothing else.
 	 */
 	targets: MirroredName[];
 }
@@ -45,6 +52,11 @@ interface HeaderRenameSession {
 /** One applied step of a header rename, reported to the shell. */
 interface HeaderRename {
 	performerId: PerformerId;
+	/**
+	 * The spelling the rename began on, which the performer goes on answering
+	 * to. Empty for a name still being typed for the first time
+	 * (`HeaderRenameSession.unfinished`), whose first letters are no alias.
+	 */
 	previousName: string;
 	/**
 	 * The name the performer has after this step. It is the roster's own name
@@ -187,6 +199,42 @@ export const headerRenameReceiptField = StateField.define<HeaderRenameReceipt | 
 });
 
 /**
+ * The performers import added in the last document change, and the one region
+ * that change wrote.
+ *
+ * A name typed into a header that is already closed (`[Verse 1]`, then
+ * `: Kito`) is a complete header at its first letter, so `K` is on the roster
+ * before the name is finished. The letters after it are a rename of that
+ * performer like any other, except that `K` was never a name anybody had: kept
+ * as an alias it would answer for the next name typed that begins with it, and
+ * the letter after that would rename this performer in every header.
+ */
+const typedDiscoveryField = StateField.define<
+	{ performerIds: readonly PerformerId[]; written: TextRange } | undefined
+>({
+	create: () => undefined,
+	update(value, transaction) {
+		if (!transaction.docChanged) {
+			return value;
+		}
+		const performerIds = transaction.effects.flatMap((effect) =>
+			effect.is(conversionRosterEffect) && effect.value.before.length === 0
+				? effect.value.after.map((record) => record.id)
+				: []
+		);
+		let written: TextRange | undefined;
+		let count = 0;
+		transaction.changes.iterChangedRanges((_fromA, _toA, from, to) => {
+			count += 1;
+			written = { from, to };
+		});
+		return performerIds.length > 0 && count === 1 && written
+			? { performerIds, written }
+			: undefined;
+	}
+});
+
+/**
  * The one contiguous region a transaction changed, if there is exactly one.
  *
  * Adjacent changes are reported as a single range, so replacing a selection
@@ -218,6 +266,14 @@ function beginSession(state: EditorState, change: TextRange): HeaderRenameSessio
 	const original = roster.find((record) => record.id === found.performerId);
 	if (original) {
 		session.original = original;
+	}
+	const typed = state.field(typedDiscoveryField, false);
+	if (
+		typed?.performerIds.includes(found.performerId) &&
+		found.source.from <= typed.written.from &&
+		typed.written.to <= found.source.to
+	) {
+		session.unfinished = true;
 	}
 	return session;
 }
@@ -259,11 +315,15 @@ function sameRecord(left: PerformerRecord, right: PerformerRecord): boolean {
 
 /**
  * Mirror a performer-name edit from one section header into every other header
- * that names the same performer.
+ * that names the same performer, and carry the roster record with the name.
  *
  * The mirrored edits are appended to the transaction that caused them, so the
  * document is never briefly inconsistent, one snapshot is emitted, and one undo
  * restores every header at once, the same contract `legendCleanupFilter` uses.
+ * A performer named in the edited header alone has nothing to mirror, and the
+ * rename runs all the same: the record follows the name in that transaction,
+ * ahead of import, which would otherwise read each spelling typed on the way
+ * as somebody new.
  * Atomic domain edits already describe their complete scope and must not become
  * global renames. Undo and redo are exempt so history replays byte for byte.
  * Provisional IME text is never mirrored, so a composition is never
@@ -272,7 +332,7 @@ function sameRecord(left: PerformerRecord, right: PerformerRecord): boolean {
  * previewed and no others, and `replacedRename` follows it in the roster.
  */
 export function headerRenameFilter(): Extension {
-	return EditorState.transactionFilter.of((transaction) => {
+	const filter = EditorState.transactionFilter.of((transaction) => {
 		if (
 			transaction.annotation(profileProjection) ||
 			profileForState(transaction.startState) === 'musixmatch'
@@ -308,6 +368,7 @@ export function headerRenameFilter(): Extension {
 		const session = continues ? active : beginSession(transaction.startState, change);
 		return session ? mirroredRename(transaction, session, continues) : transaction;
 	});
+	return [typedDiscoveryField, filter];
 }
 
 /**
@@ -493,6 +554,8 @@ function mirroredRename(
 	// What the performer is called once the other headers have their own
 	// spelling back. The edited header may have spelled an alias.
 	const restoredName = session.original?.displayName ?? previousName;
+	// The spelling the performer goes on answering to under a new name.
+	const alias = session.unfinished ? '' : previousName;
 
 	const edits: TextEdit[] = [];
 	const nextTargets: MirroredName[] = [];
@@ -522,7 +585,7 @@ function mirroredRename(
 	const rename: HeaderRename = {
 		performerId: session.performerId,
 		// The roster holds decoded names; the headers keep their own spelling.
-		previousName,
+		previousName: alias,
 		displayName: restores ? restoredName : displayName,
 		occurrences: targets.length,
 		started: !continues
@@ -551,13 +614,15 @@ function mirroredRename(
 		(restores
 			? (session.original ?? renamedPerformer(performer, previousName, previousName))
 			: displayName.trim()
-				? renamedPerformer(performer, previousName, displayName.trim())
+				? renamedPerformer(performer, alias, displayName.trim())
 				: undefined);
-	// A name typed back to where it began leaves nothing to report.
-	const settled = !reverted && displayName !== previousName;
+	// A name typed back to where it began leaves nothing to report. Neither
+	// does a name no other header spells: the header being typed in is the
+	// whole of the change.
+	const reported = !reverted && displayName !== previousName && targets.length > 0;
 	const effects = [
 		setHeaderRenameSessionEffect.of(reverted ? undefined : nextSession),
-		setHeaderRenameReceiptEffect.of(settled ? receipt : null),
+		setHeaderRenameReceiptEffect.of(reported ? receipt : null),
 		headerRenameEffect.of(rename),
 		...(performer && renamed && !sameRecord(performer, renamed)
 			? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
@@ -671,6 +736,10 @@ export function reassignedSentence(names: readonly string[]): string {
 }
 
 function renameAnnouncement(rename: HeaderRename): string | undefined {
+	// As the receipt: with no other header there is nothing to say.
+	if (rename.occurrences === 0) {
+		return undefined;
+	}
 	if (rename.reassignedTo !== undefined) {
 		return reassignedSentence(rename.reassignedTo);
 	}

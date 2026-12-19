@@ -162,11 +162,13 @@ interface EditorOverlayCallbacks {
 	/** Add a performer to the draft roster from the floating assignment card. */
 	onAddPerformer?(displayName: string): void;
 	/**
-	 * A performer's name was edited in one section header and mirrored into the
-	 * others. The shell follows this in the roster; the document edit itself is
-	 * already applied and owns undo. `displayName` is the old name again when the
-	 * rename was taken back, or when the typed name turned out to be another
-	 * performer's and only that header changed hands.
+	 * A performer's name was edited in one section header and mirrored into any
+	 * others that name them. The shell follows this in the roster; the document
+	 * edit itself is already applied and owns undo. `displayName` is the old name
+	 * again when the rename was taken back, or when the typed name turned out to
+	 * be another performer's and only that header changed hands. `previousName`
+	 * is the spelling to keep as an alias, and is empty for a name still being
+	 * typed for the first time.
 	 */
 	onPerformerRenamed?(rename: {
 		performerId: PerformerId;

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
 import { createWorkbenchController } from '#lib/ui/state/workbench.svelte.js';
 import { createAutosaveController } from '#lib/persistence/autosave.js';
@@ -407,4 +408,179 @@ it('replaces only the header match it previewed, and renames the performer once 
 	refresh();
 	expect(editor.handle.getSnapshot().text).toBe(song);
 	expect(controller.performers).toEqual([original]);
+});
+
+const duet = '[Verse 1: Kito]\nWalk with me\n\n[Verse 2: Mara]\nStay with me';
+/** The names the headers read, in document order. */
+const headerNames = (text: string) => [...text.matchAll(/: ([^\]]*)\]/gu)].map((match) => match[1]);
+
+// A featured artist is named in one header. Correcting the spelling there has
+// nothing to mirror, and each letter leaves a complete header behind it, so
+// without a rename session discovery read every spelling as somebody new.
+it('renames a performer typed over in the only header that names them, and discovers nobody on the way', async () => {
+	const { editor, controller, refresh } = mount();
+	insert(editor, duet);
+	refresh();
+	const names = () => controller.performers.map((record) => record.displayName);
+	const text = () => editor.handle.getSnapshot().text;
+	const [kito, mara] = controller.performers;
+	expect(names()).toEqual(['Kito', 'Mara']);
+	const keys = async (letters: string) => {
+		for (const key of letters) {
+			await userEvent.keyboard(key);
+			refresh();
+			// The roster is the headers' names at every letter, and nobody else.
+			expect(names()).toEqual(headerNames(text()));
+		}
+	};
+	const juno = { ...kito, displayName: 'Juno', normalizedKey: 'juno', aliases: ['Kito'] };
+
+	const from = duet.indexOf('Kito');
+	editor.handle.setSelection({ anchor: from, head: from + 'Kito'.length });
+	editor.handle.focus();
+	await keys('Juno');
+	expect(text()).toBe(duet.replace('Kito', 'Juno'));
+	expect(controller.performers).toEqual([juno, mara]);
+
+	const after = text().indexOf('Mara') + 'Mara'.length;
+	editor.handle.setSelection({ anchor: after, head: after });
+	await keys('lyn');
+	expect(text()).toBe(duet.replace('Kito', 'Juno').replace('Mara]', 'Maralyn]'));
+	expect(controller.performers).toEqual([
+		juno,
+		{ ...mara, displayName: 'Maralyn', normalizedKey: 'maralyn', aliases: ['Mara'] }
+	]);
+	// No other header changed, so there is nothing to report or to answer.
+	expect(editor.view.dom.querySelector('.ll-rename-receipt')).toBeNull();
+
+	// Undo takes the text and the record back together, however the letters
+	// were grouped, and redo brings both forward again.
+	let undone = 0;
+	for (; undone < 8 && text() !== duet; undone += 1) {
+		editor.handle.undo();
+		refresh();
+		expect(names()).toEqual(headerNames(text()));
+	}
+	expect(text()).toBe(duet);
+	expect(controller.performers).toEqual([kito, mara]);
+	for (; undone > 0; undone -= 1) {
+		editor.handle.redo();
+		refresh();
+	}
+	expect(text()).toBe(duet.replace('Kito', 'Juno').replace('Mara]', 'Maralyn]'));
+	expect(names()).toEqual(['Juno', 'Maralyn']);
+});
+
+it('gives the only header that names a performer to another one typed over it, and keeps both', async () => {
+	const { editor, controller, refresh } = mount();
+	insert(editor, duet);
+	refresh();
+	const roster = [...controller.performers];
+	const from = duet.indexOf('Kito');
+	editor.handle.setSelection({ anchor: from, head: from + 'Kito'.length });
+	editor.handle.focus();
+	for (const key of 'Mara') {
+		await userEvent.keyboard(key);
+		refresh();
+	}
+
+	expect(editor.handle.getSnapshot().text).toBe(duet.replace('Kito', 'Mara'));
+	// Kito has the record it had, in no header now. Nobody was merged or added.
+	expect(controller.performers).toEqual(roster);
+	expect(editor.view.dom.querySelector('.ll-rename-receipt')).toBeNull();
+});
+
+/** Type `letters` one key at a time, publishing the roster after each as the shell does. */
+async function typeKeys(letters: string, refresh: () => void) {
+	// A `{Named}` key is one press; `[` opens a descriptor too, so it is doubled.
+	for (const key of letters.match(/\{[^}]+\}|./gsu) ?? []) {
+		await userEvent.keyboard(key === '[' ? '[[' : key);
+		refresh();
+	}
+}
+
+it('renames once through an emptied name and through a paste over the name', async () => {
+	const { editor, controller, refresh } = mount();
+	insert(editor, duet);
+	refresh();
+	const names = () => controller.performers.map((record) => record.displayName);
+	const [kito, mara] = controller.performers;
+	const juno = { ...kito, displayName: 'Juno', normalizedKey: 'juno', aliases: ['Kito'] };
+	const from = duet.indexOf('Kito');
+
+	// Delete the whole name, then type another.
+	editor.handle.setSelection({ anchor: from, head: from + 'Kito'.length });
+	editor.handle.focus();
+	await typeKeys('{Backspace}', refresh);
+	expect(editor.handle.getSnapshot().text).toBe(duet.replace('Kito', ''));
+	expect(controller.performers).toEqual([kito, mara]);
+	await typeKeys('Juno', refresh);
+	expect(controller.performers).toEqual([juno, mara]);
+
+	while (editor.handle.getSnapshot().text !== duet) {
+		editor.handle.undo();
+		refresh();
+	}
+	expect(controller.performers).toEqual([kito, mara]);
+
+	// Select the name and paste another over it.
+	editor.handle.setSelection({ anchor: from, head: from + 'Kito'.length });
+	const clipboard = new DataTransfer();
+	clipboard.setData('text/plain', 'Juno');
+	editor.view.contentDOM.dispatchEvent(
+		new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true })
+	);
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(duet.replace('Kito', 'Juno'));
+	expect(controller.performers).toEqual([juno, mara]);
+	editor.handle.undo();
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(duet);
+	expect(names()).toEqual(['Kito', 'Mara']);
+});
+
+// A header that is already closed is complete at every letter typed into it.
+// The first letter is discovered, the rest rename that one performer, and no
+// letter on the way is kept as a name it answers to.
+it('adds one performer for a name typed into a closed header, and one for a header typed whole', async () => {
+	const { editor, controller, refresh } = mount();
+	const song = '[Verse 1]\nWalk with me\n\n[Chorus]\nStay with me';
+	insert(editor, song);
+	refresh();
+	const text = () => editor.handle.getSnapshot().text;
+	const caretBefore = (needle: string) => {
+		const at = text().indexOf(needle);
+		editor.handle.setSelection({ anchor: at, head: at });
+		editor.handle.focus();
+	};
+
+	caretBefore(']');
+	await typeKeys(': Kito', refresh);
+	expect(text()).toBe(song.replace('[Verse 1]', '[Verse 1: Kito]'));
+	expect(controller.performers).toHaveLength(1);
+	expect(controller.performers[0]).toMatchObject({ displayName: 'Kito', aliases: [] });
+	const [kito] = controller.performers;
+
+	// A second name that begins the same way is somebody else, and Kito's
+	// header is not renamed by it.
+	caretBefore(']\nStay');
+	await typeKeys(': Kira', refresh);
+	expect(text()).toBe(
+		song.replace('[Verse 1]', '[Verse 1: Kito]').replace('[Chorus]', '[Chorus: Kira]')
+	);
+	expect(controller.performers).toHaveLength(2);
+	expect(controller.performers[0]).toEqual(kito);
+	expect(controller.performers[1]).toMatchObject({ displayName: 'Kira', aliases: [] });
+	expect(editor.view.dom.querySelector('.ll-rename-receipt')).toBeNull();
+
+	// A header typed left to right is complete only at its bracket.
+	editor.handle.setSelection({ anchor: text().length, head: text().length });
+	await typeKeys('{Enter}{Enter}[Bridge: Noo', refresh);
+	expect(controller.performers).toHaveLength(2);
+	await typeKeys('r]', refresh);
+	expect(controller.performers.map((record) => record.displayName)).toEqual([
+		'Kito',
+		'Kira',
+		'Noor'
+	]);
 });

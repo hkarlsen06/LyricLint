@@ -120,12 +120,14 @@ describe('findHeaderRenameTargets', () => {
 		).toBeUndefined();
 	});
 
-	it('ignores a performer named in only one header', () => {
+	// Nothing to mirror, but the name is still the performer's: the rename
+	// session carries the record through it.
+	it('finds a performer named in only one header, with no other header to mirror', () => {
 		const text = '[Verse 1: Mara]\nMara opens the song';
 		const source = atomAt(text, 'Mara');
 		expect(
 			findHeaderRenameTargets(parseDocument(text), known, { from: source.to, to: source.to })
-		).toBeUndefined();
+		).toEqual({ performerId: 'performer-0', previousName: 'Mara', source, targets: [] });
 	});
 
 	it('ignores an edit that reaches outside the name', () => {

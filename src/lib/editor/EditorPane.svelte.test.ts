@@ -669,6 +669,35 @@ describe('EditorPane', () => {
 		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
 	});
 
+	it('renames a performer no other header names without a receipt or an announcement', async () => {
+		const text = ['[Verse 1: Avery]', 'Avery opens the song', '', '[Chorus: Blair]', 'Again'].join(
+			'\n'
+		);
+		const { handle, editorCallbacks } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+
+		handle.setSelection({ anchor: 15, head: 15 });
+		handle.focus();
+		await userEvent.keyboard('n');
+
+		expect(handle.getSnapshot().text).toBe(text.replace('[Verse 1: Avery]', '[Verse 1: Averyn]'));
+		// The roster still follows the name.
+		expect(editorCallbacks.onPerformerRenamed).toHaveBeenCalledWith(
+			expect.objectContaining({
+				performerId: 'avery',
+				previousName: 'Avery',
+				displayName: 'Averyn'
+			})
+		);
+		// No other header changed: nothing to report, and nothing to answer.
+		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
+		expect(editorCallbacks.onAnnouncement).not.toHaveBeenCalledWith(
+			expect.stringContaining('other header')
+		);
+	});
+
 	it('ends the first line where the floating action tray begins', async () => {
 		// The shell measures the tray and hands its width down (`Workspace.svelte`).
 		const root = document.documentElement;
