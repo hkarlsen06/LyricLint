@@ -309,22 +309,35 @@
 <h2 id="musixmatch">Linking in a Musixmatch 'scribe</h2>
 
 <p>
-	In a Musixmatch 'scribe, the sections to link are chosen in the <strong>Linking</strong> tab
-	itself:
+	A Musixmatch 'scribe has no headers. A section there is a stanza with a tag, and linking works the
+	same way once the stanzas that repeat are tagged:
 </p>
 
 <ul>
 	<li>
-		Tick the sections to link and press <strong>Set up link</strong>. With a linked group ticked as
-		well, the button reads <strong>Add sections</strong>, and with two groups ticked,
-		<strong>Combine groups</strong>.
+		Sections are named by their tag and their place among it, such as <strong>Chorus 1</strong>,
+		<strong>Chorus 2</strong> and <strong>Chorus 3</strong>. The <strong>Linking</strong> tab offers
+		them as one set under <strong>Available to link</strong>, with the same
+		<strong>Link</strong>, <strong>Review and link</strong> and <strong>Manage</strong> buttons.
 	</li>
 	<li>
-		<strong>Manage</strong> on a group opens the same review, where <strong>Use</strong> chooses a
-		wording. The group's sections are fixed there.
+		A link reaches a tagged stanza and ends at the blank line that ends it. An untagged stanza
+		below it belongs to no section, so nothing typed elsewhere changes it.
 	</li>
 	<li>
-		To take one section out, open <strong>Section options</strong> under its name in the group and press
-		<strong>Unlink section</strong>.
+		A stanza that repeats but has no tag is listed under
+		<strong>Repeats without a tag</strong>. <strong>Tag as Chorus</strong> gives it the tag of the
+		stanza it repeats, and <strong>Tag sections in Song</strong> opens the tab where every tag is
+		set.
+	</li>
+	<li>
+		In the lyrics, the rule above a section that has a copy carries <strong>Link repeats</strong>.
+		Once linked it shows a link button, a pencil button and the word <strong>Linked</strong>. The
+		link button opens the review for that section, where unticking a section unlinks it, and the
+		pencil button is <strong>Edit this section only</strong>.
+	</li>
+	<li>
+		<strong>Review</strong> suggests the link as well, under <strong>Retained details</strong>,
+		with a <strong>Review and link</strong> button.
 	</li>
 </ul>
