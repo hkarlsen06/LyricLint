@@ -44,6 +44,7 @@ import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js
 import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
 import type { Decision } from '#lib/diagnostics/decisions.js';
 import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
+import type { FixOrigin, FixReceipt } from '#lib/diagnostics/fix-receipt.js';
 import type { RightPanelTab } from './panel-view.svelte.js';
 import { createPanelView } from './panel-view.svelte.js';
 import type { RosterMergeSuggestion } from './roster-store.svelte.js';
@@ -426,7 +427,7 @@ export interface WorkbenchController {
 	linkDiagnosticSections(diagnostic: Diagnostic): void;
 	previewFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
 	clearFixPreview(): void;
-	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
+	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix, from?: FixOrigin): void;
 	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
 	fixBatchEdit(
 		diagnostic: Diagnostic,
@@ -434,7 +435,15 @@ export interface WorkbenchController {
 		scope?: FixBatchScope
 	): AtomicDocumentEdit | undefined;
 	previewFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
-	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
+	applyFixBatch(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix,
+		scope?: FixBatchScope,
+		from?: FixOrigin
+	): void;
+	/** What the last fix wrote, until the next edit. See the panel view. */
+	readonly fixReceipt: FixReceipt | undefined;
+	undoFixReceipt(): void;
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
 	/** Store an acceptance already answered elsewhere; see `PanelView`'s own doc. */
@@ -1749,6 +1758,10 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		fixBatchEdit: panel.fixBatchEdit,
 		previewFixBatch: panel.previewFixBatch,
 		applyFixBatch: panel.applyFixBatch,
+		get fixReceipt() {
+			return panel.fixReceipt;
+		},
+		undoFixReceipt: panel.undoFixReceipt,
 		applyBulkFix: panel.applyBulkFix,
 		ignoreDiagnostic: panel.ignoreDiagnostic,
 		recordAcceptedOccurrence: panel.recordAcceptedOccurrence,

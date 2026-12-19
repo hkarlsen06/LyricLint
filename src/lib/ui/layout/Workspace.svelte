@@ -48,6 +48,8 @@
 	import DocumentToolbar from './DocumentToolbar.svelte';
 	import EditorActions from './EditorActions.svelte';
 	import DraftStart from './DraftStart.svelte';
+	import FixReceipt from '../linter/FixReceipt.svelte';
+	import { fixReceiptHome, lineRange } from '#lib/diagnostics/fix-receipt.js';
 	import MediaPicker from '../media/MediaPicker.svelte';
 	import { bindTransportShortcuts } from '../state/media-shortcuts.js';
 	import { carryHarperDiagnosticsAcrossEdit } from '../state/harper-continuity.js';
@@ -189,6 +191,46 @@
 		workspaceElement
 			?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
 			?.focus({ preventScroll: true });
+	}
+
+	// The last fix's receipt, while the lyrics hold it: a fix pressed in a
+	// popover, any fix whose Review list is not showing, and a phone's open
+	// finding, whose pane is too short to give a row away.
+	const lyricsReceipt = $derived.by(() => {
+		const receipt = controller.fixReceipt;
+		if (!receipt) return undefined;
+		const home = fixReceiptHome(receipt.from, {
+			reviewOpen: !panelCollapsed && controller.activeTab === 'linter',
+			phone: phone.current,
+			editorHidden
+		});
+		return home === 'lyrics' ? receipt : undefined;
+	});
+
+	async function showFixedLine(line: number): Promise<void> {
+		// A phone's Review list has no lyrics beside it: the line is shown in Write.
+		if (phone.current && editorHidden) {
+			showMobileView('write');
+			await tick();
+		}
+		const range = lineRange(controller.snapshot.text, line);
+		if (!range) return;
+		controller.editor.setSelection({ anchor: range.from, head: range.to });
+		controller.editor.revealRange(range);
+		if (phone.current)
+			workspaceElement
+				?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
+				?.focus({ preventScroll: true });
+	}
+
+	// Undo took the receipt away with its own button. A phone keeps the keyboard
+	// closed; a desktop hands the keys back to the lyrics the undo just changed.
+	function focusAfterLyricsUndo(): void {
+		if (phone.current)
+			workspaceElement
+				?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
+				?.focus({ preventScroll: true });
+		else controller.editor.focus();
 	}
 
 	async function revealIgnoredFinding(diagnostic: Diagnostic): Promise<void> {
@@ -1095,13 +1137,15 @@
 			controller.feedback.announce('That section header could not be inserted here.');
 			return undefined;
 		},
-		onApplyDiagnosticFix: (diagnostic, fix) => controller.applyFix(diagnostic, fix),
+		// Pressed in a popover, so the receipt is drawn at the foot of the lyrics.
+		onApplyDiagnosticFix: (diagnostic, fix) => controller.applyFix(diagnostic, fix, 'lyrics'),
 		// The popover's batch is the panel card's batch: same planner, same
 		// visible diagnostics, so the same fix offers the same count wherever the
 		// user meets it.
 		countDiagnosticFixBatch: (diagnostic, fix) => controller.fixBatchSize(diagnostic, fix),
 		diagnosticFixBatchEdit: (diagnostic, fix) => controller.fixBatchEdit(diagnostic, fix),
-		onApplyDiagnosticFixBatch: (diagnostic, fix) => controller.applyFixBatch(diagnostic, fix),
+		onApplyDiagnosticFixBatch: (diagnostic, fix) =>
+			controller.applyFixBatch(diagnostic, fix, undefined, 'lyrics'),
 		onIgnoreDiagnostic: (diagnostic) => controller.ignoreDiagnostic(diagnostic),
 		onSetLanguage: (language) => controller.setLanguage(language),
 		onConversionReviewRequest: (diagnostic) => controller.openConversionReview(diagnostic),
@@ -1626,6 +1670,17 @@
 				/>
 			{/key}
 		</div>
+		{#if lyricsReceipt}
+			<div class="editor-receipt">
+				<FixReceipt
+					receipt={lyricsReceipt}
+					compact={phone.current}
+					onShowLine={showFixedLine}
+					onUndo={() => controller.undoFixReceipt()}
+					onLeave={focusAfterLyricsUndo}
+				/>
+			</div>
+		{/if}
 		<DraftStart {controller} />
 	</section>
 
@@ -1646,6 +1701,7 @@
 				onReviewList: showReviewList,
 				onRevealIgnored: revealIgnoredFinding,
 				onShowEditor: showEditorFromLinking,
+				onShowFixedLine: showFixedLine,
 				renderVideo: false
 			}}
 		>
@@ -1869,6 +1925,14 @@
 		background: var(--color-surface);
 	}
 
+	/* The last fix's receipt, docked under the document: the lyrics give up a
+	   strip at their foot and keep every line where it was. */
+	.editor-receipt {
+		min-width: 0;
+		grid-row: 2;
+		margin-top: var(--space-2);
+	}
+
 	/* Too narrow for two columns, so the panel stacks under the editor. It is still
 	   one window: the same grid with the second column folded into a third row, so
 	   each half scrolls inside itself and the page never grows. Laid out as blocks
@@ -2042,6 +2106,12 @@
 		.workspace .editor-host {
 			flex: 1;
 			min-height: 0;
+		}
+		/* Inside the sheet on a phone, which is one surface from strip to foot. */
+		.workspace .editor-receipt {
+			flex: none;
+			margin: 0;
+			padding: var(--space-1) var(--space-2) var(--space-2);
 		}
 		/* On a phone the editing commands are the sheet's own header: one ringed
 		   surface holds the strip and the lyrics under it, rather than a row of

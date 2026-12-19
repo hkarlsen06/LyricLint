@@ -149,6 +149,13 @@
 </p>
 
 <p>
+	A line then appears where you pressed: under the list in the <strong>Review</strong> tab, or under
+	the lyrics when the fix came from a popover. It says what was applied, names each line that
+	changed, and offers <strong>Undo</strong>. Press a line number to see that line in the lyrics. The
+	line stays until your next edit, and comes back if you redo the fix.
+</p>
+
+<p>
 	From the keyboard, <Keys combo="Mod-." /> opens the nearest finding that has a fix, with its fix button
 	focused. Press <Keys combo="Mod-." /> again to apply it.
 </p>
@@ -188,6 +195,11 @@
 <p>
 	Each listed line has a tick. Untick a line to leave it out, and the button counts what is left,
 	such as <strong>Apply to 2</strong>. Press a line to see its place in the lyrics.
+</p>
+
+<p>
+	Afterwards the same line under the list names every line the batch changed. A long batch shows
+	the first three, and <strong>and 5 more</strong> lists the rest.
 </p>
 
 <p>

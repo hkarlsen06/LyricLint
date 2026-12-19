@@ -602,3 +602,72 @@ test.each([360, 390])(
 		expect(trigger.getBoundingClientRect().top).toBe(top);
 	}
 );
+
+// Rules: docs/subsystems/diagnostics.md (*Every fix leaves a receipt where it was pressed*).
+const lastFix = () => screen.getByRole('group', { name: 'Last fix' });
+const receiptButtons = () =>
+	within(lastFix())
+		.getAllByRole('button')
+		.map((button) => button.textContent.trim());
+
+test('a phone fix leaves its receipt on the lyrics over the open finding, and on the list once the lyrics are hidden', async () => {
+	await page.viewport(390, 844);
+	const controller = await mount();
+	const navigation = screen.getByRole('navigation', { name: 'Workbench views' });
+	await fireEvent.click(within(navigation).getByRole('button', { name: /^Review/ }));
+	await fireEvent.click((await screen.findAllByRole('button', { name: /^Go to / }))[0]!);
+	await fireEvent.click(await screen.findByRole('button', { name: "Replace with I'ma" }));
+
+	// The open finding's pane is too short to give a row away: the lyrics hold it.
+	await waitFor(() => expect(lastFix().closest('.editor-region')).not.toBeNull());
+	expect(controller.snapshot.text).toBe("[Verse]\nI'ma go\nImma stay");
+	expect(within(lastFix()).getByText("Applied “Replace with I'ma”.")).toBeVisible();
+	expect(receiptButtons()).toEqual(['Line 2', 'Undo']);
+	for (const button of within(lastFix()).getAllByRole('button'))
+		expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+
+	// The list replaces the lyrics, so it takes the receipt with it.
+	await fireEvent.click(screen.getByRole('button', { name: 'All findings' }));
+	await waitFor(() => expect(lastFix().closest('.right-panel')).not.toBeNull());
+	expect(screen.getAllByRole('group', { name: 'Last fix' })).toHaveLength(1);
+	expect(lastFix().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+		navigation.getBoundingClientRect().top + 1
+	);
+
+	// A changed line has no lyrics beside it here: its press opens Write on it.
+	await fireEvent.click(within(lastFix()).getByRole('button', { name: 'Show changed line 2' }));
+	await waitFor(() =>
+		expect(document.querySelector<HTMLElement>('.workspace')!.dataset.mobileView).toBe('write')
+	);
+	expect(controller.editor.getSnapshot().selection).toEqual({ anchor: 8, head: 15 });
+	await waitFor(() => expect(lastFix().closest('.editor-region')).not.toBeNull());
+	// The keyboard stays down: focus is the view's own control, not the lyrics.
+	expect(within(navigation).getByRole('button', { name: 'Write' })).toHaveFocus();
+});
+
+test('the phone list keeps the bulk fix receipt to one row, and Undo takes it back', async () => {
+	await page.viewport(390, 844);
+	const controller = await mount();
+	const navigation = screen.getByRole('navigation', { name: 'Workbench views' });
+	await fireEvent.click(within(navigation).getByRole('button', { name: /^Review/ }));
+	await fireEvent.click(await screen.findByRole('button', { name: /^Fix 2 issues automatically/ }));
+
+	await waitFor(() => expect(lastFix().closest('.right-panel')).not.toBeNull());
+	expect(controller.snapshot.text).toBe("[Verse]\nI'ma go\nI'ma stay");
+	expect(within(lastFix()).getByText('Fixed 2 issues automatically.')).toBeVisible();
+	// Several lines fold behind their count on a phone, so one row is all it takes.
+	expect(receiptButtons()).toEqual(['2 lines', 'Undo']);
+	expect(lastFix().getBoundingClientRect().height).toBeLessThan(64);
+	await fireEvent.click(
+		within(lastFix()).getByRole('button', { name: 'Show the 2 changed lines' })
+	);
+	expect(receiptButtons()).toEqual(['Line 2', 'Line 3', 'Undo']);
+
+	const undo = within(lastFix()).getByRole('button', { name: 'Undo' });
+	undo.focus();
+	await fireEvent.click(undo);
+	await waitFor(() => expect(screen.queryByRole('group', { name: 'Last fix' })).toBeNull());
+	expect(controller.snapshot.text).toBe('[Verse]\nImma go\nImma stay');
+	// The button left with the receipt, and focus did not fall to the page.
+	await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+});

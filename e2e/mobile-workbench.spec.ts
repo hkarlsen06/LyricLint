@@ -149,6 +149,12 @@ test('phone review fixes a finding beside its lyric passage and returns to writi
 	await expect(lyricsEditor(page)).not.toBeVisible();
 	await finding.click();
 	await page.getByRole('button', { name: /^(Replace with|Use) I'ma$/u }).click();
+	// The fix leaves its receipt under the lyrics, with the line and its own Undo.
+	const receipt = page.getByRole('group', { name: 'Last fix', exact: true });
+	await expect(receipt).toBeVisible();
+	await expect(
+		receipt.getByRole('button', { name: 'Show changed line 2', exact: true })
+	).toBeVisible();
 	await navigation.getByRole('button', { name: 'Write', exact: true }).click();
 	await expect(lyricsEditor(page)).toContainText("I'ma go");
 	// WebKit cannot grant Playwright clipboard permissions. Intercept only the
@@ -165,9 +171,14 @@ test('phone review fixes a finding beside its lyric passage and returns to writi
 	});
 	await page.getByRole('button', { name: 'Copy lyrics' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-copied-lyrics', "[Verse]\nI'ma go");
+	// The receipt offers Undo too, so the Document menu's is named by its menu.
 	await page.getByRole('button', { name: 'Document', exact: true }).click();
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+	await page
+		.locator('#document-commands')
+		.getByRole('button', { name: 'Undo', exact: true })
+		.click();
 	await expectLyrics(page, '[Verse]\nImma go');
+	await expect(receipt).toHaveCount(0);
 });
 
 test('tapping an underlined phone finding opens its Review decision and returns to writing', async ({

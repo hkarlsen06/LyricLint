@@ -1583,6 +1583,152 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.activeDiagnosticKey).toBeUndefined();
 	});
 
+	describe('the receipt a fix leaves', () => {
+		const text = '[Verse]\nfirst line\nsecond line';
+		const fixedText = '[Verse]\nFirst line\nSecond line';
+		const capital = (from: number, letter: string): Diagnostic => ({
+			...diagnostic,
+			ruleId: 'capitalization.line-start',
+			from,
+			to: from + 1,
+			fixes: [
+				{
+					kind: 'safe',
+					label: 'Capitalize',
+					edit: { baseRevision: 1, edits: [{ from, to: from + 1, insert: letter }] }
+				}
+			]
+		});
+		const first = capital(8, 'F');
+		const second = capital(19, 'S');
+
+		// An editor that writes what it is handed, the way the real one does from
+		// inside the dispatch, and counts the steps its history holds.
+		function fixing() {
+			const record = draft('draft-a', text);
+			const other = draft('draft-b', text);
+			const { controller, editor } = setup({ initial: record, drafts: [record, other] });
+			let depth = 0;
+			let undone = 0;
+			const write = (next: string, revision: number) =>
+				controller.onSnapshot({ ...snapshot(record, revision, next), diagnostics: [] });
+			editor.getUndoDepth = () => depth;
+			editor.dispatchAtomic = (edit) => {
+				let next = controller.snapshot.text;
+				for (const change of [...edit.edits].sort((left, right) => right.from - left.from))
+					next = `${next.slice(0, change.from)}${change.insert}${next.slice(change.to)}`;
+				depth += 1;
+				write(next, controller.snapshot.revision + 1);
+			};
+			editor.undo = () => {
+				undone += 1;
+			};
+			controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [first, second] });
+			return {
+				controller,
+				other,
+				write,
+				step: (by: number) => (depth += by),
+				undone: () => undone
+			};
+		}
+
+		test('says what one fix wrote, the line it changed and where it was pressed', () => {
+			const { controller } = fixing();
+			expect(controller.fixReceipt).toBeUndefined();
+
+			controller.applyFix(first, first.fixes![0]!);
+			expect(controller.fixReceipt).toMatchObject({
+				message: 'Applied “Capitalize”.',
+				lines: [2],
+				from: 'review'
+			});
+
+			// A popover's press says so, and the receipt is drawn by the lyrics.
+			const popover = fixing().controller;
+			popover.applyFix(second, second.fixes![0]!, 'lyrics');
+			expect(popover.fixReceipt).toMatchObject({ lines: [3], from: 'lyrics' });
+		});
+
+		test('counts the places of a batch and the issues of the bulk fix, and names every line', () => {
+			const batch = fixing();
+			batch.controller.applyFixBatch(first, first.fixes![0]!);
+			expect(batch.controller.fixReceipt).toMatchObject({
+				message: 'Applied “Capitalize” to 2 places.',
+				lines: [2, 3],
+				text: fixedText
+			});
+
+			const bulk = fixing();
+			bulk.controller.applyBulkFix();
+			expect(bulk.controller.fixReceipt).toMatchObject({
+				message: 'Fixed 2 issues automatically.',
+				lines: [2, 3],
+				from: 'review'
+			});
+		});
+
+		test('leaves with the next edit, and with the undo that takes the fix back', () => {
+			const { controller, write, step } = fixing();
+			controller.applyFix(first, first.fixes![0]!);
+			const receipt = controller.fixReceipt;
+			const written = controller.snapshot.text;
+
+			// Typing moves the lyrics on.
+			step(1);
+			write(`${written}!`, 3);
+			expect(controller.fixReceipt).toBeUndefined();
+			// Undoing the typing leaves the fix the last thing written again.
+			step(-1);
+			write(written, 4);
+			expect(controller.fixReceipt).toEqual(receipt);
+
+			// Undo takes the lyrics back and the receipt with them; redo returns both.
+			step(-1);
+			write(text, 5);
+			expect(controller.fixReceipt).toBeUndefined();
+			step(1);
+			write(written, 6);
+			expect(controller.fixReceipt).toEqual(receipt);
+		});
+
+		test('retires once a later step stands on the history, even with the same lyrics', () => {
+			const { controller, write, step } = fixing();
+			controller.applyFix(first, first.fixes![0]!);
+			// A character typed and deleted by hand: the same words, two steps on.
+			step(2);
+			write(controller.snapshot.text, 3);
+			expect(controller.fixReceipt).toBeUndefined();
+		});
+
+		test('undoes through the editor only while the fix is the last thing written', () => {
+			const { controller, write, step, undone } = fixing();
+			controller.applyFix(first, first.fixes![0]!);
+			const written = controller.snapshot.text;
+
+			step(1);
+			write(`${written}!`, 3);
+			controller.undoFixReceipt();
+			expect(undone()).toBe(0);
+
+			step(-1);
+			write(written, 4);
+			controller.undoFixReceipt();
+			expect(undone()).toBe(1);
+			expect(controller.feedback.announcement).toBe(
+				'Undone. The lyrics read as they did before the fix.'
+			);
+		});
+
+		test('does not follow the reader into another draft that reads the same', async () => {
+			const { controller, other } = fixing();
+			controller.applyFix(first, first.fixes![0]!);
+			expect(controller.fixReceipt).toBeDefined();
+			await controller.openDraft(other.id);
+			expect(controller.fixReceipt).toBeUndefined();
+		});
+	});
+
 	test.each(['ignore', 'restore'])(
 		'keeps a diagnostic %s Undo out of a different draft',
 		async (action) => {

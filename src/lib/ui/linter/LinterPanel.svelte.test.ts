@@ -50,6 +50,8 @@ describe('the linter offers one bulk command over the list it is showing', () =>
 
 	test('applies every safe fix as one transaction and says what is left', async () => {
 		const { controller, calls } = createTestWorkbench({
+			// Real lyrics under the findings: the receipt reads the lines the edit changed.
+			text: 'Imma go on and stay\n'.repeat(5),
 			diagnostics: [spelling(0, 4, "I'ma"), spelling(20, 24, "I'ma"), prose(40, 60), prose(70, 90)]
 		});
 		await render(LinterPanel, { controller });

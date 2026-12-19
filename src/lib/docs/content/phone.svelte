@@ -36,6 +36,13 @@
 	> takes you back to the list. Tapping an underline in the lyrics opens that finding in Review too.
 </p>
 <p>
+	After a fix, a line at the foot of the lyrics says what was applied and offers <strong
+		>Undo</strong
+	>, and it moves to the foot of the list when you go back to <strong>All findings</strong>. When
+	several lines changed it shows their count, such as <strong>7 lines</strong>; tap the count to list
+	them, and tap a line to see it in Write.
+</p>
+<p>
 	The toolbar keeps the 'scribe's name and <strong>Copy lyrics</strong> in view. Its other commands
 	(<strong>New 'scribe</strong>, <strong>Undo</strong>, <strong>Redo</strong>, the language, and
 	<strong>Compare</strong>) are behind <strong>Document</strong>.

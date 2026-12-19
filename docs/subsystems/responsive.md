@@ -47,6 +47,16 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   returns to the list. Typing that removes the open finding never moves the editor's
   selection or focus (see the diagnostics rules). `e2e/mobile-workbench.spec.ts` pins the
   fix flow.
+- A phone draws the last fix's receipt (see the diagnostics rules) on whichever of its two
+  surfaces is showing. The Review list replaces the lyrics, so it holds the receipt at its
+  foot, above the bottom navigation, whatever was pressed. An open finding sits under the
+  real lyrics in a pane too short to give a row away, so there the receipt rides the foot
+  of the lyrics, inside the sheet; Write and Tools draw it there too. Several changed lines
+  fold behind their count (`7 lines`) so the strip is one finger-tall row until asked. A
+  line pressed from the list opens Write on that line, with focus on the Write control so
+  the keyboard stays down. Pins: `MobileWorkspace.svelte.test.ts` (*a phone fix leaves its
+  receipt…*, *the phone list keeps the bulk fix receipt…*), `fix-receipt.test.ts`
+  (`fixReceiptHome`).
 - A focused conversion task uses the panel's full phone height. Its exact lyric-line excerpt
   marks the target in bold, and Edit in lyrics returns to Write with that range selected.
   Back to Review and Edit in lyrics share one wrapping navigation row above the task heading.

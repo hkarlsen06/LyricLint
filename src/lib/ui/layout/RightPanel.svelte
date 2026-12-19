@@ -14,6 +14,8 @@
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
 	import LinterPanel from '../linter/LinterPanel.svelte';
 	import IgnoredRules from '../linter/IgnoredRules.svelte';
+	import FixReceipt from '../linter/FixReceipt.svelte';
+	import { fixReceiptHome, lineRange } from '#lib/diagnostics/fix-receipt.js';
 	import MediaVideo from '../media/MediaVideo.svelte';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 
@@ -30,6 +32,7 @@
 		onReviewList,
 		onRevealIgnored,
 		onShowEditor,
+		onShowFixedLine,
 		renderVideo = true
 	}: {
 		controller: WorkbenchController;
@@ -44,8 +47,45 @@
 		onReviewList?: () => void;
 		onRevealIgnored?: (diagnostic: Diagnostic) => void;
 		onShowEditor?: () => void | Promise<void>;
+		/** Jump to a line the last fix changed. A phone opens Write on it. */
+		onShowFixedLine?: (line: number) => void;
 		renderVideo?: boolean;
 	} = $props();
+
+	// The last fix's receipt, while Review is the surface that holds it: a fix
+	// pressed here on a desktop, and any fix on a phone whose list has replaced
+	// the lyrics. Otherwise it rides the foot of the lyrics (`Workspace.svelte`).
+	const fixReceipt = $derived.by(() => {
+		const receipt = controller.fixReceipt;
+		if (!receipt) return undefined;
+		const home = fixReceiptHome(receipt.from, {
+			reviewOpen: !collapsed && controller.activeTab === 'linter',
+			phone: mobile,
+			editorHidden: mobile && !reviewFocused
+		});
+		return home === 'review' ? receipt : undefined;
+	});
+
+	function showFixedLine(line: number): void {
+		if (onShowFixedLine) return onShowFixedLine(line);
+		const range = lineRange(controller.snapshot.text, line);
+		if (!range) return;
+		controller.editor.setSelection({ anchor: range.from, head: range.to });
+		controller.editor.revealRange(range);
+	}
+
+	let content = $state<HTMLElement>();
+	// Undo took the receipt away with its own button: the open row is where the
+	// reader was, and the list's first row or the tab stands in for it.
+	function focusReview(): void {
+		(
+			content?.querySelector<HTMLElement>(
+				'.diagnostic-card--expanded .diagnostic-list__navigate'
+			) ??
+			content?.querySelector<HTMLElement>('.diagnostic-list__navigate') ??
+			document.querySelector<HTMLElement>('#linter-panel-tab, #mobile-review-control')
+		)?.focus();
+	}
 
 	// Initialize a tool when it is first chosen, then keep its controls and local
 	// state mounted across navigation and editor expansion.
@@ -167,7 +207,7 @@
 			</Tabs.List>
 		</div>
 
-		<div class="right-panel__content">
+		<div bind:this={content} class="right-panel__content">
 			<!-- The pane fills the body it sits in rather than hugging its content, so
 		     a panel that pins something to its foot, such as the linter's recent drafts,
 		     has a foot to pin it to. -->
@@ -246,6 +286,20 @@
 					</Tabs.Content>
 				{/if}
 			</div>
+
+			<!-- Under the list, never in it: the rows above keep their place when it
+			     arrives, and it stays in view while they scroll. -->
+			{#if fixReceipt}
+				<div class="right-panel__receipt">
+					<FixReceipt
+						receipt={fixReceipt}
+						compact={mobile}
+						onShowLine={showFixedLine}
+						onUndo={() => controller.undoFixReceipt()}
+						onLeave={focusReview}
+					/>
+				</div>
+			{/if}
 
 			<!-- The footer is a real boundary only once there is something behind it. -->
 			{#if controller.activeTab === 'linter' && hasMatchingIgnoredDiagnostics}
@@ -348,6 +402,18 @@
 	.right-panel__body :global(.right-panel__pane--fit:not([hidden])) {
 		min-height: 0;
 		overflow: hidden;
+	}
+
+	/* A band of its own under the list on a wide screen. Where the whole column
+	   scrolls instead (stacked, and a phone), it holds to the foot of the view. */
+	.right-panel__receipt {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		flex: none;
+		padding-inline-end: var(--space-2);
+		padding-block-end: var(--space-2);
+		background: var(--color-chrome);
 	}
 
 	/* Chrome at both ends of the panel: the tab strip above, this below, and the

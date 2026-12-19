@@ -4,6 +4,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 `src/lib/diagnostics/excerpt.ts`, `src/lib/ui/linter/LyricExcerpt.svelte`,
 `src/lib/editor/extensions/fix-preview.ts`, `src/lib/core/fix-preview.ts`,
 `src/lib/rules/bulk-fix.ts`, `src/lib/diagnostics/fix-batch.ts`,
+`src/lib/diagnostics/fix-receipt.ts`, `src/lib/ui/linter/FixReceipt.svelte`,
 `src/lib/ui/state/panel-view.svelte.ts`,
 `src/lib/rules/harper-ids.ts`
 
@@ -233,6 +234,29 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   document replacement arms the same advance through `leadOnNextSnapshot`, which
   `replaceDocument`'s `aroundReplace` hook hands the dispatch: it arms before the dispatch,
   disarms if the dispatch throws, and never runs on a paste that failed.
+- Every fix leaves a receipt where it was pressed. A single fix, `Fix all N`, `Apply to all N`
+  and `Fix N issues automatically` each record what they wrote (`lastFix` on the panel view):
+  the words (`Applied “Use [Verse 1]”.`, `Applied “Replace with don't” to 4 places.`,
+  `Fixed 8 issues automatically.`), every line that reads differently, and where the press
+  was. `changedLines` in `fix-receipt.ts` compares the two texts and not the edit, so the
+  mirrored copies of a linked section are named too. `FixReceipt.svelte` draws one strip:
+  the message, each line as a jump that selects and reveals it (`Show changed line 9`), and
+  `Undo`. Up to four lines are named; past that it names three and folds the rest behind
+  `and N more`, which Review's column holds in one row. The count is underlined like the
+  line numbers, because it is a press too. Unfolded, they scroll inside a few rows. It is not a toast and has no timer. It stays while the fix is the last
+  thing written: the lyrics read as the fix left them and the editor's undo depth has not
+  moved on. Undo takes it away with the fix, redo returns both, and the next edit retires
+  it. Its `Undo` is the editor's undo, refused once the receipt is no longer current.
+  `fixReceiptHome` picks the one surface that draws it. A fix pressed in Review, while
+  Review is the open tab, leaves it at Review's foot: a band under the scrolling list and
+  above the ignored footer (`RightPanel.svelte`). A fix pressed in a popover, and any fix
+  once Review is not showing, leaves it at the foot of the lyrics (`Workspace.svelte`). It
+  never draws inside the list, so no row moves when it arrives. When its own `Undo` removes
+  it, focus goes to the open row, else the first row, else the Review tab; under the lyrics
+  it goes to the editor. The press is announced as before and the strip is not a live
+  region. Phones: `responsive.md`. Pins: `fix-receipt.test.ts`, `workbench.test.ts` (*the
+  receipt a fix leaves*), `FixReceipt.svelte.test.ts`,
+  `workspace-fix-receipt.svelte.test.ts`.
 - One document, one diff: the preview slot belongs to whichever surface mounted last, and a
   surface leaving hands it back (`shownPreviews` in `DiagnosticActions.svelte`).
   `selectDiagnostic` does not clear the preview.

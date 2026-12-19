@@ -1,4 +1,4 @@
-import { ChangeSet } from '@codemirror/state';
+import { ChangeSet, Text } from '@codemirror/state';
 import type {
 	AtomicDocumentEdit,
 	Diagnostic,
@@ -25,6 +25,7 @@ import {
 	type Decision
 } from '#lib/diagnostics/decisions.js';
 import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
+import { changedLines, type FixOrigin, type FixReceipt } from '#lib/diagnostics/fix-receipt.js';
 import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 import { diagnosticRowSignature, reconcileDiagnosticRows } from '#lib/diagnostics/row-identity.js';
 import { filterProvisionalVerseNumbering } from '#lib/diagnostics/prerequisites.js';
@@ -125,7 +126,15 @@ interface PanelView {
 	 */
 	retryFixPreview(): void;
 	clearFixPreview(): void;
-	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
+	/**
+	 * What the last fix wrote, until the next edit: its words, the lines that
+	 * read differently, and where it was pressed. Undo takes it away with the
+	 * lyrics and redo brings both back.
+	 */
+	readonly fixReceipt: FixReceipt | undefined;
+	/** Take the last fix back, if nothing has been written since. */
+	undoFixReceipt(): void;
+	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix, from?: FixOrigin): void;
 	/**
 	 * How many findings this exact fix would settle, counting the one it came
 	 * from. A card offers its batch only above 1, so the count is also the test
@@ -143,7 +152,12 @@ interface PanelView {
 	/** Draw that batch in the document as a diff, in place of the single fix. */
 	previewFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
 	/** Apply that batch as one edit. */
-	applyFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
+	applyFixBatch(
+		diagnostic: Diagnostic,
+		fix: DiagnosticFix,
+		scope?: FixBatchScope,
+		from?: FixOrigin
+	): void;
 	/** Apply every safe fix the panel is showing as one edit. */
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
@@ -399,7 +413,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 	 */
 	function dispatchFixEdit(
 		edit: AtomicDocumentEdit | undefined,
-		announcement: string,
+		report: { announcement: string; receipt: string; from: FixOrigin },
 		answered?: Diagnostic
 	): void {
 		const editor = deps.editor();
@@ -410,8 +424,9 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			feedback.announce('This fix is stale. Review the current diagnostic before applying it.');
 			return;
 		}
-		const mapPos = (pos: number) =>
-			ChangeSet.of(edit.edits, deps.snapshot().text.length).mapPos(pos, -1);
+		const before = deps.snapshot().text;
+		const changes = ChangeSet.of(edit.edits, before.length);
+		const mapPos = (pos: number) => changes.mapPos(pos, -1);
 		if (passageFrom !== undefined) passageFrom = mapPos(passageFrom);
 		if (answered) leadDecision = answeredDecision(answered, mapPos(answered.from));
 		leadPending = true;
@@ -422,8 +437,33 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			leadDecision = undefined;
 			throw error;
 		}
-		feedback.announce(announcement);
+		feedback.announce(report.announcement);
+		// What the document reads now, which is more than the edit where a linked
+		// section mirrored it into its copies. An editor that has not published
+		// the change yet is read from the edit itself.
+		const after =
+			[editor.getSnapshot().text, deps.snapshot().text].find((text) => text !== before) ??
+			changes.apply(Text.of(before.split('\n'))).toString();
+		// An edit that wrote nothing leaves nothing to check or take back.
+		lastFix =
+			after === before
+				? undefined
+				: {
+						message: report.receipt,
+						lines: changedLines(before, after),
+						text: after,
+						depth: editor.getUndoDepth?.(),
+						from: report.from
+					};
 	}
+
+	// The last fix, kept until the next edit. See `fixReceipt`.
+	let lastFix = $state.raw<FixReceipt>();
+	const single = (diagnostic: Diagnostic, fix: DiagnosticFix, from: FixOrigin) => ({
+		announcement: `${fix.label} applied for ${diagnostic.message}.`,
+		receipt: `Applied “${fix.label}”.`,
+		from
+	});
 
 	function matchingFixes(
 		diagnostic: Diagnostic,
@@ -489,6 +529,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			orderRelease += 1;
 		},
 		refreshIgnoredDiagnostics() {
+			lastFix = undefined;
 			orderRelease += 1;
 			aimedOccurrence = undefined;
 			passageFrom = undefined;
@@ -594,9 +635,21 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			deferredPreview = undefined;
 			deps.editor().clearPreview?.();
 		},
-		applyFix(diagnostic, fix) {
+		get fixReceipt() {
+			// A later step retires it even when the lyrics read the same again: its
+			// Undo would take that step back and leave the fix standing.
+			if (lastFix?.text !== deps.snapshot().text) return undefined;
+			return deps.editor().getUndoDepth?.() === lastFix.depth ? lastFix : undefined;
+		},
+		undoFixReceipt() {
+			if (lastFix?.text !== deps.snapshot().text) return;
+			if (deps.editor().getUndoDepth?.() !== lastFix.depth) return;
+			deps.editor().undo();
+			feedback.announce('Undone. The lyrics read as they did before the fix.');
+		},
+		applyFix(diagnostic, fix, from = 'review') {
 			if (passageFrom !== undefined) passageFrom = diagnostic.from;
-			dispatchFixEdit(fix.edit, `${fix.label} applied for ${diagnostic.message}.`, diagnostic);
+			dispatchFixEdit(fix.edit, single(diagnostic, fix, from), diagnostic);
 		},
 		fixBatchSize(diagnostic, fix, scope) {
 			return matchingFixes(diagnostic, fix, scope).length;
@@ -608,29 +661,29 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			const edit = mergeFixes(matchingFixes(diagnostic, fix, scope));
 			if (edit) showPreview({ ...fix, edit });
 		},
-		applyFixBatch(diagnostic, fix, scope) {
+		applyFixBatch(diagnostic, fix, scope, from = 'review') {
 			const fixes = matchingFixes(diagnostic, fix, scope);
 			// Nothing was left ticked, or a re-lint removed every place between the
 			// render and the press. A whole batch with no scope still means the fix
 			// it started from, which is what the user asked for either way.
 			if (fixes.length === 0) {
 				if (scope) return;
-				dispatchFixEdit(fix.edit, `${fix.label} applied for ${diagnostic.message}.`, diagnostic);
+				dispatchFixEdit(fix.edit, single(diagnostic, fix, from), diagnostic);
 				return;
 			}
 			if (fixes.length === 1) {
-				dispatchFixEdit(
-					fixes[0]!.edit,
-					`${fix.label} applied for ${diagnostic.message}.`,
-					diagnostic
-				);
+				dispatchFixEdit(fixes[0]!.edit, single(diagnostic, fix, from), diagnostic);
 				return;
 			}
 			// The row it was pressed in stays open on whatever the batch left: a
 			// line the reader unticked, or a place whose edit collided.
 			dispatchFixEdit(
 				mergeFixes(fixes),
-				`${fix.label} applied to ${fixes.length} findings.`,
+				{
+					announcement: `${fix.label} applied to ${fixes.length} findings.`,
+					receipt: `Applied “${fix.label}” to ${fixes.length} places.`,
+					from
+				},
 				diagnostic
 			);
 		},
@@ -642,10 +695,12 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			}
 			const fixed = `Fixed ${plan.automatic} ${plan.automatic === 1 ? 'issue' : 'issues'} automatically.`;
 			const left = countDecisions(plan.remaining);
-			dispatchFixEdit(
-				mergeFixes(plan.fixes),
-				left === 0 ? fixed : `${fixed} ${left} ${left === 1 ? 'decision' : 'decisions'} left.`
-			);
+			dispatchFixEdit(mergeFixes(plan.fixes), {
+				announcement:
+					left === 0 ? fixed : `${fixed} ${left} ${left === 1 ? 'decision' : 'decisions'} left.`,
+				receipt: fixed,
+				from: 'review'
+			});
 		},
 		ignoreDiagnostic(diagnostic) {
 			const draftId = deps.draftId();
