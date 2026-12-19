@@ -117,7 +117,12 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   Where an untagged stanza follows inside the section, the range ends on the last line of the
   tagged one, read from the projection the writer tags. Those lines are never compared, aligned,
   filled over or mirrored: `expandMirrors` skips a source edit past that end and drops a
-  destination past it, whatever passages are stored there. A section with no untagged stanza
+  destination past it, whatever passages are stored there. A line break with no words, typed
+  exactly at that end, opens a line past it, so it is kept where the next keys will be: local
+  in the section it is typed in, and written to no copy whose stanza ends there
+  (`opensLine`). The break, the words typed on the new line and the break's removal therefore
+  reach the same copies: none where an untagged stanza follows, every copy where none does. A
+  break that comes with words (a pasted line) is the stanza growing, and mirrors. A section with no untagged stanza
   after it keeps everything it owns, blank separators included, and in the Genius view a header
   owns every line up to the next header. `conversionSectionRanges` stays the owned range, which
   voices, empty-section bookkeeping, tag placement and the export read; a new link's legacy
@@ -289,9 +294,12 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   operation (typing at the caret, replacing the selection, Backspace, Delete), read from the
   planner `expandMirrors` plans a committed edit with (`mirrorPlanner`, `reconcile.ts`), so the
   label names no section the key will not change. `linked-reach.test.ts` asks it for every
-  position of three songs and checks the mirror then does exactly that. A caret in an untagged
-  stanza under a tag, or a selection that leaves the stanza, is in no linked section and has no
-  scope. Only the active linked section shows ordinary
+  position of three songs and checks the mirror then does exactly that, and that a break at a
+  chorus's end, the line typed under it and its removal reach the same copies. A caret in an
+  untagged stanza under a tag, or a selection that leaves the stanza, is in no linked section
+  and has no scope. The one line past a stanza that has a scope is the empty line directly
+  under its last lyric, where an untagged stanza follows: words typed there join the stanza and
+  stay in it, so it reads `Only this section` before the key. Only the active linked section shows ordinary
   caret/selection scope: `Also edits …` or `Only this section`. If directional deletion differs
   from insertion, the label reads `Typing also edits …` / `Typing only in this section`, and each
   key that lands somewhere else is drawn after it as a keycap with its own reach

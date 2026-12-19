@@ -263,3 +263,55 @@ describe('the Musixmatch marks on lines undo has put back', () => {
 		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
 	});
 });
+
+describe('Enter at the end of a linked Musixmatch stanza', () => {
+	it('keeps the break, the line typed under it and its removal in one section', () => {
+		for (const number of [1, 3]) {
+			const { caret, type, backspace, endOf, doc, chorus, scope, summary, marked, recovery } =
+				draft(SONG);
+			const before = doc();
+			const others = [1, 2, 3].filter((other) => other !== number);
+			caret(endOf(number));
+			// A word typed here reaches the copies. The break does not: it opens a line outside the link.
+			expect(scope()?.peers).toHaveLength(2);
+			expect(scope()?.scope.label).toBe(
+				number === 1
+					? 'Typing also edits Chorus 2 and Chorus 3'
+					: 'Also edits Chorus 1 and Chorus 2'
+			);
+			type('\n', 'input');
+			expect(doc()).toBe(`${before.slice(0, endOf(number))}\n${before.slice(endOf(number))}`);
+			expect(summary()).toBeUndefined();
+
+			// The new line says where its words will go before one is typed.
+			expect(scope()).toMatchObject({ name: `Chorus ${number}`, peers: [], local: false });
+			expect(scope()?.scope).toEqual({ label: 'Only this section' });
+
+			type('New');
+			expect(chorus(number)).toBe(`${CHORUS}\nNew`);
+			for (const other of others) expect(chorus(other)).toBe(CHORUS);
+			expect(scope()?.scope.label).toBe('Only this section');
+			expect(summary()).toBeUndefined();
+			expect(marked()).toEqual([]);
+
+			for (let key = 0; key < 'New'.length + 1; key++) backspace();
+			expect(doc()).toBe(before);
+			expect(recovery()).toBeUndefined();
+		}
+	});
+
+	it('mirrors all three where every stanza is tagged', () => {
+		const { caret, type, backspace, endOf, doc, chorus, scope, summary } = draft(SONG, true);
+		const before = doc();
+		caret(endOf(1));
+		type('\n', 'input');
+		expect(doc().match(/Carry me home\n\n\n/gu)).toHaveLength(2);
+		expect(doc().endsWith('Carry me home\n')).toBe(true);
+		expect(scope()?.peers).toHaveLength(2);
+		type('New');
+		for (const number of [1, 2, 3]) expect(chorus(number)).toBe(`${CHORUS}\nNew`);
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+		for (let key = 0; key < 'New'.length + 1; key++) backspace();
+		expect(doc()).toBe(before);
+	});
+});

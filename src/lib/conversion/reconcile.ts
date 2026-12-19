@@ -29,7 +29,7 @@ import {
 	sectionContainsWrapper
 } from './section-placement.js';
 import { contentOffset, projectOffset, renderProfile } from './projection.js';
-import { conversionLinkRanges } from './link-ranges.js';
+import { conversionLinkRanges, conversionSectionRanges } from './link-ranges.js';
 
 export function applyTextEdits(text: string, edits: readonly TextEdit[]): string {
 	const parts: string[] = [];
@@ -234,17 +234,52 @@ function mirrorPlanner(document: ConversionDocument, projection: Projection) {
 	// A link reaches each section's own stanza. An edit in an untagged stanza
 	// that follows it belongs to no link, whatever an older record stored there.
 	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
+	const owned = reach && conversionSectionRanges(document);
 	const outside = (sectionId: string, range: TextRange): boolean =>
 		range.to > (reach?.get(sectionId)?.to ?? Infinity);
+	/**
+	 * A line break with no words, at the end of a stanza an untagged one follows.
+	 * The stanza does not grow over it, so the line it opens is outside the link:
+	 * what is typed there, and the key that takes the break back, stay in one
+	 * section. The break stays with them, in the section it is typed in and in
+	 * any copy it would be written to. A break that comes with words is the
+	 * stanza growing, and mirrors.
+	 */
+	const opensLine = (sectionId: string, change: TextRange, insert: string): boolean => {
+		const to = reach?.get(sectionId)?.to;
+		return (
+			change.from === to &&
+			change.to === to &&
+			to < owned!.get(sectionId)!.to &&
+			insert.includes('\n') &&
+			!insert.trim()
+		);
+	};
+	const sectionAt = (at: number) => document.sections.findLast((entry) => entry.at <= at);
 	/** The section a change is made in, when a link could reach it there. */
-	const sectionOf = (change: TextRange) => {
-		const section = document.sections.findLast((entry) => entry.at <= change.from);
+	const sectionOf = (change: TextRange, insert = '') => {
+		const section = sectionAt(change.from);
 		const nextSection = section
 			? document.sections[document.sections.indexOf(section) + 1]
 			: undefined;
-		return !section || (nextSection && change.to > nextSection.at) || outside(section.id, change)
+		return !section ||
+			(nextSection && change.to > nextSection.at) ||
+			outside(section.id, change) ||
+			opensLine(section.id, change, insert)
 			? undefined
 			: section;
+	};
+	/**
+	 * The section whose stanza a caret stands directly under, on the line a
+	 * break at the stanza's end opens. That line is past the link's reach, so
+	 * the mirror leaves a key typed there where it is.
+	 */
+	const sectionAbove = (change: TextRange) => {
+		const section = change.from === change.to ? sectionAt(change.from) : undefined;
+		const to = section && reach?.get(section.id)?.to;
+		return to !== undefined && to < change.from && document.content.slice(to, change.from) === '\n'
+			? section
+			: undefined;
 	};
 	const states = new Map<LinkRecord, PassageState>();
 	const stateOf = (link: LinkRecord): PassageState => {
@@ -253,7 +288,7 @@ function mirrorPlanner(document: ConversionDocument, projection: Projection) {
 		return state;
 	};
 	/** Per link the section is in: the change as that section's member, and the copies it reaches. */
-	const targetsOf = (sectionId: string, change: TextRange) => {
+	const targetsOf = (sectionId: string, change: TextRange, insert = '') => {
 		const header = tokens.get(sectionId)!;
 		const mirrored: { linkId: string; source: PassageMember; targets: PassageMember[] }[] = [];
 		for (const link of document.links) {
@@ -266,6 +301,7 @@ function mirrorPlanner(document: ConversionDocument, projection: Projection) {
 				targets: targets.filter(
 					(target) =>
 						!outside(document.sections[-target.header - 1]!.id, target) &&
+						!opensLine(document.sections[-target.header - 1]!.id, target, insert) &&
 						// A peer's alternate wording is indivisible. Interior shared offsets
 						// cannot identify characters in its visible spelling.
 						!projection.segments.some(
@@ -285,7 +321,7 @@ function mirrorPlanner(document: ConversionDocument, projection: Projection) {
 		}
 		return mirrored;
 	};
-	return { sectionOf, targetsOf };
+	return { sectionOf, sectionAbove, targetsOf };
 }
 
 function expandMirrors(
@@ -298,9 +334,13 @@ function expandMirrors(
 	const added: TextEdit[] = [...changes];
 	const transfers: MirrorPlan['transfers'] = [];
 	for (const change of changes) {
-		const section = planner.sectionOf(change);
+		const section = planner.sectionOf(change, change.insert);
 		if (!section || section.id === onlySectionId) continue;
-		for (const { linkId, source, targets } of planner.targetsOf(section.id, change)) {
+		for (const { linkId, source, targets } of planner.targetsOf(
+			section.id,
+			change,
+			change.insert
+		)) {
 			const recipients: PassageMember[] = [source];
 			for (const target of targets) {
 				const identical = added.find(
@@ -339,7 +379,10 @@ export interface LinkedReach {
  * The answer for a range is the one `reconcileEdit` acts on when that range is
  * typed over, deleted or (where it is empty) typed into, with no section edited
  * alone: the same widening to a rewritten unit, the same section, the same
- * recipients. A range no link reaches has no answer.
+ * recipients. A range no link reaches has no answer, with one exception: a
+ * caret on the line a break opens directly under a linked stanza is answered
+ * for that stanza's section with no recipients, because the mirror leaves that
+ * line to the section it is typed in.
  */
 export function linkedReachReader(
 	document: ConversionDocument,
@@ -350,9 +393,14 @@ export function linkedReachReader(
 	const order = new Map(document.sections.map((section, index) => [section.id, index]));
 	return (range) => {
 		const [change] = sharedChanges(projection, [{ from: range.from, to: range.to, insert: '' }]);
+		const linked = (sectionId: string) =>
+			document.links.some((link) => link.sectionIds.includes(sectionId));
 		const section = change && planner.sectionOf(change);
-		if (!section || !document.links.some((link) => link.sectionIds.includes(section.id)))
-			return undefined;
+		if (!section) {
+			const above = change && planner.sectionAbove(change);
+			return above && linked(above.id) ? { sectionId: above.id, recipients: [] } : undefined;
+		}
+		if (!linked(section.id)) return undefined;
 		const recipients = new Set<string>();
 		for (const { targets } of planner.targetsOf(section.id, change))
 			for (const target of targets) recipients.add(document.sections[-target.header - 1]!.id);

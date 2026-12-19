@@ -26,20 +26,29 @@ function plain(document: ConversionDocument): Projection {
 	return value(renderProfile(document, 'musixmatch'));
 }
 
-/** A Musixmatch draft with every stanza that opens `Hold on tight` tagged Chorus and linked. */
-function linkedChoruses(text = SONG) {
+/**
+ * A Musixmatch draft with every stanza that opens `Hold on tight` tagged Chorus
+ * and linked. With `verses`, every other stanza is tagged Verse and left out of
+ * the link, so no chorus has an untagged stanza under it.
+ */
+function linkedChoruses(text = SONG, verses = false) {
 	let document = value(importDocument({ text, profile: 'musixmatch', language: 'en' }));
-	const count = text.split('Hold on tight').length - 1;
-	for (let nth = 0; nth < count; nth++) {
-		const projection = plain(document);
-		let at = -1;
-		for (let index = 0; index <= nth; index++)
-			at = projection.text.indexOf('Hold on tight', at + 1);
-		document = value(
-			resolveDecision(document, projection, { kind: 'insertSection', at, type: 'Chorus' })
-		).document;
+	let at = 0;
+	for (const stanza of text.split('\n\n')) {
+		const chorus = stanza.startsWith('Hold on tight');
+		if (chorus || verses)
+			document = value(
+				resolveDecision(document, plain(document), {
+					kind: 'insertSection',
+					at,
+					type: chorus ? 'Chorus' : 'Verse'
+				})
+			).document;
+		at += stanza.length + 2;
 	}
-	const ids = document.sections.map((section) => section.id);
+	const ids = document.sections
+		.filter((section) => section.type === 'Chorus')
+		.map((section) => section.id);
 	document = value(
 		resolveLinkDecision(document, plain(document), { kind: 'linkSections', sectionIds: ids })
 	).document;
@@ -142,6 +151,87 @@ describe('the reach the editor reads from the Musixmatch mirror', () => {
 			}
 		}
 		expect(asked).toBeGreaterThan(40);
+	});
+
+	const IDENTICAL = [CHORUS, VERSE, CHORUS, VERSE, CHORUS].join('\n\n');
+
+	it.each([
+		['an untagged verse under the first two choruses', IDENTICAL, false],
+		['a chorus sung differently', SONG, false],
+		['every stanza tagged', IDENTICAL, true]
+	])(
+		'sends a break at a chorus’s end, the line typed under it and its removal to the same copies: %s',
+		(_name, text, verses) => {
+			const { document, projection, ids } = linkedChoruses(text, verses);
+			const other = (sectionId: string) => ids.filter((id) => id !== sectionId);
+			/** The copies whose lyrics differ between two projections. */
+			const changed = (before: Projection, after: Projection, sectionId: string) => {
+				const was = lyrics(before);
+				return other(sectionId).filter((id) => was.get(id) !== lyrics(after).get(id));
+			};
+			for (const sectionId of ids) {
+				const section = projection.sections.find((entry) => entry.id === sectionId)!;
+				const words = lyrics(projection).get(sectionId)!;
+				// The end of the tagged stanza's last line, whatever stands under it.
+				const offset = words.split('\n\n')[0]!.trimEnd().length;
+				const end = section.at + offset;
+				const entered = value(
+					reconcileEdit(document, projection, { changes: [{ from: end, to: end, insert: '\n' }] })
+				);
+				const broke = changed(projection, entered.projection, sectionId);
+				// The caret is on the new line, wherever the copies above it moved this section to.
+				const below =
+					entered.projection.sections.find((entry) => entry.id === sectionId)!.at + offset + 1;
+				expect(entered.projection.text.slice(below - 1, below), sectionId).toBe('\n');
+
+				// The scope read on the new line names the copies the break went to.
+				expect(
+					linkedReachReader(entered.document, entered.projection)({ from: below, to: below }),
+					`the scope under ${sectionId}`
+				).toEqual({ sectionId, recipients: broke });
+
+				const typed = value(
+					reconcileEdit(entered.document, entered.projection, {
+						changes: [{ from: below, to: below, insert: 'New' }]
+					})
+				);
+				expect(
+					changed(entered.projection, typed.projection, sectionId),
+					`typing under ${sectionId}`
+				).toEqual(broke);
+
+				// Backspace on the new line leaves every section as it was before Enter.
+				const removed = value(
+					reconcileEdit(entered.document, entered.projection, {
+						changes: [{ from: below - 1, to: below, insert: '' }]
+					})
+				);
+				expect(removed.projection.text, `Backspace under ${sectionId}`).toBe(projection.text);
+			}
+		}
+	);
+
+	it('writes no line break under a copy whose next stanza is untagged', () => {
+		const { document, projection, ids } = linkedChoruses(IDENTICAL);
+		const [first, , third] = ids as [string, string, string];
+		const endOf = (sectionId: string) => {
+			const section = projection.sections.find((entry) => entry.id === sectionId)!;
+			return section.at + lyrics(projection).get(sectionId)!.split('\n\n')[0]!.trimEnd().length;
+		};
+		// From the first chorus, and from the last, which has nothing under it.
+		for (const sectionId of [first, third]) {
+			const at = endOf(sectionId);
+			const entered = value(
+				reconcileEdit(document, projection, { changes: [{ from: at, to: at, insert: '\n' }] })
+			).projection.text;
+			expect(entered).toBe(`${projection.text.slice(0, at)}\n${projection.text.slice(at)}`);
+		}
+		// A line added with its words is the stanza growing, and every copy grows.
+		const at = endOf(first);
+		const grown = value(
+			reconcileEdit(document, projection, { changes: [{ from: at, to: at, insert: '\nNew line' }] })
+		).projection.text;
+		expect(grown.match(/Carry me home\nNew line/gu)).toHaveLength(3);
 	});
 
 	it('stops naming a copy for words typed with one section edited alone', () => {
