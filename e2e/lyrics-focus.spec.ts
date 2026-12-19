@@ -8,11 +8,13 @@ const openMenu = (page: Page) => page.getByRole('button', { name: "Open saved 's
 
 interface EditorState {
 	doc: { toString(): string };
-	selection: { main: { empty: boolean; head: number } };
+	selection: { main: { empty: boolean; anchor: number; head: number } };
 }
 
 /** The CodeMirror state itself: the DOM also draws the placeholder and fix previews. */
-function state(page: Page): Promise<{ text: string; collapsed: boolean; head: number } | null> {
+function state(
+	page: Page
+): Promise<{ text: string; collapsed: boolean; anchor: number; head: number } | null> {
 	return page.evaluate(() => {
 		interface ContentElement extends Element {
 			cmView?: { view: { state: EditorState } };
@@ -21,8 +23,8 @@ function state(page: Page): Promise<{ text: string; collapsed: boolean; head: nu
 		const content = document.querySelector<ContentElement>('.cm-content');
 		const editor = (content?.cmView ?? content?.cmTile)?.view.state;
 		if (!editor) return null;
-		const { empty, head } = editor.selection.main;
-		return { text: editor.doc.toString(), collapsed: empty, head };
+		const { empty, anchor, head } = editor.selection.main;
+		return { text: editor.doc.toString(), collapsed: empty, anchor, head };
 	});
 }
 const text = async (page: Page) => (await state(page))?.text ?? null;
@@ -102,6 +104,29 @@ test.describe('a desktop pointer', () => {
 		await settled(page);
 		expect(await caret(page)).toBe(kept);
 		await expectTypingLands(page);
+	});
+
+	// Nothing loads, so nothing in the lyrics may move: the range is one the
+	// user is holding, not one that came back with a draft.
+	test('choosing the open draft again keeps the selection it was left with', async ({ page }) => {
+		await page.goto('/workbench/');
+		await settled(page);
+		await lyrics(page).fill(song);
+		await title(page).fill('First song');
+		await title(page).press('Enter');
+		await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/ })).toBeAttached();
+		await expect(lyrics(page)).toBeFocused();
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Shift+End');
+		const line = { anchor: '[Verse 1]\n'.length, head: '[Verse 1]\nI dont know the way'.length };
+		await expect.poll(() => state(page)).toMatchObject(line);
+
+		await openMenu(page).click();
+		await page.locator('.draft-menu__row .list-row__action', { hasText: 'First song' }).click();
+
+		await expect(lyrics(page)).toBeFocused();
+		expect(await state(page)).toMatchObject({ ...line, text: song });
 	});
 
 	test('one key returns to the lyrics, and New and Open have a chord each', async ({ page }) => {
