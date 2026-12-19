@@ -1096,9 +1096,13 @@ describe('Workspace and toolbar', () => {
 	test('names the action and its keystroke on hover and on keyboard focus', async () => {
 		const { controller } = createTestWorkbench({ text: '[Verse]\nA lyric' });
 		await renderWorkspace(controller);
+		// An earlier test leaves the real pointer on Open, which names its chord
+		// on hover. Park it on the lyrics, so the only box here is the one this
+		// test raises.
+		await userEvent.hover(screen.getByTestId('editor-region'));
+		await waitFor(() => expect(document.querySelector('.control-tooltip')).toBeNull());
 
 		const unknown = screen.getByRole('button', { name: 'Unknown lyric [?]' });
-		expect(document.querySelector('.control-tooltip')).toBeNull();
 
 		await fireEvent.pointerEnter(unknown);
 		const tooltip = document.querySelector('.control-tooltip')!;

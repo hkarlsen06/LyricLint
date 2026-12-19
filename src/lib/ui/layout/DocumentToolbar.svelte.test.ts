@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import type { DraftRecord } from '#lib/core/types.js';
 import { createTestWorkbench } from '../test-utils.js';
 import DocumentToolbar from './DocumentToolbar.svelte';
 
@@ -200,4 +201,126 @@ test('a failed save takes its room from the title and never pushes the outputs o
 		trigger.getBoundingClientRect().left
 	);
 	expectOnOneRowInside(toolbar, 900);
+});
+
+function savedDraft(index: number): DraftRecord {
+	return {
+		id: `saved-${index}`,
+		title: `Saved song ${index}`,
+		text: '[Verse]\nA line',
+		language: 'en',
+		performers: [],
+		createdAt: '2026-07-20T10:00:00.000Z',
+		updatedAt: `2026-07-2${index}T10:00:00.000Z`,
+		ruleSetVersion: '2026.7',
+		editorSelection: { anchor: 0, head: 0 }
+	};
+}
+
+/** The chord as a keyboard sends it, heard wherever focus happens to be. */
+function chord(letter: 'n' | 'o', init: KeyboardEventInit = {}): KeyboardEvent {
+	const event = new KeyboardEvent('keydown', {
+		key: letter,
+		code: `Key${letter.toUpperCase()}`,
+		ctrlKey: true,
+		altKey: true,
+		bubbles: true,
+		cancelable: true,
+		...init
+	});
+	(document.activeElement ?? document.body).dispatchEvent(event);
+	return event;
+}
+
+test('Ctrl-Alt-N starts a draft from a field, the page and a control, and the plus names it', async () => {
+	const { controller } = await mount(1440);
+	const created = vi.fn(async () => {});
+	controller.createDraft = created;
+	const plus = screen.getByRole('button', { name: "New 'scribe" });
+	expect(plus.getAttribute('aria-keyshortcuts')).toBe('Control+Alt+N');
+
+	(screen.getByLabelText("'Scribe title") as HTMLInputElement).focus();
+	expect(chord('n').defaultPrevented).toBe(true);
+	expect(created).toHaveBeenCalledTimes(1);
+
+	(document.activeElement as HTMLElement).blur();
+	expect(chord('n').defaultPrevented).toBe(true);
+	screen.getByRole('button', { name: 'Compare' }).focus();
+	expect(chord('n').defaultPrevented).toBe(true);
+	expect(created).toHaveBeenCalledTimes(3);
+
+	// The bare letter is the browser's, and AltGr is a hand writing a character.
+	expect(chord('n', { altKey: false }).defaultPrevented).toBe(false);
+	expect(chord('n', { shiftKey: true }).defaultPrevented).toBe(false);
+	const altGraph = chord('n', { modifierAltGraph: true });
+	expect(altGraph.defaultPrevented).toBe(false);
+	expect(created).toHaveBeenCalledTimes(3);
+});
+
+test('Ctrl-Alt-O opens the saved list with the keyboard on its first row', async () => {
+	await page.viewport(1440, 800);
+	const { controller } = createTestWorkbench({
+		text: '[Verse]\nThe words',
+		drafts: [savedDraft(1), savedDraft(2)]
+	});
+	await controller.refreshDrafts();
+	await render(DocumentToolbar, { controller });
+	const trigger = await screen.findByRole('button', { name: "Open saved 'scribes" });
+	expect(trigger.getAttribute('aria-keyshortcuts')).toBe('Control+Alt+O');
+	expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+	screen.getByRole('button', { name: 'Compare' }).focus();
+	expect(chord('o').defaultPrevented).toBe(true);
+
+	await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
+	await waitFor(() =>
+		expect(document.activeElement?.classList.contains('list-row__action')).toBe(true)
+	);
+	expect(document.activeElement?.closest('.draft-menu__row')).toBe(
+		document.querySelector('.draft-menu__row')
+	);
+	// Escape hands the keyboard back to the trigger, as it does after a press.
+	await userEvent.keyboard('{Escape}');
+	expect(trigger.getAttribute('aria-expanded')).toBe('false');
+	expect(document.activeElement).toBe(trigger);
+});
+
+test('Ctrl-Alt-O lands on the search once there are enough saved drafts to have one', async () => {
+	await page.viewport(1440, 800);
+	const { controller } = createTestWorkbench({
+		text: '[Verse]\nThe words',
+		drafts: [1, 2, 3, 4, 5].map(savedDraft)
+	});
+	await controller.refreshDrafts();
+	await render(DocumentToolbar, { controller });
+	await screen.findByRole('button', { name: "Open saved 'scribes" });
+
+	chord('o');
+
+	await waitFor(() => expect(document.activeElement?.id).toBe('draft-search'));
+});
+
+test('the draft chords stand down for an open modal', async () => {
+	const { controller } = await mount(1440);
+	const created = vi.fn(async () => {});
+	controller.createDraft = created;
+	const dialog = document.createElement('dialog');
+	const field = document.createElement('input');
+	dialog.append(field);
+	document.body.append(dialog);
+	dialog.showModal();
+	field.focus();
+	try {
+		expect(chord('n').defaultPrevented).toBe(false);
+		expect(chord('o').defaultPrevented).toBe(false);
+		expect(created).not.toHaveBeenCalled();
+		expect(
+			screen
+				.getByRole('button', { name: "Open saved 'scribes", hidden: true })
+				.getAttribute('aria-expanded')
+		).toBe('false');
+	} finally {
+		dialog.close();
+		dialog.remove();
+	}
 });

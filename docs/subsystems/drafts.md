@@ -87,6 +87,9 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   transaction, then continues under the new ID without replacing the editor or restarting audio.
   The editor and entrance follow the document load session, not the saved record ID: adopting
   a conflict copy preserves native history, focus and selection; Open and New start a fresh editor.
+  On a fine pointer that fresh editor takes the keyboard at the draft's restored caret, as it
+  does after a duplicate, an import, a hand-off and the page's own load; a phone leaves focus
+  where it was (`docs/subsystems/shell.md`, the arrival rule).
   Roster Undo actions use that same load session, so a save fork keeps them valid while a real
   document switch still refuses stale actions.
   A failed transaction retains the complete pending snapshot and reports failure. Editor undo
@@ -133,6 +136,8 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   menu clears search and pending row actions. `DraftMenu.svelte.test.ts` pins recovery.
   Escape and outside presses close the native menu even before its queued toggle event updates
   the bound state. Escape returns focus to Open; an outside press retains its own focus target.
+  `Ctrl-Alt-O` opens the menu from anywhere with the keyboard on the search, or on the first
+  row while there is no search, and `Ctrl-Alt-N` is New's chord.
 
 - Every row names its draft's main format in a chip beside the date, and adds the other
   format when the draft carries an edited export (`Genius + Musixmatch`, with `export` for
@@ -144,7 +149,8 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   that trigger. Search, another row, Escape and closing the menu abandon pending actions.
   The confirm takes the trigger's own slot
   (`RemoveButton`, shared by every list that offers a way out of a row) and moves focus onto
-  itself; the armed row is the list's state, one question open at a time.
+  itself; the armed row is the list's state, one question open at a time. Deleting the open
+  draft loads the next one without sending focus to the lyrics: it goes to the next row.
   Cancel returns focus to the restored Delete control, keeping Escape within the menu.
 - An untouched new blank draft is transient: it writes no record. New still moves the
   current-draft pointer to it (`setCurrent(id, { unsaved: true })`), so a reload reopens a blank

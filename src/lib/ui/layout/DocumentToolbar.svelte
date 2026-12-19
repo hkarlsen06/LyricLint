@@ -10,6 +10,8 @@
 	import { onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { describeControl } from '../state/control-tooltip.svelte.js';
+	import { matchDraftKey } from '../state/draft-keys.js';
 	import { dismissOnOutside, modalOwnsEscape } from '#lib/interaction/dismiss.js';
 	import AppWordmark from './AppWordmark.svelte';
 	import CompareDialog from './CompareDialog.svelte';
@@ -66,6 +68,27 @@
 			if (counterpart && !counterpart.disabled) counterpart.focus();
 			else commandsTrigger?.focus();
 		}
+	}
+
+	// Printed as it is pressed, the way the editor tray prints its own chords.
+	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
+	let draftMenu = $state<ReturnType<typeof DraftMenu>>();
+
+	// Starting a draft and opening the saved ones answer from the whole window:
+	// both act on no particular place, and moving between songs was the longest
+	// keyboard trip in the workbench. An open modal owns its keys.
+	function draftKeys(event: KeyboardEvent) {
+		const action = matchDraftKey(event);
+		if (!action || event.defaultPrevented) return;
+		const target = event.target;
+		if (
+			document.querySelector('dialog:modal') !== null ||
+			(target instanceof Element && target.closest('[aria-modal="true"]') !== null)
+		)
+			return;
+		event.preventDefault();
+		if (action === 'new') void controller.createDraft();
+		else draftMenu?.openFromKeyboard();
 	}
 
 	function closeCommands(event: KeyboardEvent) {
@@ -189,7 +212,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={closeCommands} />
+<svelte:window onkeydown={closeCommands} onkeydowncapture={draftKeys} />
 
 {#snippet secondaryCommands()}
 	<div
@@ -315,7 +338,7 @@
 				onclick={onTitleClick}
 				onkeydown={onTitleKeydown}
 			/>
-			<DraftMenu {controller} />
+			<DraftMenu bind:this={draftMenu} {controller} />
 		</div>
 		<!-- Starting a draft is the one command that acts on no document, so it sits
 		     with the draft's own name rather than in the strip of commands that act
@@ -325,8 +348,12 @@
 				type="button"
 				class="icon-button button--quiet new-draft-trigger"
 				aria-label="New 'scribe"
-				title="New 'scribe"
+				aria-keyshortcuts="Control+Alt+N"
 				onclick={() => controller.createDraft()}
+				{@attach describeControl(() => ({
+					label: "New 'scribe",
+					shortcut: mac ? '⌃⌥N' : 'Ctrl+Alt+N'
+				}))}
 			>
 				<PlusIcon aria-hidden="true" size={16} weight="bold" />
 			</button>

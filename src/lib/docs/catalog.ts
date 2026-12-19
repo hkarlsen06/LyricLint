@@ -264,6 +264,7 @@ export const docsPages: readonly DocsPage[] = [
 		title: 'Keyboard shortcuts',
 		summary: 'Every key LyricLint answers to, on a Mac and everywhere else.',
 		sections: [
+			{ id: 'workbench', title: 'Around the workbench' },
 			{ id: 'editing', title: 'Editing' },
 			{ id: 'findings', title: 'Findings' },
 			{ id: 'playback', title: 'Playback' },

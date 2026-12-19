@@ -36,10 +36,23 @@
 	keys. Hover a control in the workbench to see its shortcut in its tooltip.
 </p>
 
+<h2 id="workbench">Around the workbench</h2>
+<p>
+	These work from anywhere in the workbench: a panel, the toolbar, a text field. On a computer the
+	lyrics also take the keyboard by themselves when a 'scribe opens and after
+	<strong>Paste lyrics</strong> or the sample, so you can type at once. A phone leaves the keyboard
+	down until you tap the lyrics.
+</p>
+<p>
+	On keyboard layouts where Ctrl and Alt together (AltGr) type characters, use F6 to return to the
+	lyrics, and the plus and <strong>Open</strong> beside the title for the other two.
+</p>
+{@render table('workbench', 'Workbench shortcuts')}
+
 <h2 id="editing">Editing</h2>
 <p>
-	These work with the caret in the lyrics, except find, which opens from anywhere. Standard text
-	editing keys, such as selecting and moving by word, work as in any editor.
+	These work with the caret in the lyrics, except find, undo and redo, which answer from anywhere.
+	Standard text editing keys, such as selecting and moving by word, work as in any editor.
 </p>
 {@render table('editing', 'Editing shortcuts')}
 

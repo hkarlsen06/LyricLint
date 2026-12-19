@@ -13,7 +13,8 @@ Touches: `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/DocumentToolba
 `src/lib/ui/layout/DraftStart.svelte`, `src/lib/ui/layout/ExportDialog.svelte`,
 `src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`,
 `src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`,
-`src/lib/editor/extensions/search-replace.ts`, `src/lib/editor/extensions/find-matches.ts`
+`src/lib/editor/extensions/search-replace.ts`, `src/lib/editor/extensions/find-matches.ts`,
+`src/lib/editor/lyrics-return-key.ts`, `src/lib/ui/state/draft-keys.ts`
 
 ## Where each surface lives
 
@@ -305,6 +306,36 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - When Undo or Redo exhausts its history while holding focus, focus moves to the available
   opposite command. The Document menu stays open, on a phone and on a folded desktop bar;
   history never opens the editor keyboard.
+- The keyboard follows an arrival into the lyrics. The controller counts each action that
+  ends with the keyboard owed to them (`lyricsArrivals`): the page's own load, a draft
+  arriving by New, Open (the open draft's own row included), a duplicate, an import or a
+  hand-off, and `Paste lyrics` or the sample filling the empty draft. `Workspace.svelte`
+  answers each once the editor for the session has reported ready (`settleArrival`). On a
+  fine pointer the lyrics take focus at the draft's caret, and at a caret only: a range
+  that came back with the draft, or that the panel put over its leading finding after a
+  paste, collapses to its caret end first, so the first keystroke never writes over text
+  nobody chose just now. On a coarse pointer nothing moves, in the phone layout and on a
+  tablet in the desktop one: focus there raises the keyboard for a press that asked for no
+  typing. An open modal keeps its focus, and a page load never takes focus the reader has
+  already placed. The focus is the workbench's own move and does not retire the entrance
+  (`withoutRetiringEntrance`). Two loads raise no arrival, because the press that caused
+  them is still on its control: a format card, and a delete (the open draft from the menu
+  or Review's recent list, and `Delete all`). Paste's two refusals focus the lyrics on every
+  device, because the user still has to do the pasting there. Pins: `workbench.test.ts`
+  (*the keyboard is owed to the lyrics on arrival*), `e2e/lyrics-focus.spec.ts`.
+- One key returns the keyboard to the lyrics from anywhere in the workbench: `F6`, with
+  `Ctrl-Alt-E` as its twin (`isLyricsReturnKey`). `create-editor.ts` binds it at the window
+  on the `windowFind` gate, focuses the lyrics and reveals the caret. It stands down while
+  a modal is open, and with focus already in the lyrics it leaves the press to the browser.
+  It has no control to hang a hint on, so the lyrics carry it in `aria-keyshortcuts` and
+  the shortcuts page lists it. `Ctrl-Alt-N` starts a draft and `Ctrl-Alt-O` opens the saved
+  list (`matchDraftKey`, bound by `DocumentToolbar.svelte` in the capture phase); the plus
+  and Open name their chord in the tooltip box and in `aria-keyshortcuts`. Opened by its
+  chord the list takes the keyboard, on its search once there is one and else on its first
+  row; opened by a press it leaves focus on Open. All four chords are matched by physical
+  key, exclude Shift and Meta, and are never read while AltGr is held. Pins:
+  `lyrics-return.svelte.test.ts`, `lyrics-return-key.test.ts`, `draft-keys.test.ts`,
+  `DocumentToolbar.svelte.test.ts`, `shortcuts.test.ts` (*the workbench chords*).
 - Undo and redo answer from the whole window. `create-editor.ts` binds the editor's own
   history chords at the window (`windowHistory`, on the `windowFind` gate) and stands down
   for a text field or contenteditable, which covers the lyrics and leaves every field its

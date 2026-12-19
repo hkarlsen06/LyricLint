@@ -39,7 +39,14 @@ Both buttons reserve their check space so switching keeps the format controls an
 During a pending switch, the old profile stays committed and its check becomes a cancel cross.
 Its tooltip and accessible description explain that selecting it cancels the pending switch
 through the existing controller. Unsupported languages retain the accessible
-language-independent conversion explanation. Focus remains on the activated button.
+language-independent conversion explanation. Focus remains on the activated button: choosing
+a format loads a fresh editor, and that load is not an arrival.
+
+The tray's other two ways in are arrivals. `Paste lyrics` and the sample remove their own
+tray, so on a fine pointer the lyrics take the keyboard at a caret beside the leading
+finding the panel selects, never over that selection. On a coarse pointer neither moves
+focus, so no keyboard opens for a press that asked for no typing. The rule and its pins
+are in `docs/subsystems/shell.md`.
 
 On phones, Document sits beside the truncated title in the identity row. Its commands
 open below that trigger, while both formats and Copy remain on the existing command row.

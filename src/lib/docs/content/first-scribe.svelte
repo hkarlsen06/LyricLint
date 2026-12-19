@@ -21,7 +21,11 @@
 		the clipboard, the caret moves into the editor and you paste with <Keys combo="Mod-v" /> instead.
 	</li>
 </ol>
-<p>You can also type straight into the editor. There is no account and nothing to set up.</p>
+<p>
+	You can also type straight into the editor. On a computer the caret is already in it when the
+	workbench opens, and it is back in the lyrics after a paste. There is no account and nothing to
+	set up.
+</p>
 <p>
 	To look around before you have lyrics of your own, press <strong>Load a sample 'scribe</strong>
 	under it. The sample is a Genius transcription in English, so it is offered while the format is

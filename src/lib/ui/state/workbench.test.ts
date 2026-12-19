@@ -3133,3 +3133,125 @@ test('a Musixmatch export lists its section tags in song order, and a Genius exp
 	}).controller;
 	expect(musixmatch.exportSections()).toEqual([]);
 });
+
+// Each of these presses removes its own control or leaves it behind, so the
+// controller counts it and the workspace decides, by the pointer, whether the
+// lyrics take the keyboard.
+describe('the keyboard is owed to the lyrics on arrival', () => {
+	test('counts a draft arriving by New, Open and a duplicate', async () => {
+		const first = draft('draft-a');
+		const second = draft('draft-b');
+		const { controller } = setup({ initial: first, drafts: [first, second] });
+		// The page's own load is the first arrival.
+		expect(controller.lyricsArrivals).toBe(1);
+
+		await controller.openDraft('draft-b');
+		expect(controller.draftId).toBe('draft-b');
+		expect(controller.lyricsArrivals).toBe(2);
+
+		await controller.createDraft();
+		expect(controller.lyricsArrivals).toBe(3);
+
+		await controller.duplicateDraft('draft-a');
+		expect(controller.lyricsArrivals).toBe(4);
+	});
+
+	// Nothing loads, and the press still asked to be in that draft.
+	test('counts choosing the draft that is already open', async () => {
+		const first = draft('draft-a');
+		const { controller } = setup({ initial: first });
+		const session = controller.draftSession;
+
+		await controller.openDraft('draft-a');
+
+		expect(controller.draftSession).toBe(session);
+		expect(controller.lyricsArrivals).toBe(2);
+	});
+
+	test('counts a paste and the sample filling the empty draft, and no refused paste', async () => {
+		const empty = draft('draft-a', '');
+		const refused = setup({ initial: empty });
+		await refused.controller.pasteLyrics();
+		expect(refused.controller.lyricsArrivals).toBe(1);
+
+		const blank = setup({ initial: empty, readClipboard: () => Promise.resolve('  \n') });
+		await blank.controller.pasteLyrics();
+		expect(blank.controller.lyricsArrivals).toBe(1);
+
+		const pasted = setup({
+			initial: empty,
+			readClipboard: () => Promise.resolve('[Verse]\nA pasted line')
+		});
+		await pasted.controller.pasteLyrics();
+		expect(pasted.controller.lyricsArrivals).toBe(2);
+
+		const sampled = setup({ initial: empty });
+		sampled.controller.loadSample();
+		expect(sampled.controller.lyricsArrivals).toBe(2);
+	});
+
+	// The press is still on its row, its card or its confirm, and that control
+	// keeps the focus through the load it causes.
+	test('leaves the count alone for a delete and a format card', async () => {
+		const first = draft('draft-a');
+		const second = draft('draft-b');
+		const { controller } = setup({ initial: first, drafts: [first, second] });
+
+		const session = controller.draftSession;
+		await controller.deleteDraft('draft-a');
+		expect(controller.draftId).toBe('draft-b');
+		expect(controller.draftSession).toBeGreaterThan(session);
+		expect(controller.lyricsArrivals).toBe(1);
+
+		await controller.createDraft();
+		expect(controller.lyricsArrivals).toBe(2);
+		const fresh = controller.draftSession;
+		controller.switchProfile('musixmatch');
+		expect(controller.draftSession).toBeGreaterThan(fresh);
+		expect(controller.lyricsArrivals).toBe(2);
+
+		await controller.deleteAllDrafts();
+		expect(controller.lyricsArrivals).toBe(2);
+	});
+
+	test('takes the keyboard at a caret, collapsing a range to its caret end', () => {
+		const record = draft('draft-a', '[Verse]\nfirst line of the song');
+		const { controller, editor } = setup({ initial: record });
+		const selections: unknown[] = [];
+		const focus = vi.fn();
+		editor.setSelection = (selection) => selections.push(selection);
+		editor.focus = focus;
+
+		// The panel's selection over a leading finding, or one that came back
+		// with the draft: typing with it focused would write over the range.
+		controller.onSnapshot({
+			...snapshot(record, 1),
+			selection: { anchor: 8, head: 13 }
+		});
+		controller.settleArrival(true);
+		expect(selections).toEqual([{ anchor: 13, head: 13 }]);
+		expect(focus).toHaveBeenCalledTimes(1);
+
+		controller.onSnapshot({ ...snapshot(record, 2), selection: { anchor: 4, head: 4 } });
+		controller.settleArrival(true);
+		expect(selections).toHaveLength(1);
+		expect(focus).toHaveBeenCalledTimes(2);
+	});
+
+	// Focus on a touch screen raises the keyboard for a press that asked for no
+	// typing, so the phone's answer moves nothing, the selection included.
+	test('moves nothing when the keyboard is not taken', () => {
+		const record = draft('draft-a', '[Verse]\nfirst line of the song');
+		const { controller, editor } = setup({ initial: record });
+		const selections: unknown[] = [];
+		const focus = vi.fn();
+		editor.setSelection = (selection) => selections.push(selection);
+		editor.focus = focus;
+		controller.onSnapshot({ ...snapshot(record, 1), selection: { anchor: 8, head: 13 } });
+
+		controller.settleArrival(false);
+
+		expect(selections).toEqual([]);
+		expect(focus).not.toHaveBeenCalled();
+	});
+});

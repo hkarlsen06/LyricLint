@@ -11,6 +11,8 @@ import {
 	matchTransportAction,
 	type TransportKeyEvent
 } from '#lib/ui/state/media-shortcuts.js';
+import { isLyricsReturnKey } from '#lib/editor/lyrics-return-key.js';
+import { matchDraftKey } from '#lib/ui/state/draft-keys.js';
 import { shortcuts } from './shortcuts.js';
 
 /** `Ctrl-Alt-J` and `alt-ctrl-j` are one keystroke: modifiers sorted, case folded. */
@@ -98,6 +100,46 @@ function transportKeys(): string[] {
 	return found;
 }
 
+/**
+ * The workbench's own window chords (the return to the lyrics, New and Open)
+ * are matched by physical key too, so they are asked the same way.
+ */
+function workbenchKeys(): string[] {
+	const candidates = [
+		...[...'abcdefghijklmnopqrstuvwxyz'].map((letter) => ({
+			code: `Key${letter.toUpperCase()}`,
+			key: letter,
+			name: letter
+		})),
+		...Array.from({ length: 12 }, (_, index) => `F${index + 1}`).map((code) => ({
+			code,
+			key: code,
+			name: code
+		}))
+	];
+	const found: string[] = [];
+	for (const candidate of candidates) {
+		for (let mask = 0; mask < 16; mask += 1) {
+			const held = {
+				ctrlKey: !!(mask & 1),
+				altKey: !!(mask & 2),
+				shiftKey: !!(mask & 4),
+				metaKey: !!(mask & 8)
+			};
+			const event = { ...held, code: candidate.code, key: candidate.key };
+			if (!isLyricsReturnKey(event) && matchDraftKey(event) === undefined) continue;
+			const modifiers = [
+				held.ctrlKey && 'Ctrl',
+				held.altKey && 'Alt',
+				held.shiftKey && 'Shift',
+				held.metaKey && 'Meta'
+			].filter(Boolean);
+			found.push([...modifiers, candidate.name].join('-'));
+		}
+	}
+	return found;
+}
+
 describe('the shortcuts page', () => {
 	// The bare-space check asks whether the press landed on an element, and the
 	// server project has no DOM to supply the class it asks with.
@@ -109,12 +151,19 @@ describe('the shortcuts page', () => {
 	test.each([
 		['the editor keymap', editorKeys],
 		['the sync keymap', syncKeys],
-		['the window transport', transportKeys]
+		['the window transport', transportKeys],
+		['the workbench chords', workbenchKeys]
 	])('names every key %s binds', (_, collect) => {
 		const bound = collect();
 		expect(bound.length).toBeGreaterThan(0);
 		const missing = bound.filter((key) => !documented.has(normalize(key)));
 		expect(missing).toEqual([]);
+	});
+
+	test('reads the workbench chords through their matchers', () => {
+		expect(workbenchKeys().map(normalize).sort()).toEqual(
+			['F6', 'Ctrl-Alt-e', 'Ctrl-Alt-n', 'Ctrl-Alt-o'].map(normalize).sort()
+		);
 	});
 
 	test('reads the transport through its matchers', () => {

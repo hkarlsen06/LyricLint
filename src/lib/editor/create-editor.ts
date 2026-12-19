@@ -149,6 +149,7 @@ import {
 	requestSectionLink
 } from './keymap.js';
 import { dispatchAtomicEdit } from './transaction-adapter.js';
+import { isLyricsReturnKey } from './lyrics-return-key.js';
 import { lyricSyncActive } from './extensions/lyric-sync.js';
 import {
 	conversionScopeField,
@@ -209,7 +210,8 @@ export interface CreateLyricEditorOptions {
 	 * is the same wrong answer with a different key.
 	 *
 	 * So do undo and redo, which answer from outside the lyrics wherever nothing
-	 * is being typed into (`windowHistory`).
+	 * is being typed into (`windowHistory`), and the key that returns the
+	 * keyboard to the lyrics (`returnToLyrics`).
 	 */
 	windowFind?: boolean;
 }
@@ -892,6 +894,11 @@ export function createLyricEditor(
 			spellcheck: 'true',
 			autocapitalize: 'sentences'
 		}),
+		// The key that returns here has no control to hang a hint on, so the
+		// lyrics name it themselves, where the window listener is bound.
+		(options.windowFind ?? true)
+			? EditorView.contentAttributes.of({ 'aria-keyshortcuts': 'F6 Control+Alt+E' })
+			: [],
 		editorContextField,
 		EditorView.contentAttributes.compute([editorContextField], (state) => ({
 			lang: state.field(editorContextField)?.language ?? options.context.language,
@@ -1137,6 +1144,31 @@ export function createLyricEditor(
 		(undo ? undoCommand : redoCommand)(view);
 	};
 	if (windowFind) window.addEventListener('keydown', windowHistory, true);
+	// One key brings the keyboard back to the lyrics from anywhere in the
+	// workbench: the dock, the toolbar, a field, the page itself. Every other
+	// window-level chord here runs its command and leaves focus where it was, so
+	// the way back from Review used to be six Shift+Tabs. The caret is revealed
+	// as well, because a document scrolled away from it would take the next
+	// keystroke somewhere nobody is looking. With focus already in the lyrics
+	// the press is left alone: there is nowhere to return to, and F6 there is
+	// still the browser's own. An open modal owns its keys, as it does above.
+	const returnToLyrics = (event: KeyboardEvent): void => {
+		if (!isLyricsReturnKey(event) || view.hasFocus) {
+			return;
+		}
+		const target = event.target;
+		if (
+			document.querySelector('dialog:modal') !== null ||
+			(target instanceof Element && target.closest('[aria-modal="true"]') !== null)
+		) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		view.focus();
+		view.dispatch({ scrollIntoView: true });
+	};
+	if (windowFind) window.addEventListener('keydown', returnToLyrics, true);
 
 	function contextEffects(
 		state: EditorState,
@@ -1507,6 +1539,7 @@ export function createLyricEditor(
 				window.removeEventListener('keydown', openFind, true);
 				window.removeEventListener('keydown', openFix, true);
 				window.removeEventListener('keydown', windowHistory, true);
+				window.removeEventListener('keydown', returnToLyrics, true);
 			}
 			view.destroy();
 			host.replaceChildren();

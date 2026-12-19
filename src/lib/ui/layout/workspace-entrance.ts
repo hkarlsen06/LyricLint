@@ -9,6 +9,24 @@ function millisecondsFromCssTime(value: string): number {
 	return parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
 }
 
+let ownFocusMove = false;
+
+/**
+ * Run a focus move the workbench makes by itself, the lyrics taking the
+ * keyboard as a draft arrives, without the entrance reading it as the reader's
+ * first interaction. `focusin` retires the flourish because it is how a screen
+ * reader's own move shows up; this one is ours, and it lands while the rows it
+ * would cancel are still on their way in.
+ */
+export function withoutRetiringEntrance(move: () => void): void {
+	ownFocusMove = true;
+	try {
+		move();
+	} finally {
+		ownFocusMove = false;
+	}
+}
+
 /** A best-effort startup flourish, never a condition of readiness. */
 export const workspaceEntrance: Attachment<HTMLElement> = (root) => {
 	if (prefersReducedMotion() || document.hidden) return;
@@ -56,10 +74,15 @@ export const workspaceEntrance: Attachment<HTMLElement> = (root) => {
 		cancelAnimationFrame(frame);
 		observer.disconnect();
 		for (const animation of animations) animation.cancel();
-		for (const event of events) window.removeEventListener(event, retire, true);
+		for (const event of events) window.removeEventListener(event, interacted, true);
 		window.removeEventListener(bootBlastEvent, schedule);
 		preference.removeEventListener('change', retire);
 		document.removeEventListener('visibilitychange', retire);
+	}
+
+	function interacted(event: Event): void {
+		if (event.type === 'focusin' && ownFocusMove) return;
+		retire();
 	}
 
 	function finishIfDone(): void {
@@ -162,7 +185,7 @@ export const workspaceEntrance: Attachment<HTMLElement> = (root) => {
 	}
 
 	for (const event of events)
-		window.addEventListener(event, retire, { capture: true, passive: true });
+		window.addEventListener(event, interacted, { capture: true, passive: true });
 	window.addEventListener(bootBlastEvent, schedule);
 	preference.addEventListener('change', retire);
 	document.addEventListener('visibilitychange', retire);

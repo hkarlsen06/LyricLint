@@ -251,6 +251,29 @@ export interface WorkbenchController {
 	readonly draftId: string;
 	/** Changes on document load, while guarded-save identity adoption keeps the editor session. */
 	readonly draftSession: number;
+	/**
+	 * Rises each time an action ends with the keyboard owed to the lyrics: a
+	 * draft arriving (the page's own load, New, Open, a duplicate, an import, a
+	 * hand-off) and a paste or the sample filling the empty one. Each of those
+	 * removes or leaves behind the control that started it, so without an answer
+	 * focus falls to the page and the next keystroke goes nowhere.
+	 *
+	 * The count is all the controller knows. Whether to answer is the
+	 * workspace's call, because it turns on the pointer: `settleArrival`.
+	 * Deleting the open draft and choosing a format load a session without
+	 * raising it, because the press that did so is still on its row or its card.
+	 */
+	readonly lyricsArrivals: number;
+	/**
+	 * Answer the latest arrival. With `takeKeyboard` the lyrics get focus at the
+	 * draft's caret, and at a caret only: a range that came back with the draft,
+	 * or that the panel put over its leading finding after a paste, collapses
+	 * to its caret end first, so the next keystroke lands beside text nobody
+	 * chose just now instead of over it. Without it nothing moves, which is the
+	 * phone's answer: focus there raises the keyboard for a press that asked
+	 * for no typing.
+	 */
+	settleArrival(takeKeyboard: boolean): void;
 	readonly title: string;
 	readonly geniusUrl: string | undefined;
 	setGeniusUrl(value: string): boolean;
@@ -511,6 +534,21 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	let pendingProfile = $state<ProfileId | undefined>();
 	let profileSession = $state(0);
 	let draftSession = $state(1);
+	// The page's own load is the first arrival.
+	let lyricsArrivals = $state(1);
+	let focusStays = 0;
+	function noteArrival(): void {
+		if (focusStays === 0) lyricsArrivals += 1;
+	}
+	/** Run a command whose own control keeps the focus through the load it causes. */
+	async function keepingFocus<T>(run: () => Promise<T>): Promise<T> {
+		focusStays += 1;
+		try {
+			return await run();
+		} finally {
+			focusStays -= 1;
+		}
+	}
 	let conversionScopeRevision = $state(0);
 	let requestedSection = $state<WorkbenchController['requestedSection']>();
 	let requestedConversionReview = $state<ConversionReviewRequest>();
@@ -587,6 +625,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			onDraftLoaded(nextDraft) {
 				metadataEditorReady = false;
 				draftSession += 1;
+				noteArrival();
 				pendingProfile = undefined;
 				resetLinking();
 				linkOutcome = undefined;
@@ -1348,6 +1387,15 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		get draftSession() {
 			return draftSession;
 		},
+		get lyricsArrivals() {
+			return lyricsArrivals;
+		},
+		settleArrival(takeKeyboard) {
+			if (!takeKeyboard) return;
+			const { anchor, head } = editorSession.snapshot.selection;
+			if (anchor !== head) editorSession.editor.setSelection({ anchor: head, head });
+			editorSession.editor.focus();
+		},
 		get geniusUrl() {
 			return draft.geniusUrl;
 		},
@@ -1697,12 +1745,12 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		restoreDiagnostic: panel.restoreDiagnostic,
 		copyCanonical: editorSession.copyCanonical,
 		async pasteLyrics() {
-			const before = editorSession.snapshot.revision;
-			await editorSession.pasteLyrics();
+			if (!(await editorSession.pasteLyrics())) return;
 			// The start tray's button replaces the document without a paste event, so
 			// it asks for the conversion a keyboard paste gets from the editor.
-			if (editorSession.snapshot.revision !== before && countGeniusHeadersInLyrics() > 0)
-				controller.convertPastedGeniusHeaders();
+			if (countGeniusHeadersInLyrics() > 0) controller.convertPastedGeniusHeaders();
+			// The press removed its own tray, so the keyboard goes to what it filled.
+			noteArrival();
 		},
 		insertUnknownMarker() {
 			if (controller.profile === 'genius') editorSession.insertUnknownMarker();
@@ -1712,6 +1760,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				sampleDraftText,
 				"Sample transcription loaded. Undo replaces it with an empty 'scribe."
 			);
+			noteArrival();
 		},
 		insertSection() {
 			editorSession.insertSection();
@@ -1757,7 +1806,13 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		},
 		refreshDrafts: draft.refreshDrafts,
 		createDraft: draft.createDraft,
-		openDraft: draft.openDraft,
+		async openDraft(id) {
+			// Choosing the draft that is already open loads nothing, and the press
+			// still asked to be in it.
+			const alreadyOpen = id === draft.draftId;
+			await draft.openDraft(id);
+			if (alreadyOpen) noteArrival();
+		},
 		renameDraft: draft.renameDraft,
 		duplicateDraft: draft.duplicateDraft,
 		exportDraft: draft.exportDraft,
@@ -1997,7 +2052,9 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			handoffQueue = opening.catch(() => {});
 			return opening;
 		},
-		deleteDraft: draft.deleteDraft,
+		// Deleting the open draft loads whatever is left while the press is still
+		// on its row, and the menu moves focus to the next one.
+		deleteDraft: (id) => keepingFocus(() => draft.deleteDraft(id)),
 		async deleteAllDrafts() {
 			// The order is load-bearing: unlinking first stops the backup mirror
 			// from writing the freshly emptied workspace over the one file that
@@ -2006,7 +2063,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			// A reset returns the running session to its defaults too: the stored
 			// rows are already gone, and a switch still showing the old choice would
 			// be reporting a preference that no longer exists.
-			if (await draft.deleteAllDrafts()) {
+			if (await keepingFocus(() => draft.deleteAllDrafts())) {
 				grammarCheckEnabled = true;
 				musixmatchToolsStored = undefined;
 			}

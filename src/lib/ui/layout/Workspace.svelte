@@ -25,7 +25,7 @@
 	import { lineNumberAt } from '#lib/core/line-numbers.js';
 	import { unknownVoiceAcceptanceKey } from '#lib/diagnostics/ignore.js';
 	import { prefersReducedMotion } from '#lib/interaction/motion.js';
-	import { workspaceEntrance } from './workspace-entrance.js';
+	import { withoutRetiringEntrance, workspaceEntrance } from './workspace-entrance.js';
 	import type { HarperDiagnosticProvider } from '#lib/rules/harper.js';
 	import { isHarperRuleId } from '#lib/rules/harper-ids.js';
 	import { HarperInitializationCanceled } from '#lib/rules/harper-cancellation.js';
@@ -239,6 +239,35 @@
 		const workspace = source.closest('.workspace');
 		void mediaPicker?.open(source, () => focusMediaOpener(workspace));
 	}
+
+	// The keyboard follows an arrival into the lyrics: the page's own load, a
+	// draft opening, a paste or the sample filling the empty one. Each of those
+	// removes the control that was pressed or leaves it behind, so focus fell to
+	// the page and the next keystroke went nowhere.
+	//
+	// A fine pointer only. Focus on a touch screen raises the keyboard, and none
+	// of these presses asked to type, so a phone (and a tablet in the desktop
+	// layout) keeps the answer it had: nothing moves. An open modal keeps its
+	// focus too, and a load never takes focus the reader has already put
+	// somewhere while the editor was still on its way.
+	//
+	// It waits for `onready`, because a draft that opens remounts the editor and
+	// the handle of the outgoing one would take the focus to its grave.
+	const finePointer = new MediaQuery('(pointer: fine)');
+	let arrivalsSettled = 0;
+	$effect(() => {
+		const arrivals = controller.lyricsArrivals;
+		if (entranceReadySession !== controller.draftSession || arrivals === arrivalsSettled) return;
+		const pageLoad = arrivalsSettled === 0;
+		arrivalsSettled = arrivals;
+		untrack(() => {
+			const active = document.activeElement;
+			const placed = pageLoad && active !== null && active !== document.body;
+			const takeKeyboard =
+				finePointer.current && !placed && document.querySelector('dialog:modal') === null;
+			withoutRetiringEntrance(() => controller.settleArrival(takeKeyboard));
+		});
+	});
 
 	let lastRecordingAttempt:
 		| {

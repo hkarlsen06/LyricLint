@@ -2,8 +2,8 @@
  * Every key the workbench binds, as the shortcuts page prints it: one list per
  * page section, keyed by that section's catalog id. Combos are CodeMirror-style
  * (`Mod` is Command on a Mac and Ctrl elsewhere). `shortcuts.test.ts` fails when
- * the editor keymap, the sync keymap, or the window transport binds a key this
- * list does not name.
+ * the editor keymap, the sync keymap, the window transport, or one of the
+ * workbench's own window chords binds a key this list does not name.
  */
 export interface Shortcut {
 	combos: readonly string[];
@@ -12,9 +12,21 @@ export interface Shortcut {
 	context?: string;
 }
 
-export type ShortcutSection = 'editing' | 'findings' | 'playback' | 'sync';
+export type ShortcutSection = 'workbench' | 'editing' | 'findings' | 'playback' | 'sync';
 
 export const shortcuts = {
+	workbench: [
+		{
+			combos: ['F6', 'Ctrl-Alt-e'],
+			action: 'Return to the lyrics, at the caret',
+			context: 'Focus anywhere outside the lyrics'
+		},
+		{ combos: ['Ctrl-Alt-n'], action: "Start a new 'scribe" },
+		{
+			combos: ['Ctrl-Alt-o'],
+			action: "Open the saved 'scribes, with the keyboard in the list"
+		}
+	],
 	editing: [
 		{ combos: ['Mod-Shift-h'], action: "Choose a section header for the caret's section" },
 		{ combos: ['Ctrl-Alt-u'], action: 'Write [?] over the selection, or at the caret' },

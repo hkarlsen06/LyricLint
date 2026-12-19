@@ -38,8 +38,11 @@ interface EditorSession {
 	copyCanonical(): Promise<boolean>;
 	/** Replace the whole document in one undoable edit. */
 	replaceDocument(text: string, announcement: string): void;
-	/** Drop the clipboard into an empty document, or hand over to keyboard paste. */
-	pasteLyrics(): Promise<void>;
+	/**
+	 * Drop the clipboard into an empty document, or hand over to keyboard paste.
+	 * Resolves true when the document was replaced.
+	 */
+	pasteLyrics(): Promise<boolean>;
 	/** Replace the current selection with Genius's unknown-lyric marker. */
 	insertUnknownMarker(): void;
 	insertSection(): void;
@@ -182,7 +185,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 					snapshot.text !== source ||
 					snapshot.conversion !== conversion
 				)
-					return;
+					return false;
 				// Still not a failure worth reporting as one: every browser that
 				// refuses a programmatic read pastes from the keyboard, so the caret
 				// goes where that keystroke lands rather than a permission being
@@ -192,22 +195,25 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				// blinking hairline nobody can be expected to read as an answer.
 				editor.focus();
 				report('Press the paste shortcut to paste into the editor.');
-				return;
+				return false;
 			}
 			if (session !== loadSession || snapshot.text !== source || snapshot.conversion !== conversion)
-				return;
+				return false;
 			if (text.trim().length === 0) {
 				editor.focus();
 				report('The clipboard has no text to paste.');
-				return;
+				return false;
 			}
-			// No `focus()` on this path, unlike the two above it. Those hand the
-			// keyboard back because the user still has to do the pasting; this one
-			// succeeded, so the panel is about to select the leading finding, and a
-			// focused caret sitting on it would arm the next keystroke over text the
-			// user never chose. The wash marks the place; the press that goes there
-			// is theirs to make.
+			// No `focus()` here, unlike the two refusals above, which hand the
+			// keyboard back on every device because the user still has to do the
+			// pasting. This one succeeded, and where the keyboard goes next depends
+			// on the pointer: the workbench raises an arrival and the workspace
+			// answers it (`settleArrival`). The panel is about to select the leading
+			// finding, so a desktop takes focus at a caret, never over that
+			// selection, and a phone takes none, because focus there opens the
+			// keyboard for a press that asked for no typing.
 			replaceDocument(text, 'Lyrics pasted from the clipboard.');
+			return true;
 		},
 		insertUnknownMarker() {
 			const current = snapshot;

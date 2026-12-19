@@ -55,6 +55,10 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
 - Revealing a saved ignored or accepted finding opens its passage in Write without restoring
   the finding or opening the typing keyboard. `MobileWorkspace.svelte.test.ts` pins the reveal,
   selection, retained choice, and focus on the Write control.
+- No arrival takes the keyboard on a coarse pointer. A load, New, Open, an import, `Paste
+  lyrics` and the sample all leave focus where it was, in the phone layout and on a tablet
+  in the desktop one, where a fine pointer hands the keyboard to the lyrics
+  (`docs/subsystems/shell.md`, the arrival rule). `e2e/lyrics-focus.spec.ts` (*a phone*) pins it.
 - Portrait and landscape both work. There is no orientation gate or desktop recommendation
   toast. `e2e/lyriclint.spec.ts` pins both orientations and the absence of the recommendation.
 - Document and Selection language remain separate commands within Write, inside the phone Document disclosure. Closing the language modal returns to its trigger; Escape then closes Document and returns to Document without opening the keyboard.

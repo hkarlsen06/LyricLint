@@ -36,11 +36,16 @@
 />
 <ol>
 	<li>
-		Press the chevron at the end of the title field. The <strong>Saved 'scribes</strong> list opens,
-		most recently changed first.
+		Press the chevron at the end of the title field, or <Keys combo="Ctrl-Alt-o" /> from anywhere.
+		The <strong>Saved 'scribes</strong> list opens, most recently changed first.
 	</li>
 	<li>Press a 'scribe's name to open it.</li>
 </ol>
+<p>
+	On a computer the lyrics take the keyboard as soon as a 'scribe opens, with the caret where you
+	left it, so you can type at once. From a panel or the toolbar, <Keys combo="F6" /> returns you to
+	the lyrics.
+</p>
 <p>
 	The small buttons at the end of each row are <strong>Rename</strong>,
 	<strong>Duplicate</strong>, <strong>Export Scribe (.lls)</strong>, and <strong>Delete</strong>.
@@ -51,8 +56,9 @@
 	by any words in the lyrics. When two 'scribes share a title, each row also shows its opening line.
 </p>
 <p>
-	To start another, press <strong>New 'scribe</strong> (the plus beside the title). On a phone it is
-	in the <strong>Document</strong> menu.
+	To start another, press <strong>New 'scribe</strong> (the plus beside the title) or <Keys
+		combo="Ctrl-Alt-n"
+	/>. On a phone it is in the <strong>Document</strong> menu.
 </p>
 <p>
 	When the editor is empty, the Review panel lists your <strong>Recent 'scribes</strong> as well.

@@ -5,6 +5,7 @@
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
 	import { untrack } from 'svelte';
 	import type { ProfileId } from '#lib/profiles/types.js';
+	import { describeControl } from '../state/control-tooltip.svelte.js';
 	import { Select } from '../primitives/select/index.js';
 
 	const sourceFormats = [
@@ -24,6 +25,22 @@
 	let importing = $state(false);
 	let pendingLyrics = $state<File>();
 	let sourceProfile = $state<ProfileId>('genius');
+	// Printed as it is pressed, the way the editor tray prints its own chords.
+	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
+	let keyboardOpens = $state(0);
+
+	/**
+	 * Open for `Ctrl-Alt-O`. A chord has no pointer to carry on with, so the list
+	 * takes the keyboard: the trigger at once, which is what Escape returns to,
+	 * and then the search or the first row once the list has drawn.
+	 */
+	export function openFromKeyboard(): void {
+		initialized = true;
+		if (menu) menu.open = true;
+		open = true;
+		menuTrigger?.focus();
+		keyboardOpens += 1;
+	}
 
 	function dismiss(): void {
 		// Native details opens before its queued toggle event updates bind:open.
@@ -89,8 +106,12 @@
 		role="button"
 		aria-label="Open saved 'scribes"
 		aria-expanded={open}
+		aria-keyshortcuts="Control+Alt+O"
 		onclick={() => (initialized = true)}
 		bind:this={menuTrigger}
+		{@attach describeControl(() =>
+			open ? undefined : { label: "Open saved 'scribes", shortcut: mac ? '⌃⌥O' : 'Ctrl+Alt+O' }
+		)}
 	>
 		Open
 		<CaretDownIcon class="draft-menu__chevron" aria-hidden="true" size={13} weight="bold" />
@@ -156,7 +177,7 @@
 			<LazyContent
 				name="saved 'scribes"
 				load={() => import('./DraftMenuBody.svelte')}
-				panelProps={{ controller, open, onClose: dismiss, menuTrigger }}
+				panelProps={{ controller, open, onClose: dismiss, menuTrigger, keyboardOpens }}
 			/>
 		</div>
 	{/if}

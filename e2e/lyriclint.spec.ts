@@ -1053,7 +1053,7 @@ test.describe('document editing', () => {
 		expect(clipboard).toBe(canonical);
 	});
 
-	test('reload recovers exact text and selection, including the visibility flush path', async ({
+	test('reload recovers exact text and the caret, including the visibility flush path', async ({
 		page
 	}) => {
 		await openWorkspace(page);
@@ -1068,8 +1068,11 @@ test.describe('document editing', () => {
 		await waitForSaved(page);
 		await page.reload();
 		await expectDocText(page, text);
-		await editor(page).press(`${mod}+c`);
-		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('moonlight');
+		// The lyrics take the keyboard after a load, so the selection comes back
+		// as its caret: a range there would put the first keystroke over a word.
+		await expect(editor(page)).toBeFocused();
+		await page.keyboard.type('pale ');
+		await expectDocText(page, '[Verse]\nSilver pale moonlight');
 
 		const flushText = '[Verse]\nSaved by visibility flush';
 		await replaceDocument(page, flushText);

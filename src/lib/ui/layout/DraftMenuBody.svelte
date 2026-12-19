@@ -11,12 +11,15 @@
 		controller,
 		open,
 		onClose,
-		menuTrigger
+		menuTrigger,
+		keyboardOpens = 0
 	}: {
 		controller: WorkbenchController;
 		open: boolean;
 		onClose: () => void;
 		menuTrigger?: HTMLElement;
+		/** Rises each time the menu is opened by its chord instead of a press. */
+		keyboardOpens?: number;
 	} = $props();
 
 	let renameId = $state<string | undefined>();
@@ -41,6 +44,19 @@
 		return new Set([...counts].filter(([, count]) => count > 1).map(([title]) => title));
 	});
 	const searchAvailable = $derived(controller.drafts.length >= 5 || query !== '');
+
+	// Opened by its chord, the list takes the keyboard where the next key is
+	// most likely aimed: the search once there are enough 'scribes to have one,
+	// else the first row. A pointer press keeps its own focus, on the trigger.
+	let searchField = $state<HTMLInputElement>();
+	let draftList = $state<HTMLUListElement>();
+	$effect(() => {
+		if (keyboardOpens === 0) return;
+		void tick().then(() => {
+			if (!open) return;
+			(searchField ?? draftList?.querySelector<HTMLElement>('.list-row__action'))?.focus();
+		});
+	});
 
 	$effect(() => {
 		if (!open) {
@@ -139,6 +155,7 @@
 		class="draft-menu__search"
 		type="search"
 		placeholder="Title or lyrics…"
+		bind:this={searchField}
 		bind:value={query}
 		oninput={() => {
 			renameId = undefined;
@@ -152,7 +169,7 @@
 {:else if filteredDrafts.length === 0}
 	<p class="empty-state" role="status">No saved 'scribes match “{query.trim()}”.</p>
 {:else}
-	<ul class="draft-list">
+	<ul class="draft-list" bind:this={draftList}>
 		{#each filteredDrafts as draft (draft.id)}
 			<li class="list-row draft-menu__row" class:current={draft.id === controller.draftId}>
 				{#if renameId === draft.id}
