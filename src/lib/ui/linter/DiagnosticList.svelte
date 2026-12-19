@@ -14,7 +14,8 @@
 	import {
 		describeFixBatch,
 		type FixBatch,
-		type FixBatchScope
+		type FixBatchScope,
+		type LinkedPlaces
 	} from '#lib/diagnostics/fix-batch.js';
 	import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
@@ -48,6 +49,7 @@
 		onCancelPreview,
 		onApplyFix,
 		fixBatchSize,
+		fixBatchLinks,
 		onApplyFixBatch,
 		onPreviewFixBatch,
 		onIgnore,
@@ -124,6 +126,14 @@
 			fix: NonNullable<Diagnostic['fixes']>[number],
 			scope?: FixBatchScope
 		) => number;
+		/**
+		 * How section links tie a row's listed lines, for one fix. A linked copy
+		 * is written with the line it copies, so the row ticks the two as one.
+		 */
+		fixBatchLinks?: (
+			fix: NonNullable<Diagnostic['fixes']>[number],
+			places: readonly Diagnostic[]
+		) => LinkedPlaces;
 		onApplyFixBatch?: (
 			diagnostic: Diagnostic,
 			fix: NonNullable<Diagnostic['fixes']>[number],
@@ -306,18 +316,108 @@
 	$effect(() => {
 		if (unticked && unticked.row !== expandedKey) unticked = undefined;
 	});
+	// How section links tie the open row's lines, for each fix it offers. A
+	// linked copy is written with the line it copies, so the two share a tick.
+	const openLinks = $derived.by(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and returned whole
+		const byLabel = new Map<string, LinkedPlaces>();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and returned whole
+		const partners = new Map<Diagnostic, Diagnostic[]>();
+		const open = selected?.row.key === expandedKey ? selected : undefined;
+		if (!fixBatchLinks || !drawsLyrics || !open || open.row.members.length < 2)
+			return { row: undefined, byLabel, partners };
+		for (const fix of open.member.fixes ?? []) {
+			const links = fixBatchLinks(fix, open.row.members);
+			byLabel.set(fix.label, links);
+			for (const [place, others] of links.partners) {
+				const tied = partners.get(place) ?? [];
+				partners.set(place, [...tied, ...others.filter((other) => !tied.includes(other))]);
+			}
+		}
+		return { row: open.row.key, byLabel, partners };
+	});
+	/** The other listed lines that change with this one, in the row's order. */
+	const partnersOf = (row: Decision, member: Diagnostic): Diagnostic[] => {
+		const tied = openLinks.row === row.key ? openLinks.partners.get(member) : undefined;
+		return tied ? row.members.filter((other) => tied.includes(other)) : [];
+	};
+	const lineOf = (member: Diagnostic) => lineFor?.(member.from) ?? 0;
+	const lineList = (lines: readonly number[]) =>
+		lines.length < 2 ? `${lines[0] ?? ''}` : `${lines.slice(0, -1).join(', ')} and ${lines.at(-1)}`;
+	/** A tick's name: its line, and the lines a section link changes with it. */
+	function tickLabel(row: Decision, member: Diagnostic): string {
+		const lines = partnersOf(row, member).map(lineOf);
+		const own = `Include line ${lineOf(member)}`;
+		if (!lines.length) return own;
+		return `${own}, linked with ${lines.length > 1 ? 'lines' : 'line'} ${lineList(lines)}`;
+	}
+	/**
+	 * What the row says about its linked lines, in words: which are ticked as
+	 * one, and which line the press also writes that the row does not list.
+	 */
+	function linkNote(row: Decision): string | undefined {
+		if (openLinks.row !== row.key) return undefined;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local membership index
+		const told = new Set<Diagnostic>();
+		const sets: string[] = [];
+		for (const member of row.members) {
+			const others = partnersOf(row, member);
+			if (told.has(member) || !others.length) continue;
+			for (const other of [member, ...others]) told.add(other);
+			sets.push(lineList([member, ...others].map(lineOf)));
+		}
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local index
+		const unlisted = new Map<number, number[]>();
+		for (const links of openLinks.byLabel.values()) {
+			for (const [place, copies] of links.carried) {
+				for (const copy of copies) {
+					const line = lineFor?.(copy.from) ?? 0;
+					const sources = unlisted.get(line) ?? [];
+					if (!sources.includes(lineOf(place))) sources.push(lineOf(place));
+					unlisted.set(line, sources);
+				}
+			}
+		}
+		const parts = sets.length ? [`Linked lines change together: ${sets.join('; ')}.`] : [];
+		for (const [line, sources] of [...unlisted].sort((a, b) => a[0] - b[0]))
+			parts.push(
+				`Line ${line} is not listed here. It is linked to ${sources.length > 1 ? 'lines' : 'line'} ${lineList(sources.sort((a, b) => a - b))} and changes with ${sources.length > 1 ? 'them' : 'it'}.`
+			);
+		return parts.length ? parts.join(' ') : undefined;
+	}
+	/** The lines a fix's press writes beyond the listed ones, for these places. */
+	function carriedLines(
+		fix: NonNullable<Diagnostic['fixes']>[number],
+		places: readonly Diagnostic[]
+	): number {
+		const carried = openLinks.byLabel.get(fix.label)?.carried;
+		if (!carried?.size) return 0;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- counted and dropped
+		const lines = new Set<number>();
+		for (const place of places)
+			for (const copy of carried.get(place) ?? []) lines.add(lineFor?.(copy.from) ?? copy.from);
+		return lines.size;
+	}
+	// A line is out when it or a line tied to it was unticked: the set is one tick.
 	const isUnticked = (row: Decision, member: Diagnostic) =>
-		unticked?.row === row.key && unticked.places.includes(rowKey(member));
+		unticked?.row === row.key &&
+		[member, ...partnersOf(row, member)].some((place) => unticked?.places.includes(rowKey(place)));
 	const batchScope = (row: Decision): FixBatchScope | undefined =>
 		drawsLyrics
 			? { places: row.members, without: row.members.filter((member) => isUnticked(row, member)) }
 			: undefined;
 	function setTicked(row: Decision, member: Diagnostic, ticked: boolean): void {
-		const key = rowKey(member);
+		const tied = [member, ...partnersOf(row, member)];
+		const keys = tied.map(rowKey);
 		const places = (unticked?.row === row.key ? unticked.places : []).filter(
-			(place) => place !== key
+			(place) => !keys.includes(place)
 		);
-		unticked = { row: row.key, places: ticked ? places : [...places, key] };
+		unticked = { row: row.key, places: ticked ? places : [...places, ...keys] };
+		// A tick that moved others says so: the reader pressed one line.
+		if (tied.length > 1)
+			onAnnounce?.(
+				`Lines ${lineList(tied.map(lineOf).sort((a, b) => a - b))} are linked and change together. ${tied.length === 2 ? 'Both' : `All ${tied.length}`} ${ticked ? 'included' : 'left out'}.`
+			);
 	}
 	/** The batch beside a fix of the open row: every listed line still ticked. */
 	function batchFor(
@@ -333,7 +433,15 @@
 		const total = fixBatchSize(diagnostic, fix, { places: row.members });
 		const scope = batchScope(row);
 		const count = scope?.without?.length ? fixBatchSize(diagnostic, fix, scope) : total;
-		const batch = describeFixBatch(fix, count, total);
+		// A linked copy the row does not list is written with its line, so the
+		// button counts it and the row names it in words.
+		const batch = describeFixBatch(fix, count, total, {
+			count: carriedLines(
+				fix,
+				row.members.filter((member) => !isUnticked(row, member))
+			),
+			total: carriedLines(fix, row.members)
+		});
 		if (batchSlotRow !== row.key) {
 			batchSlots.clear();
 			batchSlotRow = row.key;
@@ -711,45 +819,56 @@
 					     the places already answered while the row stays open. -->
 					{#if expanded && drawsLyrics}
 						{@const ticks = offersTicks(row, diagnostic)}
+						{@const linked = ticks ? linkNote(row) : undefined}
 						<div
 							class="diagnostic-list__lyrics"
 							style:min-height={openReserve?.lyrics ? `${openReserve.lyrics.height}px` : undefined}
 						>
-							<ol
-								aria-label={row.members.length > 1 ? 'Lyric lines' : 'Lyric line'}
-								style:--lyric-line-digits={lineDigits(row)}
-								{@attach reserving && measure(row.key, 'lyrics', boxHeight)}
-								{@attach followPlace(rowKey(diagnostic))}
-							>
-								{#each row.members as member (rowKey(member))}
-									{@const line = lineFor?.(member.from)}
-									<li aria-current={row.members.length > 1 && member === diagnostic}>
-										{#if row.members.length > 1 && line !== undefined}
-											{#if ticks}
-												<input
-													type="checkbox"
-													class="diagnostic-list__lyric-tick"
-													aria-label={`Include line ${line}`}
-													checked={!isUnticked(row, member)}
-													onchange={(event) => setTicked(row, member, event.currentTarget.checked)}
-												/>
+							<!-- Measured with the sentence under the lines, so the reserve keeps
+							     its room once the linked lines are answered. -->
+							<div {@attach reserving && measure(row.key, 'lyrics', boxHeight)}>
+								<ol
+									aria-label={row.members.length > 1 ? 'Lyric lines' : 'Lyric line'}
+									style:--lyric-line-digits={lineDigits(row)}
+									{@attach followPlace(rowKey(diagnostic))}
+								>
+									{#each row.members as member (rowKey(member))}
+										{@const line = lineFor?.(member.from)}
+										<li aria-current={row.members.length > 1 && member === diagnostic}>
+											{#if row.members.length > 1 && line !== undefined}
+												{#if ticks}
+													<input
+														type="checkbox"
+														class="diagnostic-list__lyric-tick"
+														aria-label={tickLabel(row, member)}
+														checked={!isUnticked(row, member)}
+														onchange={(event) =>
+															setTicked(row, member, event.currentTarget.checked)}
+													/>
+												{/if}
+												<button
+													type="button"
+													class="diagnostic-list__lyric-jump"
+													aria-label={`Show line ${line}`}
+													onclick={() => openPlace(row, member)}
+												>
+													<span class="diagnostic-list__lyric-line">{line}</span>
+												</button>
 											{/if}
-											<button
-												type="button"
-												class="diagnostic-list__lyric-jump"
-												aria-label={`Show line ${line}`}
-												onclick={() => openPlace(row, member)}
-											>
-												<span class="diagnostic-list__lyric-line">{line}</span>
-											</button>
-										{/if}
-										<LyricExcerpt
-											parts={excerpt(row, member, member === diagnostic)}
-											severity={member.severity}
-										/>
-									</li>
-								{/each}
-							</ol>
+											<LyricExcerpt
+												parts={excerpt(row, member, member === diagnostic)}
+												severity={member.severity}
+											/>
+										</li>
+									{/each}
+								</ol>
+								<!-- In words, under the lines it speaks of: a tick that moves
+								     another, or a line the press writes that is not listed, is
+								     never left to be found out. -->
+								{#if linked}
+									<p class="diagnostic-list__linked">{linked}</p>
+								{/if}
+							</div>
 						</div>
 					{/if}
 				</div>
@@ -1115,7 +1234,7 @@
 
 	/* Ten lines and a cut eleventh, which says there are more: a row with many
 	   places scrolls its lines here, so the fix stays within reach below them. */
-	.diagnostic-list__lyrics > ol {
+	.diagnostic-list__lyrics ol {
 		--lyric-line-step: calc(var(--font-size-md) * var(--line-height-body));
 		display: grid;
 		max-height: calc(10.5 * (var(--lyric-line-step) + var(--space-1)));
@@ -1125,6 +1244,14 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		list-style: none;
+	}
+
+	/* What a section link does to the ticks above it, said once and quietly. */
+	.diagnostic-list__linked {
+		margin: var(--space-2) 0 0;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-ui);
 	}
 
 	/* A row with several places: a tick where a batch reads the lines, the line

@@ -23,7 +23,12 @@ import {
 	keepOrder,
 	type Decision
 } from '#lib/diagnostics/decisions.js';
-import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
+import {
+	carryToLinkedCopies,
+	linkPlaces,
+	type FixBatchScope,
+	type LinkedPlaces
+} from '#lib/diagnostics/fix-batch.js';
 import { changedLines, type FixOrigin, type FixReceipt } from '#lib/diagnostics/fix-receipt.js';
 import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
 import { diagnosticRowSignature, reconcileDiagnosticRows } from '#lib/diagnostics/row-identity.js';
@@ -147,10 +152,22 @@ interface PanelView {
 	 * for whether the control exists at all. With `scope.places`, the lines a
 	 * row lists, it counts those lines less the unticked ones, whatever the fix.
 	 * Without them a `safe` fix counts every visible occurrence of the same rule
-	 * and label, and any other fix counts nothing.
+	 * and label, and any other fix counts nothing. A batch with no lines to
+	 * read also counts the linked copies it writes that are not among its
+	 * findings, because its label has nowhere else to say so.
 	 */
 	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
-	/** The one edit that batch would dispatch, for a preview of every place. */
+	/**
+	 * How section links tie the lines a row lists, for this fix: which change
+	 * together, and which reach a copy the row does not list. The row ticks the
+	 * tied lines as one and says so, and the batch leaves out a line whose
+	 * partner is unticked, so what is ticked is what is written.
+	 */
+	fixBatchLinks(fix: DiagnosticFix, places: readonly Diagnostic[]): LinkedPlaces;
+	/**
+	 * The one edit that batch would dispatch, for a preview of every place: its
+	 * fixes and every copy their section links carry them to.
+	 */
 	fixBatchEdit(
 		diagnostic: Diagnostic,
 		fix: DiagnosticFix,
@@ -566,6 +583,10 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		from
 	});
 
+	// Asked of the editor each time: a link made or set aside changes the answer
+	// without changing a word.
+	const linkedCopies = (edit: AtomicDocumentEdit) => deps.editor().linkedCopies?.(edit) ?? [];
+
 	function matchingFixes(
 		diagnostic: Diagnostic,
 		fix: DiagnosticFix,
@@ -579,10 +600,30 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		// the ticks can only take out a line the row shows.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local membership index
 		const without = new Set(scope.without?.map(diagnosticKey));
+		const left = (place: Diagnostic) => without.has(diagnosticKey(place));
+		// A line a section link ties to an unticked one is left out with it. The
+		// press that wrote it would write the unticked copy too, or leave the two
+		// reading differently, and the row showed neither.
+		const links = without.size ? linkPlaces(scope.places, fix, linkedCopies) : undefined;
 		return collectPlaceFixes(
-			scope.places.filter((place) => !without.has(diagnosticKey(place))),
+			scope.places.filter((place) => !left(place) && !links?.partners.get(place)?.some(left)),
 			fix
 		);
+	}
+
+	/**
+	 * The one edit a batch writes. A batch that crosses sections has no single
+	 * source for the editor to carry to its copies, so the copies are written
+	 * out here: what the lyrics draw for the batch is what its press writes.
+	 */
+	function batchOf(fixes: readonly DiagnosticFix[]) {
+		const merged = mergeFixes(fixes);
+		if (!merged) return undefined;
+		const { edit, carried } = carryToLinkedCopies(merged, fixes, linkedCopies);
+		const text = deps.snapshot().text;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- counted and dropped
+		const lines = new Set(carried.map((copy) => text.slice(0, copy.from).split('\n').length));
+		return { edit, places: fixes.length + lines.size };
 	}
 
 	return {
@@ -783,13 +824,21 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			dispatchFixEdit(fix.edit, single(diagnostic, fix, from), diagnostic);
 		},
 		fixBatchSize(diagnostic, fix, scope) {
-			return matchingFixes(diagnostic, fix, scope).length;
+			const fixes = matchingFixes(diagnostic, fix, scope);
+			// A row counts its ticked lines and names any other line in words.
+			if (scope?.places || fixes.length < 2) return fixes.length;
+			return batchOf(fixes)?.places ?? fixes.length;
+		},
+		fixBatchLinks(fix, places) {
+			// Read so a caller that derives from this asks again for each snapshot.
+			void deps.snapshot();
+			return linkPlaces(places, fix, linkedCopies);
 		},
 		fixBatchEdit(diagnostic, fix, scope) {
-			return mergeFixes(matchingFixes(diagnostic, fix, scope));
+			return batchOf(matchingFixes(diagnostic, fix, scope))?.edit;
 		},
 		previewFixBatch(diagnostic, fix, scope) {
-			const edit = mergeFixes(matchingFixes(diagnostic, fix, scope));
+			const edit = batchOf(matchingFixes(diagnostic, fix, scope))?.edit;
 			if (edit) showPreview({ ...fix, edit });
 		},
 		applyFixBatch(diagnostic, fix, scope, from = 'review') {
@@ -808,11 +857,13 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			}
 			// The row it was pressed in stays open on whatever the batch left: a
 			// line the reader unticked, or a place whose edit collided.
+			const batch = batchOf(fixes);
+			const places = batch?.places ?? fixes.length;
 			dispatchFixEdit(
-				mergeFixes(fixes),
+				batch?.edit,
 				{
 					announcement: `${fix.label} applied to ${fixes.length} findings.`,
-					receipt: `Applied “${fix.label}” to ${fixes.length} places.`,
+					receipt: `Applied “${fix.label}” to ${places} places.`,
 					from
 				},
 				diagnostic

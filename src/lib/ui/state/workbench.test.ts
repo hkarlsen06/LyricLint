@@ -13,6 +13,7 @@ import { copySectionLinks } from '#lib/persistence/copy.js';
 import { legacyWriting, withExportCopy } from '#lib/persistence/writing.js';
 import { parseDocument } from '#lib/core/parser.js';
 import type {
+	AtomicDocumentEdit,
 	AutosaveController,
 	AutosaveSnapshot,
 	Diagnostic,
@@ -1722,6 +1723,100 @@ describe('workbench diagnostic navigation', () => {
 
 			controller.applyFixBatch(first, first.fixes![0]!, scope);
 			expect(dispatched).toEqual([]);
+		});
+	});
+
+	// Rules: docs/subsystems/diagnostics.md (*Lines a section link ties are ticked, drawn and
+	// written together*).
+	describe('a batch over lines that a section link ties', () => {
+		const chorus = '[Chorus]\nI dont know';
+		const text = `${chorus}\n\n[Verse]\nShe dont mind\n\n${chorus}`;
+		const place = (from: number, kind: 'safe' | 'preview' = 'preview'): Diagnostic => ({
+			...diagnostic,
+			ruleId: 'contraction.apostrophe',
+			from,
+			to: from + 4,
+			fixes: [
+				{
+					kind,
+					label: "Replace with don't",
+					edit: { baseRevision: 1, edits: [{ from, to: from + 4, insert: "don't" }] }
+				}
+			]
+		});
+		const offsets = [text.indexOf('dont'), text.indexOf('dont', 20), text.lastIndexOf('dont')];
+		const change = (from: number) => ({ from, to: from + 4, insert: "don't" });
+
+		// The two choruses are copies: a press on either line writes the other.
+		function linked(listed: Diagnostic[]) {
+			const record = draft('draft-a', text);
+			const { controller, editor } = setup({ initial: record });
+			const dispatched: AtomicDocumentEdit[] = [];
+			const previewed: AtomicDocumentEdit[] = [];
+			editor.dispatchAtomic = (edit) => dispatched.push(edit);
+			editor.previewAtomic = (edit) => previewed.push(edit);
+			editor.linkedCopies = (edit) => {
+				const from = edit.edits[0]!.from;
+				if (from === offsets[0]) return [change(offsets[2]!)];
+				return from === offsets[2] ? [change(offsets[0]!)] : [];
+			};
+			controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: listed });
+			return { controller, record, dispatched, previewed };
+		}
+
+		test('ties the two copies and leaves the verse alone', () => {
+			const places = offsets.map((from) => place(from));
+			const [first, verse, second] = places as [Diagnostic, Diagnostic, Diagnostic];
+			const { controller } = linked(places);
+
+			const links = controller.fixBatchLinks(first.fixes![0]!, places);
+			expect(links.partners.get(first)).toEqual([second]);
+			expect(links.partners.has(verse)).toBe(false);
+		});
+
+		// A row that had not heard of the link would send one copy unticked.
+		test('leaves out a line whose copy the reader unticked', () => {
+			const places = offsets.map((from) => place(from));
+			const [first, verse, second] = places as [Diagnostic, Diagnostic, Diagnostic];
+			const { controller, dispatched } = linked(places);
+			const fix = first.fixes![0]!;
+			const scope = { places, without: [second] };
+
+			expect(controller.fixBatchSize(first, fix, scope)).toBe(1);
+			controller.applyFixBatch(first, fix, scope);
+			expect(dispatched).toEqual([verse.fixes![0]!.edit]);
+		});
+
+		test('draws and writes a copy the row does not list, and counts it', () => {
+			const places = offsets.slice(0, 2).map((from) => place(from));
+			const [first] = places as [Diagnostic, Diagnostic];
+			const { controller, record, dispatched, previewed } = linked(places);
+			const fix = first.fixes![0]!;
+			const whole = { baseRevision: 1, edits: offsets.map(change) };
+
+			expect(controller.fixBatchLinks(fix, places).carried.get(first)).toEqual([
+				change(offsets[2]!)
+			]);
+			expect(controller.fixBatchEdit(first, fix, { places })).toEqual(whole);
+			controller.previewFixBatch(first, fix, { places });
+			expect(previewed).toEqual([whole]);
+
+			controller.applyFixBatch(first, fix, { places });
+			expect(dispatched).toEqual([whole]);
+			controller.onSnapshot(snapshot(record, 2, text.replaceAll('dont', "don't")));
+			expect(controller.fixReceipt?.message).toBe("Applied “Replace with don't” to 3 places.");
+		});
+
+		// The popover and the phone have no lines to read, so the label carries it.
+		test('counts and writes that copy in a batch with no lines to read', () => {
+			const places = offsets.slice(0, 2).map((from) => place(from, 'safe'));
+			const [first] = places as [Diagnostic, Diagnostic];
+			const { controller, dispatched } = linked(places);
+			const fix = first.fixes![0]!;
+
+			expect(controller.fixBatchSize(first, fix)).toBe(3);
+			controller.applyFixBatch(first, fix);
+			expect(dispatched).toEqual([{ baseRevision: 1, edits: offsets.map(change) }]);
 		});
 	});
 

@@ -24,6 +24,7 @@ import type {
 	EditorHandle,
 	EditorSnapshot,
 	SerializedSelection,
+	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
 import type { EditorDisplayContext, LyricEditorCallbacks, SelectionAnchor } from './contracts.js';
@@ -109,6 +110,7 @@ import {
 	applyOnlyHereAnnotation,
 	canTypeOnlyHere,
 	expandLinkedPerformerEdit,
+	inLinkedSection,
 	linkedPerformerAnnotation,
 	linkedPerformerReach,
 	localPerformerAnnotation,
@@ -1368,6 +1370,47 @@ export function createLyricEditor(
 				effects: setFixPreviewEffect.of(undefined),
 				annotations: Transaction.addToHistory.of(false)
 			});
+		},
+		linkedCopies(edit) {
+			const state = view.state;
+			if (edit.baseRevision !== state.field(editorRevisionField) || !edit.edits.length) return [];
+			// Most lyrics link nothing, and a row asks for each of its lines: only
+			// an edit under a linked header is worth planning. Musixmatch finds its
+			// sections from the stanza, so there any link at all is planned.
+			const span = { from: edit.edits[0]!.from, to: edit.edits.at(-1)!.to };
+			if (
+				profileForState(state) === 'musixmatch'
+					? !conversionForState(state)?.envelope.model.links.length
+					: !inLinkedSection(state, span)
+			)
+				return [];
+			// Planned and never dispatched: the edit goes through the same filters
+			// a press sends it through, so the answer is what the links would write
+			// in either lyric format, and no second planner can drift from them.
+			let planned: Transaction;
+			try {
+				planned = state.update({
+					changes: edit.edits.map(({ from, to, insert }) => ({ from, to, insert })),
+					annotations: [Transaction.userEvent.of('input.atomic')]
+				});
+			} catch {
+				return [];
+			}
+			const wording = (change: TextEdit) =>
+				`${state.doc.sliceString(change.from, change.to)}\0${change.insert}`;
+			const own = new Set(edit.edits.map(wording));
+			const copies: TextEdit[] = [];
+			planned.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+				const change = { from, to, insert: inserted.toString() };
+				// A copy rewrites the same words the same way somewhere else. What a
+				// filter tidies beside the edit, a header's legend, is not one.
+				if (
+					own.has(wording(change)) &&
+					!edit.edits.some((written) => written.from === from && written.to === to)
+				)
+					copies.push(change);
+			}, true);
+			return copies;
 		},
 		previewAtomic(edit) {
 			if (edit.baseRevision !== view.state.field(editorRevisionField)) {

@@ -214,6 +214,19 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   one pre-edit snapshot and applied atomically with link changes. Reject overlapping destination
   edits. Multiple edits in one linked source can mirror; edits spanning sections or headers do
   not acquire a guessed source. Undo/redo replay the complete transaction without remirroring.
+- A batch of fixes carries each one to its copies. A batch spread over several sections is one
+  transaction with no single source, so the mirror leaves it alone, and a copy it did not
+  name would stop being a copy. Each fix knows its own place, so the shell asks where a lone
+  press of it would be written again (`linkedCopies` on the editor handle) and writes those
+  copies out in the batch's own edit (`carryToLinkedCopies` in `diagnostics/fix-batch.ts`).
+  The editor answers by planning the edit through its own transaction filters and
+  dispatching nothing, so the answer is the mirror's in Genius and the reconciler's in
+  Musixmatch, and it is empty for a section edited on its own and for a place a copy words
+  its own way. Only an edit under a linked header is planned (`inLinkedSection`). Identical
+  text written into every copy keeps them one passage (`mapPassageState`), exactly as a
+  performer edit expanded over its peers does. Review ticks such lines as one
+  (`docs/subsystems/diagnostics.md`). `linked-copies.svelte.test.ts` and
+  `workspace-linked-batch.svelte.test.ts` cover it.
 - IME preedit does not update peers or rederive scope. On commit, `narrowEdit` derives the minimal
   **net** correction from the saved precomposition document; that operation mirrors through the
   same passage planner. The committed correction and exact passage state form one undo event,

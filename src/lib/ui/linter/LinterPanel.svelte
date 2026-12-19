@@ -422,6 +422,7 @@
 					onCancelPreview={() => controller.clearFixPreview()}
 					onApplyFix={(diagnostic, fix) => controller.applyFix(diagnostic, fix)}
 					fixBatchSize={(diagnostic, fix, scope) => controller.fixBatchSize(diagnostic, fix, scope)}
+					fixBatchLinks={(fix, places) => controller.fixBatchLinks(fix, places)}
 					onApplyFixBatch={(diagnostic, fix, scope) =>
 						controller.applyFixBatch(diagnostic, fix, scope)}
 					onPreviewFixBatch={(diagnostic, fix, scope) =>

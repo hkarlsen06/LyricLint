@@ -393,7 +393,30 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   `LinterPanel.svelte.test.ts` (*offers a fix that needs the reader’s eye…*, *leaves out the
   lines the reader unticks…*, *keeps the batch button’s slot…*, *draws every place of a
   batch…*, *takes an unticked line out of a reviewed-safe batch too*, *offers no ticks and no
-  batch where the lines are not listed*).
+  batch where the lines are not listed*, *a reviewed-safe batch in a row beside another row
+  of the same fix*), `workbench.test.ts` (*the batch of a row that lists its places*).
+- Lines a section link ties are ticked, drawn and written together. A linked copy is written
+  with the line it copies (`docs/subsystems/section-links.md`), so two listed lines are tied
+  when a lone press of one fix would write the other's too (`linkPlaces` in `fix-batch.ts`,
+  asked of the editor's `linkedCopies` for each place). A tied set shares one tick: a press
+  on any of its ticks moves them all and announces `Lines 2 and 9 are linked and change
+  together. Both left out.`, each tick's name carries its partners (`Include line 2, linked
+  with line 9`), and a sentence under the lines says it in words, never by a colour: `Linked
+  lines change together: 2 and 9; 3 and 10.` The panel leaves out a line whose partner is
+  unticked whatever the row sent (`matchingFixes`), so no press writes one copy and not the
+  other, and an unticked copy is never left behind as a wording of its own. What is ticked,
+  what the lyrics draw for the batch and what its press writes are one set: `batchOf` writes
+  out every copy of the ticked fixes in the batch's own edit (`carryToLinkedCopies`), because
+  a batch that crosses sections has no single source for the editor to carry. A copy that is
+  already one of the batch's edits is written once. A line that a copy words its own way is
+  no copy and keeps its own tick. A linked copy whose finding is ignored or filtered away is
+  not listed and is still written with its line, so the sentence names it (`Line 9 is not
+  listed here. It is linked to line 2 and changes with it.`), the button counts it, and the
+  receipt counts it. The popover and a phone's open finding have no lines to say it under, so
+  there the count on the button includes such a copy. A lone fix is carried by the editor as
+  it always was. Pins: `fix-batch.test.ts` (*the lines of a row that a section link ties*),
+  `workbench.test.ts` (*a batch over lines that a section link ties*),
+  `workspace-linked-batch.svelte.test.ts`, `linked-copies.svelte.test.ts`.
 - One diagnostic, one implementation: `src/lib/diagnostics/` owns everything from the meta
   line down, shared by the panel card and the popover;
   `diagnostic-parity.svelte.test.ts` renders both and compares them. The directory sits

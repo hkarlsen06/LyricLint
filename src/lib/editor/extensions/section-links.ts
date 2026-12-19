@@ -798,6 +798,21 @@ function memberGroups(state: EditorState, parsed: ParsedDocument): number[][] {
 }
 
 /**
+ * Whether an edit here sits under the header of a linked section, which is the
+ * only place the mirror carries one from. A caller about to plan many edits
+ * asks this first and plans only the ones that could have a copy.
+ */
+export function inLinkedSection(state: EditorState, range: TextRange): boolean {
+	const parsed = parsedDocumentForState(state);
+	return memberGroups(state, parsed)
+		.flat()
+		.some((header) => {
+			const owned = passageBounds(parsed, header);
+			return !!owned && owned.from <= range.from && range.to <= owned.to;
+		});
+}
+
+/**
  * The other members of this header's group, in document order.
  *
  * Exported for sync mode, which needs to know that the section a run has just

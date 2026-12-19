@@ -43,7 +43,7 @@ import type { FeedbackState, ToastMessage } from './feedback.svelte.js';
 import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
 import type { Decision } from '#lib/diagnostics/decisions.js';
-import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
+import type { FixBatchScope, LinkedPlaces } from '#lib/diagnostics/fix-batch.js';
 import type { FixOrigin, FixReceipt } from '#lib/diagnostics/fix-receipt.js';
 import type { RightPanelTab } from './panel-view.svelte.js';
 import { createPanelView } from './panel-view.svelte.js';
@@ -434,6 +434,8 @@ export interface WorkbenchController {
 	clearFixPreview(): void;
 	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix, from?: FixOrigin): void;
 	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
+	/** How section links tie the lines a row lists, for this fix. */
+	fixBatchLinks(fix: DiagnosticFix, places: readonly Diagnostic[]): LinkedPlaces;
 	fixBatchEdit(
 		diagnostic: Diagnostic,
 		fix: DiagnosticFix,
@@ -1778,6 +1780,12 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		clearFixPreview: panel.clearFixPreview,
 		applyFix: panel.applyFix,
 		fixBatchSize: panel.fixBatchSize,
+		fixBatchLinks(fix, places) {
+			// `Edit this section only` unties a section's lines and moves no word,
+			// so no snapshot arrives to ask again.
+			void conversionScopeRevision;
+			return panel.fixBatchLinks(fix, places);
+		},
 		fixBatchEdit: panel.fixBatchEdit,
 		previewFixBatch: panel.previewFixBatch,
 		applyFixBatch: panel.applyFixBatch,

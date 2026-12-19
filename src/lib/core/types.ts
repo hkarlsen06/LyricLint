@@ -1038,6 +1038,15 @@ export interface EditorHandle {
 	 * addressed span as a deliberate difference in the same undo step.
 	 */
 	dispatchAtomicOnlyHere?(edit: AtomicDocumentEdit, range: TextRange): void;
+	/**
+	 * Where this edit would be written again if it were dispatched alone: the
+	 * copies its section links carry it to, in the offsets the edit was planned
+	 * in. None where the lyrics are not linked there, where a copy words the
+	 * place its own way, or where the section is being edited on its own. A
+	 * batch asks for each of its fixes, so the lines that change together can be
+	 * ticked, previewed and written as one set.
+	 */
+	linkedCopies?(edit: AtomicDocumentEdit): TextEdit[];
 	/** Render an atomic edit as a non-mutating editor decoration. */
 	previewAtomic?(edit: AtomicDocumentEdit): void;
 	/** Remove the current non-mutating edit preview. */
