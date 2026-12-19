@@ -18,7 +18,6 @@ import {
 	ignoredDiagnosticRuleId
 } from '#lib/diagnostics/ignore.js';
 import {
-	countDecisions,
 	decisionKey,
 	groupDecisions,
 	keepOrder,
@@ -83,6 +82,13 @@ interface PanelView {
 	 * a filter is hiding is the one thing bulk fixing must never do.
 	 */
 	readonly bulkFixPlan: BulkFixPlan;
+	/**
+	 * Whether the bulk command's strip keeps its place with nothing left to
+	 * offer. Its press can empty it, and the list below would jump up under the
+	 * reader. The slot is given back when the list's order is: see
+	 * `releaseReviewOrder`.
+	 */
+	readonly bulkFixHeld: boolean;
 	readonly ignoredDiagnosticKeys: readonly string[];
 	readonly ignoredDiagnosticMatches: ReadonlyMap<string, string>;
 	diagnosticRowKey(diagnostic: Diagnostic): string;
@@ -158,6 +164,13 @@ interface PanelView {
 		scope?: FixBatchScope,
 		from?: FixOrigin
 	): void;
+	/**
+	 * Draw every change the bulk fix would make as one diff, over whatever a
+	 * card is previewing, for as long as its button is reached for.
+	 */
+	previewBulkFix(): void;
+	/** Hand the document back to the fix the open card previews, if any. */
+	endBulkFixPreview(): void;
 	/** Apply every safe fix the panel is showing as one edit. */
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
@@ -256,6 +269,10 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 	// the real handle arrives. A stale fix is discarded rather than announced:
 	// applying it is what has to report the problem.
 	let deferredPreview: DiagnosticFix | undefined;
+	// The fix a card or a popover last asked to see, kept while the bulk
+	// command draws its whole batch over it, so the document can be handed back.
+	let standingPreview: DiagnosticFix | undefined;
+	let bulkPreviewing = false;
 
 	function showPreview(fix: DiagnosticFix): void {
 		if (fix.edit.baseRevision !== deps.snapshot().revision) {
@@ -273,6 +290,15 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		} catch {
 			feedback.announce('The fix could not be previewed in the editor.');
 		}
+	}
+
+	function restoreStandingPreview(): void {
+		if (standingPreview && standingPreview.edit.baseRevision === deps.snapshot().revision) {
+			showPreview(standingPreview);
+			return;
+		}
+		deferredPreview = undefined;
+		deps.editor().clearPreview?.();
 	}
 
 	const unignoredDiagnostics = $derived.by(() => {
@@ -303,6 +329,13 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 	// kept instead, and released when the reader changes what the list shows.
 	// It remembers each distinct row drawn since that release and no more.
 	let orderRelease = $state(0);
+	// See `bulkFixHeld`. Released with the order, which is when the list may
+	// move anyway.
+	let bulkHeld = $state(false);
+	function releaseOrder(): void {
+		orderRelease += 1;
+		bulkHeld = false;
+	}
 	let releaseOnNextSnapshot = false;
 	let drawnOrder: { release: number; remembered: readonly Decision[] } | undefined;
 	const reviewDecisions = $derived.by(() => {
@@ -410,19 +443,20 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 	 * a fix (one, a batch of identical ones, or the whole safe set) arrives
 	 * here, so the staleness guard, the abandoned preview, and the hand-off to
 	 * the next finding cannot be got right in one place and forgotten in another.
+	 * Answers whether the edit was written: a stale one is refused.
 	 */
 	function dispatchFixEdit(
 		edit: AtomicDocumentEdit | undefined,
 		report: { announcement: string; receipt: string; from: FixOrigin },
 		answered?: Diagnostic
-	): void {
+	): boolean {
 		const editor = deps.editor();
 		editor.clearPreview?.();
 		activeDiagnosticKey = undefined;
 		leadDecision = undefined;
 		if (!edit || edit.baseRevision !== deps.snapshot().revision) {
 			feedback.announce('This fix is stale. Review the current diagnostic before applying it.');
-			return;
+			return false;
 		}
 		const before = deps.snapshot().text;
 		const changes = ChangeSet.of(edit.edits, before.length);
@@ -455,6 +489,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 						depth: editor.getUndoDepth?.(),
 						from: report.from
 					};
+		return true;
 	}
 
 	// The last fix, kept until the next edit. See `fixReceipt`.
@@ -507,6 +542,9 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		get bulkFixPlan() {
 			return bulkFixPlan;
 		},
+		get bulkFixHeld() {
+			return bulkHeld;
+		},
 		get ignoredDiagnosticKeys() {
 			return ignoredDiagnosticKeys;
 		},
@@ -518,7 +556,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			setActiveTab(tab);
 		},
 		toggleSeverity(severity) {
-			orderRelease += 1;
+			releaseOrder();
 			severityFilter = severityFilter.includes(severity)
 				? severityFilter.filter((candidate) => candidate !== severity)
 				: allSeverities.filter(
@@ -526,11 +564,11 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 					);
 		},
 		releaseReviewOrder() {
-			orderRelease += 1;
+			releaseOrder();
 		},
 		refreshIgnoredDiagnostics() {
 			lastFix = undefined;
-			orderRelease += 1;
+			releaseOrder();
 			aimedOccurrence = undefined;
 			passageFrom = undefined;
 			leadDecision = undefined;
@@ -542,7 +580,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		adoptSnapshot(previous, next) {
 			if (releaseOnNextSnapshot) {
 				releaseOnNextSnapshot = false;
-				orderRelease += 1;
+				releaseOrder();
 			}
 			const diagnostics = next.diagnostics;
 			if (
@@ -626,14 +664,28 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			}
 		},
 		previewFix(_diagnostic, fix) {
-			showPreview(fix);
+			standingPreview = fix;
+			// The bulk command's batch holds the document while it is reached for.
+			if (!bulkPreviewing) showPreview(fix);
 		},
 		retryFixPreview() {
 			if (deferredPreview) showPreview(deferredPreview);
 		},
 		clearFixPreview() {
+			standingPreview = undefined;
+			if (bulkPreviewing) return;
 			deferredPreview = undefined;
 			deps.editor().clearPreview?.();
+		},
+		previewBulkFix() {
+			const edit = mergeFixes(bulkFixPlan.fixes);
+			bulkPreviewing = edit !== undefined;
+			if (edit) showPreview({ kind: 'safe', label: 'Fix automatically', edit });
+		},
+		endBulkFixPreview() {
+			if (!bulkPreviewing) return;
+			bulkPreviewing = false;
+			restoreStandingPreview();
 		},
 		get fixReceipt() {
 			// A later step retires it even when the lyrics read the same again: its
@@ -693,14 +745,16 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 				feedback.announce('No issues can be fixed automatically.');
 				return;
 			}
+			// What is left is not promised: a fix can raise a finding of its own,
+			// and the list is on screen to be counted.
 			const fixed = `Fixed ${plan.automatic} ${plan.automatic === 1 ? 'issue' : 'issues'} automatically.`;
-			const left = countDecisions(plan.remaining);
-			dispatchFixEdit(mergeFixes(plan.fixes), {
-				announcement:
-					left === 0 ? fixed : `${fixed} ${left} ${left === 1 ? 'decision' : 'decisions'} left.`,
+			const written = dispatchFixEdit(mergeFixes(plan.fixes), {
+				announcement: fixed,
 				receipt: fixed,
 				from: 'review'
 			});
+			// The strip keeps its place even if this press emptied it.
+			if (written) bulkHeld = true;
 		},
 		ignoreDiagnostic(diagnostic) {
 			const draftId = deps.draftId();

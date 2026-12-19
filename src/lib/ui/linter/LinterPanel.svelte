@@ -8,7 +8,6 @@
 	import MagicWandIcon from 'phosphor-svelte/lib/MagicWandIcon';
 	import SeverityIcon from '#lib/diagnostics/SeverityIcon.svelte';
 	import { severityPluralLabels } from '#lib/diagnostics/severity-labels.js';
-	import { countDecisions } from '#lib/diagnostics/decisions.js';
 	import { retainedFindings, type RetainedFinding } from '#lib/conversion/review.js';
 	import { linkRepeatFindings } from '#lib/ui/linking/link-findings.js';
 	import RetainedReview from '../tools/RetainedReview.svelte';
@@ -200,11 +199,35 @@
 			: 'No further issues detected.'
 	);
 
-	// What pressing the bulk button would settle, and what it would leave behind.
-	// The button counts the places its press changes; the remainder counts the
-	// rows that will still stand in the list below.
+	// What pressing the bulk button would settle. The button counts the places
+	// its press changes, and the note beside it counts the rows those places are
+	// in, of the rows drawn: both are facts about the list as it stands. Nothing
+	// here says what the list will hold afterwards, because a fix can raise a
+	// finding of its own and the promise would be broken by the press.
 	const bulk = $derived(controller.bulkFixPlan);
-	const decisionsLeft = $derived(countDecisions(bulk.remaining));
+	const bulkSettles = $derived<ReadonlySet<Diagnostic>>(new Set(bulk.settled));
+	const bulkRows = $derived(
+		controller.reviewDecisions.filter((row) =>
+			row.members.some((member) => bulkSettles.has(member))
+		).length
+	);
+	const bulkReachId = $props.id();
+
+	// The button is reached for: a resting pointer or the keyboard's focus. While
+	// it is, the lyrics draw every change its press would make and the list
+	// marks the rows it settles. A finger has neither before its press, and its
+	// list has no lyrics beside it to draw in.
+	let bulkHovered = $state(false);
+	let bulkFocused = $state(false);
+	const bulkReached = $derived((bulkHovered || bulkFocused) && bulk.automatic > 0);
+	$effect(() => {
+		if (!bulkReached) return;
+		// Drawn again when the plan changes under a resting pointer, as it does
+		// after the button's own press.
+		void bulk;
+		untrack(() => controller.previewBulkFix());
+		return () => untrack(() => controller.endBulkFixPreview());
+	});
 
 	// A fresh open is only empty because it opened a *new* draft, and the work a
 	// returning user came back for is behind the drafts menu, which they have to
@@ -299,25 +322,43 @@
 	     gutter, which is how the first version of this failed. It is absent, not
 	     disabled, when there is nothing it could do. -->
 		{#if bulk.automatic > 0}
+			{@const rows = controller.reviewDecisions.length}
 			<div class="linter-panel__bulk">
 				<button
 					type="button"
 					class="button linter-panel__bulk-action"
+					aria-describedby={bulkReachId}
+					onpointerenter={(event) => {
+						if (event.pointerType !== 'touch') bulkHovered = true;
+					}}
+					onpointerleave={() => (bulkHovered = false)}
+					onfocus={(event) => (bulkFocused = event.currentTarget.matches(':focus-visible'))}
+					onblur={() => (bulkFocused = false)}
+					{@attach () => () => {
+						// The press can take the button away from under the pointer,
+						// and a removed element never hears that it left.
+						bulkHovered = false;
+						bulkFocused = false;
+					}}
 					onclick={(event) => void applyBulkFix(event.currentTarget)}
 				>
 					<MagicWandIcon aria-hidden="true" size={14} weight="bold" />
 					Fix {bulk.automatic}
 					{bulk.automatic === 1 ? 'issue' : 'issues'} automatically
 				</button>
-				<!-- The rows still standing after the press, so they read as the ones
-			     that were always going to need the user, not as a fix that half
-			     worked. The button counts places and the tab counts rows, so this
-			     names the rows the press leaves. -->
-				{#if decisionsLeft > 0}
-					<span class="linter-panel__bulk-note"
-						>{decisionsLeft} {decisionsLeft === 1 ? 'decision' : 'decisions'} left</span
-					>
-				{/if}
+				<!-- How far the press reaches, in the list's own unit: the rows it
+			     settles, which are the ones marked below while the button is
+			     reached for. It counts the list as it stands and promises nothing
+			     about it afterwards. -->
+				<span id={bulkReachId} class="linter-panel__bulk-note"
+					>in {bulkRows} of {rows} {rows === 1 ? 'decision' : 'decisions'}</span
+				>
+			</div>
+		{:else if controller.bulkFixHeld}
+			<!-- The button's own press emptied it. The strip keeps its place, so the
+			     list does not jump up under the reader, and says why it is bare. -->
+			<div class="linter-panel__bulk">
+				<span class="linter-panel__bulk-rest">Nothing left to fix automatically.</span>
 			</div>
 		{/if}
 
@@ -366,6 +407,7 @@
 					{emptyActions}
 					{lineFor}
 					lyrics={controller.snapshot}
+					settling={bulkReached ? bulkSettles : undefined}
 					onNavigate={(diagnostic) => {
 						if (mobile) onOpenFinding?.(diagnostic);
 						else controller.navigateToDiagnostic(diagnostic, { focus: false });
@@ -656,6 +698,27 @@
 	.linter-panel__bulk-note {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-xs);
+	}
+
+	/* What the strip says once its own press has emptied it. It stands as tall as
+	   the button did on this device, so the list below holds still. */
+	.linter-panel__bulk-rest {
+		display: inline-flex;
+		box-sizing: border-box;
+		min-height: var(--control-height-sm);
+		align-items: center;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-xs);
+	}
+	@media (max-width: 46rem) {
+		.linter-panel__bulk-rest {
+			min-height: var(--control-height-lg);
+		}
+	}
+	@media (pointer: coarse) {
+		.linter-panel__bulk-rest {
+			min-height: var(--control-height-touch);
+		}
 	}
 
 	/* The kinds hang from the heading as one row of tiles, drawn whenever the

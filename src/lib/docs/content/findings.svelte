@@ -205,9 +205,17 @@
 <p>
 	At the top of the <strong>Review</strong> tab, <strong>Fix … issues automatically</strong> applies
 	every such fix in the list at once. Its count is the number of places it changes. The note beside it
-	counts the decisions in the list that will still need you afterwards, such as <strong
-		>2 decisions left</strong
+	says how many of the list's decisions those places are in, such as <strong
+		>in 9 of 46 decisions</strong
 	>.
+</p>
+
+<p>
+	To see what it will do before you press, point at the button or move the keyboard's focus to it.
+	The lyrics preview every change, and the decisions it settles are outlined in the list. Afterwards
+	the line under the list says how many issues were fixed and which lines changed, with <strong
+		>Undo</strong
+	>. A fix can raise a new finding of its own, so the list may still have something for you.
 </p>
 
 <p>

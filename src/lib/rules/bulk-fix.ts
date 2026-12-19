@@ -72,6 +72,8 @@ export interface BulkFixPlan {
 	fixes: readonly DiagnosticFix[];
 	/** Diagnostics the batch resolves, the number the button offers to fix. */
 	automatic: number;
+	/** Those diagnostics, so the list can mark the rows the press reaches. */
+	settled: readonly Diagnostic[];
 	/** Diagnostics it does not touch, which the user still has to answer. */
 	remaining: readonly Diagnostic[];
 }
@@ -81,20 +83,20 @@ export interface BulkFixPlan {
  * what it leaves.
  *
  * `automatic` counts diagnostics rather than fixes, because the button reads it
- * as the places its press changes. `remaining` is handed back whole rather than
- * counted, because the panel counts what is left in its own unit, the rows it
- * will still draw, and that grouping is not this module's to know.
+ * as the places its press changes. `settled` and `remaining` are handed back
+ * whole rather than counted, because the panel speaks of them in its own unit,
+ * the rows it draws, and that grouping is not this module's to know. Neither
+ * says what the list will hold afterwards: a fix can raise a finding of its own.
  */
 export function planBulkFix(diagnostics: readonly Diagnostic[]): BulkFixPlan {
 	const accepted = new Set(collectSafeFixes(diagnostics));
-	const remaining = diagnostics.filter(
-		(diagnostic) => !(diagnostic.fixes ?? []).some((fix) => accepted.has(fix))
-	);
-	return {
-		fixes: [...accepted],
-		automatic: diagnostics.length - remaining.length,
-		remaining
-	};
+	const settled: Diagnostic[] = [];
+	const remaining: Diagnostic[] = [];
+	for (const diagnostic of diagnostics) {
+		const fixed = (diagnostic.fixes ?? []).some((fix) => accepted.has(fix));
+		(fixed ? settled : remaining).push(diagnostic);
+	}
+	return { fixes: [...accepted], automatic: settled.length, settled, remaining };
 }
 
 /**

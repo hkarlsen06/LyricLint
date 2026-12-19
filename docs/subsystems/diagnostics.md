@@ -156,9 +156,13 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   3 decisions to review`, the severity chips, the filter notes (`2 more decisions hidden by the
   severity filters.`), `N of M`, and the navigator (`Navigate decisions`, `Previous decision`,
   `Next decision`). `Fix N issues automatically` and `Fix all N` count the places their press
-  changes. The remainder (`2 decisions left`) and the announcement (`Fixed 15 issues
-  automatically. 2 decisions left.`) count the rows in `planBulkFix`'s `remaining`. Pins:
-  `RightPanel.svelte.test.ts` (*counts Review rows…*), `LinterPanel.svelte.test.ts`.
+  changes. The bulk strip's note (`in 9 of 46 decisions`) counts the drawn rows that hold a
+  place the press settles, out of the rows drawn. Every count describes the list as it
+  stands. None says what the list will hold after a press, because a fix can raise a finding
+  of its own: the announcement is `Fixed 15 issues automatically.` and no remainder is
+  promised. Pins: `RightPanel.svelte.test.ts` (*counts Review rows…*),
+  `LinterPanel.svelte.test.ts` (*ends the row with how far the command reaches…*, *applies
+  every safe fix as one transaction…*).
 - Occurrence suppression and the ignored-list location use the same derived match result.
   Repeated line-number queries share `core/line-numbers.ts` and its indexed lookup.
 
@@ -257,6 +261,22 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   region. Phones: `responsive.md`. Pins: `fix-receipt.test.ts`, `workbench.test.ts` (*the
   receipt a fix leaves*), `FixReceipt.svelte.test.ts`,
   `workspace-fix-receipt.svelte.test.ts`.
+- The bulk command shows what it will do before it is pressed. While `Fix N issues
+  automatically` is hovered or holds the keyboard's focus (`:focus-visible`), the lyrics draw
+  every change of the batch as one preview (`previewBulkFix`, `mergeFixes` over the plan) and
+  the list frames and tints each row that holds a place the press settles
+  (`.diagnostic-card--settling`: an outline, so no row is measured again). The batch holds
+  the preview slot while it is reached for. A card that asks for its own fix meanwhile is
+  remembered and drawn when the reach ends (`endBulkFixPreview`). The viewport is the cap on
+  a long song: the diffs in view are drawn, the framed rows say which decisions the rest
+  belong to, and the keyboard's focus keeps the preview up while the lyrics are scrolled. A
+  finger gets no preview, because it has no hover and its list has replaced the lyrics.
+  After the press the receipt reports the count and the lines. When the press empties the
+  strip it keeps its place and reads `Nothing left to fix automatically.` (`bulkFixHeld`),
+  so the list does not jump up; the slot is given back when the list's order is released.
+  Pins: `bulk-fix.test.ts`, `workbench.test.ts` (*draws the bulk fix over the open card’s
+  preview…*, *holds the bulk strip’s place…*), `LinterPanel.svelte.test.ts` (*draws the whole
+  batch in the lyrics and marks the rows…*, *keeps its strip in place…*).
 - One document, one diff: the preview slot belongs to whichever surface mounted last, and a
   surface leaving hands it back (`shownPreviews` in `DiagnosticActions.svelte`).
   `selectDiagnostic` does not clear the preview.

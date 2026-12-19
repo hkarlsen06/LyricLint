@@ -4,7 +4,7 @@ import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { parseDocument } from '#lib/core/parser.js';
 import type { AtomicDocumentEdit, Diagnostic } from '#lib/core/types.js';
 import { cityLightsPasted } from '#lib/diagnostics/decision-test-utils.js';
@@ -48,7 +48,7 @@ function prose(from: number, to: number): Diagnostic {
 describe('the linter offers one bulk command over the list it is showing', () => {
 	afterEach(cleanup);
 
-	test('applies every safe fix as one transaction and says what is left', async () => {
+	test('applies every safe fix as one transaction and promises nothing about what is left', async () => {
 		const { controller, calls } = createTestWorkbench({
 			// Real lyrics under the findings: the receipt reads the lines the edit changed.
 			text: 'Imma go on and stay\n'.repeat(5),
@@ -71,8 +71,9 @@ describe('the linter offers one bulk command over the list it is showing', () =>
 				{ from: 20, to: 24, insert: "I'ma" }
 			]
 		});
-		// The two prose findings ask one question, so they are one row left.
-		expect(controller.feedback.announcement).toBe('Fixed 2 issues automatically. 1 decision left.');
+		// A fix can raise a finding of its own, so what will be left is not said:
+		// the list is on screen to be counted.
+		expect(controller.feedback.announcement).toBe('Fixed 2 issues automatically.');
 	});
 
 	test('is chrome, so it never reads as the open card below it', async () => {
@@ -117,26 +118,28 @@ describe('the linter offers one bulk command over the list it is showing', () =>
 		expect(openStyle.borderBottomWidth).toBe('0px');
 	});
 
-	test('drops the remainder when there is none', async () => {
+	test('counts the one row it reaches when that is the whole list', async () => {
 		const { controller } = createTestWorkbench({ diagnostics: [spelling(0, 4, "I'ma")] });
 		await render(LinterPanel, { controller });
 
-		expect(screen.getByRole('button', { name: 'Fix 1 issue automatically' })).toBeTruthy();
+		const bulk = screen.getByRole('button', { name: 'Fix 1 issue automatically' });
+		expect(bulk).toHaveAccessibleDescription('in 1 of 1 decision');
 		expect(screen.queryByText(/left$/u)).toBeNull();
 	});
 
-	test('ends the row with what the command will not touch', async () => {
+	test('ends the row with how far the command reaches into the list', async () => {
 		const { controller } = createTestWorkbench({
 			diagnostics: [spelling(0, 4, "I'ma"), prose(40, 60), prose(70, 90)]
 		});
 		await render(LinterPanel, { controller });
 
 		const row = document.querySelector('.linter-panel__bulk')!;
-		// Command at one end, remainder at the other, which is also what keeps a
-		// lone button from sitting in half a row of empty gutter.
-		// The remainder counts rows: two prose lines are one decision.
+		// Command at one end, its reach at the other, which is also what keeps a
+		// lone button from sitting in half a row of empty gutter. The reach counts
+		// rows as they stand: two prose lines are one decision, and it is not one
+		// the press answers.
 		expect(row.textContent?.replace(/\s+/gu, ' ').trim()).toBe(
-			'Fix 1 issue automatically 1 decision left'
+			'Fix 1 issue automatically in 1 of 2 decisions'
 		);
 		expect(getComputedStyle(row).justifyContent).toBe('space-between');
 
@@ -145,6 +148,84 @@ describe('the linter offers one bulk command over the list it is showing', () =>
 		const action = row.querySelector('button')!;
 		expect(action.classList.contains('button--quiet')).toBe(false);
 		expect(getComputedStyle(action).borderBottomWidth).not.toBe('0px');
+	});
+
+	test('draws the whole batch in the lyrics and marks the rows it settles while it is reached for', async () => {
+		const first = spelling(0, 4, "I'ma");
+		const { controller, editor } = createTestWorkbench({
+			text: 'Imma go on and stay\nImma go on and stay\nA long line of prose here\n',
+			diagnostics: [first, spelling(20, 24, "I'ma"), prose(40, 60)]
+		});
+		const preview = vi.fn();
+		editor.previewAtomic = preview;
+		editor.clearPreview = vi.fn();
+		await render(LinterPanel, { controller });
+		const bulk = screen.getByRole('button', { name: 'Fix 2 issues automatically' });
+		const rows = () =>
+			[...document.querySelectorAll('.diagnostic-list > li')].map((row) =>
+				row.classList.contains('diagnostic-card--settling')
+			);
+		const tops = () =>
+			[...document.querySelectorAll('.diagnostic-list > li')].map(
+				(row) => row.getBoundingClientRect().top
+			);
+		// The open card previews its own single fix until the button is reached for.
+		await waitFor(() => expect(preview).toHaveBeenLastCalledWith(first.fixes![0]!.edit));
+		expect(rows()).toEqual([false, false]);
+		const resting = tops();
+
+		await userEvent.hover(bulk);
+		const batch = {
+			baseRevision: revision,
+			edits: [
+				{ from: 0, to: 4, insert: "I'ma" },
+				{ from: 20, to: 24, insert: "I'ma" }
+			]
+		};
+		await waitFor(() => expect(preview).toHaveBeenLastCalledWith(batch));
+		// The spelling row is the one the press answers; the prose row is not.
+		expect(rows()).toEqual([true, false]);
+		const settling = document.querySelector<HTMLElement>('.diagnostic-card--settling')!;
+		expect(getComputedStyle(settling).outlineStyle).toBe('solid');
+		// A frame, not a border: no row is measured again.
+		expect(tops()).toEqual(resting);
+
+		// The pointer leaves, and the document goes back to the open card's fix.
+		await userEvent.unhover(bulk);
+		await waitFor(() => expect(preview).toHaveBeenLastCalledWith(first.fixes![0]!.edit));
+		expect(rows()).toEqual([false, false]);
+
+		// The keyboard reaches it the same way.
+		await userEvent.tab();
+		for (let step = 0; step < 12 && document.activeElement !== bulk; step += 1)
+			await userEvent.tab();
+		expect(bulk).toHaveFocus();
+		await waitFor(() => expect(preview).toHaveBeenLastCalledWith(batch));
+		expect(rows()).toEqual([true, false]);
+	});
+
+	test('keeps its strip in place when its own press empties it, until the list is drawn afresh', async () => {
+		const following = prose(8, 12);
+		const { controller, editor } = createTestWorkbench({
+			diagnostics: [spelling(0, 4, "I'ma"), following]
+		});
+		editor.dispatchAtomic = () =>
+			controller.onSnapshot({ ...controller.snapshot, revision: 5, diagnostics: [following] });
+		await render(LinterPanel, { controller });
+		const strip = () => document.querySelector<HTMLElement>('.linter-panel__bulk');
+		const list = () => document.querySelector<HTMLElement>('.diagnostic-list')!;
+		const before = { strip: strip()!.getBoundingClientRect().height, list: list().offsetTop };
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Fix 1 issue automatically' }));
+		await waitFor(() => expect(screen.queryByRole('button', { name: /automatically/ })).toBeNull());
+		// Bare, and saying why, at the height the button had: the list holds still.
+		expect(strip()).toHaveTextContent('Nothing left to fix automatically.');
+		expect(strip()!.getBoundingClientRect().height).toBe(before.strip);
+		expect(list().offsetTop).toBe(before.list);
+
+		// The reader changes what the list shows, so it may move, and the strip goes.
+		controller.releaseReviewOrder();
+		await waitFor(() => expect(strip()).toBeNull());
 	});
 
 	test('is absent, not disabled, when it could do nothing', async () => {
@@ -578,10 +659,10 @@ describe('one row per decision', () => {
 		expect(screen.getByText('1 of 3')).toBeTruthy();
 		const comma = commaRow().closest('li')!;
 		expect(comma.querySelector('.diagnostic-meta__line')?.textContent).toBe('10 places');
-		// The button counts the places its press changes; the rest count rows.
+		// The button counts the places its press changes; its reach counts rows.
 		expect(
 			document.querySelector('.linter-panel__bulk')?.textContent?.replace(/\s+/gu, ' ').trim()
-		).toBe('Fix 15 issues automatically 2 decisions left');
+		).toBe('Fix 15 issues automatically in 1 of 3 decisions');
 		expect(screen.getByRole('button', { name: /^Warnings/ }).textContent).toMatch(/2$/u);
 		expect(screen.getByRole('button', { name: /^Suggestions/ }).textContent).toMatch(/1$/u);
 	});

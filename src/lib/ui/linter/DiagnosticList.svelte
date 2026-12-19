@@ -36,6 +36,7 @@
 		emptyActions,
 		lineFor,
 		lyrics,
+		settling,
 		onNavigate,
 		onChooseHeader,
 		canAssignPerformers = () => true,
@@ -89,6 +90,12 @@
 		 * own diff. A phone's open finding has the real lyrics above it instead.
 		 */
 		lyrics?: { text: string; revision: number };
+		/**
+		 * The findings a command outside the list is about to settle, while that
+		 * command is reached for. Their rows are marked, so the reader can see
+		 * which of the list a press on it answers.
+		 */
+		settling?: ReadonlySet<Diagnostic>;
 		onNavigate: (diagnostic: Diagnostic) => void;
 		onChooseHeader: (diagnostic: Diagnostic) => void;
 		/**
@@ -618,6 +625,7 @@
 				class:diagnostic-error={diagnostic.severity === 'error'}
 				class:diagnostic-card--expanded={expanded}
 				class:diagnostic-card--active={expanded && cardKey(diagnostic) === activeKey}
+				class:diagnostic-card--settling={row.members.some((member) => settling?.has(member))}
 			>
 				<!--
 					The row is still the control: the button stretches over the whole
@@ -932,6 +940,18 @@
 		background: var(--color-surface);
 		box-shadow: var(--shadow-raised);
 	}
+	/* A row the bulk command is about to settle, while that command is reached
+	   for: a drawn frame and a tint, so the rows it answers stand out from the
+	   ones it leaves. An outline, so nothing is measured again and no row moves;
+	   the open card keeps its own surface inside the frame. */
+	.diagnostic-list > li.diagnostic-card--settling {
+		outline: calc(2 * var(--border-width)) solid var(--color-accent);
+		outline-offset: calc(-2 * var(--border-width));
+	}
+	.diagnostic-list > li.diagnostic-card--settling:not(.diagnostic-card--expanded) {
+		background: var(--color-accent-soft);
+	}
+
 	/* The open finding is the window's current decision, so it carries the
 	   accent: a rail down its leading edge, the shape cue that survives without
 	   the color, beside the raise that already marks it. */

@@ -200,6 +200,8 @@ describe('the whole-document plan counts what the panel is showing', () => {
 		// The dropped fix is not discarded, and it is offered again against the next
 		// revision, so it counts as still needing a decision now.
 		expect(plan.automatic).toBe(1);
+		// The one it settles is handed back too, so the list can mark its row.
+		expect(plan.settled).toEqual([diagnostics[0]]);
 		expect(plan.remaining).toEqual([diagnostics[1]]);
 	});
 
@@ -207,6 +209,7 @@ describe('the whole-document plan counts what the panel is showing', () => {
 		const plan = planBulkFix([diagnostic('line.prose-density', 0, 10, [])]);
 		expect(plan.fixes).toEqual([]);
 		expect(plan.automatic).toBe(0);
+		expect(plan.settled).toEqual([]);
 		expect(plan.remaining).toHaveLength(1);
 	});
 });

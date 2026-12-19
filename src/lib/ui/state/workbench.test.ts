@@ -1626,10 +1626,31 @@ describe('workbench diagnostic navigation', () => {
 			controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [first, second] });
 			return {
 				controller,
+				editor,
 				other,
 				write,
 				step: (by: number) => (depth += by),
 				undone: () => undone
+			};
+		}
+
+		// The same workbench on an editor that records what it is asked to draw.
+		function previewing() {
+			const setup = fixing();
+			const previewed: unknown[] = [];
+			let cleared = 0;
+			setup.editor.previewAtomic = (edit) => previewed.push(edit);
+			setup.editor.clearPreview = () => {
+				cleared += 1;
+			};
+			return {
+				controller: setup.controller,
+				editor: {
+					previewed,
+					get cleared() {
+						return cleared;
+					}
+				}
 			};
 		}
 
@@ -1718,6 +1739,52 @@ describe('workbench diagnostic navigation', () => {
 			expect(controller.feedback.announcement).toBe(
 				'Undone. The lyrics read as they did before the fix.'
 			);
+		});
+
+		test('draws the bulk fix over the open card’s preview and hands the document back', () => {
+			const { controller, editor } = previewing();
+			controller.previewFix(first, first.fixes![0]!);
+			expect(editor.previewed.at(-1)).toEqual(first.fixes![0]!.edit);
+
+			controller.previewBulkFix();
+			expect(editor.previewed.at(-1)).toEqual({
+				baseRevision: 1,
+				edits: [
+					{ from: 8, to: 9, insert: 'F' },
+					{ from: 19, to: 20, insert: 'S' }
+				]
+			});
+			// A card that asks for its fix meanwhile waits: the batch holds the document.
+			controller.previewFix(second, second.fixes![0]!);
+			expect(editor.previewed).toHaveLength(2);
+
+			controller.endBulkFixPreview();
+			expect(editor.previewed.at(-1)).toEqual(second.fixes![0]!.edit);
+			// Ending it twice is nothing.
+			controller.endBulkFixPreview();
+			expect(editor.previewed).toHaveLength(3);
+		});
+
+		test('clears the document when no card was previewing under the bulk fix', () => {
+			const { controller, editor } = previewing();
+			controller.previewBulkFix();
+			expect(editor.previewed).toHaveLength(1);
+			controller.endBulkFixPreview();
+			expect(editor.cleared).toBe(1);
+		});
+
+		test('holds the bulk strip’s place after its press until the list’s order is released', () => {
+			const { controller } = fixing();
+			expect(controller.bulkFixPlan.automatic).toBe(2);
+			expect(controller.bulkFixHeld).toBe(false);
+
+			controller.applyBulkFix();
+			expect(controller.bulkFixPlan.automatic).toBe(0);
+			expect(controller.bulkFixHeld).toBe(true);
+			expect(controller.feedback.announcement).toBe('Fixed 2 issues automatically.');
+
+			controller.toggleSeverity('warning');
+			expect(controller.bulkFixHeld).toBe(false);
 		});
 
 		test('does not follow the reader into another draft that reads the same', async () => {

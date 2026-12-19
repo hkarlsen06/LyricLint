@@ -293,6 +293,8 @@ export interface WorkbenchController {
 	readonly unignoredDecisions: readonly Decision[];
 	readonly reviewDecisions: readonly Decision[];
 	readonly bulkFixPlan: BulkFixPlan;
+	/** Whether the bulk strip keeps its slot after its own press emptied it. */
+	readonly bulkFixHeld: boolean;
 	readonly ignoredDiagnosticKeys: readonly string[];
 	readonly ignoredDiagnosticMatches: ReadonlyMap<string, string>;
 	diagnosticRowKey(diagnostic: Diagnostic): string;
@@ -444,6 +446,9 @@ export interface WorkbenchController {
 	/** What the last fix wrote, until the next edit. See the panel view. */
 	readonly fixReceipt: FixReceipt | undefined;
 	undoFixReceipt(): void;
+	/** Draw the whole bulk fix in the lyrics while its button is reached for. */
+	previewBulkFix(): void;
+	endBulkFixPreview(): void;
 	applyBulkFix(): void;
 	ignoreDiagnostic(diagnostic: Diagnostic): void;
 	/** Store an acceptance already answered elsewhere; see `PanelView`'s own doc. */
@@ -1459,6 +1464,9 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		get bulkFixPlan() {
 			return panel.bulkFixPlan;
 		},
+		get bulkFixHeld() {
+			return panel.bulkFixHeld;
+		},
 		get ignoredDiagnosticKeys() {
 			return panel.ignoredDiagnosticKeys;
 		},
@@ -1762,6 +1770,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			return panel.fixReceipt;
 		},
 		undoFixReceipt: panel.undoFixReceipt,
+		previewBulkFix: panel.previewBulkFix,
+		endBulkFixPreview: panel.endBulkFixPreview,
 		applyBulkFix: panel.applyBulkFix,
 		ignoreDiagnostic: panel.ignoreDiagnostic,
 		recordAcceptedOccurrence: panel.recordAcceptedOccurrence,
