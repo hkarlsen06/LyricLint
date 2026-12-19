@@ -10,6 +10,7 @@ import {
 	type ReconciledDocument
 } from './model.js';
 import { contentOffset, projectOffset, renderProfile } from './projection.js';
+import { conversionLinkRanges } from './link-ranges.js';
 import { reconcileEdit } from './reconcile.js';
 import { replacePassageLanguages } from './passage-language.js';
 import { retainProjectionUnits } from './projection-units.js';
@@ -222,10 +223,17 @@ export function pasteDocument(
 		);
 	const lower = contentOffset(projection, selection.from, 1);
 	const upper = contentOffset(projection, selection.to, -1);
+	// Lyrics past a section's own stanza belong to no link, whatever is stored there.
+	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
 	if (
 		document.links.some((link) =>
 			link.passages?.some((passage) =>
-				passage.members.some((member) => member.from <= lower && upper <= member.to)
+				passage.members.some(
+					(member) =>
+						member.from <= lower &&
+						upper <= member.to &&
+						member.to <= (reach?.get(member.sectionId)?.to ?? Infinity)
+				)
 			)
 		)
 	) {

@@ -33,7 +33,8 @@ import {
 	type RepeatAction,
 	type RepeatPlaceholderAction
 } from './repeat.js';
-import { conversionSectionRanges, resolveLinkDecision, type LinkDecision } from './links.js';
+import { conversionSectionRanges, retainLinksInsideSections } from './link-ranges.js';
+import { resolveLinkDecision, type LinkDecision } from './links.js';
 import { censoredPrefixProblem, isMaskedCensorRange } from '#lib/profiles/censorship.js';
 
 export type ConversionAction =
@@ -613,6 +614,7 @@ export function resolveDecision(
 				return invalid(
 					'This boundary would move voice-assigned lyrics into another section. Remove or reassign those voices before changing the boundary.'
 				);
+			retainLinksInsideSections(next);
 			updateEmptySections(next);
 			break;
 		}

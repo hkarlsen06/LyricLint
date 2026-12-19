@@ -3,7 +3,7 @@
 	import { tick, untrack } from 'svelte';
 	import { lineNumberAt } from '#lib/core/line-numbers.js';
 	import { projectOffset, renderProfile } from '#lib/conversion/index.js';
-	import { conversionSectionRanges } from '#lib/conversion/links.js';
+	import { conversionLinkRanges } from '#lib/conversion/link-ranges.js';
 	import type { TextRange } from '#lib/core/types.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import { reportLinkEdit } from './commit.js';
@@ -29,7 +29,9 @@
 		const rendered = renderProfile(model, 'musixmatch');
 		return rendered.ok ? rendered.value : undefined;
 	});
-	const ranges = $derived(model ? conversionSectionRanges(model) : new Map<string, TextRange>());
+	const ranges = $derived(
+		model && projection ? conversionLinkRanges(model, projection) : new Map<string, TextRange>()
+	);
 	const names = $derived(
 		new Map(
 			(model?.sections ?? []).map((section, index) => [
@@ -72,7 +74,7 @@
 	const reviewed = $derived.by((): ReviewModel | undefined => {
 		const baseline = management;
 		if (!baseline) return undefined;
-		const bounds = conversionSectionRanges(baseline.model);
+		const bounds = conversionLinkRanges(baseline.model, baseline.projection);
 		const sections = baseline.sectionIds.map((id, index) => {
 			const range = bounds.get(id);
 			const from = range ? projectOffset(baseline.projection, range.from, 1) : 0;

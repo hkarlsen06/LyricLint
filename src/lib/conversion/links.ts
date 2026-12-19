@@ -7,7 +7,6 @@ import { applyTextEdits, reconcileEdit } from './reconcile.js';
 import { alignPassages, type PassageMember, type SharedPassage } from '#lib/core/link-passages.js';
 import { extendPassages } from '#lib/core/link-passage-extension.js';
 import { detachPassageRange, type PassageState } from '#lib/core/passage-targets.js';
-import type { TextRange } from '#lib/core/types.js';
 import {
 	allocateId,
 	refuse,
@@ -18,26 +17,12 @@ import {
 	type ReconciledDocument
 } from './model.js';
 import { renderProfile } from './projection.js';
+import { conversionLinkRanges, conversionSectionRanges } from './link-ranges.js';
 
 export type LinkDecision =
 	| { kind: 'linkSections'; sectionIds: string[] }
 	| { kind: 'unlinkSection'; sectionId: string }
 	| { kind: 'reviewLinkDifferences'; sectionIds: string[]; choice: SectionLinkChoice };
-
-/** Shared lyric bounds, including blank separators but excluding a retained literal header. */
-export function conversionSectionRanges(
-	document: ConversionDocument
-): ReadonlyMap<string, TextRange> {
-	return new Map(
-		document.sections.map((section, index) => [
-			section.id,
-			{
-				from: section.literalHeaderRange?.to ?? section.at,
-				to: document.sections[index + 1]?.at ?? document.content.length
-			}
-		])
-	);
-}
 
 /** Retained section identity supplies comparison bounds, never hidden header parsing. */
 export function conversionLinkDifferences(
@@ -45,7 +30,7 @@ export function conversionLinkDifferences(
 	projection: Projection,
 	sectionIds: readonly string[]
 ): LinkDifference[] {
-	const ranges = conversionSectionRanges(document);
+	const ranges = conversionLinkRanges(document, projection);
 	const members = sectionIds.flatMap((id, header) => {
 		const range = ranges.get(id);
 		if (!range) return [];
@@ -73,6 +58,9 @@ export function resolveLinkDecision(
 	if (!current.ok) return current;
 	if (current.value.text !== projection.text)
 		return refuse('stale-basis', 'The lyrics changed. Review the current sections before linking.');
+	// A link reaches a section's own stanza. What the section owns beyond it (an
+	// untagged stanza) is never compared, filled over or aligned.
+	const ranges = conversionLinkRanges(document, projection);
 	if (action.kind === 'reviewLinkDifferences') {
 		const group = document.links.find(
 			(link) =>
@@ -92,7 +80,7 @@ export function resolveLinkDecision(
 		// in this projection, per member. Anything outside a member's own lyrics
 		// was read from another projection, and nothing is applied.
 		const bodies = group.sectionIds.map((id) => {
-			const range = conversionSectionRanges(document).get(id);
+			const range = ranges.get(id);
 			return range
 				? {
 						from: projectOffset(projection, range.from, 1),
@@ -135,7 +123,7 @@ export function resolveLinkDecision(
 		for (const fill of action.choice.fills ?? []) {
 			const sectionId = group.sectionIds[fill.header];
 			const source = bodies[fill.from];
-			const target = sectionId ? conversionSectionRanges(document).get(sectionId) : undefined;
+			const target = sectionId ? ranges.get(sectionId) : undefined;
 			if (!sectionId || !source || !target)
 				return refuse('stale-basis', 'This linked group changed. Open Manage again.');
 			if (document.content.slice(target.from, target.to).trim())
@@ -161,13 +149,13 @@ export function resolveLinkDecision(
 			const source = difference.wordings.find((wording) => wording.headerFrom === winner);
 			if (!source) return refuse('invalid-input', 'Choose a current wording for each correction.');
 			// An empty section cannot erase a populated performance.
-			const range = conversionSectionRanges(document).get(group.sectionIds[source.headerFrom]);
+			const range = ranges.get(group.sectionIds[source.headerFrom]);
 			if (!range || !document.content.slice(range.from, range.to).trim())
 				return refuse('invalid-input', 'An empty section cannot replace populated lyrics.');
 			for (const wording of difference.wordings) {
 				if (wording.text === source.text) continue;
 				const sectionId = group.sectionIds[wording.headerFrom];
-				const target = conversionSectionRanges(document).get(sectionId)!;
+				const target = ranges.get(sectionId)!;
 				if (!document.content.slice(target.from, target.to).trim()) {
 					sectionFills.push({ sectionId, text: source.text });
 					continue;
@@ -194,7 +182,7 @@ export function resolveLinkDecision(
 		});
 	}
 	const byId = new Map(document.sections.map((section, index) => [section.id, index]));
-	const ranges = conversionSectionRanges(document);
+	const owned = conversionSectionRanges(document);
 	const next = { ...document };
 	if (action.kind === 'unlinkSection') {
 		if (
@@ -292,7 +280,8 @@ export function resolveLinkDecision(
 				id: old[0]?.id ?? allocateId(next, 'link'),
 				sectionIds,
 				// Old readers see local bodies instead of interpreting missing passages as full sharing.
-				holes: sectionIds.map((id) => ({ ...ranges.get(id)! })),
+				// They cover everything the section owns, so such a reader shares nothing.
+				holes: sectionIds.map((id) => ({ ...owned.get(id)! })),
 				passages: passages.map((passage) => ({ members: passage.members.map(stable) })),
 				detached: detached.map(stable)
 			}

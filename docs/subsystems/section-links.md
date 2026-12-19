@@ -8,7 +8,8 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
 `src/lib/editor/extensions/linked-edit.ts`,
 `src/lib/ui/linking/`, `src/lib/rules/catalog/section-unlinked-repeat.ts`,
-`src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`
+`src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`,
+`src/lib/conversion/links.ts`, `src/lib/conversion/link-ranges.ts`
 
 ## The rules
 
@@ -44,6 +45,20 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   equality grouping or coalescing. A preceding section's end stays at that end; a section
   start follows its own insertion slot. No section-only lookup repairs passages afterward. Each filled copy
   receives fresh untimed lyric records; source annotations and voices stay on the source.
+- **In Musixmatch a link reaches a tagged section's own stanza** (`conversionLinkRanges`).
+  Where an untagged stanza follows inside the section, the range ends on the last line of the
+  tagged one, read from the projection the writer tags. Those lines are never compared, aligned,
+  filled over or mirrored: `expandMirrors` skips a source edit past that end and drops a
+  destination past it, whatever passages are stored there. A section with no untagged stanza
+  after it keeps everything it owns, blank separators included, and in the Genius view a header
+  owns every line up to the next header. `conversionSectionRanges` stays the owned range, which
+  voices, empty-section bookkeeping, tag placement and the export read; a new link's legacy
+  `holes` cover it too. A record saved while a section ran on to the next tag is read as it is:
+  loading rewrites neither lyrics nor the record, and its passages past a stanza are inert in
+  Musixmatch. A boundary placed inside linked lyrics cuts the stored members there
+  (`retainLinksInsideSections`): the part every member still owns stays one passage and the
+  rest stays connected among the sections that still own it. `link-ranges.test.ts` covers the
+  ranges, the mirror, an older record and the cut.
 - A section group records which performances belong together. Each stored **passage** names
   the actual subset sharing exact text; a chorus-only passage remains connected when an intro
   joins the group. Occurrences have non-overlapping absolute ranges and at most one occurrence

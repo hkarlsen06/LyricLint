@@ -29,6 +29,7 @@ import {
 	sectionContainsWrapper
 } from './section-placement.js';
 import { contentOffset, projectOffset, renderProfile } from './projection.js';
+import { conversionLinkRanges } from './link-ranges.js';
 
 export function applyTextEdits(text: string, edits: readonly TextEdit[]): string {
 	const parts: string[] = [];
@@ -230,12 +231,22 @@ function expandMirrors(
 	const tokens = new Map(document.sections.map((section, index) => [section.id, -index - 1]));
 	const added: TextEdit[] = [...changes];
 	const transfers: MirrorPlan['transfers'] = [];
+	// A link reaches each section's own stanza. An edit in an untagged stanza
+	// that follows it belongs to no link, whatever an older record stored there.
+	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
+	const outside = (sectionId: string, range: TextRange): boolean =>
+		range.to > (reach?.get(sectionId)?.to ?? Infinity);
 	for (const change of changes) {
 		const section = document.sections.findLast((entry) => entry.at <= change.from);
 		const nextSection = section
 			? document.sections[document.sections.indexOf(section) + 1]
 			: undefined;
-		if (!section || (nextSection && change.to > nextSection.at) || section.id === onlySectionId)
+		if (
+			!section ||
+			(nextSection && change.to > nextSection.at) ||
+			section.id === onlySectionId ||
+			outside(section.id, change)
+		)
 			continue;
 		for (const link of document.links) {
 			if (!link.sectionIds.includes(section.id)) continue;
@@ -244,6 +255,7 @@ function expandMirrors(
 			if (!targets.length) continue;
 			const recipients: PassageMember[] = [{ header, from: change.from, to: change.to }];
 			for (const target of targets) {
+				if (outside(document.sections[-target.header - 1]!.id, target)) continue;
 				// A peer's alternate wording is indivisible. Interior shared offsets
 				// cannot identify characters in its visible spelling.
 				if (
