@@ -9,7 +9,7 @@
  * - **Both fix kinds.** Two curly quotes the fixer can settle mechanically,
  *   and the rest judgment calls it can only offer, so the bulk strip gets both
  *   of its numbers ("Fix 2 issues automatically" beside the decisions), the
- *   card its `Fix all 2` batch, and the severity chips more than one row.
+ *   popover its `Fix all 2` batch, and the severity chips more than one row.
  * - **Every provenance the panel can cite.** The contraction, the quotes and
  *   the lowercase pronoun cite Genius annotations; `Definately` cites the
  *   language authorities that correct it; the trailing period is a LyricLint

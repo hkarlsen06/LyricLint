@@ -144,9 +144,10 @@ interface PanelView {
 	/**
 	 * How many findings this exact fix would settle, counting the one it came
 	 * from. A card offers its batch only above 1, so the count is also the test
-	 * for whether the control exists at all. A `safe` fix counts every visible
-	 * occurrence of the same rule and label; any other fix counts only the
-	 * `scope.places` it is handed, which is nothing without a scope.
+	 * for whether the control exists at all. With `scope.places`, the lines a
+	 * row lists, it counts those lines less the unticked ones, whatever the fix.
+	 * Without them a `safe` fix counts every visible occurrence of the same rule
+	 * and label, and any other fix counts nothing.
 	 */
 	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
 	/** The one edit that batch would dispatch, for a preview of every place. */
@@ -556,13 +557,18 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		fix: DiagnosticFix,
 		scope?: FixBatchScope
 	): DiagnosticFix[] {
+		// With no lines to read, only a fix reviewed as safe everywhere repeats,
+		// over every visible place of its rule and label.
+		if (!scope?.places) return collectMatchingFixes(visibleDiagnostics, diagnostic, fix);
+		// A row that lists its places answers for those lines and no others,
+		// whatever the fix: a decision is narrower than a rule and a label, and
+		// the ticks can only take out a line the row shows.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local membership index
-		const without = new Set(scope?.without?.map(diagnosticKey));
-		const kept = (places: readonly Diagnostic[]) =>
-			without.size === 0 ? places : places.filter((place) => !without.has(diagnosticKey(place)));
-		return fix.kind === 'safe'
-			? collectMatchingFixes(kept(visibleDiagnostics), diagnostic, fix)
-			: collectPlaceFixes(kept(scope?.places ?? []), fix);
+		const without = new Set(scope.without?.map(diagnosticKey));
+		return collectPlaceFixes(
+			scope.places.filter((place) => !without.has(diagnosticKey(place))),
+			fix
+		);
 	}
 
 	return {

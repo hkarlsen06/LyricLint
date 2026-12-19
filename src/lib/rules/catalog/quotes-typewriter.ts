@@ -184,9 +184,10 @@ export const quotesTypewriterRule: RuleDefinition = {
 								? 'A spacing acute accent beside a word can be a mistyped apostrophe. Check the intended mark before replacing it with a straight apostrophe.'
 								: 'The exact curly quote can be replaced mechanically. Lines containing unsupported markup are excluded so the fixer never rewrites uncertain markup.',
 							// The label stays the bare replacement, so the two halves of a
-							// pair share one `Fix all 2` batch: replacing `“` and `”` with `"`
-							// is the same command, and the card's diff honestly stands in for
-							// both.
+							// pair share one `Fix all 2` batch in the popover: replacing `“`
+							// and `”` with `"` is the same command, and its diff honestly
+							// stands in for both. Review draws each half as its own row,
+							// whose batch is the lines that row lists.
 							[
 								replacementFix(context, mark.fix, `Replace with ${replacement}`, match, replacement)
 							],

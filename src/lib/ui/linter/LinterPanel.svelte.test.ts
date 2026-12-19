@@ -1517,6 +1517,48 @@ describe('one row per decision', () => {
 		]);
 	});
 
+	// The two halves of a pair of curly quotes share a rule and a fix label and
+	// are two rows. A row's batch used to reach the other row's places, which no
+	// tick of its own could take out.
+	describe('a reviewed-safe batch in a row beside another row of the same fix', () => {
+		const quoted = 'She said “hello” to me\nI said “goodbye” to her\nWe said “maybe” then';
+		const opening = () =>
+			screen.getByRole('button', {
+				name: 'Go to Use a straight " instead of the opening curly double quote.'
+			});
+
+		async function openingRow() {
+			const workbench = lintedWorkbench(quoted);
+			await render(LinterPanel, { controller: workbench.controller });
+			if (opening().getAttribute('aria-expanded') !== 'true') await fireEvent.click(opening());
+			return workbench;
+		}
+
+		test('counts the lines it lists and writes the ticked ones', async () => {
+			const { controller } = await openingRow();
+			expect(lyricLines()).toHaveLength(3);
+			expect(screen.getByRole('button', { name: 'Fix all 3' })).toBeTruthy();
+
+			await fireEvent.click(tick(3));
+			await fireEvent.click(screen.getByRole('button', { name: 'Fix 2' }));
+
+			// Line 3 is whole, and so is every closing quote: they are another row.
+			expect(controller.snapshot.text).toBe(
+				'She said "hello” to me\nI said "goodbye” to her\nWe said “maybe” then'
+			);
+			expect(controller.feedback.announcement).toBe('Replace with " applied to 2 findings.');
+		});
+
+		test('offers no press once every listed line is unticked', async () => {
+			const { controller } = await openingRow();
+			for (const line of [1, 2, 3]) await fireEvent.click(tick(line));
+
+			const none = screen.getByRole('button', { name: 'Fix 0' }) as HTMLButtonElement;
+			expect(none.disabled).toBe(true);
+			expect(controller.snapshot.text).toBe(quoted);
+		});
+	});
+
 	test('offers no ticks and no batch where the lines are not listed', async () => {
 		const { controller } = lintedWorkbench(cityLightsPasted);
 		await render(LinterPanel, { controller, mobile: true, reviewFocused: true });

@@ -3,7 +3,7 @@ import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
 
 /**
  * What a batch reached from Review's open row covers. `places` are the row's
- * listed lines, the whole of a batch whose fix needs the reader's eye;
+ * listed lines, the whole of what its press can reach, whatever the fix;
  * `without` are the lines the reader unticked.
  */
 export interface FixBatchScope {
@@ -29,9 +29,10 @@ export interface FixBatch {
 /**
  * Name a batch of `count` places out of the `total` it could reach.
  *
- * `Fix all` is a fix reviewed as safe everywhere it appears. `Apply to all` is
- * any other fix, offered only over lines the reader can see and untick. A lone
- * place has no batch: the fix beside it is already that.
+ * `Fix all` is a fix reviewed as safe everywhere it appears: over a row's
+ * listed lines where there are any, over the document where there are none.
+ * `Apply to all` is any other fix, offered only over lines the reader can see
+ * and untick. A lone place has no batch: the fix beside it is already that.
  */
 export function describeFixBatch(
 	fix: DiagnosticFix,

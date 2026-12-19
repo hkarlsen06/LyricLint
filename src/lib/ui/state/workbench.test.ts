@@ -1581,6 +1581,68 @@ describe('workbench diagnostic navigation', () => {
 		});
 	});
 
+	// The two halves of a pair of curly quotes are one rule and one fix label,
+	// and two decisions: a row lists the lines of one of them.
+	describe('the batch of a row that lists its places', () => {
+		const text = [
+			'[Verse]',
+			'She said “hello” to me',
+			'I said “goodbye” to her',
+			'We said “maybe” then'
+		].join('\n');
+
+		function quoting() {
+			const record = draft('draft-a', text);
+			const { controller, editor } = setup({ initial: record });
+			const dispatched: { edits: { from: number; insert: string }[] }[] = [];
+			editor.dispatchAtomic = (edit) => dispatched.push(edit);
+			controller.onSnapshot({
+				...snapshot(record, 1, text),
+				diagnostics: computeDiagnostics(
+					parseDocument(text),
+					buildRuleContext(record.language, record.performers, record.ruleSetVersion, 1)
+				)
+			});
+			const row = controller.reviewDecisions.find((decision) =>
+				decision.members[0]!.message.includes('opening curly double quote')
+			)!;
+			const [first, , third] = row.members;
+			const marks = () =>
+				dispatched.flatMap((edit) => edit.edits.map((change) => text[change.from]));
+			return { controller, dispatched, row, first: first!, third: third!, marks };
+		}
+
+		test('counts and writes the listed lines, not every place of the rule and label', () => {
+			const { controller, row, first, marks } = quoting();
+			const fix = first.fixes![0]!;
+			expect(row.members).toHaveLength(3);
+			// Without a row there are no lines to read, so the reach is the document.
+			expect(controller.fixBatchSize(first, fix)).toBe(6);
+
+			expect(controller.fixBatchSize(first, fix, { places: row.members })).toBe(3);
+			controller.applyFixBatch(first, fix, { places: row.members });
+			expect(marks()).toEqual(['“', '“', '“']);
+		});
+
+		test('leaves an unticked line as it is', () => {
+			const { controller, row, first, third, marks } = quoting();
+			const scope = { places: row.members, without: [third] };
+			expect(controller.fixBatchSize(first, first.fixes![0]!, scope)).toBe(2);
+
+			controller.applyFixBatch(first, first.fixes![0]!, scope);
+			expect(marks()).toEqual(['“', '“']);
+		});
+
+		test('offers nothing and writes nothing once every line is unticked', () => {
+			const { controller, dispatched, row, first } = quoting();
+			const scope = { places: row.members, without: row.members };
+			expect(controller.fixBatchSize(first, first.fixes![0]!, scope)).toBe(0);
+
+			controller.applyFixBatch(first, first.fixes![0]!, scope);
+			expect(dispatched).toEqual([]);
+		});
+	});
+
 	// The keyboard fallback replaces nothing, so it must not leave the hand-off
 	// armed for whatever edit the user makes next.
 	test('does not arm the hand-off when the clipboard could not be read', () => {

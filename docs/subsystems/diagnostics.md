@@ -349,17 +349,20 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   'scribe is deleted). A lint pass in which the occurrence is absent does not erase that decision;
   if later edits recreate the occurrence, it stays hidden. Pin: `workbench.test.ts` (*keeps an
   ignored diagnostic hidden when edits remove and later recreate it*).
-- A fix that repeats offers its batch beside it. `Fix all N` is a `safe` fix, batched by rule
-  *and* fix label over the visible diagnostics (`collectMatchingFixes`), on the card and the
-  popover. `Apply to all N` is any other fix, a Harper one included, and only Review's open
-  row offers it, beside the leading fix and over the places the row lists
-  (`collectPlaceFixes`): the listed lines with their diffs are the evidence a `preview` fix
-  needs before it repeats. The popover and a phone's open finding list no lines, so there
-  such a fix is still decided one place at a time. Each listed line carries a tick (`Include
-  line 9`), and a batch pressed in the row leaves out the unticked lines, `safe` or not. Its
-  label then counts what is left (`Fix 3`, `Apply to 8`) at the width of the full label, and
-  it disables at none. An unticked line draws no diff unless it is the open place, which the
-  single fix still writes. While a batch button is hovered or focused, the document draws
+- A fix that repeats offers its batch beside it. A row that lists its places batches over
+  those lines and no others (`collectPlaceFixes`), whatever the fix: `Fix all N` for a `safe`
+  fix, `Apply to all N` for any other, a Harper one included, beside the leading fix. A
+  decision is narrower than a rule and a label (the two halves of a pair of curly quotes are
+  two rows with one fix label), so the row's press never reaches a place the row does not
+  show, and the listed lines with their diffs are the evidence a `preview` fix needs before
+  it repeats. Each listed line carries a tick (`Include line 9`), and the press writes
+  exactly the ticked lines. The label counts them (`Fix 3`, `Apply to 8`) at the width of
+  the full label, and with none ticked the button is disabled and writes nothing. An
+  unticked line draws no diff unless it is the open place, which the single fix still
+  writes. The popover and a phone's open finding list no lines. There `Fix all N` is a
+  `safe` fix batched by rule *and* fix label over the visible diagnostics
+  (`collectMatchingFixes`), N being every place it writes, and any other fix is decided one
+  place at a time. While a batch button is hovered or focused, the document draws
   every place it would change as one preview (`previewFixBatch` in the panel,
   `diagnosticFixBatchEdit` on the editor contract for the popover), and the single fix is
   drawn again when the pointer or focus leaves. A batch is one `AtomicDocumentEdit`
