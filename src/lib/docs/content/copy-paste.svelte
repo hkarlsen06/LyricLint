@@ -150,6 +150,11 @@
 	<strong>Copy Musixmatch</strong> in the toolbar never carries any of this.
 </p>
 <p>
+	Inside one 'scribe, a styled passage keeps its singer when you move it. Cut or copy an ad-lib in
+	italics and paste it into a section, and that section's header names the singer the italics had
+	where they came from. Nothing is added when the header already uses that style for someone else.
+</p>
+<p>
 	To copy a whole 'scribe, use <strong>Duplicate</strong> in the
 	<a href={resolve('docs/scribes/')}>'scribes list</a>. To move one to another browser, export it as
 	a Scribe file.

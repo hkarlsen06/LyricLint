@@ -755,6 +755,67 @@ describe('EditorPane', () => {
 		expect(receipt?.querySelector('button')).toBeNull();
 	});
 
+	it("carries an ad-lib's singer through cut, copy and paste", async () => {
+		const text = [
+			'[Verse 1: Avery & <i>Blair</i>]',
+			'First line (<i>Hey</i>)',
+			'Second line',
+			'',
+			'[Verse 2: Avery]',
+			'Third line'
+		].join('\n');
+		const adLib = ' (<i>Hey</i>)';
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+		const content = document.querySelector('.cm-content')!;
+		const send = (type: 'cut' | 'copy' | 'paste', clipboardData: DataTransfer) =>
+			content.dispatchEvent(
+				new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true })
+			);
+		const caretAfter = (needle: string) => {
+			const at = handle.getSnapshot().text.indexOf(needle) + needle.length;
+			handle.setSelection({ anchor: at, head: at });
+		};
+
+		// Cut: the header drops the voice with its last lyrics, as before.
+		const from = text.indexOf(adLib);
+		handle.setSelection({ anchor: from, head: from + adLib.length });
+		handle.focus();
+		const cut = new DataTransfer();
+		send('cut', cut);
+		expect(cut.getData('text/plain')).toBe(adLib);
+		const taken = text.replace(adLib, '').replace(' & <i>Blair</i>', '');
+		expect(handle.getSnapshot().text).toBe(taken);
+
+		// Paste in the same section: the name comes back in the same step.
+		caretAfter('Second line');
+		send('paste', cut);
+		expect(handle.getSnapshot().text).toBe(
+			text.replace(adLib, '').replace('Second line', `Second line${adLib}`)
+		);
+		handle.undo();
+		expect(handle.getSnapshot().text).toBe(taken);
+
+		// Paste in another section: its legend names the voice.
+		caretAfter('Third line');
+		send('paste', cut);
+		expect(handle.getSnapshot().text).toContain('[Verse 2: Avery & <i>Blair</i>]');
+		expect(handle.getSnapshot().text).toContain('[Verse 1: Avery]');
+
+		// A copy carries the voice too and leaves its own section alone.
+		const moved = handle.getSnapshot().text;
+		const copyFrom = moved.indexOf(adLib);
+		handle.setSelection({ anchor: copyFrom, head: copyFrom + adLib.length });
+		const copy = new DataTransfer();
+		send('copy', copy);
+		caretAfter('Second line');
+		send('paste', copy);
+		expect(handle.getSnapshot().text).toContain('[Verse 1: Avery & <i>Blair</i>]');
+		expect(handle.getSnapshot().text).toContain('[Verse 2: Avery & <i>Blair</i>]');
+	});
+
 	it('applies a different performer to a whole section without renaming the previous voice', async () => {
 		const text = '[Verse 1: Avery]\nFirst line\n\n[Verse 2: Avery]\nSecond line';
 		const from = text.indexOf('Second line');

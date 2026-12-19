@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { TextEdit } from '#lib/core/types.js';
 import { editorComposingField, editorContextField } from '#lib/editor/extensions/editor-state.js';
-import { legendCleanupFilter } from '#lib/editor/extensions/legend-cleanup.js';
-import { cleanupLegendSlots, usedStyleSlots } from './legend-cleanup.js';
+import { legendCleanupFilter, voicesInFlightField } from '#lib/editor/extensions/legend-cleanup.js';
+import { cleanupLegendSlots, usedStyleSlots, voicesInRange } from './legend-cleanup.js';
 
 // Edges of keeping a header legend in step with its section's styling: when the
 // editor prunes, what a removal leaves behind, and what counts as sung text.
@@ -25,7 +25,13 @@ function cleaned(text: string): string {
 function editorState(doc: string): EditorState {
 	return EditorState.create({
 		doc,
-		extensions: [history(), editorContextField, editorComposingField, legendCleanupFilter()]
+		extensions: [
+			history(),
+			editorContextField,
+			editorComposingField,
+			voicesInFlightField,
+			legendCleanupFilter()
+		]
 	});
 }
 
@@ -144,5 +150,112 @@ describe('other edges', () => {
 		const once = cleaned(empties);
 		expect(once).toBe('[Verse: Avery & <b>Cory</b>]\nAvery line\n<b>c</b>');
 		expect(cleanupLegendSlots(parseDocument(once))).toEqual([]);
+	});
+});
+
+describe('a cut passage brings its legend voice back when it is pasted', () => {
+	const song = [
+		'[Verse 1: Avery & <i>Blair</i>]',
+		'Cold light on the water (<i>Ours to borrow</i>)',
+		'Every word a little louder',
+		'',
+		'[Verse 2: Casey]',
+		'Somewhere past the bridge'
+	].join('\n');
+	const adLib = ' (<i>Ours to borrow</i>)';
+
+	/** Select `text` and cut it, as the editor's own cut does. */
+	function cut(state: EditorState, text: string): EditorState {
+		const from = state.doc.toString().indexOf(text);
+		const selected = state.update({ selection: { anchor: from, head: from + text.length } }).state;
+		return selected.update({
+			changes: { from, to: from + text.length },
+			userEvent: 'delete.cut'
+		}).state;
+	}
+
+	function paste(state: EditorState, after: string, text: string): EditorState {
+		const at = state.doc.toString().indexOf(after) + after.length;
+		return state.update({ changes: { from: at, insert: text }, userEvent: 'input.paste' }).state;
+	}
+
+	it('drops the name with the cut and restores it with the paste, in one undo step', () => {
+		const taken = cut(editorState(song), adLib);
+		expect(taken.doc.toString()).toContain('[Verse 1: Avery]');
+
+		const back = paste(taken, 'a little louder', adLib);
+		expect(back.doc.toString()).toBe(
+			song
+				.replace(adLib, '')
+				.replace('Every word a little louder', `Every word a little louder${adLib}`)
+		);
+		expect(cleanupLegendSlots(parseDocument(back.doc.toString()))).toEqual([]);
+
+		let undone: EditorState | undefined;
+		undo({
+			state: back,
+			dispatch: (transaction) => {
+				undone = transaction.state;
+			}
+		});
+		expect(undone?.doc.toString()).toBe(taken.doc.toString());
+	});
+
+	it('names the voice in the legend of another section the passage lands in', () => {
+		const moved = paste(cut(editorState(song), adLib), 'past the bridge', adLib);
+
+		expect(moved.doc.toString()).toContain('[Verse 1: Avery]');
+		expect(moved.doc.toString()).toContain('[Verse 2: Casey & <i>Blair</i>]');
+	});
+
+	it('puts the group back where its style belongs among the groups that stayed', () => {
+		const trio = song.replace(
+			'[Verse 1: Avery & <i>Blair</i>]\nCold light',
+			'[Verse 1: Avery, <i>Blair</i> & <b>Casey</b>]\n<b>Cold</b> light'
+		);
+		const back = paste(cut(editorState(trio), adLib), 'a little louder', adLib);
+
+		expect(back.doc.toString()).toContain('[Verse 1: Avery, <i>Blair</i> & <b>Casey</b>]');
+	});
+
+	it('leaves a legend alone that already answers for the style or the singer', () => {
+		const otherItalic = song.replace('[Verse 2: Casey]', '[Verse 2: Casey & <i>Dana</i>]');
+		const taken = cut(editorState(otherItalic), adLib);
+		expect(paste(taken, 'past the bridge', adLib).doc.toString()).toContain(
+			'[Verse 2: Casey & <i>Dana</i>]'
+		);
+
+		// Blair's own verse: `Blair & <i>Blair</i>` would claim two voices.
+		const ownVerse = song.replace('[Verse 2: Casey]', '[Verse 2: Blair]');
+		expect(
+			paste(cut(editorState(ownVerse), adLib), 'past the bridge', adLib).doc.toString()
+		).toContain('[Verse 2: Blair]\n');
+	});
+
+	it('names nothing for a paste that is not the passage that was cut', () => {
+		const taken = cut(editorState(song), adLib);
+		const other = paste(taken, 'past the bridge', ' (<i>Someone else</i>)');
+
+		expect(other.doc.toString()).toContain('[Verse 2: Casey]');
+	});
+
+	it('forgets the passage at the next cut', () => {
+		const taken = cut(cut(editorState(song), adLib), 'Every word');
+		expect(taken.field(voicesInFlightField)).toBeNull();
+		expect(paste(taken, 'past the bridge', adLib).doc.toString()).toContain('[Verse 2: Casey]');
+	});
+
+	it('reads voices only from a range inside one section body', () => {
+		const parsed = parseDocument(song);
+		const from = song.indexOf(adLib);
+
+		expect(voicesInRange(parsed, from, from + adLib.length)).toEqual([
+			{ slot: 2, raw: '<i>Blair</i>', name: 'Blair' }
+		]);
+		// Plain lyrics carry no voice of their own.
+		const plain = song.indexOf('Every word');
+		expect(voicesInRange(parsed, plain, plain + 5)).toBeUndefined();
+		// A range that takes the header takes the legend with it.
+		expect(voicesInRange(parsed, 0, from + adLib.length)).toBeUndefined();
 	});
 });

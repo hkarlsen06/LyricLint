@@ -248,6 +248,22 @@ format itself: `docs/performer-tagging.md`
   `legendRemovalRange` (from the end of the name part, so `[Couplet 1 : A]` leaves `[Couplet 1]`).
   Only letters and digits count as a plain voice in `usedStyleSlots`: the parentheses around
   `(<i>ad-lib</i>)` and an annotation's `](id)` are syntax. Pin: `legend-cleanup-edges.test.ts`.
+- A styled passage that is cut or copied takes its legend voice with it. `voicesInFlightField`
+  holds the last such passage (trimmed text, and for each styled slot in it the legend group
+  that named the slot in its section, from `voicesInRange`): a `delete.cut` transaction sets it
+  from the selection it removed, a copy reports it as an effect (`voicesInFlightCopy`, a DOM
+  observer, since a copy changes no text), and the next cut or copy replaces it whatever it
+  carries. The cut still prunes the name at once. When an `input.paste` transaction inserts
+  text containing that passage, `cleanupLegendSlots` (`arriving`) adds the group to every
+  section whose body began to use the slot in that transaction and whose legend has no group
+  for it, after the last kept group of a lower style, in the paste's own transaction, so one
+  undo takes back the paste and the name. It stands down for a section with no legend, a
+  legend that already has a group in that style, and a legend that already names the same
+  singer in another style (`Blair & <i>Blair</i>` would claim two voices); the Review finding
+  is the route there. The plain voice never travels: plain lyrics take the singer of the
+  section they land in. The memory is editor state and not clipboard payload, so it does not
+  cross to another draft or survive a reload. Pins: `legend-cleanup-edges.test.ts` (*a cut
+  passage brings its legend voice back…*).
 - The rename session effect maps through changes other filters append, and the specs carrying it
   are `sequential`. A structural character that leaves the old name whole beside it
   (`Kim, Mara`) was a new group, not a rename: the mirrored headers go back to the old name. An

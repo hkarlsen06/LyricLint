@@ -51,7 +51,11 @@ import {
 	headerRenameReceiptDecorations,
 	headerRenameReceiptTheme
 } from './extensions/header-rename-receipt.js';
-import { legendCleanupFilter } from './extensions/legend-cleanup.js';
+import {
+	legendCleanupFilter,
+	voicesInFlightCopy,
+	voicesInFlightField
+} from './extensions/legend-cleanup.js';
 import {
 	anchorLineEffect,
 	clearAllLineAnchorsEffect,
@@ -918,6 +922,8 @@ export function createLyricEditor(
 		conversionState(options.initialConversion, options.initialConversionRecovery),
 		conversionSectionBoundaries,
 		conversionScopeField,
+		voicesInFlightField,
+		voicesInFlightCopy,
 		legendCleanupFilter(),
 		// Transaction filters run in reverse registration order, so listing the
 		// rename filter after legend cleanup makes it run first: it needs the

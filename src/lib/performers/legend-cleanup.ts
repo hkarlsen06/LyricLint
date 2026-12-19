@@ -113,6 +113,55 @@ export function unknownVoiceName(slot: StyleSlot): string {
 }
 
 /**
+ * A styled voice travelling with lyrics that were cut or copied: the legend
+ * group that named its slot in the section the lyrics left.
+ */
+export interface ArrivingVoice {
+	slot: StyleSlot;
+	/** The legend group exactly as the source header spelled it. */
+	raw: string;
+	/** The group's name text, to tell the same singer from another. */
+	name: string;
+}
+
+/**
+ * The styled voices of the lyrics in `from`–`to`, each with the legend group
+ * that names it. Only for a range inside one section's lyrics: a range that
+ * reaches a header carries its own legend, and one outside every section has
+ * none. The plain voice is not carried, because plain lyrics take the singer
+ * of the section they land in.
+ */
+export function voicesInRange(
+	document: ParsedDocument,
+	from: number,
+	to: number
+): ArrivingVoice[] | undefined {
+	const section = document.sections.find(
+		(candidate) =>
+			candidate.header !== undefined && candidate.header.to <= from && to <= candidate.to
+	);
+	const header = section?.header;
+	if (!section || !header || from >= to) {
+		return undefined;
+	}
+	const voices = new Map<StyleSlot, ArrivingVoice>();
+	for (const line of section.lines) {
+		for (const span of line.styleSpans) {
+			if ('unsupported' in span || span.slot === 1 || span.to <= from || span.from >= to) {
+				continue;
+			}
+			const group = header.legendGroups.find(
+				(candidate) => candidate.styleSlot === span.slot && candidate.markupSupported
+			);
+			if (group) {
+				voices.set(span.slot, { slot: span.slot, raw: group.raw, name: group.rawNameText });
+			}
+		}
+	}
+	return voices.size > 0 ? [...voices.values()].sort((a, b) => a.slot - b.slot) : undefined;
+}
+
+/**
  * Compute the edits that drop legend slots no longer used by a section body.
  *
  * `usedBefore` narrows this to what one edit changed: given it, a group is only
@@ -131,10 +180,17 @@ export function unknownVoiceName(slot: StyleSlot): string {
  * still-empty body are never touched. The function is a fixpoint: applying
  * its edits and recomputing yields no further edits, so callers can safely
  * run it on every document revision without looping.
+ *
+ * `arriving` is the reverse for lyrics that came in with a voice of their own
+ * (a cut or copied passage pasted back): a slot this edit began to use, which
+ * the legend has no group for, gets the group the passage had where it came
+ * from. A singer the legend already names under another style is left for the
+ * user, since writing the name twice would say two voices where there is one.
  */
 export function cleanupLegendSlots(
 	document: ParsedDocument,
-	usedBefore?: (section: Section) => ReadonlySet<StyleSlot> | undefined
+	usedBefore?: (section: Section) => ReadonlySet<StyleSlot> | undefined,
+	arriving?: readonly ArrivingVoice[]
 ): TextEdit[] {
 	const edits: TextEdit[] = [];
 
@@ -156,11 +212,20 @@ export function cleanupLegendSlots(
 		const kept = header.legendGroups.filter(
 			(group) => used.has(group.styleSlot) || (before !== undefined && !before.has(group.styleSlot))
 		);
-		if (kept.length === header.legendGroups.length) {
+		const added = (arriving ?? []).filter(
+			(voice) =>
+				before !== undefined &&
+				used.has(voice.slot) &&
+				!before.has(voice.slot) &&
+				!header.legendGroups.some(
+					(group) => group.styleSlot === voice.slot || group.rawNameText === voice.name
+				)
+		);
+		if (kept.length === header.legendGroups.length && added.length === 0) {
 			continue;
 		}
 
-		if (kept.length === 0) {
+		if (kept.length === 0 && added.length === 0) {
 			const removal = legendRemovalRange(header);
 			if (removal) {
 				edits.push({ ...removal, insert: '' });
@@ -168,7 +233,14 @@ export function cleanupLegendSlots(
 			continue;
 		}
 
-		const insert = joinLegendGroups(kept.map((group) => group.raw));
+		// Each arriving group goes after the last group of a lower style, so the
+		// order the user gave the legend is kept.
+		const groups = kept.map((group) => ({ slot: group.styleSlot, raw: group.raw }));
+		for (const voice of added) {
+			const after = groups.findLastIndex((group) => group.slot <= voice.slot);
+			groups.splice(after + 1, 0, { slot: voice.slot, raw: voice.raw });
+		}
+		const insert = joinLegendGroups(groups.map((group) => group.raw));
 		if (insert === document.text.slice(legendRange.from, legendRange.to)) {
 			continue;
 		}

@@ -167,6 +167,11 @@
 </p>
 
 <p>
+	When the last styled lyrics of a voice leave a section, the header drops that voice's name. Cut
+	an ad-lib and paste it back, there or in another section, and the name comes back with it.
+</p>
+
+<p>
 	Some findings about performers carry an <strong>Assign section performers</strong> button that opens
 	the picker for the right section. The guide's <a href={resolve('guidelines/section-headers/')}
 		>section headers</a
