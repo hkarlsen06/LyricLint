@@ -222,57 +222,87 @@ interface MirrorPlan {
 	changes: TextEdit[];
 	transfers: { linkId: string; members: PassageMember[] }[];
 }
+
+/**
+ * The mirror's reading of one document: which section a change is made in and
+ * the copies it may be written to. `expandMirrors` plans a committed edit with
+ * it and `linkedReachReader` answers the editor's scope readout with it, so the
+ * readout cannot name a copy the next key will not change.
+ */
+function mirrorPlanner(document: ConversionDocument, projection: Projection) {
+	const tokens = new Map(document.sections.map((section, index) => [section.id, -index - 1]));
+	// A link reaches each section's own stanza. An edit in an untagged stanza
+	// that follows it belongs to no link, whatever an older record stored there.
+	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
+	const outside = (sectionId: string, range: TextRange): boolean =>
+		range.to > (reach?.get(sectionId)?.to ?? Infinity);
+	/** The section a change is made in, when a link could reach it there. */
+	const sectionOf = (change: TextRange) => {
+		const section = document.sections.findLast((entry) => entry.at <= change.from);
+		const nextSection = section
+			? document.sections[document.sections.indexOf(section) + 1]
+			: undefined;
+		return !section || (nextSection && change.to > nextSection.at) || outside(section.id, change)
+			? undefined
+			: section;
+	};
+	const states = new Map<LinkRecord, PassageState>();
+	const stateOf = (link: LinkRecord): PassageState => {
+		let state = states.get(link);
+		if (!state) states.set(link, (state = passageState(link, tokens)));
+		return state;
+	};
+	/** Per link the section is in: the change as that section's member, and the copies it reaches. */
+	const targetsOf = (sectionId: string, change: TextRange) => {
+		const header = tokens.get(sectionId)!;
+		const mirrored: { linkId: string; source: PassageMember; targets: PassageMember[] }[] = [];
+		for (const link of document.links) {
+			if (!link.sectionIds.includes(sectionId)) continue;
+			const targets = passageTargets(stateOf(link), document.content, header, change);
+			if (!targets.length) continue;
+			mirrored.push({
+				linkId: link.id,
+				source: { header, from: change.from, to: change.to },
+				targets: targets.filter(
+					(target) =>
+						!outside(document.sections[-target.header - 1]!.id, target) &&
+						// A peer's alternate wording is indivisible. Interior shared offsets
+						// cannot identify characters in its visible spelling.
+						!projection.segments.some(
+							(segment) =>
+								segment.kind === 'transformed' &&
+								((segment.contentFrom < target.from && target.from < segment.contentTo) ||
+									(segment.contentFrom < target.to && target.to < segment.contentTo))
+						) &&
+						!projection.hidden.some(
+							(entry) =>
+								entry.contentTo !== undefined &&
+								((entry.contentAt < target.from && target.from < entry.contentTo) ||
+									(entry.contentAt < target.to && target.to < entry.contentTo))
+						)
+				)
+			});
+		}
+		return mirrored;
+	};
+	return { sectionOf, targetsOf };
+}
+
 function expandMirrors(
 	document: ConversionDocument,
 	projection: Projection,
 	changes: TextEdit[],
 	onlySectionId?: string
 ): EngineResult<MirrorPlan> {
-	const tokens = new Map(document.sections.map((section, index) => [section.id, -index - 1]));
+	const planner = mirrorPlanner(document, projection);
 	const added: TextEdit[] = [...changes];
 	const transfers: MirrorPlan['transfers'] = [];
-	// A link reaches each section's own stanza. An edit in an untagged stanza
-	// that follows it belongs to no link, whatever an older record stored there.
-	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
-	const outside = (sectionId: string, range: TextRange): boolean =>
-		range.to > (reach?.get(sectionId)?.to ?? Infinity);
 	for (const change of changes) {
-		const section = document.sections.findLast((entry) => entry.at <= change.from);
-		const nextSection = section
-			? document.sections[document.sections.indexOf(section) + 1]
-			: undefined;
-		if (
-			!section ||
-			(nextSection && change.to > nextSection.at) ||
-			section.id === onlySectionId ||
-			outside(section.id, change)
-		)
-			continue;
-		for (const link of document.links) {
-			if (!link.sectionIds.includes(section.id)) continue;
-			const header = tokens.get(section.id)!;
-			const targets = passageTargets(passageState(link, tokens), document.content, header, change);
-			if (!targets.length) continue;
-			const recipients: PassageMember[] = [{ header, from: change.from, to: change.to }];
+		const section = planner.sectionOf(change);
+		if (!section || section.id === onlySectionId) continue;
+		for (const { linkId, source, targets } of planner.targetsOf(section.id, change)) {
+			const recipients: PassageMember[] = [source];
 			for (const target of targets) {
-				if (outside(document.sections[-target.header - 1]!.id, target)) continue;
-				// A peer's alternate wording is indivisible. Interior shared offsets
-				// cannot identify characters in its visible spelling.
-				if (
-					projection.segments.some(
-						(segment) =>
-							segment.kind === 'transformed' &&
-							((segment.contentFrom < target.from && target.from < segment.contentTo) ||
-								(segment.contentFrom < target.to && target.to < segment.contentTo))
-					) ||
-					projection.hidden.some(
-						(entry) =>
-							entry.contentTo !== undefined &&
-							((entry.contentAt < target.from && target.from < entry.contentTo) ||
-								(entry.contentAt < target.to && target.to < entry.contentTo))
-					)
-				)
-					continue;
 				const identical = added.find(
 					(entry) =>
 						entry.from === target.from && entry.to === target.to && entry.insert === change.insert
@@ -288,11 +318,49 @@ function expandMirrors(
 				if (!identical) added.push({ from: target.from, to: target.to, insert: change.insert });
 				recipients.push(target);
 			}
-			transfers.push({ linkId: link.id, members: recipients });
+			transfers.push({ linkId, members: recipients });
 		}
 	}
 	added.sort((a, b) => a.from - b.from || a.to - b.to);
 	return { ok: true, value: { changes: added, transfers } };
+}
+
+/** Where one change to a linked section lands. */
+export interface LinkedReach {
+	/** The linked section the change is made in. */
+	sectionId: string;
+	/** The other sections the mirror writes it to, in document order. */
+	recipients: string[];
+}
+
+/**
+ * Reads the mirror's plan for a Musixmatch projection without editing it.
+ *
+ * The answer for a range is the one `reconcileEdit` acts on when that range is
+ * typed over, deleted or (where it is empty) typed into, with no section edited
+ * alone: the same widening to a rewritten unit, the same section, the same
+ * recipients. A range no link reaches has no answer.
+ */
+export function linkedReachReader(
+	document: ConversionDocument,
+	projection: Projection
+): (range: TextRange) => LinkedReach | undefined {
+	if (!document.links.length || projection.profile !== 'musixmatch') return () => undefined;
+	const planner = mirrorPlanner(document, projection);
+	const order = new Map(document.sections.map((section, index) => [section.id, index]));
+	return (range) => {
+		const [change] = sharedChanges(projection, [{ from: range.from, to: range.to, insert: '' }]);
+		const section = change && planner.sectionOf(change);
+		if (!section || !document.links.some((link) => link.sectionIds.includes(section.id)))
+			return undefined;
+		const recipients = new Set<string>();
+		for (const { targets } of planner.targetsOf(section.id, change))
+			for (const target of targets) recipients.add(document.sections[-target.header - 1]!.id);
+		return {
+			sectionId: section.id,
+			recipients: [...recipients].sort((left, right) => order.get(left)! - order.get(right)!)
+		};
+	};
 }
 
 /** First surviving old code unit owns a split; a complete in-place rewrite keeps its line. */
