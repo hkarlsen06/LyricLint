@@ -2,6 +2,8 @@
 
 Touches: `src/lib/performers/`, `src/lib/editor/overlays/PerformerPicker.svelte`,
 `src/lib/editor/extensions/performer-decorations.ts`,
+`src/lib/editor/extensions/header-rename.ts`, `src/lib/editor/extensions/header-rename-receipt.ts`,
+`src/lib/editor/extensions/legend-cleanup.ts`, `src/lib/editor/overlays/link-scope.ts`,
 `src/lib/ui/state/roster-store.svelte.ts`, `src/lib/ui/state/workbench.svelte.ts`,
 `src/lib/ui/performers/` (each component styles itself), `src/lib/ui/styles/performers.css` (the
 disclosure chevron the roster help and the legend share), `src/lib/core/legend.ts` (header legend

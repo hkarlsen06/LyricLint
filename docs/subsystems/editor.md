@@ -104,6 +104,10 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   fragment's active projection. A copied fragment contains wholly selected wrappers and sections,
   selected language ranges, and owned timing/link records; neighboring hidden lyrics and names
   never travel. A partial generated delimiter falls back to the exact selected text.
+- The legend voice of a styled passage is not clipboard payload. A cut or copy records it in
+  editor state (`voicesInFlightField`; the copy through a DOM observer that claims nothing), and
+  the paste that brings the passage back names the voice in the same transaction. The rule is in
+  [performers](performers.md).
 - Same-profile carrying pastes attach the validated fragment and allocate fresh record identities
   in one editor transaction. Performer ID collisions are remapped deterministically and the shell
   receives additions before the snapshot. The fragment keeps its default and explicit passage
