@@ -153,12 +153,85 @@ function mergeLine(base: string, mine: string, theirs: string): string | undefin
 	return text;
 }
 
+/** How many characters two texts have in common, in order. */
+function sharedLength(left: string, right: string): number {
+	let shared = 0;
+	for (const segment of charDiffSegments(left, right))
+		if (segment.kind === 'shared') shared += segment.text.length;
+	return shared;
+}
+
+/** How alike two lines are, from 0 (nothing in common) to 1 (the same line). */
+function likeness(left: string, right: string): number {
+	if (left === right) return 1;
+	return (2 * sharedLength(left, right)) / (left.length + right.length);
+}
+
+/** Below this a line is another line, not the old one edited. */
+const SAME_LINE = 0.5;
+
+/**
+ * Whether a draft's output is still the song the base was generated from. The
+ * test is how much of the shorter text survives in the longer one, so a song
+ * with verses added or cut is still that song. Measured on real edits:
+ * restyled punctuation and case keep over 0.9 of the text, sections moved
+ * about 0.85, every other line reworded about 0.6, and two different songs
+ * share about 0.05.
+ */
+function sameSong(base: string, theirs: string): boolean {
+	if (base === theirs) return true;
+	const short = Math.min(base.length, theirs.length);
+	return short > 0 && sharedLength(base, theirs) / short >= 0.25;
+}
+
+/**
+ * Which of a side's lines each old line became, for a side that edited lines
+ * and added lines among them: the pairing, in order, that keeps the most text
+ * in place. Undefined when the side dropped a line or rewrote one past
+ * recognition, because then nothing says which line is the old one.
+ */
+function pairLines(was: readonly string[], side: readonly string[]): number[] | undefined {
+	const spare = side.length - was.length;
+	if (spare < 0) return undefined;
+	// The same number of lines: each is its own old line, however far it went.
+	if (spare === 0) return was.map((_line, index) => index);
+	// best[index][skipped]: the most likeness for `was[index..]` once `skipped`
+	// of the side's lines were passed over as additions.
+	const best: number[][] = [];
+	const take: boolean[][] = [];
+	for (let index = was.length; index >= 0; index -= 1) {
+		best[index] = [];
+		take[index] = [];
+		for (let skipped = spare; skipped >= 0; skipped -= 1) {
+			if (index === was.length) {
+				best[index]![skipped] = 0;
+				continue;
+			}
+			const alike = likeness(was[index]!, side[index + skipped]!);
+			const paired = alike < SAME_LINE ? -Infinity : alike + best[index + 1]![skipped]!;
+			const passed = skipped < spare ? best[index]![skipped + 1]! : -Infinity;
+			take[index]![skipped] = paired >= passed;
+			best[index]![skipped] = Math.max(paired, passed);
+		}
+	}
+	if (best[0]![0] === -Infinity) return undefined;
+	const pairs: number[] = [];
+	for (let skipped = 0; pairs.length < was.length;) {
+		if (take[pairs.length]![skipped]) pairs.push(pairs.length + skipped);
+		else skipped += 1;
+	}
+	return pairs;
+}
+
 /**
  * The edited output with the draft's changes since `base` brought in, or
  * undefined when the texts are too far apart to line up, which is the honest
- * answer for an output that was replaced wholesale.
+ * answer for a draft that now holds another song: its lines would line up with
+ * the old ones by position alone, and lines written for the old song would be
+ * carried into the new one.
  */
 export function mergeExport(base: string, mine: string, theirs: string): ExportMerge | undefined {
+	if (!sameSong(base, theirs)) return undefined;
 	const baseLines = base.split('\n');
 	const mineLines = mine.split('\n');
 	const theirLines = theirs.split('\n');
@@ -214,6 +287,15 @@ export function mergeExport(base: string, mine: string, theirs: string): ExportM
 		out.push(...kept);
 		accounted.push(...was);
 	};
+	const settleLine = (wasLine: string, keptLine: string, nowLine: string): void => {
+		if (keptLine === wasLine) return takeTheirs([wasLine], [nowLine]);
+		if (nowLine === wasLine || keptLine === nowLine) return keepMine([keptLine], [nowLine]);
+		const merged = mergeLine(wasLine, keptLine, nowLine);
+		if (merged === undefined) return conflict([wasLine], [keptLine], [nowLine]);
+		lines.push(out.length + 1);
+		out.push(merged);
+		accounted.push(nowLine);
+	};
 	const settle = (
 		was: readonly string[],
 		kept: readonly string[],
@@ -221,22 +303,27 @@ export function mergeExport(base: string, mine: string, theirs: string): ExportM
 	): void => {
 		if (same(kept, was)) return takeTheirs(was, now);
 		if (same(now, was) || same(kept, now)) return keepMine(kept, now);
-		if (was.length !== kept.length || was.length !== now.length) return conflict(was, kept, now);
-		// The same number of lines on every side: answer each line on its own, so
-		// one disputed line does not hold back its neighbours.
-		for (let index = 0; index < was.length; index += 1) {
-			const [wasLine, keptLine, nowLine] = [was[index]!, kept[index]!, now[index]!];
-			if (keptLine === wasLine) takeTheirs([wasLine], [nowLine]);
-			else if (nowLine === wasLine || keptLine === nowLine) keepMine([keptLine], [nowLine]);
-			else {
-				const merged = mergeLine(wasLine, keptLine, nowLine);
-				if (merged === undefined) conflict([wasLine], [keptLine], [nowLine]);
-				else {
-					lines.push(out.length + 1);
-					out.push(merged);
-					accounted.push(nowLine);
-				}
-			}
+		// Each old line is answered on its own, so one disputed line does not
+		// hold back its neighbours, and a line one side added beside it is that
+		// side's addition, not part of the dispute: asked as one stretch, taking
+		// the draft's wording for the edited line would delete the added one.
+		const keptAt = pairLines(was, kept);
+		const nowAt = pairLines(was, now);
+		if (!keptAt || !nowAt) return conflict(was, kept, now);
+		const gaps = was.map((_line, index) => index).concat(was.length);
+		const added = gaps.map((gap) =>
+			kept.slice(gap === 0 ? 0 : keptAt[gap - 1]! + 1, keptAt[gap] ?? kept.length)
+		);
+		const arrived = gaps.map((gap) =>
+			now.slice(gap === 0 ? 0 : nowAt[gap - 1]! + 1, nowAt[gap] ?? now.length)
+		);
+		// Lines added by both sides at one point: nothing says which comes first.
+		if (gaps.some((gap) => added[gap]!.length > 0 && arrived[gap]!.length > 0))
+			return conflict(was, kept, now);
+		for (const gap of gaps) {
+			if (added[gap]!.length > 0) keepMine(added[gap]!, []);
+			if (arrived[gap]!.length > 0) takeTheirs([], arrived[gap]!);
+			if (gap < was.length) settleLine(was[gap]!, kept[keptAt[gap]!]!, now[nowAt[gap]!]!);
 		}
 	};
 
@@ -311,29 +398,72 @@ export function accountConflict(
 }
 
 /**
- * Where a conflict's lines sit in the output as it stands, as whole lines,
- * nearest the line they were last seen on. Undefined once they were edited.
+ * The conflicts still standing after the output went from `before` to `after`,
+ * each on the line its own lines moved to, and undefined for one whose lines
+ * the edit touched: that edit is its answer. Lines are followed and never
+ * searched for, because a chorus repeats, and the same words on another line
+ * are not the line that was asked about.
  */
-export function locateConflict(
+export function followConflicts(
+	before: string,
+	after: string,
+	conflicts: readonly ExportConflict[]
+): (ExportConflict | undefined)[] {
+	if (before === after) return [...conflicts];
+	const was = before.split('\n');
+	const now = after.split('\n');
+	/** Where each untouched line of `before` sits in `after`. */
+	const moved = new Map<number, number>();
+	const ops = myersOps(
+		was.length,
+		now.length,
+		(oldIndex, newIndex) => was[oldIndex] === now[newIndex],
+		MAX_EDIT_DISTANCE
+	);
+	if (ops) {
+		let oldIndex = 0;
+		let newIndex = 0;
+		for (const op of ops) {
+			if (op === 'eq') moved.set(oldIndex++, newIndex++);
+			else if (op === 'del') oldIndex += 1;
+			else newIndex += 1;
+		}
+	} else {
+		// Too much changed to compare line by line: what stands is what the two
+		// texts still share at either end.
+		let head = 0;
+		while (head < was.length && head < now.length && was[head] === now[head])
+			moved.set(head, head++);
+		for (
+			let oldIndex = was.length - 1, newIndex = now.length - 1;
+			oldIndex >= head && newIndex >= head && was[oldIndex] === now[newIndex];
+			oldIndex -= 1, newIndex -= 1
+		)
+			moved.set(oldIndex, newIndex);
+	}
+	return conflicts.map((conflict) => {
+		const line = moved.get(conflict.line);
+		if (line === undefined) return undefined;
+		for (let index = 1; index < conflict.mine.length; index += 1)
+			if (moved.get(conflict.line + index) !== line + index) return undefined;
+		return line === conflict.line ? conflict : { ...conflict, line };
+	});
+}
+
+/** A conflict's lines as a range of the output it was last followed in. */
+export function conflictRange(
 	text: string,
 	conflict: ExportConflict
-): { from: number; to: number; line: number } | undefined {
-	const block = conflict.mine.join('\n');
-	let best: { from: number; to: number; line: number } | undefined;
-	let line = 0;
-	let offset = 0;
-	while (offset <= text.length) {
-		const end = offset + block.length;
-		if (
-			text.startsWith(block, offset) &&
-			(end === text.length || text[end] === '\n') &&
-			(!best || Math.abs(line - conflict.line) < Math.abs(best.line - conflict.line))
-		)
-			best = { from: offset, to: end, line };
-		const next = text.indexOf('\n', offset);
-		if (next === -1) break;
-		offset = next + 1;
-		line += 1;
+): { from: number; to: number } | undefined {
+	let from = 0;
+	for (let line = 0; line < conflict.line; line += 1) {
+		const next = text.indexOf('\n', from);
+		if (next === -1) return undefined;
+		from = next + 1;
 	}
-	return best;
+	const block = conflict.mine.join('\n');
+	const to = from + block.length;
+	return text.startsWith(block, from) && (to === text.length || text[to] === '\n')
+		? { from, to }
+		: undefined;
 }

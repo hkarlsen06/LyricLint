@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { accountConflict, locateConflict, mergeExport } from './export-merge.js';
+import {
+	accountConflict,
+	conflictRange,
+	followConflicts,
+	mergeExport,
+	type ExportConflict
+} from './export-merge.js';
 
 const base = ['Hold on tight', 'Carry me home', '', 'Radio is playing', 'Hands are warm'].join(
 	'\n'
@@ -135,6 +141,94 @@ describe('bringing a draft change into an edited export', () => {
 		expect(merged?.lines).toEqual([3]);
 	});
 
+	test('asks only about the edited line when the output added a line beside it', () => {
+		const mine = base.replace('Carry me home', 'Carry me home (Yeah)\nMy new line');
+		const theirs = base.replace('Carry me home', 'Carry me home!');
+		const merged = mergeExport(base, mine, theirs);
+		expect(merged?.text).toBe(mine);
+		// Taking the draft's wording replaces one line, and the added one stays.
+		expect(merged?.conflicts).toEqual([
+			{ mine: ['Carry me home (Yeah)'], theirs: ['Carry me home!'], line: 1, at: 1, held: 1 }
+		]);
+		const above = mergeExport(
+			base,
+			base.replace('Carry me home', 'An opening line\nCarry me home (Yeah)'),
+			theirs
+		);
+		expect(above?.conflicts).toEqual([
+			{ mine: ['Carry me home (Yeah)'], theirs: ['Carry me home!'], line: 2, at: 1, held: 1 }
+		]);
+	});
+
+	test('brings in a line the draft added beside a line both sides edited', () => {
+		const mine = base.replace('Carry me home', 'Carry me home (Yeah)');
+		const theirs = base.replace('Carry me home', 'Carry me home!\nA line the draft added');
+		const merged = mergeExport(base, mine, theirs)!;
+		expect(merged.text).toBe(
+			base.replace('Carry me home', 'Carry me home (Yeah)\nA line the draft added')
+		);
+		expect(merged.lines).toEqual([3]);
+		expect(merged.conflicts).toEqual([
+			{ mine: ['Carry me home (Yeah)'], theirs: ['Carry me home!'], line: 1, at: 1, held: 1 }
+		]);
+		// Keeping the output's line is an answer about that line alone.
+		expect(
+			accountConflict(merged.accounted, merged.conflicts, merged.conflicts[0]!).accounted
+		).toBe(theirs);
+	});
+
+	test('merges an edit into the half of a split line it belongs to', () => {
+		const merged = mergeExport(
+			'Hold on, hold on tight',
+			'Hold on,\nhold on tight',
+			'Hold on, hold on tight!'
+		);
+		expect(merged?.text).toBe('Hold on,\nhold on tight!');
+		expect(merged?.conflicts).toEqual([]);
+	});
+
+	test('asks about the whole stretch when nothing says which line is the old one', () => {
+		// Lines added by both sides at one point.
+		const both = mergeExport(
+			'Carry me home',
+			'Carry me home (Yeah)\nMine below',
+			'Carry me home!\nTheirs below'
+		);
+		expect(both?.conflicts).toEqual([
+			{
+				mine: ['Carry me home (Yeah)', 'Mine below'],
+				theirs: ['Carry me home!', 'Theirs below'],
+				line: 0,
+				at: 0,
+				held: 1
+			}
+		]);
+		// A line rewritten past recognition, with one added beside it.
+		const rewritten = mergeExport(
+			'Carry me home',
+			'Something else entirely\nAnd another',
+			'Carry me home!'
+		);
+		expect(rewritten?.conflicts[0]?.mine).toEqual(['Something else entirely', 'And another']);
+	});
+
+	test('refuses a draft that now holds another song', () => {
+		const other = [
+			'Monday morning traffic',
+			'Every single billboard',
+			'',
+			'Gone like summer',
+			'Running down the interstate'
+		].join('\n');
+		// Lined up by position, the line added for the old song would be carried
+		// into the new one.
+		expect(mergeExport(base, `${base}\n(Spoken outro)`, other)).toBeUndefined();
+		// The same song with a verse added or cut is still that song.
+		expect(mergeExport(base, base.replace('Hold', 'HOLD'), `${base}\n\n${other}`)).toBeDefined();
+		expect(mergeExport(`${base}\n\n${other}`, `${base}!\n\n${other}`, base)).toBeDefined();
+		expect(mergeExport(base, base.replace('Hold', 'HOLD'), '')).toBeUndefined();
+	});
+
 	test('refuses texts too far apart to line up', () => {
 		const far = (seed: string) =>
 			Array.from({ length: 2000 }, (_value, index) => `${seed} ${index}`).join('\n');
@@ -175,11 +269,51 @@ describe('answering a conflict', () => {
 		expect(second).toBeDefined();
 	});
 
-	test('finds its lines again nearest where they were, and not once they are edited', () => {
-		const text = ['Echo', 'Other', 'Echo', 'Last'].join('\n');
-		const conflict = { mine: ['Echo'], theirs: ['Echo!'], line: 2, at: 2, held: 1 };
-		expect(locateConflict(text, conflict)).toEqual({ from: 11, to: 15, line: 2 });
-		expect(locateConflict(text, { ...conflict, line: 0 })).toEqual({ from: 0, to: 4, line: 0 });
-		expect(locateConflict(text.replaceAll('Echo', 'Echoes'), conflict)).toBeUndefined();
+	test('stays with its own line when the same words stand on another', () => {
+		const before = ['Verse one', 'Echo (Yeah)', '', 'Verse two', 'Echo (Yeah)'].join('\n');
+		const conflict: ExportConflict = {
+			mine: ['Echo (Yeah)'],
+			theirs: ['Echo tonight'],
+			line: 1,
+			at: 1,
+			held: 1
+		};
+		expect(conflictRange(before, conflict)).toEqual({ from: 10, to: 21 });
+		// Its line reworded, taken from the draft, or deleted: answered, and the
+		// identical line further down is not asked about in its place.
+		for (const after of [
+			before.replace('Echo (Yeah)', 'Echo (Yeah, yeah)'),
+			before.replace('Echo (Yeah)', 'Echo tonight'),
+			before.replace('Echo (Yeah)\n', '')
+		])
+			expect(followConflicts(before, after, [conflict])).toEqual([undefined]);
+		// Edits around it move it and leave it standing.
+		const above = `New first line\n${before}`;
+		expect(followConflicts(before, above, [conflict])).toEqual([{ ...conflict, line: 2 }]);
+		expect(conflictRange(above, { ...conflict, line: 2 })).toEqual({ from: 25, to: 36 });
+		const elsewhere = before.replace('Verse two', 'Verse 2').replace(/Echo \(Yeah\)$/u, 'Echo');
+		expect(followConflicts(before, elsewhere, [conflict])).toEqual([conflict]);
+		expect(followConflicts(before, before, [conflict])).toEqual([conflict]);
+	});
+
+	test('follows a conflict of several lines only while every line stands', () => {
+		const before = ['One', 'Two', 'Three', 'Four'].join('\n');
+		const conflict: ExportConflict = {
+			mine: ['Two', 'Three'],
+			theirs: ['2'],
+			line: 1,
+			at: 1,
+			held: 2
+		};
+		expect(followConflicts(before, `Zero\n${before}`, [conflict])).toEqual([
+			{ ...conflict, line: 2 }
+		]);
+		expect(followConflicts(before, before.replace('Three', 'Three!'), [conflict])).toEqual([
+			undefined
+		]);
+		expect(followConflicts(before, before.replace('Two\n', 'Two\nBetween\n'), [conflict])).toEqual([
+			undefined
+		]);
+		expect(conflictRange('One\nTwo', { ...conflict, line: 4 })).toBeUndefined();
 	});
 });

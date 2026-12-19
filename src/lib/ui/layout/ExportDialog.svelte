@@ -12,7 +12,12 @@
 	import { otherProfile } from '#lib/persistence/writing.js';
 	import { parseDocument } from '#lib/core/parser.js';
 	import type { Diagnostic, DiagnosticFix, TextRange } from '#lib/core/types.js';
-	import { accountConflict, locateConflict, type ExportConflict } from '#lib/core/export-merge.js';
+	import {
+		accountConflict,
+		conflictRange,
+		followConflicts,
+		type ExportConflict
+	} from '#lib/core/export-merge.js';
 	import { diagnosticKey } from '#lib/diagnostics/order.js';
 	import {
 		applyFixes,
@@ -84,6 +89,8 @@
 	/** The generated output the field's text has answered for. */
 	let accounted: string | undefined;
 	let held: { id: number; conflict: ExportConflict }[] = [];
+	/** The output `held` was last placed in: its conflicts are followed from here. */
+	let heldText = '';
 	const heldRows = new WeakMap<Diagnostic, number>();
 	const noticeLive = $derived(notice !== undefined && notice.text === output);
 	const startOver = $derived(edited && generated !== undefined && generated !== output);
@@ -123,23 +130,32 @@
 	let field = $state<HTMLTextAreaElement>();
 	let marks = $state<HTMLDivElement>();
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
+	let checkPending = false;
 	/**
 	 * A line both sides changed, as a row in the review: the output keeps its own
 	 * wording and the row carries the draft's. A conflict whose lines were edited
-	 * since is answered by that edit.
+	 * since is answered by that edit. Each row stays with the lines it was raised
+	 * on, through whatever is typed around them: the same words on another line,
+	 * a chorus repeating, are not what was asked about.
 	 */
 	function heldFindings(text: string): Diagnostic[] {
-		const rows: Diagnostic[] = [];
-		let answered = false;
-		for (const entry of [...held]) {
-			const place = locateConflict(text, entry.conflict);
-			if (!place) {
-				answer(entry.id);
-				answered = true;
-				continue;
-			}
-			entry.conflict = { ...entry.conflict, line: place.line };
-			const { theirs } = entry.conflict;
+		const followed = followConflicts(
+			heldText,
+			text,
+			held.map((entry) => entry.conflict)
+		);
+		heldText = text;
+		const gone: number[] = [];
+		held.forEach((entry, index) => {
+			const conflict = followed[index];
+			if (conflict && conflictRange(text, conflict)) entry.conflict = conflict;
+			else gone.push(entry.id);
+		});
+		for (const id of gone) answer(id);
+		if (gone.length > 0) keepBase();
+		return held.map((entry) => {
+			const { mine, theirs } = entry.conflict;
+			const place = conflictRange(text, entry.conflict)!;
 			// Dropping a line takes its line break with it.
 			const edit =
 				theirs.length > 0
@@ -147,13 +163,16 @@
 					: place.to < text.length
 						? { from: place.from, to: place.to + 1, insert: '' }
 						: { from: Math.max(0, place.from - 1), to: place.to, insert: '' };
+			const here = mine.length === 1 ? 'here' : `these ${mine.length} lines`;
 			const row: Diagnostic = {
 				ruleId: CONFLICT_RULE,
 				severity: 'manual-review',
 				message:
 					theirs.length > 0
-						? `Your ${main} draft changed here too. It now reads: ${theirs.join(' / ')}`
-						: `Your ${main} draft no longer has this.`,
+						? `Your ${main} draft changed ${here} too. It now reads: ${theirs.join(' / ')}`
+						: mine.length === 1
+							? `Your ${main} draft no longer has this.`
+							: `Your ${main} draft no longer has these ${mine.length} lines.`,
 				explanation: 'You edited this in the export, so it is kept as you wrote it.',
 				sourceIds: [],
 				from: place.from,
@@ -167,10 +186,8 @@
 				]
 			};
 			heldRows.set(row, entry.id);
-			rows.push(row);
-		}
-		if (answered) keepBase();
-		return rows;
+			return row;
+		});
 	}
 	/** One conflict answered: the output has now answered for the draft's wording there. */
 	function answer(id: number): void {
@@ -243,6 +260,7 @@
 	}
 	function check(): void {
 		clearTimeout(checkTimer);
+		checkPending = false;
 		// The open row follows its finding by identity; when the fix settled it,
 		// the row closes rather than opening whatever now sits at that offset.
 		const open = keyOf(openFinding);
@@ -272,6 +290,7 @@
 	}
 	function checkSoon(): void {
 		clearTimeout(checkTimer);
+		checkPending = true;
 		checkTimer = setTimeout(check, 250);
 	}
 	/** Bring the flagged text into view without taking focus from the rail. */
@@ -313,6 +332,7 @@
 		findings = [];
 		checkedText = output;
 		held = (merged?.conflicts ?? []).map((conflict, id) => ({ id, conflict }));
+		heldText = output;
 		accounted = merged?.accounted;
 		notice = undefined;
 		if (update && merged) {
@@ -353,7 +373,8 @@
 			discard?.focus();
 			return;
 		}
-		clearTimeout(checkTimer);
+		// An edit typed just before leaving still answers the row it was typed in.
+		if (checkPending) check();
 		open = false;
 		dialog.close();
 	}
@@ -361,9 +382,14 @@
 		copyRequest += 1;
 		output = text;
 		copied = false;
-		error = controller.setExport(output, session, base ?? accounted)
-			? ''
-			: 'This output could not be saved. Shorten it to save, or copy or download it here.';
+		// An output that reads as the draft generates it, with nothing left to
+		// answer, is no longer an edited copy: there is nothing to keep.
+		const unedited = text === generated && held.length === 0;
+		error =
+			(unedited && controller.clearExport(session)) ||
+			controller.setExport(output, session, base ?? accounted)
+				? ''
+				: 'This output could not be saved. Shorten it to save, or copy or download it here.';
 	}
 	function save(text: string) {
 		persist(text);
@@ -529,7 +555,12 @@
 					}}
 					onApplyFix={(finding, fix) => {
 						const fresh = settled(finding, fix);
-						if (fresh) replaceOutput(applyFixes(output, [fresh]));
+						if (!fresh) return;
+						// Taking the draft's wording answers the row, whatever the new
+						// lines happen to share with the old ones.
+						const conflict = heldRows.get(finding);
+						if (conflict !== undefined) answer(conflict);
+						replaceOutput(applyFixes(output, [fresh]));
 					}}
 					onFixAll={() => {
 						if (!engine) return;

@@ -192,8 +192,8 @@ describe('an edited export and a draft that changed afterwards', () => {
 	});
 
 	/** Edit the output, go back to the lyrics, change them, and open Export again. */
-	async function editThenChange(edited: string, draft: string) {
-		const workbench = await openExport();
+	async function editThenChange(edited: string, draft: string, text = lyrics) {
+		const workbench = await openExport(text);
 		await userEvent.fill(workbench.output, edited);
 		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
 		workbench.controller.onSnapshot({
@@ -348,6 +348,94 @@ describe('an edited export and a draft that changed afterwards', () => {
 		await screen.findByRole('textbox', { name: 'Musixmatch output' });
 		expect(asked()).toBeNull();
 		expect(screen.queryByRole('group', { name: 'Changes from your Genius draft' })).toBeNull();
+	});
+
+	test('keeps a row with its own line when the same words stand on another', async () => {
+		const repeated =
+			'[Verse 1]\nShe said hold on.\nCarry me home\n\n[Chorus]\nHold the line\nCarry me home';
+		const output = 'She said hold on.\nCarry me home\n\nHold the line\nCarry me home';
+		const {
+			controller,
+			output: field,
+			review
+		} = await editThenChange(
+			output.replaceAll('Carry me home', 'Carry me home (Yeah)'),
+			repeated.replace('Carry me home', 'Carry me home tonight'),
+			repeated
+		);
+		const asked = () =>
+			within(review).queryByRole('button', { name: /Your Genius draft changed here too/u });
+
+		await userEvent.click(asked()!);
+		await userEvent.click(within(review).getByRole('button', { name: "Use the draft's wording" }));
+
+		// The second chorus line reads the same and was never asked about.
+		expect(field).toHaveValue(
+			'She said hold on.\nCarry me home tonight\n\nHold the line\nCarry me home (Yeah)'
+		);
+		expect(asked()).toBeNull();
+		expect(controller.exportUpdate()).toBeUndefined();
+	});
+
+	test('leaves a line added beside the edited one when the draft’s wording is taken', async () => {
+		const { output, review } = await editThenChange(
+			generated.replace('Hold the line', 'Hold the line (Yeah)\nMy new line'),
+			lyrics.replace('Hold the line', 'Hold the line!')
+		);
+
+		await userEvent.click(
+			within(review).getByRole('button', {
+				name: 'Your Genius draft changed here too. It now reads: Hold the line!'
+			})
+		);
+		await userEvent.click(within(review).getByRole('button', { name: "Use the draft's wording" }));
+
+		expect(output).toHaveValue(generated.replace('Hold the line', 'Hold the line!\nMy new line'));
+	});
+
+	test('takes an edit typed just before leaving as the answer', async () => {
+		const edited = generated.replace('Hold the line', 'Hold the line (Yeah)');
+		const { controller, output } = await editThenChange(
+			edited,
+			lyrics.replace('Hold the line', 'Hold the line!')
+		);
+
+		await userEvent.fill(output, edited.replace('(Yeah)', '(Yeah, yeah)'));
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+
+		expect(controller.exportUpdate()).toBeUndefined();
+		await userEvent.click(opener());
+		await screen.findByRole('textbox', { name: 'Musixmatch output' });
+		expect(screen.queryByRole('group', { name: 'Changes from your Genius draft' })).toBeNull();
+	});
+
+	test('keeps no copy of an output that reads as the draft generates it', async () => {
+		const { controller, output } = await openExport();
+		await userEvent.fill(output, `${generated}!`);
+		expect(controller.getExport()).toBe(`${generated}!`);
+
+		await userEvent.fill(output, generated);
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+
+		expect(controller.writing).toEqual({ schema: 1, phase: 'writing', profile: 'genius' });
+		expect(opener()).not.toHaveAccessibleDescription('Edited copy kept');
+		expect(opener().querySelector('.export-kept')).toBeNull();
+	});
+
+	test('keeps the edited export as it is when the draft now holds another song', async () => {
+		const edited = `${generated}\n(Spoken outro)`;
+		const { output } = await editThenChange(
+			edited,
+			'[Verse 1]\nMonday morning traffic\nBillboards on the interstate\n\n[Chorus]\nGone like summer'
+		);
+
+		// Lined up by position, the outro written for the old song would have
+		// been carried into the new one.
+		expect(output).toHaveValue(edited);
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Your Genius draft changed too much to update this export line by line. Your edited export is kept.'
+		);
+		expect(screen.getByRole('button', { name: 'Start over from your Genius draft' })).toBeVisible();
 	});
 
 	test('starts over from the draft, with the way back', async () => {

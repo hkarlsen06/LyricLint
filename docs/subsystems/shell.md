@@ -71,7 +71,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   output at up to two fifths of the dialog and scrolls as one column.
   Output too large to persist stays editable and guards departure. Closing points to an
   explicit discard-and-close action; discarding retains the last successfully saved export.
-  Edited output persists per draft, and no edit to the original removes it. It is saved with
+  Edited output persists per draft, and no edit to the original removes it. An output that
+  reads as the draft generates it, with no row left to answer, is not an edited copy and is
+  not kept. It is saved with
   `base`, the generated output its edits have answered for (`ExportCopy` in
   `persistence/writing.ts`); a copy saved before the base was kept gets one from its
   original on load. Opening Export when the draft generates something else brings the
@@ -81,15 +83,26 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   both changed is merged by character where the two changes keep clear of each other. A
   line both changed otherwise keeps the output's wording and becomes a row at the head of
   the review rail carrying the draft's wording, with `Use the draft's wording` and `Ignore`;
-  a pressed answer or an edit to that line answers it for good, and an unanswered one is
-  asked again on the next opening, because `base` holds it back. Lines the output removed
+  a pressed answer or an edit to that line answers it for good, an edit typed just before
+  closing included, and an unanswered one is asked again on the next opening, because `base`
+  holds it back. A row is about one line: a line either side added beside the edited one is
+  that side's addition, kept or brought in on its own (`pairLines`), so taking the draft's
+  wording never deletes a line added in the output. Only where nothing says which line is
+  the old one (lines added by both at one point, a line dropped, a line rewritten past
+  recognition beside an added one) is the stretch asked about whole, and the row then says
+  how many lines it covers. A row stays with the lines it was raised on, followed through
+  every edit (`followConflicts`) and never searched for by its words, because a chorus
+  repeats. Lines the output removed
   ask nothing. What opening did is one row of prose between the title bar and the output
   (`Updated 2 lines from your Genius draft.`), with a jump per updated line, a wash and a
   leading bar on those lines, and `Undo`, which puts the kept output back and declines the
   update. The merged output is saved as the dialog opens, so Copy and Download use what
   the field shows. The row stays for as long as the dialog is open so the output never
   moves under the reader; its jumps and `Undo` last until the output is edited. Texts too
-  far apart to line up keep the edited output and say so. `Start over` in the action band,
+  far apart to line up keep the edited output and say so, and a draft that now holds
+  another song is one of them (`sameSong`: under a quarter of the shorter text survives),
+  since lines matched by position alone would carry the old song's edits into the new one.
+  `Start over` in the action band,
   drawn only while a kept output differs from what the draft generates, drops the edits
   and shows the generated output, with `Undo` in the same row. The toolbar's Export button
   keeps its name and carries a corner dot, out of flow so the toolbar holds its widths, with
