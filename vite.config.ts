@@ -70,6 +70,7 @@ const mixedInputTestFiles = [
 	'src/lib/ui/assistant/AssistantPanel.svelte.test.ts',
 	'src/lib/ui/layout/DesktopMedia.svelte.test.ts',
 	'src/lib/ui/layout/CompareDialog.svelte.test.ts',
+	'src/lib/ui/layout/ExportDialog.svelte.test.ts',
 	'src/lib/ui/layout/LanguagePicker.svelte.test.ts',
 	'src/lib/ui/layout/ProfilePicker.svelte.test.ts',
 	'src/lib/ui/media/MediaStrip.svelte.test.ts',
