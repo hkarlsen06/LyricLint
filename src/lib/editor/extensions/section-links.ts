@@ -1742,6 +1742,80 @@ function passageSource(state: EditorState, range: TextRange): number | undefined
 	return undefined;
 }
 
+/** A linked section, and the gap between its last lyric and a position below it. */
+interface SectionAbove {
+	header: number;
+	body: TextRange;
+}
+
+/**
+ * The linked section whose last lyric stands above `at` with nothing between
+ * them but blank space and at least one line break: the place Enter at a
+ * section's end leaves the caret.
+ */
+function linkedSectionAbove(
+	state: EditorState,
+	parsed: ParsedDocument,
+	at: number
+): SectionAbove | undefined {
+	for (const header of memberGroups(state, parsed).flat()) {
+		const body = sectionBodyRange(parsed, header);
+		if (!body || body.to >= at) continue;
+		const gap = state.doc.sliceString(body.to, at);
+		if (/^[\t\r\n ]+$/u.test(gap) && gap.includes('\n')) return { header, body };
+	}
+	return undefined;
+}
+
+/** Lyrics typed below a linked section that made it longer, and the copies that grow with it. */
+interface TerminalExtension {
+	header: number;
+	/** The gap the typed text closed, as the section's own member. */
+	own: PassageMember;
+	/** What each recipient is given: the break and the lyrics below it. */
+	insert: string;
+	/** Where each recipient takes it. None where the endings are worded apart. */
+	targets: PassageMember[];
+}
+
+/**
+ * The plan for text typed at `at`, below `above`'s last lyric. `after` is the
+ * document with the text in it, ending at `typedTo`. The section has to have
+ * grown over the text, with no lyric of its own left below it: lyrics a copy
+ * already held under the gap are in no link and are never sent on.
+ *
+ * The mirror plans a committed edit with it and `sectionLinkScope` asks it
+ * about a lyric that has not been typed yet, so the scope stated on the empty
+ * line names the copies the next key writes to.
+ */
+function terminalExtension(
+	state: EditorState,
+	value: PassageState,
+	above: SectionAbove,
+	at: number,
+	after: ParsedDocument,
+	typedTo: number
+): TerminalExtension | undefined {
+	const { header, body } = above;
+	// The header stands above the insertion, so it is where it was.
+	const grown = sectionBodyRange(after, header);
+	if (!grown || grown.to < typedTo) return undefined;
+	if (after.text.slice(typedTo, grown.to).trim()) return undefined;
+	const insert = after.text.slice(body.to, grown.to);
+	return {
+		header,
+		own: { header, from: body.to, to: at },
+		insert,
+		targets: passageTargets(
+			value,
+			state.doc.toString(),
+			header,
+			{ from: body.to, to: body.to },
+			insert
+		)
+	};
+}
+
 function commitLinkedComposition(transaction: Transaction): TransactionSpec | undefined {
 	if (!transaction.effects.some((effect) => effect.is(setComposingEffect) && !effect.value))
 		return undefined;
@@ -1916,52 +1990,37 @@ export function sectionLinkMirror(): Extension {
 			if (onlyHere || changes.length !== 1 || changes[0]!.from !== changes[0]!.to)
 				return transaction;
 			const change = changes[0]!;
-			const after = parsedDocumentForState(transaction.state);
-			for (const header of memberGroups(before, parsed).flat()) {
-				const body = sectionBodyRange(parsed, header);
-				if (!body || body.to >= change.from || isTypeOnlyHere(before, header)) continue;
-				const gap = before.doc.sliceString(body.to, change.from);
-				if (!/^[\t\r\n ]+$/u.test(gap) || !gap.includes('\n')) continue;
-				const grown = sectionBodyRange(after, transaction.changes.mapPos(header, 1));
-				const typedTo = transaction.changes.mapPos(change.from, 1);
-				if (!grown || grown.to < typedTo) continue;
-				// Lyrics this copy already held below the gap rejoin its body with the
-				// typed text. Nothing links them, so they are not growth to send on.
-				if (transaction.newDoc.sliceString(typedTo, grown.to).trim()) continue;
-				const own = { header, from: body.to, to: change.from };
-				const insert = transaction.newDoc.sliceString(
-					transaction.changes.mapPos(body.to, -1),
-					grown.to
-				);
-				const targets = passageTargets(
-					value,
-					before.doc.toString(),
-					header,
-					{ from: body.to, to: body.to },
-					insert
-				);
-				if (!targets.length) continue;
-				const edits = targets.map((member) => ({
-					from: transaction.changes.mapPos(member.from, 1),
-					to: transaction.changes.mapPos(member.to, 1),
-					insert
-				}));
-				return [
-					transaction,
-					{
-						changes: edits,
-						effects: [
-							transferPassageEffect.of([own, ...targets]),
-							linkedEditEffect.of({
-								source: header,
-								reached: targets.map((member) => member.header)
-							})
-						],
-						sequential: true
-					}
-				];
-			}
-			return transaction;
+			const above = linkedSectionAbove(before, parsed, change.from);
+			if (!above || isTypeOnlyHere(before, above.header)) return transaction;
+			const extension = terminalExtension(
+				before,
+				value,
+				above,
+				change.from,
+				parsedDocumentForState(transaction.state),
+				change.from + change.insert.length
+			);
+			if (!extension?.targets.length) return transaction;
+			const { header, own, insert, targets } = extension;
+			const edits = targets.map((member) => ({
+				from: transaction.changes.mapPos(member.from, 1),
+				to: transaction.changes.mapPos(member.to, 1),
+				insert
+			}));
+			return [
+				transaction,
+				{
+					changes: edits,
+					effects: [
+						transferPassageEffect.of([own, ...targets]),
+						linkedEditEffect.of({
+							source: header,
+							reached: targets.map((member) => member.header)
+						})
+					],
+					sequential: true
+				}
+			];
 		}
 		if (onlyHere || isTypeOnlyHere(before, source)) {
 			const ranges = (onlyHere ? [onlyHere] : changes).filter(
@@ -2088,12 +2147,41 @@ function settledSectionLinkScope(state: EditorState): LinkedScope | undefined {
 		: undefined;
 }
 
+/** A letter stands in for the lyric a caret below a section has not typed yet. */
+const LYRIC_PROBE = 'a';
+
+/**
+ * What the mirror would do with a lyric typed at a caret below a linked
+ * section's last line: its own plan (`terminalExtension`), asked about a
+ * document that holds one letter there.
+ */
+function extensionAt(
+	state: EditorState,
+	value: PassageState,
+	at: number
+): TerminalExtension | undefined {
+	const above = linkedSectionAbove(state, parsedDocumentForState(state), at);
+	if (!above) return undefined;
+	const text = state.doc.toString();
+	const after = parseDocument(`${text.slice(0, at)}${LYRIC_PROBE}${text.slice(at)}`, {
+		profile: profileForState(state),
+		language: state.field(editorContextField, false)?.language
+	});
+	return terminalExtension(state, value, above, at, after, at + LYRIC_PROBE.length);
+}
+
 function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 	const range = state.selection.main;
-	const header = passageSource(state, range);
-	if (header === undefined) return undefined;
 	const value = state.field(sectionPassageField, false);
 	if (!value) return undefined;
+	// Below a section's last line the caret is in no body yet. A lyric typed
+	// there makes the section longer, and the scope is that lyric's.
+	const extension =
+		passageSource(state, range) === undefined && range.empty
+			? extensionAt(state, value, range.from)
+			: undefined;
+	const header = extension?.header ?? passageSource(state, range);
+	if (header === undefined) return undefined;
 	const parsed = parsedDocumentForState(state);
 	const names = linkingSectionNames(parsed);
 	const name = names.get(header) ?? 'linked section';
@@ -2126,7 +2214,7 @@ function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 		passageTargets(value, state.doc.toString(), header, span).map((peer) => peer.header);
 	const reached = (found: readonly number[]) =>
 		found.map((peer) => ({ key: peer, name: names.get(peer) ?? 'linked section' }));
-	const peers = peersFor(range);
+	const peers = extension ? extension.targets.map((peer) => peer.header) : peersFor(range);
 	let keys: Parameters<typeof describeLinkedScope>[1];
 	if (range.empty) {
 		const text = state.doc.toString();

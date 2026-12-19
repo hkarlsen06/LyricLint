@@ -345,3 +345,65 @@ describe('a receipt and a later change to the links', () => {
 		expect(summary()?.message).toBe('Also changed Chorus 2');
 	});
 });
+
+const THREE = [1, 2, 3]
+	.map((number) => [`[Chorus ${number}]`, 'Hold on', 'Carry me home'].join('\n'))
+	.join('\n\n');
+
+describe('the scope on the line below a linked section', () => {
+	const choruses = headersOf(/^\[Chorus \d\]/gmu);
+	const lastLineEnd = (text: string) => text.indexOf('Carry me home') + 'Carry me home'.length;
+
+	it('names the copies a lyric typed there will reach, before the key', () => {
+		const { caret, type, scope, doc, section, summary } = draft(THREE, choruses);
+		caret(lastLineEnd(THREE));
+		expect(scope()?.scope.label).toBe('Typing also edits Chorus 2 and Chorus 3');
+		// The break stays in this section, to leave room for a new one.
+		type('\n', 'input');
+		expect(doc().match(/Carry me home\n\n/gu)).toHaveLength(2);
+
+		const below = scope();
+		expect(below).toMatchObject({ header: 0, name: 'Chorus 1', local: false });
+		expect(below?.peers).toEqual([doc().indexOf('[Chorus 2]'), doc().indexOf('[Chorus 3]')]);
+		// Typing reaches both copies. Backspace and Delete take back only this section's break.
+		expect(below?.scope.label).toBe('Typing also edits Chorus 2 and Chorus 3');
+		expect(below?.scope.keys).toEqual([
+			{ key: 'Backspace', reach: 'only this section' },
+			{ key: 'Delete', reach: 'only this section' }
+		]);
+
+		type('N');
+		for (const number of [1, 2, 3])
+			expect(section(`[Chorus ${number}]`)).toBe(`[Chorus ${number}]\nHold on\nCarry me home\nN`);
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+	});
+
+	it('says so when the line would stay in this section, and nothing where it is no part of it', () => {
+		// The third chorus ends on words of its own, so its ending is not shared.
+		const varied = THREE.replace(/Carry me home$/u, 'Carry me home again');
+		const own = draft(varied, choruses);
+		own.caret(varied.length);
+		own.type('\n', 'input');
+		expect(own.scope()).toMatchObject({ name: 'Chorus 3', peers: [] });
+		expect(own.scope()?.scope.label).toBe('Only this section');
+		own.type('N');
+		expect(own.doc().match(/\nN/gu)).toHaveLength(1);
+
+		// With the mode on, the line below is this section's alone.
+		const local = draft(THREE, choruses);
+		typeOnlyHere(local.view, 0);
+		local.caret(lastLineEnd(THREE));
+		local.type('\n', 'input');
+		expect(local.scope()).toMatchObject({ name: 'Chorus 1', local: true });
+		expect(local.scope()?.scope.label).toBe('Editing this section only');
+
+		// A second blank line starts something else: a lyric there joins no linked section.
+		const apart = draft(THREE, choruses);
+		apart.caret(lastLineEnd(THREE));
+		apart.type('\n', 'input');
+		apart.type('\n', 'input');
+		expect(apart.scope()).toBeUndefined();
+		apart.type('N');
+		expect(apart.doc().match(/\nN/gu)).toHaveLength(1);
+	});
+});

@@ -237,7 +237,14 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   tail. Lyrics a copy already holds below the gap, with no link of their own, are not an
   extension. Text typed into the gap above them stays in that copy, and those lyrics are never
   sent to another. Section-only mode and independently worded endings keep their extensions
-  local.
+  local. The mirror plans the extension with `terminalExtension`, and `sectionLinkScope` asks the
+  same function about a lyric that has not been typed yet, so the empty line below a linked
+  section's last lyric already states where the next letter goes:
+  `Typing also edits Chorus 2 and Chorus 3`, with `Backspace` and `Delete` drawn as
+  `only this section` because they take back a break no other copy has. Where the endings are
+  worded apart it reads `Only this section`, and under section-only mode
+  `Editing this section only`. A second blank line starts no extension and has no scope.
+  `linked-edit.test.ts` pins the label and the edit that follows it.
 - Every edit must report its honest range. `narrowEdit` in `performers/transform.ts` prevents a
   performer wrapper from claiming to replace a whole line. An ad-lib present in one copy stays
   there; assignment on shared words uses the same exact destinations and updates linked legends
