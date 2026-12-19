@@ -78,7 +78,7 @@ describe('findHeaderRenameTargets', () => {
 			performerId: 'performer-0',
 			previousName: 'Mara',
 			source,
-			targets: [atomAt(document, 'Mara', 2)]
+			targets: [{ ...atomAt(document, 'Mara', 2), original: 'Mara' }]
 		});
 	});
 
@@ -88,7 +88,20 @@ describe('findHeaderRenameTargets', () => {
 
 		expect(found?.previousName).toBe('Mara');
 		expect(found?.source).toEqual(source);
-		expect(found?.targets).toEqual([atomAt(document, 'Mara')]);
+		expect(found?.targets).toEqual([{ ...atomAt(document, 'Mara'), original: 'Mara' }]);
+	});
+
+	it('keeps the spelling each other header had, an alias included', () => {
+		const text = '[Verse 1: Mara Lune]\nOne\n\n[Chorus: Mara]\nTwo';
+		const aliased = roster('Mara Lune').map((record) => ({ ...record, aliases: ['Mara'] }));
+		const source = atomAt(text, 'Mara Lune');
+		const found = findHeaderRenameTargets(parseDocument(text), aliased, {
+			from: source.to,
+			to: source.to
+		});
+
+		expect(found?.previousName).toBe('Mara Lune');
+		expect(found?.targets).toEqual([{ ...atomAt(text, 'Mara', 1), original: 'Mara' }]);
 	});
 
 	it('ignores an edit in a lyric line', () => {

@@ -27,15 +27,25 @@ interface HeaderNameAtom extends TextRange {
 	performerId?: PerformerId;
 }
 
+/**
+ * Another header's occurrence of the performer being renamed. Headers may spell
+ * one performer differently (its name in one, an alias in another), so each
+ * occurrence carries the spelling to put back there.
+ */
+export interface MirroredName extends TextRange {
+	/** What this header read when the rename began. Never normalized. */
+	original: string;
+}
+
 /** One performer name being edited plus every other header that spells it. */
 interface HeaderRenameTargets {
 	performerId: PerformerId;
-	/** The exact name the performer had before this edit. */
+	/** The exact name the edited header had before this edit. */
 	previousName: string;
 	/** The edited occurrence. */
 	source: TextRange;
 	/** Every other occurrence of the same performer, in document order. */
-	targets: TextRange[];
+	targets: MirroredName[];
 }
 
 function sliceAtom(atom: HeaderNameAtom, from: number, to: number): HeaderNameAtom {
@@ -123,7 +133,7 @@ export function findHeaderRenameTargets(
 
 	const targets = atoms
 		.filter((atom) => atom !== source && atom.performerId === performerId)
-		.map((atom) => ({ from: atom.from, to: atom.to }));
+		.map((atom) => ({ from: atom.from, to: atom.to, original: atom.text }));
 	if (targets.length === 0) {
 		return undefined;
 	}

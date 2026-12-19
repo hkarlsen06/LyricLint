@@ -523,3 +523,102 @@ describe('mirrored edits that change the length of the document', () => {
 		).toEqual(['M', 'M', 'M']);
 	});
 });
+
+// A performer can be spelled by its name in one header and by an alias in
+// another. What is put back in a header is what that header read, never the
+// edited header's spelling.
+describe('headers that spell one performer differently', () => {
+	const song = [
+		'[Verse 1: Mara Lune]',
+		'One',
+		'',
+		'[Chorus: Mara]',
+		'Two',
+		'',
+		'[Bridge: Kito]',
+		'Three'
+	].join('\n');
+	const aliased = roster('Mara Lune', 'Kito').map((record) =>
+		record.displayName === 'Mara Lune' ? { ...record, aliases: ['Mara'] } : record
+	);
+	const verse = song.indexOf('Mara Lune');
+
+	it('leaves the other spelling alone when the typed name is another performer', () => {
+		const typed = createState(song, aliased).update({
+			changes: { from: verse, to: verse + 'Mara Lune'.length, insert: 'Kito' }
+		}).state;
+
+		expect(typed.doc.toString()).toBe(song.replace('Mara Lune', 'Kito'));
+	});
+
+	it('takes back what the letters on the way renamed, each header to its own spelling', () => {
+		const cleared = follow(
+			createState(song, aliased).update({
+				changes: { from: verse, to: verse + 'Mara Lune'.length, insert: 'K' }
+			})
+		);
+		expect(cleared.doc.toString()).toContain('[Chorus: K]');
+
+		const typed = typeEach(cleared, '[Verse 1: ', 'ito');
+		expect(typed.doc.toString()).toBe(song.replace('Mara Lune', 'Kito'));
+		expect(typed.field(editorContextField)?.performers).toEqual(aliased);
+	});
+
+	it('undoes a rename into every header in its own spelling', () => {
+		const renamed = follow(type(createState(song, aliased), verse + 'Mara Lune'.length, 'x'));
+		expect(renamed.doc.toString()).toContain('[Chorus: Mara Lunex]');
+
+		const undone = follow(renamed.update(headerRenameReceiptAction(renamed, 'undo')!));
+		expect(undone.doc.toString()).toBe(song);
+		expect(undone.field(editorContextField)?.performers).toEqual(aliased);
+	});
+
+	it('keeps the typed name in one header and gives the others their own spelling back', () => {
+		const chorus = endOfHeaderName(song, '[Chorus: Mara]', 'Mara');
+		const renamed = follow(type(createState(song, aliased), chorus, 'h'));
+		expect(renamed.doc.toString()).toContain('[Verse 1: Marah]');
+
+		const kept = follow(renamed.update(headerRenameReceiptAction(renamed, 'only-here')!));
+		expect(kept.doc.toString()).toBe(song.replace('[Chorus: Mara]', '[Chorus: Marah]'));
+		expect(kept.field(editorContextField)?.performers).toEqual(aliased);
+	});
+
+	it('puts each spelling back when the name is typed back to where it began', () => {
+		const end = verse + 'Mara Lune'.length;
+		const renamed = follow(type(createState(song, aliased), end, 'x'));
+		const back = follow(renamed.update({ changes: { from: end, to: end + 1 } }));
+
+		expect(back.doc.toString()).toBe(song);
+		expect(back.field(editorContextField)?.performers).toEqual(aliased);
+	});
+
+	// The shell follows the name each step reports, so a step that restores
+	// must report the performer's own name and not the alias the header spelled.
+	it("reports the performer's own name when an alias spelling is given back", () => {
+		const chorus = song.indexOf('[Chorus: Mara]') + '[Chorus: '.length;
+		const reassigned = createState(song, aliased).update({
+			changes: { from: chorus, to: chorus + 'Mara'.length, insert: 'Kito' }
+		});
+		expect(
+			reassigned.effects.find((effect) => effect.is(headerRenameEffect))?.value
+		).toMatchObject({ previousName: 'Mara', displayName: 'Mara Lune', reassignedTo: 'Kito' });
+
+		const renamed = follow(type(createState(song, aliased), chorus + 'Mara'.length, 'h'));
+		const undone = renamed.update(headerRenameReceiptAction(renamed, 'undo')!);
+		expect(undone.effects.find((effect) => effect.is(headerRenameEffect))?.value).toMatchObject({
+			previousName: 'Mara',
+			displayName: 'Mara Lune'
+		});
+	});
+
+	it('puts each spelling back when a new group is typed in front of the name', () => {
+		let state = createState(song, aliased);
+		let at = verse;
+		for (const character of 'Kim,') {
+			state = follow(type(state, at, character));
+			at += 1;
+		}
+
+		expect(state.doc.toString()).toBe(song.replace('Mara Lune]', 'Kim,Mara Lune]'));
+	});
+});

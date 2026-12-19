@@ -8,7 +8,8 @@ import type { PerformerId, PerformerRecord, TextEdit, TextRange } from '#lib/cor
 import {
 	findHeaderRenameTargets,
 	isMirrorableHeaderName,
-	nameBreaksHeaderStructure
+	nameBreaksHeaderStructure,
+	type MirroredName
 } from '#lib/performers/header-rename.js';
 import { decodeLegendText } from '#lib/performers/import.js';
 import { findExactPerformer, renamedPerformer } from '#lib/performers/identity.js';
@@ -23,21 +24,28 @@ import {
 /** The performer name currently being edited and the headers mirroring it. */
 interface HeaderRenameSession {
 	performerId: PerformerId;
-	/** The spelling the performer had when this rename began. */
+	/** The spelling the edited header had when this rename began. */
 	previousName: string;
 	/** The roster record as it stood when this rename began. */
 	original?: PerformerRecord;
 	/** The edited occurrence, in current-document coordinates. */
 	source: TextRange;
-	/** Every mirrored occurrence, in current-document coordinates. */
-	targets: TextRange[];
+	/**
+	 * Every mirrored occurrence, in current-document coordinates, with the
+	 * spelling it had when this rename began.
+	 */
+	targets: MirroredName[];
 }
 
 /** One applied step of a header rename, reported to the shell. */
 interface HeaderRename {
 	performerId: PerformerId;
 	previousName: string;
-	/** The name the performer has after this step. */
+	/**
+	 * The name the performer has after this step. It is the roster's own name
+	 * when the step gives the other headers their spelling back, which is not
+	 * `previousName` where the edited header spelled an alias.
+	 */
 	displayName: string;
 	/** Number of other headers kept in sync. */
 	occurrences: number;
@@ -62,17 +70,24 @@ export interface HeaderRenameReceipt {
 	previousName: string;
 	/** The name typed, as the roster spells it. */
 	displayName: string;
-	/** The header spelling to write back. */
+	/** The spelling to write back in the edited header. */
 	previousText: string;
 	original?: PerformerRecord;
 	/** The edited occurrence, in current-document coordinates. */
 	source: TextRange;
-	/** Every other occurrence, in current-document coordinates. */
-	targets: TextRange[];
+	/**
+	 * Every other occurrence, in current-document coordinates, with the
+	 * spelling to write back there.
+	 */
+	targets: MirroredName[];
 }
 
 function mapRange(range: TextRange, changes: ChangeDesc): TextRange {
 	return { from: changes.mapPos(range.from, -1), to: changes.mapPos(range.to, 1) };
+}
+
+function mapTargets(targets: readonly MirroredName[], changes: ChangeDesc): MirroredName[] {
+	return targets.map((target) => ({ ...target, ...mapRange(target, changes) }));
 }
 
 // Mapped so a session set by this filter follows changes another filter
@@ -85,7 +100,7 @@ const setHeaderRenameSessionEffect = StateEffect.define<HeaderRenameSession | un
 		session && {
 			...session,
 			source: mapRange(session.source, changes),
-			targets: session.targets.map((target) => mapRange(target, changes))
+			targets: mapTargets(session.targets, changes)
 		}
 });
 export const headerRenameEffect = StateEffect.define<HeaderRename>();
@@ -96,7 +111,7 @@ const setHeaderRenameReceiptEffect = StateEffect.define<HeaderRenameReceipt | nu
 		receipt && {
 			...receipt,
 			source: mapRange(receipt.source, changes),
-			targets: receipt.targets.map((target) => mapRange(target, changes))
+			targets: mapTargets(receipt.targets, changes)
 		}
 });
 
@@ -156,7 +171,7 @@ export const headerRenameReceiptField = StateField.define<HeaderRenameReceipt | 
 			? {
 					...value,
 					source: mapRange(value.source, transaction.changes),
-					targets: value.targets.map((target) => mapRange(target, transaction.changes))
+					targets: mapTargets(value.targets, transaction.changes)
 				}
 			: undefined;
 	}
@@ -279,14 +294,15 @@ export function headerRenameFilter(): Extension {
 		// maps before and the end maps after the inserted text.
 		const source = mapRange(session.source, transaction.changes);
 		let name = transaction.newDoc.sliceString(source.from, source.to);
-		const targets = session.targets
-			.map((target) => mapRange(target, transaction.changes))
-			.sort((left, right) => left.from - right.from);
+		const targets = mapTargets(session.targets, transaction.changes).sort(
+			(left, right) => left.from - right.from
+		);
 
+		// The name was never being renamed if it survives whole beside the
+		// structure just typed (`Kim, Mara`: a new group in front of it). Put
+		// back what the letters before the comma mirrored, then end the rename.
+		let reverted = false;
 		if (nameBreaksHeaderStructure(name)) {
-			// The name was never being renamed if it survives whole beside the
-			// structure just typed (`Kim, Mara`: a new group in front of it). Put
-			// back what the letters before the comma mirrored, then end the rename.
 			const kept = name
 				.split(/[[\]<>,\n\r]/u)
 				.some((piece) => piece.trim() === session.previousName);
@@ -294,6 +310,7 @@ export function headerRenameFilter(): Extension {
 				return transaction;
 			}
 			name = session.previousName;
+			reverted = true;
 		}
 
 		if (!isMirrorableHeaderName(name)) {
@@ -306,27 +323,33 @@ export function headerRenameFilter(): Extension {
 			];
 		}
 
-		const reverted = name !== transaction.newDoc.sliceString(source.from, source.to);
 		const previousName = decodeLegendText(session.previousName);
 		const displayName = decodeLegendText(name);
 		const roster = transaction.startState.field(editorContextField, false)?.performers ?? [];
 		const performer = roster.find((record) => record.id === session.performerId);
 		// The name is another performer's: this header changes hands and every
-		// other header goes back to, or stays on, the name it had.
-		const other = reverted ? undefined : otherPerformerNamed(displayName, roster, session);
-		const mirrored = other ? session.previousName : name;
+		// other header goes back to, or stays on, the spelling it had. A name
+		// typed back to where it began does the same.
+		const back = name === session.previousName;
+		const other = back ? undefined : otherPerformerNamed(displayName, roster, session);
+		const restores = back || other !== undefined;
+		// What the performer is called once the other headers have their own
+		// spelling back. The edited header may have spelled an alias.
+		const restoredName = session.original?.displayName ?? previousName;
 
 		const edits: TextEdit[] = [];
-		const nextTargets: TextRange[] = [];
+		const nextTargets: MirroredName[] = [];
 		let delta = 0;
 		let sourceShift = 0;
 
 		for (const target of targets) {
+			// A header gets its own spelling back, never the edited header's.
+			const mirrored = restores ? target.original : name;
 			if (transaction.newDoc.sliceString(target.from, target.to) !== mirrored) {
 				edits.push({ from: target.from, to: target.to, insert: mirrored });
 			}
 			const from = target.from + delta;
-			nextTargets.push({ from, to: from + mirrored.length });
+			nextTargets.push({ from, to: from + mirrored.length, original: target.original });
 			const growth = mirrored.length - (target.to - target.from);
 			delta += growth;
 			if (target.to <= source.from) {
@@ -343,7 +366,7 @@ export function headerRenameFilter(): Extension {
 			performerId: session.performerId,
 			// The roster holds decoded names; the headers keep their own spelling.
 			previousName,
-			displayName: other ? previousName : displayName,
+			displayName: restores ? restoredName : displayName,
 			occurrences: targets.length,
 			started: !continues
 		};
@@ -364,7 +387,7 @@ export function headerRenameFilter(): Extension {
 		}
 		const renamed =
 			performer &&
-			(other
+			(restores
 				? (session.original ?? renamedPerformer(performer, previousName, previousName))
 				: displayName.trim()
 					? renamedPerformer(performer, previousName, displayName.trim())
@@ -375,7 +398,7 @@ export function headerRenameFilter(): Extension {
 			setHeaderRenameSessionEffect.of(reverted ? undefined : nextSession),
 			setHeaderRenameReceiptEffect.of(settled ? receipt : null),
 			headerRenameEffect.of(rename),
-			...(performer && renamed && !(other && sameRecord(performer, renamed))
+			...(performer && renamed && !sameRecord(performer, renamed)
 				? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
 				: [])
 		];
@@ -409,12 +432,14 @@ type ReceiptAction = 'undo' | 'only-here';
 /**
  * The receipt's two answers, as one atomic transaction each.
  *
- * `undo` puts the old name back in every header, the edited one included.
+ * `undo` puts the old spelling back in every header, the edited one included.
  * `only-here` puts it back in every other header and leaves the edited one on
- * the name that was typed. Both hand the performer its record back, so the old
- * name is on the roster again with no alias pointing at the new one. Neither
- * reaches into history: the typed rename may span several undo groups, and
- * this reverses all of it against the document as it stands.
+ * the name that was typed. Each header gets the spelling it had, which is not
+ * always the edited header's: one may name the performer and another an
+ * alias. Both hand the performer its record back, so the old name is on the
+ * roster again with no alias pointing at the new one. Neither reaches into
+ * history: the typed rename may span several undo groups, and this reverses
+ * all of it against the document as it stands.
  */
 export function headerRenameReceiptAction(
 	state: EditorState,
@@ -424,10 +449,13 @@ export function headerRenameReceiptAction(
 	if (!receipt || receipt.kind !== 'renamed') {
 		return undefined;
 	}
-	const ranges = action === 'undo' ? [receipt.source, ...receipt.targets] : receipt.targets;
-	const changes = ranges
-		.filter((range) => state.sliceDoc(range.from, range.to) !== receipt.previousText)
-		.map((range) => ({ from: range.from, to: range.to, insert: receipt.previousText }))
+	const restored: MirroredName[] = [
+		...(action === 'undo' ? [{ ...receipt.source, original: receipt.previousText }] : []),
+		...receipt.targets
+	];
+	const changes = restored
+		.filter((range) => state.sliceDoc(range.from, range.to) !== range.original)
+		.map((range) => ({ from: range.from, to: range.to, insert: range.original }))
 		.sort((left, right) => left.from - right.from);
 	const roster = state.field(editorContextField, false)?.performers ?? [];
 	const current = roster.find((record) => record.id === receipt.performerId);
@@ -443,7 +471,7 @@ export function headerRenameReceiptAction(
 			headerRenameEffect.of({
 				performerId: receipt.performerId,
 				previousName: receipt.previousName,
-				displayName: receipt.previousName,
+				displayName: receipt.original?.displayName ?? receipt.previousName,
 				occurrences: receipt.targets.length,
 				started: false
 			}),
