@@ -22,7 +22,7 @@
 export type DiffSegment =
 	{ kind: 'shared'; text: string } | { kind: 'change'; deleted: string; inserted: string };
 
-type DiffOp = 'eq' | 'del' | 'ins';
+export type DiffOp = 'eq' | 'del' | 'ins';
 
 interface DiffRun {
 	op: DiffOp;
@@ -35,7 +35,7 @@ interface DiffRun {
  * also the honest answer for a paste of something else entirely. The bound is
  * what keeps the backtrack trace's memory finite.
  */
-const MAX_EDIT_DISTANCE = 1500;
+export const MAX_EDIT_DISTANCE = 1500;
 
 /** Past this many characters in the trimmed middle, diff lines, not characters. */
 const MAX_CHAR_TEXT = 40_000;
@@ -83,7 +83,7 @@ function commonSuffixLength(oldText: string, newText: string): number {
  * `maxD`. Generic over indices so the line fallback rides the same
  * implementation as the character pass.
  */
-function myersOps(
+export function myersOps(
 	oldLength: number,
 	newLength: number,
 	equal: (oldIndex: number, newIndex: number) => boolean,
