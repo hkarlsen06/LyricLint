@@ -38,8 +38,17 @@ const MARK = /\p{M}/u;
 const UNSPACED =
 	/[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}\p{scx=Tibetan}]/u;
 const APOSTROPHE = /['\u2019\u02bc\uff07]/u;
-/** The English endings an apostrophe attaches to a whole word: `girl's`, `you'll`, `we've`. */
-const ENCLITIC = /^(?:s|d|m|ll|re|ve)$/iu;
+/**
+ * The English endings an apostrophe attaches to a whole word: `girl's`,
+ * `you'll`, `we've`, and the `'n` that stands for `and` in `rock'n'roll`.
+ */
+const ENCLITIC = /^(?:s|d|m|n|ll|re|ve)$/iu;
+/**
+ * The elided words French, Italian and Catalan put in front of a whole word:
+ * `l'amour`, `c'est`, `qu'il`, `un'altra`. A list and not a length, because
+ * `ma'am`, `y'all` and `o'clock` begin just as short and are one word each.
+ */
+const PROCLITIC = /^(?:[cdjlmnstv]|qu|un)$/iu;
 
 function isWordChar(char: string): boolean {
 	return char !== '' && WORD.test(char) && !UNSPACED.test(char);
@@ -81,15 +90,16 @@ function wordRunAfter(text: string): string {
 /**
  * Whether the apostrophe between two runs of letters makes one word of them.
  *
- * It does (`don't`, `can't`, `aujourd'hui`), so `don` is not a word in `don't`,
- * unless one side is a clitic the language attaches to a whole word: one of the
- * English endings after it (`girl's`, `you'll`), or the one or two elided
- * letters French, Italian and Catalan put in front (`l'amour`, `qu'il`,
- * `un'altra`). Those leave the word beside them standing as a word.
+ * It does (`don't`, `ma'am`, `y'all`, `aujourd'hui`), so `don` is not a word
+ * in `don't` and `am` is not one in `ma'am`, unless one side is a clitic the
+ * language attaches to a whole word: one of the English endings after it
+ * (`girl's`, `you'll`, `I'm`), or an elided word in front (`l'amour`, `qu'il`,
+ * `un'altra`). Those leave the word beside them standing as a word, and stand
+ * as one themselves, so `rock'n'roll` is three.
  */
 function apostropheJoins(before: string, after: string): boolean {
 	if (!before || !after) return false;
-	return [...before].length > 2 && !ENCLITIC.test(after);
+	return !PROCLITIC.test(before) && !ENCLITIC.test(after);
 }
 
 /** How far the edge tests read around a match: an apostrophe and the word beside it. */

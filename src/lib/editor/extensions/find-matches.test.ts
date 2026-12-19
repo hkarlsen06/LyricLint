@@ -52,6 +52,12 @@ describe('scanFind', () => {
 		expect(found("don't t", 't')).toMatchObject({ at: [6], inside: 1 });
 		expect(found('don’t go, don', 'don')).toMatchObject({ at: [10], inside: 1 });
 		expect(found("aujourd'hui, hui", 'hui')).toMatchObject({ at: [13], inside: 1 });
+		// A short first half is no clitic unless it is one a language elides.
+		expect(found("yes ma'am, I am", 'am')).toMatchObject({ at: [13], inside: 1 });
+		expect(found("yes ma'am, ma", 'ma')).toMatchObject({ at: [11], inside: 1 });
+		expect(found("y'all, all", 'all')).toMatchObject({ at: [7], inside: 1 });
+		expect(found("five o'clock, clock", 'clock')).toMatchObject({ at: [14], inside: 1 });
+		expect(found("I'ma go, I", 'i')).toMatchObject({ at: [9], inside: 1 });
 	});
 
 	it('still finds a word beside a clitic, an elision or a quote mark', () => {
@@ -59,6 +65,12 @@ describe('scanFind', () => {
 		expect(found("you'll see you", 'you')).toMatchObject({ at: [0, 11], inside: 0 });
 		expect(found("l'amour, mon amour", 'amour')).toMatchObject({ at: [2, 13], inside: 0 });
 		expect(found("qu'il vient, il", 'il')).toMatchObject({ at: [3, 13], inside: 0 });
+		expect(found("un'altra, altra", 'altra')).toMatchObject({ at: [3, 10], inside: 0 });
+		expect(found("I'm here, I", 'i')).toMatchObject({ at: [0, 10], inside: 0 });
+		expect(found("get 'em, em", 'em')).toMatchObject({ at: [5, 9], inside: 0 });
+		// The `'n'` of a joined phrase stands between two words.
+		expect(found("rock'n'roll, rock, roll", 'rock')).toMatchObject({ at: [0, 13], inside: 0 });
+		expect(found("rock'n'roll, rock, roll", 'roll')).toMatchObject({ at: [7, 19], inside: 0 });
 		expect(found("'cause runnin' 'hold on'", 'cause')).toMatchObject({ at: [1], inside: 0 });
 		expect(found("'cause runnin' 'hold on'", 'runnin')).toMatchObject({ at: [7], inside: 0 });
 		expect(found("'cause runnin' 'hold on'", 'hold on')).toMatchObject({ at: [16], inside: 0 });

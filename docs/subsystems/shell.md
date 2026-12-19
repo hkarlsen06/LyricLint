@@ -429,9 +429,13 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   draws only while there is something to include or leave out. A new search text or a closed
   bar returns to whole words.
   Letters are Unicode letters with their marks, so an accented or non-Latin neighbour makes a
-  longer word. An apostrophe between letters joins them (`don't`, `aujourd'hui`) unless one
-  side is an English ending (`'s`, `'ll`, `'re`, `'ve`, `'d`, `'m`) or one or two elided letters
-  (`l'amour`, `qu'il`), which leave the word beside them standing. Scripts written without
+  longer word. An apostrophe between letters joins them (`don't`, `ma'am`, `y'all`,
+  `o'clock`, `aujourd'hui`) unless one side is a clitic from a closed list: an English ending
+  after it (`'s`, `'ll`, `'re`, `'ve`, `'d`, `'m`, and the `'n` of `rock'n'roll`), or a word
+  French, Italian or Catalan elides in front of it (one of `c d j l m n s t v`, `qu`, `un`:
+  `l'amour`, `qu'il`, `un'altra`). A clitic leaves the word beside it standing and stands as a
+  word itself, so `I` is found in `I'm` and `rock` and `roll` in `rock'n'roll`; a word that
+  only begins with an apostrophe (`'em`, `'cause`) is whole. Scripts written without
   spaces (Han, kana, Thai, Lao, Khmer, Myanmar, Tibetan) have no word edge to test. A range
   that would cut a character in two (a base letter under a combining mark, half a ligature,
   an emoji without its skin tone, one person of a joined family, half a flag) is never a
