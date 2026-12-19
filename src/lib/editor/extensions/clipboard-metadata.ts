@@ -92,7 +92,7 @@ function metadataForRange(
 			const performers = (state.field(editorContextField, false)?.performers ?? []).filter(
 				(performer) => referenced.has(performer.id)
 			);
-			return {
+			const rich: ClipboardMetadata = {
 				lines: state.sliceDoc(from, to).split('\n').length,
 				anchors: [],
 				links: [],
@@ -100,11 +100,12 @@ function metadataForRange(
 				performers: performers.map((performer) => ({
 					...performer,
 					aliases: [...performer.aliases]
-				})),
-				// Read only where the fragment cannot be attached and the paste
-				// falls back to its text.
-				...(voices ? { voices } : {})
+				}))
 			};
+			// Read only where the fragment cannot be attached and the paste
+			// falls back to its text.
+			if (voices) rich.voices = voices;
+			return rich;
 		}
 		// A partial delimiter cannot carry somebody else's hidden metadata.
 		return undefined;
@@ -172,7 +173,9 @@ function metadataForRange(
 	}
 
 	if (anchors.length === 0 && links.length === 0 && !voices) return undefined;
-	return { lines: lastLine - firstLine + 1, anchors, links, ...(voices ? { voices } : {}) };
+	const legacy: ClipboardMetadata = { lines: lastLine - firstLine + 1, anchors, links };
+	if (voices) legacy.voices = voices;
+	return legacy;
 }
 
 /**

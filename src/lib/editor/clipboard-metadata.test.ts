@@ -203,16 +203,12 @@ describe('the clipboard flavor', () => {
 	});
 
 	it('reads a voice only when it is one legend group of the style it claims', () => {
-		const read = (voices: unknown, extra: object = {}) =>
-			metadataFromClipboardHtml(
-				clipboardHtml('x', {
-					lines: 1,
-					anchors: [{ line: 0, time: 1 }],
-					links: [],
-					voices,
-					...extra
-				} as unknown as ClipboardMetadata)
-			);
+		// The payload as it sits on a clipboard, whoever wrote it there.
+		const read = (voices: readonly unknown[], lines = 1, linewise = false) => {
+			const payload = { v: 1, lines, anchors: [{ line: 0, time: 1 }], links: [], voices, linewise };
+			const attribute = JSON.stringify(payload).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+			return metadataFromClipboardHtml(`<div data-lyriclint="${attribute}"></div>`);
+		};
 		const bold = { slot: 3, raw: '<b>Casey & Dana</b>', name: 'Casey & Dana' };
 
 		expect(read([bold])?.voices).toEqual([bold]);
@@ -237,18 +233,17 @@ describe('the clipboard flavor', () => {
 			read([bold, { ...bold, name: 'Casey & Dana' }, { slot: 2, raw: '<i>B</i>', name: 'B' }])
 				?.voices
 		).toEqual([bold, { slot: 2, raw: '<i>B</i>', name: 'B' }]);
-		expect(
-			metadataFromClipboardHtml(
-				clipboardHtml('x', {
-					lines: 1,
-					anchors: [],
-					links: [],
-					voices: [{ slot: 1, raw: 'Avery', name: 'Avery' }]
-				} as unknown as ClipboardMetadata)
-			)
-		).toBeUndefined();
+		const unreadable = JSON.stringify({
+			v: 1,
+			lines: 1,
+			anchors: [],
+			links: [],
+			voices: [{ slot: 1, raw: 'Avery', name: 'Avery' }]
+		}).replaceAll('"', '&quot;');
+		expect(metadataFromClipboardHtml(`<div data-lyriclint="${unreadable}"></div>`)).toBeUndefined();
 		// A line copy is one line.
-		expect(read([bold], { lines: 2, linewise: true })?.linewise).toBeUndefined();
+		expect(read([bold], 1, true)?.linewise).toBe(true);
+		expect(read([bold], 2, true)?.linewise).toBeUndefined();
 	});
 
 	it('counts line starts the way the document splits lines', () => {

@@ -581,10 +581,14 @@ function appended(
 	effects: readonly StateEffect<unknown>[],
 	userEvent?: string
 ): readonly TransactionSpec[] {
+	const described: TransactionSpec = { effects, sequential: true };
+	if (userEvent) {
+		described.userEvent = userEvent;
+	}
 	return [
 		transaction,
 		...(edits.length > 0 ? [{ changes: [...edits], sequential: true }] : []),
-		{ effects, sequential: true, ...(userEvent ? { userEvent } : {}) }
+		described
 	];
 }
 
