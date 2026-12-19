@@ -84,7 +84,8 @@ async function setup(song = SONG) {
 	const scope = (number = 1) =>
 		view.container
 			.querySelectorAll('.ll-section-link-marker')
-			[number - 1]!.parentElement!.querySelector('.ll-section-link-status')!.textContent;
+			[number - 1]!.parentElement!.querySelector('.ll-section-link-status .ll-link-scope-label')
+			?.textContent ?? '';
 	const select = async (from: number, to = from) => {
 		// Focus first, then place the selection, and wait for focus to settle: a
 		// keystroke that races the focus handler can land before the caret syncs.

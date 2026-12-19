@@ -4,6 +4,7 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
 `src/lib/ui/state/phone-layout.ts`,
 `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/RightPanel.svelte`,
 `src/lib/ui/layout/EditorActions.svelte`, `src/lib/ui/layout/DocumentToolbar.svelte`,
+`src/lib/editor/extensions/linked-edit.ts`,
 `src/lib/ui/state/keyboard-inset.ts`, `src/app.html`
 
 ## The rules
@@ -65,6 +66,16 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   widgets open Song, and Show passage returns to Write without opening the keyboard.
   `e2e/profile-workbench.spec.ts` covers these bounds and handoffs. Touch editing actions are named, and assignment uses the shared
   voice-group predicate. `MobileCommands.svelte.test.ts` pins bounds, dismissal, and selection.
+- In Write, a linked section's scope is one bar under the editing strip, drawn by the editor
+  across the top edge of the lyrics while the caret is in that section. The strip keeps its own
+  commands: beside `Assign voices` and the other four it has 71px free at 390px wide and 41px
+  at 360px, which holds no sentence. The bar is 44px high, lies over the lyrics without moving
+  them, and moves to the bottom edge when the caret's line would be under it. It names the
+  section and counts what the next key reaches (`Editing 3 choruses`), and pressing it opens
+  both ways of typing and `Manage linking` below it. After a linked edit the receipt is a row of
+  the same bar: the sentence, `Keep only here` and `Undo`, each 44px, with no line jumps. The
+  linked header draws its link icon alone. `docs/subsystems/section-links.md` holds the rules,
+  and `linked-scope-phone.svelte.test.ts` pins sizes and bounds.
 - Frequent buttons, icon controls, severity filters and text fields use `--control-height-touch` (44px)
   on touch screens at every width. Shared size floors outrank compact route styles even
   when those sheets load later. Switches keep their compact tracks with a shared hit area of at least

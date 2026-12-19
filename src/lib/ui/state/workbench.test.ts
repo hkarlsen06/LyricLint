@@ -1446,6 +1446,32 @@ describe('workbench diagnostic navigation', () => {
 		]);
 	});
 
+	// Marks on lines a linked edit changed elsewhere last until the lyrics leave
+	// the editor. A copy that failed handed nothing off.
+	test('treats a copy and an export as the save point for linked-edit marks', async () => {
+		const exportText = vi.fn();
+		const { controller, editor } = setup({ exportText });
+		const settle = vi.fn();
+		editor.settleLinkedEdits = settle;
+
+		await expect(controller.copyCanonical()).resolves.toBe(true);
+		expect(settle).toHaveBeenCalledTimes(1);
+
+		editor.setLineAnchors?.([{ line: 2, time: 12.34 }]);
+		controller.exportTimedLyrics('lrc');
+		expect(exportText).toHaveBeenCalledOnce();
+		expect(settle).toHaveBeenCalledTimes(2);
+	});
+
+	test('keeps the linked-edit marks when the copy fails', async () => {
+		const { controller, editor } = setup({ copy: () => Promise.reject(new Error('denied')) });
+		const settle = vi.fn();
+		editor.settleLinkedEdits = settle;
+
+		await expect(controller.copyCanonical()).resolves.toBe(false);
+		expect(settle).not.toHaveBeenCalled();
+	});
+
 	test('draws the refusal when the markup could not be copied', async () => {
 		const record = draft('draft-a', '[Verse]\nfirst line');
 		const { controller } = setup({

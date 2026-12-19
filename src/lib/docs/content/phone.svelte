@@ -67,6 +67,13 @@
 </ol>
 <p>Selecting never opens the picker by itself, so you can keep adjusting or editing the selection.</p>
 <p>
+	While the cursor is in a linked section, a bar under that row names the section and counts what
+	your next edit reaches, such as “Editing 3 choruses”. Tap it to choose between
+	<strong>Edit linked sections together</strong> and <strong>Edit this section only</strong>. After
+	an edit that reached other copies, the same bar says which, with
+	<strong>Keep only here</strong> and <strong>Undo</strong>.
+</p>
+<p>
 	See <a href={resolve('docs/performers/')}>Performers</a> for building the roster and
 	<a href={resolve('docs/section-links/')}>Linked sections</a> for the Linking tool.
 </p>

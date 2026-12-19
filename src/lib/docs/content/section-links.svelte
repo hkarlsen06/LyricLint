@@ -120,12 +120,31 @@
 		<strong>Only this section</strong> means the cursor is in words this copy does not share, such as
 		an ad-lib only sung here.
 	</li>
+	<li>
+		<strong>Typing also edits …</strong> appears where deleting would reach different copies than
+		typing. The key that differs is shown beside the note with the copies it reaches, such as
+		<kbd>Delete</kbd> also edits Chorus 2.
+	</li>
 </ul>
 
 <p>
-	Lyrics that belong to one copy only are marked with a dotted underline. The underline is a
-	decoration and is never copied.
+	When the header has scrolled out of view, the same note stays on screen in a bar at the top of the
+	lyrics, with the section's name in front of it. The bar lies over the lyrics and moves none of
+	them.
 </p>
+
+<p>The lyrics of the section you are in are underlined to show what is shared:</p>
+
+<ul>
+	<li>A solid line marks words every copy shares. An edit there reaches all of them.</li>
+	<li>A dashed line marks words only some copies share.</li>
+	<li>
+		A dotted line marks words that belong to one copy only. It is drawn in every linked section,
+		wherever the cursor is.
+	</li>
+</ul>
+
+<p>The underlines are decoration and are never copied.</p>
 
 <p>
 	Assigning a performer to shared words applies to the linked copies too. See <a
@@ -160,6 +179,39 @@
 	</Accordion.Item>
 </Accordion.Root>
 
+<h2 id="receipt">See what an edit changed</h2>
+
+<p>
+	After an edit that reached other copies, a note beside the line you edited says so, such as “Also
+	changed Chorus 2 and Chorus 3”. It appears once for a run of typing, and also after a deletion or
+	a paste. It has three kinds of button:
+</p>
+
+<ul>
+	<li>
+		A <strong>Line</strong> button for each copy scrolls to the line that changed there. The cursor
+		stays where you were typing.
+	</li>
+	<li>
+		<strong>Keep only here</strong>, or <Keys combo="Ctrl-Alt-h" />, takes the change back out of the
+		other copies and keeps it where you typed it. Those words then belong to that copy only, so
+		typing on does not reach the others. The note changes to “Kept only in Chorus 1”.
+	</li>
+	<li><strong>Undo</strong> reverses the edit in every copy.</li>
+</ul>
+
+<p>
+	The note stays while you move the cursor or scroll, and goes when you edit somewhere else. When
+	there is no room beside the line, or the line has scrolled away, the note moves to the bar at the
+	top of the lyrics.
+</p>
+
+<p>
+	Each line the edit changed in another copy gets a dot before its line number, so scrolling to a
+	copy shows what moved. The dots stay until you copy or export the lyrics. Undo and
+	<strong>Keep only here</strong> remove the dots of the edit they take back.
+</p>
+
 <h2 id="one-copy">Change one copy only</h2>
 
 <p>
@@ -188,6 +240,18 @@
 <p>
 	The words you changed stay separate afterwards, and the rest of the section goes back to updating
 	its linked copies.
+</p>
+
+<p>
+	For a change you have already typed, <strong>Keep only here</strong> does the same without the
+	mode. See <a href="#receipt">See what an edit changed</a>.
+</p>
+
+<p>
+	On a phone, the bar above the lyrics names the section and counts what your next edit reaches,
+	such as “Editing 3 choruses”. Tap it to choose between
+	<strong>Edit linked sections together</strong> and <strong>Edit this section only</strong>, or to
+	open <strong>Manage linking</strong>.
 </p>
 
 <h2 id="manage">Manage a link</h2>

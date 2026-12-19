@@ -12,7 +12,15 @@ import {
 	cancelConversionSectionLocal
 } from './extensions/conversion-scope.js';
 import { linkTargetAt } from './section-links.js';
-import { cancelTypeOnlyHere, isTypeOnlyHere, typeOnlyHere } from './extensions/section-links.js';
+import {
+	cancelTypeOnlyHere,
+	isTypeOnlyHere,
+	SECTION_ONLY_OFF,
+	SECTION_ONLY_ON,
+	SECTION_ONLY_REFUSED,
+	typeOnlyHere
+} from './extensions/section-links.js';
+import { keepLinkedEditHere } from './extensions/linked-edit.js';
 import {
 	editorComposingField,
 	editorContextField,
@@ -151,24 +159,13 @@ function typeOnlyInLinkedSection(callbacks: LyricEditorCallbacks): (view: Editor
 			range.to
 		);
 		if (!target) {
-			return refuse(
-				callbacks,
-				'Place the caret or a selection in a linked section before toggling Edit this section only.'
-			);
+			return refuse(callbacks, SECTION_ONLY_REFUSED);
 		}
 		const turningOff = isTypeOnlyHere(view.state, target.header.from);
 		if (!typeOnlyHere(view, target.header.from)) {
-			return refuse(
-				callbacks,
-				'Place the caret or a selection in a linked section before toggling Edit this section only.'
-			);
+			return refuse(callbacks, SECTION_ONLY_REFUSED);
 		}
-		return announce(
-			callbacks,
-			turningOff
-				? 'Editing only this section turned off. Future edits to shared words will update the linked sections.'
-				: 'Editing only this section. Changes anywhere in it stay here until you turn this off.'
-		);
+		return announce(callbacks, turningOff ? SECTION_ONLY_OFF : SECTION_ONLY_ON);
 	};
 }
 
@@ -383,6 +380,16 @@ export function lyricLintKeymap(
 		// alias: two chords for one command is a legend, and this one is taught
 		// where it is pressed.
 		{ key: 'Mod-Shift-l', run: typeOnlyInLinkedSection(callbacks), preventDefault: true },
+		// The receipt's `Keep only here`, pressed without leaving the lyrics. Its
+		// own chord and not `Mod-Shift-L`: that one arms a mode for the keys to
+		// come, and a key that sometimes also took the last edit out of two other
+		// sections would be the hidden consequence the receipt exists to end.
+		// `Ctrl-Alt-H` is free again since the mode moved off it, and `H` is "here".
+		{
+			key: 'Ctrl-Alt-h',
+			run: (view) => (composing(view) ? true : keepLinkedEditHere(view)),
+			preventDefault: true
+		},
 		// `Ctrl-Alt-U` for the unknown marker, in the same family as the anchor
 		// pair below and free on both platforms. Deliberately no
 		// `preventDefault: true`: that option prevents the default even when the

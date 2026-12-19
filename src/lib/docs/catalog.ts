@@ -125,6 +125,7 @@ export const docsPages: readonly DocsPage[] = [
 			{ id: 'link', title: 'Link repeated sections' },
 			{ id: 'review', title: 'Review where copies differ' },
 			{ id: 'mirror', title: 'Edits reach every copy' },
+			{ id: 'receipt', title: 'See what an edit changed' },
 			{ id: 'one-copy', title: 'Change one copy only' },
 			{ id: 'manage', title: 'Manage a link' },
 			{ id: 'musixmatch', title: "Linking in a Musixmatch 'scribe" }
@@ -135,6 +136,8 @@ export const docsPages: readonly DocsPage[] = [
 			'mirror',
 			'sync',
 			'edit this section only',
+			'keep only here',
+			'also changed',
 			'unlink',
 			'ad-lib',
 			'wording',

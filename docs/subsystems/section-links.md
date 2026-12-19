@@ -6,6 +6,7 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 `src/lib/editor/link-passage-edits.ts`, `src/lib/editor/pasted-section-links.ts`,
 `src/lib/editor/section-links.ts`,
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
+`src/lib/editor/extensions/linked-edit.ts`,
 `src/lib/ui/linking/`, `src/lib/rules/catalog/section-unlinked-repeat.ts`,
 `src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`
 
@@ -155,6 +156,7 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   the mode. Turning it off resumes untouched shared passages and preserves its local exclusions.
   With audio attached, `Escape` controls playback and leaves the mode active; without audio,
   it can turn the mode off. The mode control and `Mod-Shift-L` remain explicit ways to exit.
+  On a phone the mode control is the scope bar's pair of choices (below).
   The chord answers with a selection as well as a caret: `create-editor.ts` drops search's own
   `Mod-Shift-l` (select every match), which used to take it whenever text was selected.
   The link review renders the switch only when it was asked for on that section (its header's
@@ -162,16 +164,79 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   while a change is pending, and the dialog answers `Mod-Shift-L` itself so the hint beside the
   switch stays true while the dialog holds the keyboard. The header retains its danger rail,
   wash, and explicit `Editing this section only` label. `makeDifferent` likewise records a source-only exclusion.
-- Only the active linked section shows ordinary caret/selection scope beside its header:
-  `Also edits …` or `Only this section`. If directional deletion differs from insertion, use
-  `Typing also edits …` / `Typing only in this section` and disclose Backspace/Delete scopes in
-  the accessible name. A mixed selection reports the actual complete-operation
-  recipients; if none, its accessible description explains the independent wording. Section-only mode takes precedence.
+- **The scope of the next key is stated where the caret is.** `sectionLinkScope` is the one
+  answer, kept per editor state, and the header label, the bar over the lyrics, the marks in the
+  lyric and the phone's scope bar all draw it. Only the active linked section shows ordinary
+  caret/selection scope: `Also edits …` or `Only this section`. If directional deletion differs
+  from insertion, the label reads `Typing also edits …` / `Typing only in this section`, and each
+  key that lands somewhere else is drawn after it as a keycap with its own reach
+  (`Delete` `also edits Outro`). A key that lands where typing does is not drawn. The accessible
+  name carries both keys. A mixed selection reports the actual complete-operation recipients; if
+  none, its accessible description explains the independent wording. Section-only mode takes
+  precedence. `passage-scope.svelte.test.ts` pins the label and its keys.
 - The scope label is out of flow beside the fixed-size marker and bounded by the available line
   width. Long labels ellipsize visually but remain complete in the accessible name. Button
   hints state only their action, without repeating the adjacent scope. Scope changes briefly highlight without changing text geometry, respect reduced motion,
   and do not restart the highlight for an unchanged label. Selection-driven scope changes are
   announced; typing does not announce every character. Provisional IME retains settled scope.
+- **A header that is out of view does not take the scope with it.** While the active section's
+  header line is not wholly inside the scroller, `linked-edit.ts` draws a bar on the editor's top
+  edge with the section's name, the same label and the same keys. The bar is laid over the
+  lyrics, so no line changes height or position. It moves to the bottom edge when the caret's
+  line would be under it, and `EditorView.scrollMargins` keeps a caret that is scrolled into view
+  clear of it. It reads `LinkedScope.anchor`, the position whose line names the section, and asks
+  only whether that line is in view, so it depends on no header widget. Moving the caret up or
+  down through 16-line choruses leaves the scope on screen at every stop.
+  `linked-edit.svelte.test.ts` pins the bar.
+- **The active section's lyrics show what is shared.** There are three underlines, all
+  `Decoration.mark` text decoration, so they add no character, draw over a performer tint and
+  are never copied. A solid line marks words every other copy shares, a dashed line words only
+  some share, and a dotted line words that are this copy's own. Where two dashed stretches meet
+  and reach different copies, the second starts with a tick. Solid and dashed lines are drawn
+  only in the section holding the caret, and not while that section is edited alone. The dotted
+  line is drawn in every linked section. An unlinked section draws none.
+- **On a phone the bar is the scope control.** The strip above the lyrics has no room for a
+  sentence beside its commands (71px free at 390px wide, 41px at 360px), so the bar sits under
+  it, across the editor's top edge, whenever the caret is in a linked section. It is one 44px
+  button holding the section's name and `editingScopeLabel` (`ui/linking/scope.ts`), a count
+  that cannot be clipped: `Editing 3 choruses`, `Editing 2 of 3 choruses`,
+  `Editing 1 of 3 choruses`, `Editing this section only`, and `Typing edits …` when Backspace
+  lands somewhere else. Pressing it opens, below it, the full label with its keys, the two ways
+  of typing as a radio pair (`Edit linked sections together`, `Edit this section only`) and
+  `Manage linking`. The choices close on Escape, on the button, on a press outside
+  (`dismissOnOutside`), and when the caret or the lyrics change. Nothing in the bar takes focus
+  from the lyrics. The header draws its link icon alone on a phone. The mode toggle and the
+  label are not drawn there, except `Editing this section only`, which outlasts the caret.
+  `linked-scope-phone.svelte.test.ts` pins the bar.
+- **A linked edit leaves a receipt.** `linkedEditField` (`linked-edit.ts`) keeps one record per
+  typing run: the document and passage state from before its first key, and every change since.
+  The mirror reports each mirrored transaction with `linkedEditEffect`, so typing, deleting, a
+  replaced selection, a paste and an IME commit are all covered. The record's changes outside the
+  typing section's own lyrics are what the receipt says: `Also changed Chorus 2 and Chorus 3`, a
+  `Line N` jump per section reached (the view scrolls and the caret stays), `Keep only here` and
+  `Undo`. A run that leaves the other copies as they were (a letter typed and deleted) has no
+  receipt. It is drawn and announced once per run, never per key, and its controls never take
+  focus. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
+  and then its key hint to fit there. With no room, or with that line out of view, it is a row
+  of the bar on the editor's edge, which shows it in place of the scope while the caret stands
+  where the edit left it. Neither seat moves a line or covers the edited one. It stays through
+  caret moves and scrolling until the next edit outside the run. Undo and redo restore the
+  receipt they pass (`invertedEffects`).
+- **`Keep only here` (`Ctrl-Alt-H`) takes the run back out of the other sections.**
+  `keepLinkedEditHere` reverts the other sections' changes to the run's base text, checks that
+  the result equals the typing section's own changes applied to that base, and installs the link
+  state those edits would have left under `Edit this section only` (`localizedPassages`:
+  `mapPassageState`, then `detachPassageRange` per edit). The mirror passes the transaction
+  untouched (`keepOnlyHereAnnotation`). It is one undo step, and the receipt then reads
+  `Kept only in Chorus 1` with `Undo`. With nothing to keep, or with the lyrics changed under
+  it, it refuses out loud. The chord is its own because `Mod-Shift-L` arms a mode for the keys
+  to come and never rewrites lyrics.
+- **Lines a linked edit changed in other sections are marked in the gutter**: a dot before the
+  line number, and the number in semibold (`ll-linked-change` on the line-number cell, so the
+  gutter gains no column). The marks outlast the receipt and later edits, follow undo and redo,
+  and leave with `Keep only here`. They clear at a save point. Here that is the lyrics being
+  copied or exported (`settleLinkedEdits`, which the controller calls after `copy` and
+  `exportText`) or the draft closing. Autosave is not one.
 - **A link is reviewed over the lyrics, in one dialog, from every entry.** The header's link
   icon, a finding's `Manage linking` and the Linking overview all call `controller.openLinking`,
   which sets one `linkReview` request and nothing else: no tab switch, no dock change, no phone
@@ -277,4 +342,5 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   than the bracket. The scope
   readout is a noninteractive sibling, never part of either button. A subtle shared fill groups
   the two controls; the scope uses regular-weight muted text, retaining danger text in local mode.
-  Local lyric ranges are dotted `Decoration.mark`s, never content widgets.
+  On a phone the link icon is the only control drawn there. Shared and local lyric ranges are
+  `Decoration.mark`s, never content widgets.

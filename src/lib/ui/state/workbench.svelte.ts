@@ -447,9 +447,22 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	const sources = new SvelteMap(
 		[...(deps.sources ?? []), ...profileSources].map((source) => [source.id, source])
 	);
-	const copy = deps.copy ?? copyCanonicalMarkup;
+	// Copying or exporting the lyrics is this app's save point: the work has
+	// left the editor, so the marks on lines a linked edit changed in other
+	// sections have done their job. Autosave is not one, since it follows every
+	// key by a quarter of a second.
+	const settleLinkedEdits = (): void => editorSession.editor.settleLinkedEdits?.();
+	const copyOut = deps.copy ?? copyCanonicalMarkup;
+	const copy: typeof copyOut = async (text) => {
+		await copyOut(text);
+		settleLinkedEdits();
+	};
 	const readClipboard = deps.readClipboard ?? readClipboardText;
-	const exportText = deps.exportText ?? downloadUtf8Text;
+	const exportOut = deps.exportText ?? downloadUtf8Text;
+	const exportText: typeof exportOut = (...file) => {
+		exportOut(...file);
+		settleLinkedEdits();
+	};
 	const now = deps.now ?? (() => new SvelteDate().toISOString());
 	const idFactory = deps.idFactory ?? randomId;
 

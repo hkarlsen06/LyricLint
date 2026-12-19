@@ -67,9 +67,18 @@ async function setup(text = SONG, reducedMotion = false) {
 		...view.container.querySelectorAll<HTMLButtonElement>('.ll-section-link-marker')
 	];
 	const caret = (at: number) => handle!.setSelection({ anchor: at, head: at });
+	const status = (index: number) =>
+		markers()[index]!.parentElement!.querySelector<HTMLElement>('.ll-section-link-status')!;
+	/** The sentence beside the header: where typing lands. */
 	const label = (index: number) =>
-		markers()[index]!.parentElement!.querySelector('.ll-section-link-status')!.textContent;
-	return { handle: handle!, container: view.container, markers, caret, label, headers };
+		status(index).querySelector('.ll-link-scope-label')?.textContent ?? '';
+	/** The keys drawn after it, each with where it lands instead. */
+	const keys = (index: number) =>
+		[...status(index).querySelectorAll('.ll-link-scope-key')].map((entry) => ({
+			key: entry.querySelector('kbd')?.textContent,
+			reads: entry.textContent
+		}));
+	return { handle: handle!, container: view.container, markers, caret, label, keys, headers };
 }
 
 function replace(handle: EditorHandle, from: number, to: number, insert: string) {
@@ -109,13 +118,22 @@ describe('passage scope in the real editor', () => {
 	});
 
 	it('discloses differing typing and deletion scopes at a shared suffix beside local punctuation', async () => {
-		const { handle, caret, label, markers } = await setup();
+		const { handle, caret, label, keys, markers } = await setup();
 		const at = SONG.indexOf('badekar') + 'badekar'.length;
 		caret(at);
 		await waitFor(() => expect(label(0)).toBe('Typing also edits Chorus 1, Chorus 2, and Outro'));
+		// The key that lands somewhere else is drawn beside the sentence, and only
+		// that key: Backspace reaches the copies typing does.
+		expect(keys(0)).toEqual([{ key: 'Delete', reads: 'Delete also edits Outro' }]);
 		expect(markers()[0]!.getAttribute('aria-label')).toContain(
 			'Backspace: Also edits Chorus 1, Chorus 2, and Outro. Delete: Also edits Outro.'
 		);
+		// Where every key lands in the same copies there is nothing to tell apart.
+		caret(SONG.indexOf('sommer') + 2);
+		await waitFor(() => expect(label(0)).toContain('Also edits'));
+		expect(keys(0)).toEqual([]);
+		caret(at);
+		await waitFor(() => expect(keys(0)).toHaveLength(1));
 		await fireEvent.pointerEnter(markers()[0]!);
 		expect(shownControlHint()?.label).toBe('Manage linking');
 		replace(handle, at, at, 's');

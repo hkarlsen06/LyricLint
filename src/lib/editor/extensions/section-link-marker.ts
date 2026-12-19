@@ -10,9 +10,53 @@ import { pressed } from './widget-press.js';
 import { editorCallbacksField } from './editor-state.js';
 import type { SectionLinkOrigin } from '../contracts.js';
 
+/** A key whose reach differs from typing at this caret: `Backspace`, `only this section`. */
+export interface SectionLinkKey {
+	key: 'Backspace' | 'Delete';
+	reach: string;
+}
+
 export interface SectionLinkScope {
 	label: string;
 	detail?: string;
+	/** Drawn after the label, so which key does what is on screen and not only spoken. */
+	keys?: readonly SectionLinkKey[];
+}
+
+function sameKeys(
+	left: readonly SectionLinkKey[] | undefined,
+	right: readonly SectionLinkKey[] | undefined
+): boolean {
+	return (
+		(left?.length ?? 0) === (right?.length ?? 0) &&
+		(left ?? []).every(
+			(key, index) => key.key === right?.[index]?.key && key.reach === right[index]?.reach
+		)
+	);
+}
+
+/**
+ * Write a scope readout into `status`: the label, then each key that lands
+ * somewhere else. One owner, for the header's label and the strip pinned over
+ * the lyrics, so the two can never word a scope differently.
+ */
+export function renderLinkScope(
+	status: HTMLElement,
+	label: string,
+	scope?: SectionLinkScope
+): void {
+	const text = document.createElement('span');
+	text.className = 'll-link-scope-label';
+	text.textContent = label;
+	const keys = (scope?.keys ?? []).map((entry) => {
+		const item = document.createElement('span');
+		item.className = 'll-link-scope-key';
+		const key = document.createElement('kbd');
+		key.textContent = entry.key;
+		item.append(key, ` ${entry.reach}`);
+		return item;
+	});
+	status.replaceChildren(...(label ? [text, ...keys] : []));
 }
 
 interface MarkerState {
@@ -42,7 +86,8 @@ export class SectionLinkMarker extends WidgetType {
 			other.local === this.local &&
 			other.toggle === this.toggle &&
 			other.scope?.label === this.scope?.label &&
-			other.scope?.detail === this.scope?.detail
+			other.scope?.detail === this.scope?.detail &&
+			sameKeys(other.scope?.keys, this.scope?.keys)
 		);
 	}
 
@@ -66,8 +111,9 @@ export class SectionLinkMarker extends WidgetType {
 		);
 		const status = marker.querySelector<HTMLElement>('.ll-section-link-status')!;
 		const label = this.label();
-		const changed = status.textContent !== label;
-		status.textContent = label;
+		const changed = status.dataset.label !== label;
+		status.dataset.label = label;
+		renderLinkScope(status, label, this.local ? undefined : this.scope);
 		status.classList.toggle('ll-section-only-status', this.local);
 		if (changed && label) status.dataset.change = status.dataset.change === 'a' ? 'b' : 'a';
 		if (!label) delete status.dataset.change;
@@ -292,6 +338,20 @@ export const sectionLinkTheme = EditorView.baseTheme({
 		overflow: 'hidden',
 		textOverflow: 'ellipsis'
 	},
+	'.ll-link-scope-label': { whiteSpace: 'nowrap' },
+	// A key that lands somewhere the typing does not, named beside the label.
+	'.ll-link-scope-key': {
+		marginInlineStart: 'var(--space-3)',
+		whiteSpace: 'nowrap'
+	},
+	'.ll-link-scope-key kbd': {
+		padding: '0 var(--space-1)',
+		borderRadius: 'var(--radius-sm)',
+		background: 'var(--color-fill)',
+		color: 'var(--color-text)',
+		fontFamily: 'var(--font-mono)',
+		fontSize: 'var(--font-size-2xs)'
+	},
 	'.ll-section-link-status[data-change=a]': {
 		animation: 'll-link-scope-a var(--duration-medium) var(--ease-out-quart)'
 	},
@@ -319,11 +379,34 @@ export const sectionLinkTheme = EditorView.baseTheme({
 		backgroundColor: 'var(--color-danger-surface)',
 		boxShadow: 'inset var(--space-1) 0 0 var(--color-danger)'
 	},
+	// Three line styles, so the three states part without their colour: solid
+	// reaches every copy, dashed reaches some, dotted is this copy's own. All are
+	// text decoration, which draws over a performer tint and is never copied.
 	'.ll-link-divergent': {
 		textDecorationLine: 'underline',
 		textDecorationStyle: 'dotted',
 		textDecorationThickness: '1px',
-		textDecorationColor: 'var(--color-border-strong)',
+		textDecorationColor: 'var(--color-text-muted)',
 		textUnderlineOffset: '0.25em'
+	},
+	'.ll-link-shared': {
+		textDecorationLine: 'underline',
+		textDecorationStyle: 'solid',
+		textDecorationThickness: '2px',
+		textDecorationColor: 'color-mix(in oklch, var(--color-accent) 55%, transparent)',
+		textDecorationSkipInk: 'none',
+		textUnderlineOffset: '0.3em'
+	},
+	'.ll-link-shared--some': { textDecorationStyle: 'dashed' },
+	'.ll-link-shared--split': {
+		boxShadow: 'inset 2px 0 0 color-mix(in oklch, var(--color-accent) 55%, transparent)'
+	},
+	// On a phone the strip above the lyrics states the scope and holds both
+	// choices as full-size targets. The header keeps its link mark and nothing
+	// that a mis-tap could turn into a different way of typing.
+	'@media (pointer: coarse) and (max-width: 68rem)': {
+		'.ll-section-link-controls': { inlineSize: 'var(--space-5)' },
+		'.ll-section-local-toggle': { display: 'none' },
+		'.ll-section-link-status:not(.ll-section-only-status)': { display: 'none' }
 	}
 });

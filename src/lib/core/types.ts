@@ -1077,6 +1077,11 @@ export interface EditorHandle {
 	 * resumes mirroring edits made in shared text.
 	 */
 	typeOnlyHere?(headerFrom: number): boolean;
+	/**
+	 * A save point: the lyrics were copied or exported, so the marks on lines a
+	 * linked edit changed in other sections clear.
+	 */
+	settleLinkedEdits?(): void;
 	/** Every line anchor, for the shell to write down. */
 	getLineAnchors?(): LineAnchor[];
 	/** A lyric line eligible for an explicit timing correction. */

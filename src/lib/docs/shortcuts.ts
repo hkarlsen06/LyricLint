@@ -38,6 +38,11 @@ export const shortcuts = {
 			action: 'Turn Edit this section only off',
 			context: 'No audio attached (with audio, Escape plays and pauses)'
 		},
+		{
+			combos: ['Ctrl-Alt-h'],
+			action: 'Keep the last linked edit in this section only',
+			context: 'After an edit that also changed other linked sections'
+		},
 		{ combos: ['Mod-f'], action: 'Open find and replace', context: 'Anywhere in the workbench' },
 		{ combos: ['Mod-g', 'F3'], action: 'Next match' },
 		{ combos: ['Mod-Shift-g', 'Shift-F3'], action: 'Previous match' },

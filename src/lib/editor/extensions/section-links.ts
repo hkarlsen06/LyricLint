@@ -52,15 +52,20 @@ import {
 	passageTargets,
 	type PassageState
 } from '../link-passage-edits.js';
-import { linkingSectionNames, sectionBodyRange } from '../section-links.js';
+import { linkingSectionKind, linkingSectionNames, sectionBodyRange } from '../section-links.js';
 import { recoverPastedSectionLinks } from '../pasted-section-links.js';
 import {
 	editorCallbacksField,
 	editorComposingField,
+	editorContextField,
 	setComposingEffect,
 	parsedDocumentForState
 } from './editor-state.js';
-import { SectionLinkMarker, type SectionLinkScope } from './section-link-marker.js';
+import {
+	SectionLinkMarker,
+	type SectionLinkKey,
+	type SectionLinkScope
+} from './section-link-marker.js';
 export { sectionLinkTheme } from './section-link-marker.js';
 
 /**
@@ -106,8 +111,24 @@ export const setSectionLinkEffect = StateEffect.define<{
 const transferPassageEffect = StateEffect.define<readonly PassageMember[]>();
 const reconnectPassageEffect = StateEffect.define<readonly PassageMember[]>();
 const detachPassageEffect = StateEffect.define<PassageMember>();
-/** Complete replacement in the resulting document's coordinates (composition commit). */
-const replacePassageStateEffect = StateEffect.define<PassageState>();
+/**
+ * Complete replacement in the resulting document's coordinates (a composition
+ * commit, and `Keep only here`).
+ */
+export const replacePassageStateEffect = StateEffect.define<PassageState>();
+
+/**
+ * An edit the mirror carried into other copies: the section it was made in and
+ * the sections it reached, as header offsets of the transaction's start state.
+ * The receipt (`linked-edit.ts`) reads it; the mirror is its only author.
+ */
+export const linkedEditEffect = StateEffect.define<{
+	source: number;
+	reached: readonly number[];
+}>();
+
+/** `Keep only here` takes a mirrored edit back out of its copies; the mirror leaves it alone. */
+export const keepOnlyHereAnnotation = Annotation.define<true>();
 
 /**
  * Replace every divergent run in the document, in pre-change coordinates.
@@ -1108,6 +1129,14 @@ function holesOutside(state: EditorState, members: readonly MemberShape[]): Text
 	);
 }
 
+/** What the mode says when it is switched, by its key or by the phone's scope bar. */
+export const SECTION_ONLY_ON =
+	'Editing only this section. Changes anywhere in it stay here until you turn this off.';
+export const SECTION_ONLY_OFF =
+	'Editing only this section turned off. Future edits to shared words will update the linked sections.';
+export const SECTION_ONLY_REFUSED =
+	'Place the caret or a selection in a linked section before toggling Edit this section only.';
+
 /** Whether this header still belongs to a coherent linked group. */
 export function canTypeOnlyHere(state: EditorState, headerFrom: number): boolean {
 	const parsed = parsedDocumentForState(state);
@@ -1625,7 +1654,17 @@ function commitLinkedComposition(transaction: Transaction): TransactionSpec | un
 		});
 	return {
 		changes: peerChanges,
-		effects: replacePassageStateEffect.of(next),
+		effects: [
+			replacePassageStateEffect.of(next),
+			...(targets.length
+				? [
+						linkedEditEffect.of({
+							source: composing.changes.mapPos(header, 1),
+							reached: targets.map((member) => composing.changes.mapPos(member.header, 1))
+						})
+					]
+				: [])
+		],
 		// CodeMirror deliberately joins a compose commit to its provisional edits,
 		// even after a long pause choosing a character. One composition, one undo.
 		userEvent: 'input.type.compose',
@@ -1683,6 +1722,7 @@ export function sectionLinkMirror(): Extension {
 			}
 		}
 		if (transaction.annotation(linkedPerformerAnnotation)) return transaction;
+		if (transaction.annotation(keepOnlyHereAnnotation)) return transaction;
 		const onlyHere = transaction.annotation(applyOnlyHereAnnotation);
 		if (
 			onlyHere &&
@@ -1743,7 +1783,17 @@ export function sectionLinkMirror(): Extension {
 				}));
 				return [
 					transaction,
-					{ changes: edits, effects: transferPassageEffect.of([own, ...targets]), sequential: true }
+					{
+						changes: edits,
+						effects: [
+							transferPassageEffect.of([own, ...targets]),
+							linkedEditEffect.of({
+								source: header,
+								reached: targets.map((member) => member.header)
+							})
+						],
+						sequential: true
+					}
 				];
 			}
 			return transaction;
@@ -1800,7 +1850,15 @@ export function sectionLinkMirror(): Extension {
 					from: transaction.changes.mapPos(edit.from, 1),
 					to: transaction.changes.mapPos(edit.to, 1)
 				})),
-				effects: transfers.map((members) => transferPassageEffect.of(members)),
+				effects: [
+					...transfers.map((members) => transferPassageEffect.of(members)),
+					linkedEditEffect.of({
+						source,
+						reached: [
+							...new Set(transfers.flatMap((members) => members.slice(1).map((m) => m.header)))
+						]
+					})
+				],
 				sequential: true
 			}
 		];
@@ -1828,15 +1886,57 @@ export function typeOnlyHereNotifier(): Extension {
 	});
 }
 
-/** The same complete-operation planner supplies both the header and actual mirroring. */
-export function sectionLinkScope(
-	state: EditorState
-): { header: number; scope: SectionLinkScope } | undefined {
+/**
+ * Where the next key lands, for every surface that states it: the header's
+ * label, the strip pinned over the lyrics, the phone's scope control and the
+ * marks in the text.
+ *
+ * `anchor` is the position whose line names the section on screen. The surfaces
+ * ask only whether that line is in view, so a readout built for a section with
+ * no header line (a Musixmatch stanza) supplies the line it does have.
+ */
+export interface LinkedScope {
+	header: number;
+	anchor: number;
+	/** This section as every linking surface names it: `Chorus 2`. */
+	name: string;
+	scope: SectionLinkScope;
+	/** Every section in the link, this one included, in document order. */
+	members: readonly number[];
+	/** The same sections as a sentence counts them: three `Refreng` are three choruses. */
+	named: readonly { name: string; kind?: string }[];
+	/** The other sections typing or replacing the selection reaches. */
+	peers: readonly number[];
+	/** `Edit this section only` is on for this section. */
+	local: boolean;
+}
+
+const scopes = new WeakMap<EditorState, { scope: LinkedScope | undefined }>();
+
+/** The same complete-operation planner supplies both the readout and actual mirroring. */
+export function sectionLinkScope(state: EditorState): LinkedScope | undefined {
+	// One answer per state: the decorations, the pinned strip, the announcer and
+	// the shell all ask after the same transaction.
+	const known = scopes.get(state);
+	if (known) return known.scope;
+	const scope = readSectionLinkScope(state);
+	scopes.set(state, { scope });
+	return scope;
+}
+
+function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 	const composition = state.field(sectionLinkCompositionField, false);
 	if (composition) {
 		const settled = sectionLinkScope(composition.base);
+		const at = (position: number) => composition.changes.mapPos(position, 1);
 		return settled
-			? { ...settled, header: composition.changes.mapPos(settled.header, 1) }
+			? {
+					...settled,
+					header: at(settled.header),
+					anchor: at(settled.anchor),
+					members: settled.members.map(at),
+					peers: settled.peers.map(at)
+				}
 			: undefined;
 	}
 	const range = state.selection.main;
@@ -1844,9 +1944,34 @@ export function sectionLinkScope(
 	if (header === undefined) return undefined;
 	const value = state.field(sectionPassageField, false);
 	if (!value) return undefined;
+	const parsed = parsedDocumentForState(state);
+	const names = linkingSectionNames(parsed);
+	const name = names.get(header) ?? 'linked section';
+	const members = memberGroups(state, parsed).find((group) => group.includes(header)) ?? [header];
+	const pack = state.field(editorContextField, false)?.languagePack;
+	const written = new Map(
+		parsed.sections.flatMap((section) =>
+			section.header ? [[section.header.from, section.header.rawNamePart] as const] : []
+		)
+	);
+	const named = members.map((member) => {
+		const word = written.get(member);
+		return {
+			name: names.get(member) ?? 'linked section',
+			kind: word === undefined ? undefined : linkingSectionKind(pack, word)
+		};
+	});
 	if (isTypeOnlyHere(state, header))
-		return { header, scope: { label: 'Editing this section only' } };
-	const names = linkingSectionNames(parsedDocumentForState(state));
+		return {
+			header,
+			anchor: header,
+			name,
+			members,
+			named,
+			peers: [],
+			local: true,
+			scope: { label: 'Editing this section only' }
+		};
 	const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 	const peersFor = (span: TextRange) =>
 		passageTargets(value, state.doc.toString(), header, span).map((peer) => peer.header);
@@ -1857,25 +1982,37 @@ export function sectionLinkScope(
 	const peers = peersFor(range);
 	let label = describe(peers);
 	const detail: string[] = [];
+	const keys: SectionLinkKey[] = [];
 	if (range.empty) {
 		const text = state.doc.toString();
 		const backward = peersFor({ from: findClusterBreak(text, range.from, false), to: range.from });
 		const forward = peersFor({ from: range.from, to: findClusterBreak(text, range.from, true) });
-		if (backward.join(',') !== peers.join(',') || forward.join(',') !== peers.join(',')) {
+		const same = (other: number[]) => other.join(',') === peers.join(',');
+		if (!same(backward) || !same(forward)) {
 			label = peers.length
 				? `Typing also edits ${list.format(peers.map((peer) => names.get(peer) ?? 'linked section'))}`
 				: 'Typing only in this section';
 			detail.push(`Backspace: ${describe(backward)}. Delete: ${describe(forward)}.`);
+			// Drawn beside the label, so which key does what is read, not recalled.
+			const reach = (other: number[]) =>
+				describe(other).replace(/^./u, (first) => first.toLowerCase());
+			if (!same(backward)) keys.push({ key: 'Backspace', reach: reach(backward) });
+			if (!same(forward)) keys.push({ key: 'Delete', reach: reach(forward) });
 		}
 	} else if (!peers.length) {
 		detail.push('The selection includes wording that is independent in the other sections.');
 	}
 	const scope: SectionLinkScope = { label };
 	if (detail.length) scope.detail = detail.join(' ');
-	return { header, scope };
+	if (keys.length) scope.keys = keys;
+	return { header, anchor: header, name, scope, members, named, peers, local: false };
 }
 
-/** Headers carry scope; only text with no shared occurrence is marked independent. */
+/**
+ * Headers carry scope. Every linked section marks the words it shares with no
+ * other copy, and the section holding the caret also marks what it shares:
+ * with every copy, or with only some of them.
+ */
 export const sectionLinkDecorations = EditorView.decorations.compute(
 	[
 		'selection',
@@ -1911,22 +2048,82 @@ export const sectionLinkDecorations = EditorView.decorations.compute(
 		const parsed = parsedDocumentForState(state);
 		const passages = state.field(sectionPassageField, false)?.passages ?? [];
 		const divergent = Decoration.mark({ class: 'll-link-divergent' });
-		for (const header of memberGroups(state, parsed).flat()) {
-			const body = sectionBodyRange(parsed, header);
-			if (!body) continue;
-			let at = body.from;
-			const shared = passages
-				.flatMap((passage) =>
-					passage.members.filter((member) => member.header === header && member.from < member.to)
-				)
-				.sort((a, b) => a.from - b.from);
-			for (const member of shared) {
-				if (at < member.from && at < body.to)
-					marks.push(divergent.range(at, Math.min(member.from, body.to)));
-				at = Math.max(at, member.to);
+		const sharedAll = Decoration.mark({ class: 'll-link-shared' });
+		const sharedSome = Decoration.mark({ class: 'll-link-shared ll-link-shared--some' });
+		const sharedSplit = Decoration.mark({
+			class: 'll-link-shared ll-link-shared--some ll-link-shared--split'
+		});
+		for (const group of memberGroups(state, parsed)) {
+			for (const header of group) {
+				const body = sectionBodyRange(parsed, header);
+				if (!body) continue;
+				// Shared stretches are drawn where the next key is about to land and
+				// nowhere else: one section at a time, and none while it edits alone.
+				const active = scope?.header === header && !scope.local;
+				let at = body.from;
+				let before: { to: number; reach: string } | undefined;
+				const shared = passages
+					.flatMap((passage) => {
+						const own = passage.members.find(
+							(member) => member.header === header && member.from < member.to
+						);
+						if (!own) return [];
+						const others = passage.members
+							.filter((member) => member.header !== header && group.includes(member.header))
+							.map((member) => member.header);
+						return [{ from: own.from, to: own.to, others }];
+					})
+					.sort((a, b) => a.from - b.from);
+				for (const member of shared) {
+					if (at < member.from && at < body.to)
+						marks.push(divergent.range(at, Math.min(member.from, body.to)));
+					if (active && member.from < member.to) {
+						const reach = member.others.join(',');
+						const every = member.others.length === group.length - 1;
+						// Two stretches that reach different copies and meet: the second
+						// starts with a tick, since one dashed line would read as one stretch.
+						const split =
+							!every && before?.to === member.from && before.reach !== reach && before.reach !== '';
+						marks.push(
+							(every ? sharedAll : split ? sharedSplit : sharedSome).range(member.from, member.to)
+						);
+						before = { to: member.to, reach: every ? '' : reach };
+					}
+					at = Math.max(at, member.to);
+				}
+				if (at < body.to) marks.push(divergent.range(at, body.to));
 			}
-			if (at < body.to) marks.push(divergent.range(at, body.to));
 		}
 		return Decoration.set(marks, true);
 	}
 );
+
+/**
+ * `Keep only here`, as link state: the passages `base` would hold had `edits`
+ * been made with `Edit this section only` on. `edits` and `changes` describe the
+ * typing copy's own net change against `base`, and the answer is in the
+ * coordinates of the document they produce.
+ */
+export function localizedPassages(
+	base: PassageState,
+	header: number,
+	edits: readonly TextEdit[],
+	changes: ChangeSet,
+	before: string,
+	after: string
+): PassageState {
+	let next = mapPassageState(base, changes, edits, before, after);
+	for (const edit of edits) {
+		next = detachPassageRange(next, {
+			header: changes.mapPos(header, 1),
+			from: changes.mapPos(edit.from, -1),
+			to: changes.mapPos(edit.to, 1)
+		});
+	}
+	return { passages: next.passages, detached: next.detached };
+}
+
+/** The lyrics one header owns: from its line's end to the next header, wherever that is. */
+export function ownedSpan(state: EditorState, header: number): TextRange | undefined {
+	return passageBounds(parsedDocumentForState(state), header);
+}

@@ -122,6 +122,7 @@ import {
 	typeOnlyHereField,
 	typeOnlyHereNotifier
 } from './extensions/section-links.js';
+import { linkedEdits, settleLinkedEdits } from './extensions/linked-edit.js';
 import { caretLayer } from './extensions/caret-layer.js';
 import {
 	clipboardMetadata,
@@ -908,6 +909,7 @@ export function createLyricEditor(
 		sectionLinkMirror(),
 		typeOnlyHereNotifier(),
 		sectionLinkDecorations,
+		linkedEdits(),
 		fixPreviewField,
 		documentPlaceholderField,
 		searchReplace,
@@ -1369,6 +1371,9 @@ export function createLyricEditor(
 		},
 		typeOnlyHere(headerFrom) {
 			return typeOnlyHere(view, headerFrom);
+		},
+		settleLinkedEdits() {
+			settleLinkedEdits(view);
 		},
 		getLineAnchors() {
 			return lineAnchorsFor(view.state);

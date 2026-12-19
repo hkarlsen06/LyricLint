@@ -57,6 +57,7 @@ const handoffScriptSource = ((): `sha256-${string}` => {
 // file gets its own instance so it always begins with a real fine pointer.
 // Rules: docs/subsystems/responsive.md
 const phoneTestFiles = [
+	'src/lib/editor/linked-scope-phone.svelte.test.ts',
 	'src/lib/ui/layout/MobileCommands.svelte.test.ts',
 	'src/lib/ui/layout/MobileMedia.svelte.test.ts',
 	'src/lib/ui/layout/MobileWorkspace.svelte.test.ts'

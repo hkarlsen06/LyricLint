@@ -457,3 +457,48 @@ test('Passage scope identifies real recipients and reconnects an explicitly loca
 	await editor(page).press('s');
 	await expectLyrics(page, passageSong.replaceAll('badekar', 'badekars'));
 });
+
+test('A linked edit says what it changed elsewhere, can be kept in one section, and its marks clear on copy', async ({
+	page
+}) => {
+	const song = [1, 2, 3]
+		.map((number) => `[Chorus ${number}]\nHold on tight\nCarry me home`)
+		.join('\n\n[Verse]\nWalk with me\n\n');
+	await openWorkspace(page, song);
+	await linkingTab(page).click();
+	await linkingPanel(page)
+		.getByRole('button', { name: 'Link Chorus 1, 2 & 3', exact: true })
+		.click();
+	await expect(linkIcons(page)).toHaveCount(3);
+	await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 600));
+
+	const receipt = page.locator('.ll-linked-receipt').filter({ visible: true });
+	const marks = page.locator('.cm-lineNumbers .ll-linked-change');
+	await placeCaret(page, song.indexOf('Carry me home') + 'Carry me home'.length);
+	await editor(page).pressSequentially(' (Yeah)');
+	await expectLyrics(page, song.replaceAll('Carry me home', 'Carry me home (Yeah)'));
+	// One sentence for the whole run, beside the line, and the lyrics keep the caret.
+	await expect(receipt).toHaveCount(1);
+	await expect(receipt.locator('.ll-linked-receipt__text')).toHaveText(
+		'Also changed Chorus 2 and Chorus 3'
+	);
+	await expect(editor(page)).toBeFocused();
+	await expect(marks).toHaveText(['10', '17']);
+
+	// The opposite is one key away, and one undo step.
+	await editor(page).press('Control+Alt+h');
+	await expectLyrics(page, song.replace('Carry me home', 'Carry me home (Yeah)'));
+	await expect(receipt.locator('.ll-linked-receipt__text')).toHaveText('Kept only in Chorus 1');
+	await expect(marks).toHaveCount(0);
+	await toolbarUndo(page).click();
+	await expectLyrics(page, song.replaceAll('Carry me home', 'Carry me home (Yeah)'));
+	await expect(marks).toHaveText(['10', '17']);
+
+	// The marks outlast the receipt, until the lyrics are copied.
+	await placeCaret(page, song.indexOf('Walk with me'));
+	await editor(page).press('x');
+	await expect(receipt).toHaveCount(0);
+	await expect(marks).toHaveText(['10', '17']);
+	await page.getByRole('button', { name: 'Copy lyrics', exact: true }).click();
+	await expect(marks).toHaveCount(0);
+});

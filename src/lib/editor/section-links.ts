@@ -1,4 +1,5 @@
-import { linkableSemantic } from '#lib/languages/registry.js';
+import { englishLanguagePack } from '#lib/languages/en.js';
+import { headerSemanticKey, linkableSemantic } from '#lib/languages/registry.js';
 import type { LanguagePack, ParsedDocument, Section, TextRange } from '#lib/core/types.js';
 import { lineNumberAt } from '#lib/core/line-numbers.js';
 import {
@@ -202,6 +203,22 @@ export function linkTargetAt(
 	return section?.header
 		? { header: { from: section.header.from, to: section.header.to }, selection: { from, to } }
 		: undefined;
+}
+
+/**
+ * What kind of part a section is, as a sentence counts it: three `Refreng` are
+ * three choruses. The language pack's semantic key where the vocabulary has
+ * the word, the written word without its number where it does not.
+ */
+export function linkingSectionKind(pack: LanguagePack | undefined, written: string): string {
+	return (
+		(pack ? headerSemanticKey(pack, written) : undefined) ??
+		headerSemanticKey(englishLanguagePack, written) ??
+		written
+			.trim()
+			.replace(/\s+\d+$/u, '')
+			.toLocaleLowerCase()
+	);
 }
 
 /** Number repeated names across the whole song, independent of the selected group. */

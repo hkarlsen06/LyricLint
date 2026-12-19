@@ -18,12 +18,11 @@ import type {
 } from '#lib/core/types.js';
 import {
 	linkOccurrences,
+	linkingSectionKind,
 	linkingSectionNames,
 	sectionBodyRange,
 	type LinkOccurrence
 } from '#lib/editor/section-links.js';
-import { englishLanguagePack } from '#lib/languages/en.js';
-import { headerSemanticKey } from '#lib/languages/registry.js';
 import { groupLabel, joinNames, lineCount, sectionCount, type NamedSection } from './names.js';
 
 /**
@@ -148,15 +147,7 @@ export interface ReviewState {
 export type ReviewChoices = Readonly<Record<string, string>>;
 
 function kindOf(pack: LanguagePack | undefined, section: Section): string {
-	const written = section.header?.rawNamePart ?? '';
-	return (
-		(pack ? headerSemanticKey(pack, written) : undefined) ??
-		headerSemanticKey(englishLanguagePack, written) ??
-		written
-			.trim()
-			.replace(/\s+\d+$/u, '')
-			.toLocaleLowerCase()
-	);
+	return linkingSectionKind(pack, section.header?.rawNamePart ?? '');
 }
 
 export interface ReviewRequest {
