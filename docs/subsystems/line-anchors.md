@@ -95,6 +95,11 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   a question, and the answer is the user's. The sync field holds the entry set
   (`startedFrom`, carried through edits like the live set), `lyricSyncRetime` counts the held
   lines whose time now differs, and `onLyricSyncRetimeChange` hands that count to the shell.
+  An edit that drops or merges a held line records the set in its own inverse
+  (`holdTimesEffect`, tested by `lineAnchorSetLostBy`), so undo holds that line's previous
+  time again, and brings the question back where the edit had left nothing to ask. The
+  inverse is ignored once the set has been settled since (`settles`): undoing an edit made
+  before an answer does not ask again.
   `MediaStrip` draws `Keep new timing` and `Restore previous` in the sync control's own slot
   until one is pressed: no toast, no timeout, and no sync control beside it, so a second run
   cannot start over an open question. `Restore previous` puts the held lines' times back as

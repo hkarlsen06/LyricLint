@@ -1233,7 +1233,7 @@ function undoCarriesBack(
 /**
  * A copy of the anchors as they stood at some moment, for a caller that may
  * want them back. Opaque on purpose: what it holds is the field's own value,
- * and everything done with it goes through the three functions below.
+ * and everything done with it goes through the functions below.
  *
  * Sync mode keeps one for the length of a run. A run over lines that are
  * already timed overwrites them from its first tap, and one stopped early has
@@ -1249,6 +1249,30 @@ export function lineAnchorSetFor(state: EditorState): LineAnchorSet {
 /** Carry a held set through an edit exactly as the live one is carried. */
 export function mapLineAnchorSet(set: LineAnchorSet, transaction: Transaction): LineAnchorSet {
 	return transaction.docChanged ? carryThrough(set, editOf(transaction)) : set;
+}
+
+/**
+ * A held set as positions, when undoing `transaction` would not carry what
+ * the edit made of it (`after`) back to what it was (`before`), or
+ * `undefined` when the edit's own inverse does. The same test the live set's
+ * history step makes (`undoCarriesBack`), for a holder that keeps its own
+ * history: an edit that erases or merges a held line shortens the set, and
+ * the text coming back does not bring the held time with it.
+ */
+export function lineAnchorSetLostBy(
+	before: LineAnchorSet,
+	after: LineAnchorSet,
+	transaction: Transaction
+): readonly { pos: number; time: number }[] | undefined {
+	return undoCarriesBack(before, after, transaction) ? undefined : anchorPositions(before);
+}
+
+/** A held set seated again from the positions `lineAnchorSetLostBy` gave. */
+export function lineAnchorSetAt(
+	state: EditorState,
+	anchors: readonly { pos: number; time: number }[]
+): LineAnchorSet {
+	return anchorsFromPositions(state, anchors);
 }
 
 /**

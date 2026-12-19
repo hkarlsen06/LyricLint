@@ -3321,6 +3321,95 @@ describe('a retime that is stopped early', () => {
 			finished.map(({ line, time }) => ({ line: line + 3, time }))
 		);
 	});
+
+	// The held times are carried through an edit by mapping, and an edit can
+	// drop or merge a held line. Undo brought the live time back and not the
+	// held one: the count stayed short, and `Restore previous` left that line
+	// on the abandoned run's time while its neighbour went back.
+	it('holds a deleted line’s previous time again once the deletion is undone', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		tap(102);
+		handle.setLyricSync?.(false);
+		expect(retimes.at(-1)).toEqual({ changed: 2 });
+
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: text.indexOf('first line'), to: text.indexOf('second line'), insert: '' }]
+		});
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+
+		handle.undo?.();
+
+		expect(handle.getSnapshot().text).toBe(text);
+		expect(retimes.at(-1)).toEqual({ changed: 2 });
+		handle.answerLyricSyncRetime?.(false);
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+	});
+
+	it('holds both previous times again once a Backspace merge is undone', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		tap(102);
+		handle.setLyricSync?.(false);
+		const caret = text.indexOf('second line');
+		handle.focus();
+		handle.setSelection({ anchor: caret, head: caret });
+
+		await userEvent.keyboard('{Backspace}');
+		expect(handle.getSnapshot().text).toBe(text.replace('first line\n', 'first line'));
+		await userEvent.keyboard('{Control>}z{/Control}');
+
+		expect(handle.getSnapshot().text).toBe(text);
+		expect(retimes.at(-1)).toEqual({ changed: 2 });
+		handle.answerLyricSyncRetime?.(false);
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+	});
+
+	// An answer is an answer. Undoing an edit made while the question stood
+	// brings the text back and does not ask it a second time.
+	it('does not ask an answered question again when an earlier edit is undone', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		tap(102);
+		handle.setLyricSync?.(false);
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: text.indexOf('first line'), to: text.indexOf('second line'), insert: '' }]
+		});
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+		handle.answerLyricSyncRetime?.(true);
+		expect(retimes.at(-1)).toBeUndefined();
+
+		handle.undo?.();
+
+		expect(handle.getSnapshot().text).toBe(text);
+		expect(retimes.at(-1)).toBeUndefined();
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(false);
+		expect(handle.getLineAnchors?.()[0]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
+	});
+
+	// The question went with the only line it was about, and comes back with it.
+	it('asks again when undo brings back the only retimed line', async () => {
+		const { handle, retimes, tap } = await retiming();
+		tap(101);
+		handle.setLyricSync?.(false);
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from: text.indexOf('first line'), to: text.indexOf('second line'), insert: '' }]
+		});
+		expect(retimes.at(-1)).toBeUndefined();
+
+		handle.undo?.();
+		expect(retimes.at(-1)).toEqual({ changed: 1 });
+		handle.redo?.();
+		expect(retimes.at(-1)).toBeUndefined();
+		handle.undo?.();
+		handle.answerLyricSyncRetime?.(false);
+		expect(handle.getLineAnchors?.()).toEqual(finished);
+	});
 });
 
 describe('timing in the undo history', () => {

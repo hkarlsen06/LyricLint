@@ -21,7 +21,9 @@ import {
 	formatAnchorTime,
 	holdReadingLine,
 	isStampableLine,
+	lineAnchorSetAt,
 	lineAnchorSetFor,
+	lineAnchorSetLostBy,
 	lineAnchorSetOverwritten,
 	lineAnchorsChangedBy,
 	mapLineAnchorSet,
@@ -131,6 +133,32 @@ const scopeEffect = StateEffect.define<number>();
  * to the question a run stopped early leaves behind.
  */
 const settleRetimeEffect = StateEffect.define<null>();
+
+/**
+ * Internal: the times the last run started from, as they stood before an
+ * edit, carried by that edit's inverse.
+ *
+ * The held set follows the text by mapping, and mapping only goes one way: an
+ * edit that deletes a held line or merges two drops a held time, and undoing
+ * the edit brings the line back without it. The count then stayed short, and
+ * `Restore previous` left that line on the abandoned run's time while its
+ * neighbour went back. So such an edit remembers the set, as positions, and
+ * undo seats it again with the text.
+ *
+ * `settles` is the field's count when the edit was made. The set goes back
+ * only while the count is still that: an edit made while the question stood,
+ * then `Keep new timing`, then `Ctrl+Z` takes the edit back and must not ask
+ * the answered question a second time.
+ */
+const holdTimesEffect = StateEffect.define<{
+	settles: number;
+	anchors: readonly { pos: number; time: number }[];
+}>({
+	map: ({ settles, anchors }, changes) => ({
+		settles,
+		anchors: anchors.map((anchor) => ({ pos: changes.mapPos(anchor.pos, 1), time: anchor.time }))
+	})
+});
 
 /**
  * Internal: a run refused an edit made straight into the lyric. `type` is a
@@ -249,6 +277,14 @@ interface LyricSyncState {
 	 */
 	startedFrom?: LineAnchorSet;
 	/**
+	 * How many times the held set has been settled or replaced: an answer,
+	 * another run starting, `Delete line timings`, a format switch. It is what
+	 * tells an edit's inverse whether the set it remembers is still the one in
+	 * question (`holdTimesEffect`). A set dropped because nothing differed any
+	 * more is not counted: the edit that made it so can be undone.
+	 */
+	settles: number;
+	/**
 	 * The last linked fill, for as long as its notice stands.
 	 *
 	 * One tap wrote a section's worth of times, moved the caret to its last
@@ -279,8 +315,16 @@ interface FillNotice {
 	anchors: readonly { pos: number; time: number }[];
 }
 
+/** Whether this transaction switches the lyric format. */
+function reformats(transaction: Transaction): boolean {
+	return (
+		transaction.annotation(profileProjection) === true &&
+		profileForState(transaction.startState) !== profileForState(transaction.state)
+	);
+}
+
 const lyricSyncField = StateField.define<LyricSyncState>({
-	create: () => ({ active: false, armed: false, filled: [] }),
+	create: () => ({ active: false, armed: false, filled: [], settles: 0 }),
 	update(value, transaction) {
 		let next = value;
 		if (value.startedFrom && transaction.docChanged) {
@@ -296,15 +340,23 @@ const lyricSyncField = StateField.define<LyricSyncState>({
 					active: effect.value,
 					armed: false,
 					filled: [],
-					startedFrom: effect.value ? lineAnchorSetFor(transaction.startState) : next.startedFrom
+					startedFrom: effect.value ? lineAnchorSetFor(transaction.startState) : next.startedFrom,
+					settles: effect.value ? next.settles + 1 : next.settles
 				};
 			} else if (effect.is(armEffect)) next = { ...next, armed: effect.value };
 			else if (effect.is(setFillEffect)) next = { ...next, fill: effect.value ?? undefined };
-			else if (effect.is(scopeEffect)) next = { ...next, until: effect.value };
+			else if (effect.is(holdTimesEffect)) {
+				if (effect.value.settles === next.settles) {
+					next = {
+						...next,
+						startedFrom: lineAnchorSetAt(transaction.state, effect.value.anchors)
+					};
+				}
+			} else if (effect.is(scopeEffect)) next = { ...next, until: effect.value };
 			else if (effect.is(markFilledEffect)) {
 				next = { ...next, filled: [...next.filled, effect.value] };
 			} else if (effect.is(settleRetimeEffect) || effect.is(clearAllLineAnchorsEffect)) {
-				next = { ...next, startedFrom: undefined };
+				next = { ...next, startedFrom: undefined, settles: next.settles + 1 };
 			}
 		}
 		// The notice is about one section and stands while the caret is in it.
@@ -319,15 +371,14 @@ const lyricSyncField = StateField.define<LyricSyncState>({
 		if (next.startedFrom === undefined) return next;
 		// A format switch replaces the document, and positions mapped through a
 		// whole-text replacement describe nothing.
-		const reformatted =
-			transaction.annotation(profileProjection) &&
-			profileForState(transaction.startState) !== profileForState(transaction.state);
+		const reformatted = reformats(transaction);
 		// Outside a run the set is only worth holding while it differs from what
 		// is there: a run stopped before it overwrote anything asks nothing, and
 		// neither does one whose new times undo has since taken back.
 		const moot =
 			!next.active && lineAnchorSetOverwritten(transaction.state, next.startedFrom) === 0;
-		return reformatted || moot ? { ...next, startedFrom: undefined } : next;
+		if (reformatted) return { ...next, startedFrom: undefined, settles: next.settles + 1 };
+		return moot ? { ...next, startedFrom: undefined } : next;
 	}
 });
 
@@ -1189,6 +1240,21 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 					: [])
 			];
 		}),
+		// The held times travel with an edit that would otherwise lose one. See
+		// `holdTimesEffect`. Only an edit asks: a set settled by an answer, by
+		// another run or by `Delete line timings` changes no text, and a format
+		// switch settles it for good, so undoing the switch does not ask again.
+		invertedEffects.of((transaction) => {
+			if (!transaction.docChanged || reformats(transaction)) return [];
+			const before = transaction.startState.field(lyricSyncField);
+			if (!before.startedFrom) return [];
+			const anchors = lineAnchorSetLostBy(
+				before.startedFrom,
+				transaction.state.field(lyricSyncField).startedFrom ?? RangeSet.empty,
+				transaction
+			);
+			return anchors ? [holdTimesEffect.of({ settles: before.settles, anchors })] : [];
+		}),
 		// **A scoped run does not scroll, and that includes the playhead follow.**
 		// The reading-line hold exists for a pass over the whole song, where the
 		// caret descends out of view; a scoped run's lines were on screen when the
@@ -1235,9 +1301,7 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// transaction that carried the edit: one undo step, one snapshot, and no
 		// instant in which the document has changed while the mode is still on.
 		EditorState.transactionExtender.of((transaction) =>
-			(transaction.docChanged ||
-				(transaction.annotation(profileProjection) &&
-					profileForState(transaction.startState) !== profileForState(transaction.state))) &&
+			(transaction.docChanged || reformats(transaction)) &&
 			transaction.startState.field(lyricSyncField).active
 				? { effects: setLyricSyncEffect.of(false) }
 				: null
