@@ -15,6 +15,8 @@ import { dismissOnOutside } from '#lib/interaction/dismiss.js';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import { editingScopeLabel } from '#lib/ui/linking/scope.js';
 import { linkingSectionNames } from '../section-links.js';
+import { conversionLinkedSource } from './conversion-linked.js';
+import { profileForState } from './conversion-state.js';
 import {
 	editorCallbacksField,
 	parsedDocumentForState,
@@ -40,7 +42,8 @@ import {
 
 /**
  * A Genius draft's sections, as the receipt reads them: a section is addressed
- * by the start of its header and owns the lyrics down to the next one.
+ * by the start of its header and owns the lyrics down to the next one. The
+ * Musixmatch reading is `conversionLinkedSource`.
  */
 const sectionLinkSource: LinkedSource = {
 	span: (state, key) => ownedSpan(state, key),
@@ -79,6 +82,11 @@ const sectionLinkSource: LinkedSource = {
 			: { ok: false, message: SECTION_ONLY_REFUSED };
 	}
 };
+
+/** Who reads the sections and links of the draft a state belongs to. */
+function linkedSource(state: EditorState): LinkedSource {
+	return profileForState(state) === 'musixmatch' ? conversionLinkedSource : sectionLinkSource;
+}
 
 /**
  * What a mirrored edit did outside the section it was typed in, for as long as
@@ -287,10 +295,16 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 			};
 		} else {
 			receipt = mirrored
-				? startReceipt(value, transaction, sectionLinkSource, mirrored.source)
+				? startReceipt(value, transaction, linkedSource(transaction.startState), mirrored.source)
 				: undefined;
 		}
-		if (mirrored) marks = markTouched(marks, transaction, sectionLinkSource, mirrored.source);
+		if (mirrored)
+			marks = markTouched(
+				marks,
+				transaction,
+				linkedSource(transaction.startState),
+				mirrored.source
+			);
 		return { receipt, marks };
 	},
 	provide: (field) => lineNumberMarkers.from(field, (value) => value.marks)
@@ -725,7 +739,7 @@ class LinkedEditSurface {
 		const scope = sectionLinkScope(this.view.state);
 		this.setOpen(false);
 		if (scope && scope.local !== local) {
-			const switched = sectionLinkSource.toggleLocal(this.view, scope);
+			const switched = linkedSource(this.view.state).toggleLocal(this.view, scope);
 			if (switched.ok)
 				this.view.state.field(editorCallbacksField, false)?.onAnnouncement(switched.message);
 			else refuse(this.view, switched.message);

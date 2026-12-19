@@ -407,6 +407,9 @@ describe('link controls on a section rule', () => {
 
 	it('tells a linked rule from an unlinked one by a glyph and a word, and keeps the row its size', async () => {
 		const { view, link, first, verse, requestLink } = linked();
+		// The rule of the section holding the caret states its scope in place of
+		// the word, so the caret waits in the verse.
+		view.dispatch({ selection: { anchor: view.state.doc.toString().indexOf('Radio') } });
 		await frame();
 		const height = rowOf(view, first).getBoundingClientRect().height;
 		const lyricTop = view.coordsAtPos(view.state.doc.line(1).from)!.top;

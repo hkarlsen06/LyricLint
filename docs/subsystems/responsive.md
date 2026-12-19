@@ -91,16 +91,20 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   `e2e/profile-workbench.spec.ts` covers these bounds and handoffs. Touch editing actions are named, and `Assign voices` draws from the shared
   `assignmentEntry` predicate: over selected lyrics, and for a bare caret in a section it can ask
   about (`docs/subsystems/performers.md`). `MobileCommands.svelte.test.ts` pins bounds, dismissal, and selection.
-- In Write, a linked section's scope is one bar under the editing strip, drawn by the editor
-  across the top edge of the lyrics while the caret is in that section. The strip keeps its own
+- In Write, a linked section's scope is one bar under the editing strip, in a Genius and in a
+  Musixmatch draft, drawn by the editor across the top edge of the lyrics while the caret is in
+  that section. The strip keeps its own
   commands: beside `Assign voices` and the other four it has 71px free at 390px wide and 41px
   at 360px, which holds no sentence. The bar is 44px high, lies over the lyrics without moving
   them, and moves to the bottom edge when the caret's line would be under it. It names the
   section and counts what the next key reaches (`Editing 3 choruses`), and pressing it opens
   both ways of typing and `Manage linking` below it. After a linked edit the receipt is a row of
-  the same bar: the sentence, `Keep only here` and `Undo`, each 44px, with no line jumps. The
-  linked header draws its link icon alone. `docs/subsystems/section-links.md` holds the rules,
-  and `linked-scope-phone.svelte.test.ts` pins sizes and bounds.
+  the same bar: the sentence, `Keep only here` and `Undo`, each 44px, with no line jumps. A
+  linked Genius header draws its link icon alone. A linked Musixmatch rule keeps its two
+  controls and the word `Linked`, and leaves the sentence to the bar, where it cannot be cut
+  short. `docs/subsystems/section-links.md` holds the rules, and
+  `linked-scope-phone.svelte.test.ts` and `conversion-linked-phone.svelte.test.ts` pin sizes and
+  bounds in each format.
 - Frequent buttons, icon controls, severity filters and text fields use `--control-height-touch` (44px)
   on touch screens at every width. Shared size floors outrank compact route styles even
   when those sheets load later. Switches keep their compact tracks with a shared hit area of at least

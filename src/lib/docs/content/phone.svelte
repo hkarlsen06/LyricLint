@@ -84,7 +84,8 @@
 	your next edit reaches, such as “Editing 3 choruses”. Tap it to choose between
 	<strong>Edit linked sections together</strong> and <strong>Edit this section only</strong>. After
 	an edit that reached other copies, the same bar says which, with
-	<strong>Keep only here</strong> and <strong>Undo</strong>.
+	<strong>Keep only here</strong> and <strong>Undo</strong>. The bar is the same in a Musixmatch
+	'scribe, where the rule above a linked section keeps the word <strong>Linked</strong>.
 </p>
 <p>
 	See <a href={resolve('docs/performers/')}>Performers</a> for building the roster and

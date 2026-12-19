@@ -136,6 +136,7 @@ import {
 	typeOnlyHereNotifier
 } from './extensions/section-links.js';
 import { linkedEdits, settleLinkedEdits } from './extensions/linked-edit.js';
+import { conversionLinkMarks } from './extensions/conversion-linked.js';
 import { caretLayer } from './extensions/caret-layer.js';
 import {
 	clipboardMetadata,
@@ -949,6 +950,7 @@ export function createLyricEditor(
 		sectionLinkMirror(),
 		typeOnlyHereNotifier(),
 		sectionLinkDecorations,
+		conversionLinkMarks(),
 		linkedEdits(),
 		fixPreviewField,
 		documentPlaceholderField,

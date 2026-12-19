@@ -1,6 +1,7 @@
 // Rules: docs/subsystems/section-links.md (the link controls on a section's rule).
 import { discoverLink, linkStanzas } from '#lib/conversion/link-discovery.js';
 import { canRenderSection, canRetainSectionHeader } from '#lib/conversion/section-placement.js';
+import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import { releaseControlHint, showControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
@@ -10,6 +11,7 @@ import PenIcon from 'phosphor-svelte/lib/PenIcon';
 import PencilLineIcon from 'phosphor-svelte/lib/PencilLineIcon';
 import { mount, unmount } from 'svelte';
 import type { SectionLinkOrigin } from '../contracts.js';
+import type { ConversionState } from './conversion-effects.js';
 import { conversionForState } from './conversion-state.js';
 import {
 	editorCallbacksField,
@@ -18,6 +20,8 @@ import {
 } from './editor-state.js';
 import { pressed } from './widget-press.js';
 import { conversionSectionLocal, toggleConversionSectionLocal } from './conversion-scope.js';
+import { renderLinkScope, type SectionLinkScope } from './section-link-marker.js';
+import { sectionLinkScope } from './section-links.js';
 
 interface BoundarySection {
 	id: string;
@@ -28,6 +32,20 @@ interface BoundarySection {
 	local: boolean;
 	/** In a link, or unlinked with a copy it could be linked to. */
 	link?: 'linked' | 'available';
+	/** Where the next key lands, on the rule of the linked section holding the caret. */
+	scope?: SectionLinkScope;
+}
+
+function sameScope(left: SectionLinkScope | undefined, right: SectionLinkScope | undefined) {
+	return (
+		left?.label === right?.label &&
+		left?.detail === right?.detail &&
+		(left?.keys?.length ?? 0) === (right?.keys?.length ?? 0) &&
+		(left?.keys ?? []).every(
+			(key, index) =>
+				key.key === right?.keys?.[index]?.key && key.reach === right.keys[index]?.reach
+		)
+	);
 }
 
 interface RowState {
@@ -38,7 +56,40 @@ interface RowState {
 	drawn?: { link: BoundarySection['link']; release: () => void };
 }
 
-const rows = new WeakMap<HTMLElement, RowState[]>();
+interface BlockState {
+	rows: RowState[];
+	/** The widget the block was last drawn from. */
+	widget: SectionBoundaryWidget;
+	/** Stops following the layout the rule is drawn for. */
+	release: () => void;
+}
+
+const blocks = new WeakMap<HTMLElement, BlockState>();
+
+/**
+ * The height each rule was last drawn at, by the sections it stands for.
+ * CodeMirror gives a block it is not drawing one line's height. A rule's words
+ * change with the caret while the rule is out of view, and a rule that had
+ * been drawn taller would then shrink to a line and move every lyric under it,
+ * so a rule that was drawn keeps the height it had. A rule nobody has drawn
+ * keeps the line's height, and a change of format forgets every height: the
+ * passage a switch scrolls back to is found through those estimates
+ * (`conversion-scroll.ts`).
+ */
+const ruleHeightsField = StateField.define<Map<string, number>>({
+	create: () => new Map(),
+	update: (heights, transaction) =>
+		conversionForState(transaction.startState)?.envelope.profile ===
+		conversionForState(transaction.state)?.envelope.profile
+			? heights
+			: new Map()
+});
+
+let phone: MediaQueryList | undefined;
+/** The layout whose bar over the lyrics states a linked section's scope. */
+function phoneLayout(): MediaQueryList {
+	return (phone ??= window.matchMedia(PHONE_LAYOUT_QUERY));
+}
 
 function hinted(control: HTMLElement, label: () => string): () => void {
 	const show = () => showControlHint(control, { label: label() });
@@ -60,11 +111,37 @@ function hinted(control: HTMLElement, label: () => string): () => void {
  * copy it could be linked to, the link controls a Genius header carries. A
  * linked rule is told from an unlinked one by a glyph and the word `Linked`,
  * and a section that is being edited alone by a second glyph, a heavier rule
- * and a sentence, so neither state rests on colour.
+ * and a sentence, so neither state rests on colour. The rule of the linked
+ * section holding the caret states where the next key lands in place of
+ * `Linked`, in the words a Genius header states it in. On a phone the bar over
+ * the lyrics states that uncut, and the rule keeps the word.
  */
 class SectionBoundaryWidget extends WidgetType {
-	constructor(readonly sections: readonly BoundarySection[]) {
+	constructor(
+		readonly sections: readonly BoundarySection[],
+		private readonly heights: Map<string, number>
+	) {
 		super();
+	}
+
+	private get key(): string {
+		return this.sections.map((section) => section.id).join(' ');
+	}
+
+	override get estimatedHeight(): number {
+		return this.heights.get(this.key) ?? -1;
+	}
+
+	private remember(view: EditorView, block: HTMLElement): void {
+		view.requestMeasure({
+			key: block,
+			read: () => block.getBoundingClientRect().height,
+			write: (height) => {
+				if (!block.isConnected || height <= 0) return;
+				if (this.heights.size > 512) this.heights.clear();
+				this.heights.set(this.key, height);
+			}
+		});
 	}
 	eq(other: SectionBoundaryWidget): boolean {
 		return (
@@ -76,7 +153,8 @@ class SectionBoundaryWidget extends WidgetType {
 					section.name === other.sections[index]?.name &&
 					section.empty === other.sections[index]?.empty &&
 					section.local === other.sections[index]?.local &&
-					section.link === other.sections[index]?.link
+					section.link === other.sections[index]?.link &&
+					sameScope(section.scope, other.sections[index]?.scope)
 			)
 		);
 	}
@@ -177,7 +255,7 @@ class SectionBoundaryWidget extends WidgetType {
 	}
 
 	/** Brings one row's words and states up to its section, redrawing controls only when their kind changes. */
-	private render(view: EditorView, row: HTMLElement, state: RowState): void {
+	render(view: EditorView, row: HTMLElement, state: RowState): void {
 		const { section, tag, controls } = state;
 		tag.textContent = `${section.label}${section.empty ? ' · Empty section' : ''}`;
 		tag.setAttribute(
@@ -195,18 +273,34 @@ class SectionBoundaryWidget extends WidgetType {
 				.setAttribute('aria-label', `Link repeats of ${section.name}`);
 		}
 		if (section.link !== 'linked') return;
+		const scope = section.local ? undefined : section.scope;
+		const says = section.local
+			? 'editing this section only'
+			: scope
+				? scope.label.replace(/^./u, (first) => first.toLowerCase())
+				: 'linked';
 		controls
 			.querySelector('.ll-conversion-link__open')!
 			.setAttribute(
 				'aria-label',
-				`Manage linking for ${section.name}, ${section.local ? 'editing this section only' : 'linked'}`
+				[`Manage linking for ${section.name}, ${says}`, scope?.detail].filter(Boolean).join('. ')
 			);
 		controls
 			.querySelector('.ll-conversion-link__mode')!
 			.setAttribute('aria-pressed', String(section.local));
-		controls.querySelector('.ll-conversion-link__status')!.textContent = section.local
-			? 'Editing this section only'
-			: 'Linked';
+		const status = controls.querySelector<HTMLElement>('.ll-conversion-link__status')!;
+		// The phone's bar states the scope whole. A rule cut to its width would
+		// say less than the word does.
+		const stated = phoneLayout().matches ? undefined : scope;
+		const label = section.local ? 'Editing this section only' : (stated?.label ?? 'Linked');
+		const changed = status.dataset.label !== undefined && status.dataset.label !== label;
+		status.dataset.label = label;
+		renderLinkScope(status, label, stated);
+		// A reach that changes under a resting caret is easy to miss: the words
+		// are marked as they change, and never for the first drawing.
+		if (changed && (stated || section.local))
+			status.dataset.change = status.dataset.change === 'a' ? 'b' : 'a';
+		else if (!stated && !section.local) delete status.dataset.change;
 	}
 
 	toDOM(view: EditorView): HTMLElement {
@@ -239,7 +333,18 @@ class SectionBoundaryWidget extends WidgetType {
 			states.push(state);
 			this.render(view, row, state);
 		}
-		rows.set(block, states);
+		const layout = phoneLayout();
+		const relayout = () => {
+			for (const state of blocks.get(block)?.rows ?? [])
+				blocks.get(block)!.widget.render(view, state.tag.parentElement!, state);
+		};
+		layout.addEventListener('change', relayout);
+		blocks.set(block, {
+			rows: states,
+			widget: this,
+			release: () => layout.removeEventListener('change', relayout)
+		});
+		this.remember(view, block);
 		return block;
 	}
 
@@ -248,28 +353,77 @@ class SectionBoundaryWidget extends WidgetType {
 	 * control that was just pressed (the mode toggle above all) keeps the focus.
 	 */
 	updateDOM(block: HTMLElement, view: EditorView): boolean {
-		const states = rows.get(block);
+		const drawn = blocks.get(block);
+		const states = drawn?.rows;
 		if (
+			!drawn ||
 			!states ||
 			states.length !== this.sections.length ||
 			states.some((state, index) => state.section.id !== this.sections[index]!.id)
 		)
 			return false;
+		drawn.widget = this;
 		states.forEach((state, index) => {
 			state.section = this.sections[index]!;
 			this.render(view, state.tag.parentElement!, state);
 		});
+		this.remember(view, block);
 		return true;
 	}
 
 	destroy(block: HTMLElement): void {
-		for (const state of rows.get(block) ?? []) state.drawn?.release();
-		rows.delete(block);
+		const drawn = blocks.get(block);
+		for (const state of drawn?.rows ?? []) state.drawn?.release();
+		drawn?.release();
+		blocks.delete(block);
 	}
 
 	ignoreEvent(): boolean {
 		return true;
 	}
+}
+
+interface LinkControl {
+	name: string;
+	link: BoundarySection['link'];
+}
+
+const controlsOf = new WeakMap<ConversionState, ReadonlyMap<string, LinkControl>>();
+
+/**
+ * Which link control each drawn section's rule carries. Read once per
+ * conversion state: the caret moving redraws a rule's scope and must not
+ * repeat the search for copies.
+ */
+function linkControls(conversion: ConversionState): ReadonlyMap<string, LinkControl> {
+	const known = controlsOf.get(conversion);
+	if (known) return known;
+	const linking = linkStanzas(conversion.envelope.model, conversion.projection);
+	const controls = new Map<string, LinkControl>(
+		linking.map((stanza) => [
+			stanza.sectionId,
+			{
+				name: stanza.name,
+				// The control is drawn only where its review has something to offer:
+				// the same discovery the review and the Linking panel read.
+				link:
+					stanza.group !== undefined
+						? 'linked'
+						: (discoverLink(linking, { id: stanza.id })?.found.length ?? 0) > 1
+							? 'available'
+							: undefined
+			}
+		])
+	);
+	controlsOf.set(conversion, controls);
+	return controls;
+}
+
+/** The scope a rule states: nothing where the caret is in no linked section. */
+function statedScope(state: EditorState): SectionLinkScope | undefined {
+	return conversionForState(state)?.envelope.profile === 'musixmatch'
+		? sectionLinkScope(state)?.scope
+		: undefined;
 }
 
 function boundaries(state: EditorState): DecorationSet {
@@ -305,38 +459,33 @@ function boundaries(state: EditorState): DecorationSet {
 	}
 	// The link controls need somewhere to send their request.
 	const linking = state.field(editorCallbacksField, false)?.onSectionLinkRequest
-		? linkStanzas(conversion.envelope.model, conversion.projection)
-		: [];
-	const stanzaOf = new Map(linking.map((stanza) => [stanza.sectionId, stanza]));
+		? linkControls(conversion)
+		: undefined;
+	const scope = linking ? sectionLinkScope(state) : undefined;
 	const groups = new Map<number, BoundarySection[]>();
 	for (const section of conversion.projection.sections) {
 		const record = conversion.envelope.model.sections.find((entry) => entry.id === section.id);
 		if (record && !canRenderSection(conversion.envelope.model, record)) continue;
 		const label = section.type ?? section.name ?? 'Section';
-		const stanza = stanzaOf.get(section.id);
+		const control = linking?.get(section.id);
 		const group = groups.get(section.at) ?? [];
-		group.push({
+		const drawn: BoundarySection = {
 			id: section.id,
 			label,
-			name: stanza?.name ?? label,
+			name: control?.name ?? label,
 			empty: record?.explicitEmpty ?? false,
 			local: conversionSectionLocal(state) === section.id,
-			// The control is drawn only where its review has something to offer:
-			// the same discovery the review and the Linking panel read.
-			link: !stanza
-				? undefined
-				: stanza.group !== undefined
-					? 'linked'
-					: (discoverLink(linking, { id: stanza.id })?.found.length ?? 0) > 1
-						? 'available'
-						: undefined
-		});
+			link: control?.link
+		};
+		if (drawn.link === 'linked' && scope?.sectionId === section.id) drawn.scope = scope.scope;
+		group.push(drawn);
 		groups.set(section.at, group);
 	}
+	const heights = state.field(ruleHeightsField);
 	return Decoration.set(
 		[...groups].map(([at, sections]) =>
 			Decoration.widget({
-				widget: new SectionBoundaryWidget(sections),
+				widget: new SectionBoundaryWidget(sections, heights),
 				block: true,
 				side: -1
 			}).range(Math.min(at, state.doc.length))
@@ -356,7 +505,12 @@ const sectionBoundaryField = StateField.define<DecorationSet>({
 				conversionSectionLocal(transaction.state) ||
 			transaction.docChanged ||
 			transaction.startState.field(editorCallbacksField, false) !==
-				transaction.state.field(editorCallbacksField, false)
+				transaction.state.field(editorCallbacksField, false) ||
+			// The caret moved to where its next key lands somewhere else.
+			(transaction.selection !== undefined &&
+				(sectionLinkScope(transaction.startState)?.sectionId !==
+					sectionLinkScope(transaction.state)?.sectionId ||
+					!sameScope(statedScope(transaction.startState), statedScope(transaction.state))))
 			? boundaries(transaction.state)
 			: value;
 	},
@@ -364,6 +518,7 @@ const sectionBoundaryField = StateField.define<DecorationSet>({
 });
 
 export const conversionSectionBoundaries: Extension = [
+	ruleHeightsField,
 	sectionBoundaryField,
 	EditorView.baseTheme({
 		'.ll-conversion-literal-heading .ll-syntax-dim': { fontFamily: 'inherit' },
@@ -470,6 +625,16 @@ export const conversionSectionBoundaries: Extension = [
 			textOverflow: 'ellipsis',
 			whiteSpace: 'nowrap',
 			pointerEvents: 'none'
+		},
+		// The words are marked as the reach changes, as a Genius header's are.
+		'.ll-conversion-link__status[data-change=a]': {
+			animation: 'll-link-scope-a var(--duration-medium) var(--ease-out-quart)'
+		},
+		'.ll-conversion-link__status[data-change=b]': {
+			animation: 'll-link-scope-b var(--duration-medium) var(--ease-out-quart)'
+		},
+		'@media (prefers-reduced-motion: reduce)': {
+			'.ll-conversion-link__status[data-change]': { animation: 'none' }
 		},
 		// Editing one section alone: the glyphs change, the sentence says so and
 		// the rule itself is drawn heavier, in the colour the Genius header's

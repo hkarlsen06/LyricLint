@@ -53,14 +53,17 @@ import {
 } from './line-anchors.js';
 import {
 	applyOnlyHereAnnotation,
+	linkedEditEffect,
 	sectionLinksFor,
 	setSectionLinksEffect,
 	setSectionLinkEffect
 } from './section-links.js';
 import { setFixPreviewEffect } from './fix-preview.js';
 import {
+	conversionEditStepEffect,
 	profileProjection,
 	setConversionStateEffect,
+	type ConversionEditStep,
 	type ConversionState
 } from './conversion-effects.js';
 
@@ -265,6 +268,120 @@ export function dispatchPerformerRecords(
 	baseRevision: number
 ): { ok: true } | { ok: false; message: string } {
 	return dispatchConversionCommand(view, { kind: 'roster', rosterChanges }, baseRevision);
+}
+
+/**
+ * The section whose owned lyrics hold `position` in a projection, and where
+ * they end. A position on a boundary belongs to the section that starts there,
+ * which is how the mirror assigns an edit.
+ */
+export function projectedSectionAt(
+	projection: ConversionState['projection'],
+	position: number
+): { id: string; at: number; end: number; last: boolean } | undefined {
+	const sections = projection.sections;
+	const index = sections.findLastIndex((section) => section.at <= position);
+	if (index < 0) return undefined;
+	const next = sections[index + 1];
+	return {
+		id: sections[index]!.id,
+		at: sections[index]!.at,
+		end: next?.at ?? projection.text.length,
+		last: next === undefined
+	};
+}
+
+/**
+ * What a reconciled Musixmatch edit tells the receipt (`linked-edit.ts`): the
+ * step `Keep only here` replays, and, where the mirror wrote into other
+ * sections, the section it was typed in and the ones it reached. Positions are
+ * in the transaction's start state, which `shift` maps a composition's base to.
+ *
+ * Edits spread over several sections (a replace-all) were typed in no one
+ * section. They mirror as ever and report nothing.
+ */
+function linkedEditEffects(
+	previous: ConversionState,
+	edits: readonly TextEdit[],
+	reconciled: readonly TextEdit[],
+	shift: ChangeSet | undefined
+): StateEffect<unknown>[] {
+	if (previous.envelope.profile !== 'musixmatch' || !edits.length) return [];
+	const projection = previous.projection;
+	const source = projectedSectionAt(projection, edits[0]!.from);
+	if (!source || !previous.envelope.model.links.some((link) => link.sectionIds.includes(source.id)))
+		return [];
+	const own = (edit: TextEdit): boolean =>
+		source.at <= edit.from &&
+		edit.to <= source.end &&
+		(source.last || edit.from < source.end || edit.from < edit.to);
+	if (!edits.every(own)) return [];
+	const at = (position: number) => (shift ? shift.mapPos(position, -1) : position);
+	const reached = new Set<number>();
+	for (const change of reconciled) {
+		if (own(change)) continue;
+		const section = projectedSectionAt(projection, change.from);
+		if (section) reached.add(at(section.at));
+	}
+	const step: ConversionEditStep = {
+		sectionId: source.id,
+		edits: edits.map((edit) => ({
+			from: edit.from - source.at,
+			to: edit.to - source.at,
+			insert: edit.insert
+		}))
+	};
+	return [
+		conversionEditStepEffect.of(step),
+		...(reached.size ? [linkedEditEffect.of({ source: at(source.at), reached: [...reached] })] : [])
+	];
+}
+
+/**
+ * `Keep only here` for a Musixmatch draft: the conversion state `base` would
+ * hold had `steps` been typed in `sectionId` with `Edit this section only` on.
+ *
+ * Each step goes through the reconciler exactly as that typing would have sent
+ * it, so the answer is that typing's own model, not an approximation of it.
+ * Nothing is returned when a step no longer fits the lyrics or the result is
+ * not `expected`: the run is then not this function's to take back.
+ */
+export function conversionEditsKeptLocal(
+	state: EditorState,
+	base: ConversionState,
+	sectionId: string,
+	steps: readonly ConversionEditStep[],
+	expected: string
+): StateEffect<unknown>[] | undefined {
+	if (base.recovery || base.envelope.profile !== 'musixmatch') return undefined;
+	const performers = state.field(editorContextField, false)?.performers ?? [];
+	let document = {
+		...base.envelope.model,
+		nextId: Math.max(base.envelope.model.nextId, state.field(allocatorField, false) ?? 1)
+	};
+	let projection = base.projection;
+	for (const step of steps) {
+		const section = projection.sections.find((entry) => entry.id === sectionId);
+		if (!section || step.sectionId !== sectionId) return undefined;
+		const reconciled = reconcileEdit(document, projection, {
+			changes: step.edits.map((edit) => ({
+				from: section.at + edit.from,
+				to: section.at + edit.to,
+				insert: edit.insert
+			})),
+			onlySectionId: sectionId,
+			mirror: true,
+			performers
+		});
+		if (!reconciled.ok) return undefined;
+		({ document, projection } = reconciled.value);
+	}
+	if (projection.text !== expected) return undefined;
+	const next: ConversionState = {
+		envelope: envelopeFor(base.envelope, document, projection.text),
+		projection
+	};
+	return [setConversionStateEffect.of(next), ...metadataEffects(next, performers)];
 }
 
 /** A switch is a single history event, including a text-identical switch. */
@@ -557,6 +674,7 @@ export function conversionState(
 			if (previous.recovery) return recover(previous.recovery.reason);
 			let next = previous;
 			let additionalChanges: TextEdit[] = [];
+			let linked: StateEffect<unknown>[] = [];
 			if (edits.length) {
 				const performers = [...roster, ...additions];
 				const model = {
@@ -573,6 +691,12 @@ export function conversionState(
 					performers
 				});
 				if (!reconciled.ok) return recover(reconciled.refusal.message);
+				linked = linkedEditEffects(
+					previous,
+					edits,
+					reconciled.value.changes,
+					ended && pending ? pending : undefined
+				);
 				additionalChanges = reconciled.value.changes
 					.filter(
 						(candidate) =>
@@ -628,7 +752,8 @@ export function conversionState(
 					effects: [
 						setConversionStateEffect.of(next),
 						...discovery,
-						...metadataEffects(next, [...roster, ...additions])
+						...metadataEffects(next, [...roster, ...additions]),
+						...linked
 					],
 					sequential: true
 				}

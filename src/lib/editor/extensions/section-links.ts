@@ -63,6 +63,7 @@ import {
 	parsedDocumentForState
 } from './editor-state.js';
 import { SectionLinkMarker } from './section-link-marker.js';
+import { conversionLinkScope } from './conversion-linked.js';
 import { describeLinkedScope, sharedStretchMarks, type LinkedScope } from './linked-scope.js';
 export { sectionLinkTheme } from './section-link-marker.js';
 export type { LinkedScope } from './linked-scope.js';
@@ -2012,7 +2013,11 @@ export function typeOnlyHereNotifier(): Extension {
 
 const scopes = new WeakMap<EditorState, { scope: LinkedScope | undefined }>();
 
-/** The same complete-operation planner supplies both the readout and actual mirroring. */
+/**
+ * Where the next key lands. The same complete-operation planner supplies both
+ * the readout and actual mirroring: a Genius draft's passages here, a
+ * Musixmatch draft's conversion mirror in `conversion-linked.ts`.
+ */
 export function sectionLinkScope(state: EditorState): LinkedScope | undefined {
 	// One answer per state: the decorations, the pinned strip, the announcer and
 	// the shell all ask after the same transaction.
@@ -2026,7 +2031,10 @@ export function sectionLinkScope(state: EditorState): LinkedScope | undefined {
 /** Provisional IME text keeps the scope that was settled before it. */
 function settledSectionLinkScope(state: EditorState): LinkedScope | undefined {
 	const composition = state.field(sectionLinkCompositionField, false);
-	if (!composition) return readSectionLinkScope(state);
+	if (!composition)
+		return profileForState(state) === 'musixmatch'
+			? conversionLinkScope(state)
+			: readSectionLinkScope(state);
 	const settled = sectionLinkScope(composition.base);
 	const at = (position: number) => composition.changes.mapPos(position, 1);
 	return settled

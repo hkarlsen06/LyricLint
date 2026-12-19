@@ -6,12 +6,14 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 `src/lib/editor/link-passage-edits.ts`, `src/lib/editor/pasted-section-links.ts`,
 `src/lib/editor/section-links.ts`,
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
-`src/lib/editor/extensions/linked-edit.ts`,
+`src/lib/editor/extensions/linked-edit.ts`, `src/lib/editor/extensions/linked-scope.ts`,
+`src/lib/editor/extensions/conversion-linked.ts`,
 `src/lib/ui/linking/`, `src/lib/rules/catalog/section-unlinked-repeat.ts`,
 `src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`,
 `src/lib/conversion/links.ts`, `src/lib/conversion/link-ranges.ts`,
-`src/lib/conversion/link-discovery.ts`, `src/lib/editor/extensions/conversion-sections.ts`,
-`src/lib/editor/extensions/conversion-scope.ts`
+`src/lib/conversion/link-discovery.ts`, `src/lib/conversion/reconcile.ts`,
+`src/lib/editor/extensions/conversion-sections.ts`,
+`src/lib/editor/extensions/conversion-scope.ts`, `src/lib/editor/extensions/conversion-state.ts`
 
 ## The rules
 
@@ -91,10 +93,26 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   and Space press them (`pressed`), a coarse pointer gets the shared 44px floor, and the widget
   patches itself in place (`updateDOM`) so a pressed toggle keeps the focus. Where the measure
   is too narrow for all of it the sentence is cut short first and the name wraps next; the
-  controls keep their size, so changing the mode never changes the row's height. `Mod-Shift-L`
+  controls keep their size, so nothing the rule states changes the row's height. `Mod-Shift-L`
   asks `conversionSectionAt` for the section whose own stanza holds the caret and refuses in
   an untagged stanza; an edit addressed to a range asks for the owning section instead.
   `conversion-sections.svelte.test.ts` covers the controls.
+- **The rule of the linked section holding the caret states the scope in place of `Linked`.**
+  It reads `sectionLinkScope`, so it says what a Genius header says in the same words
+  (`Also edits Chorus 1 and Chorus 3`, `Only this section`, `Typing also edits …` with a keycap
+  per key that lands somewhere else, `Editing this section only`), the `Manage linking` button's
+  accessible name carries it with its detail, and a change of reach marks the words without
+  moving them. Every other linked rule keeps `Linked`. On a phone the bar states the scope
+  uncut, so the rule there keeps `Linked` for the active section too (the widget follows
+  `PHONE_LAYOUT_QUERY` and draws only what the layout shows). The rule is redrawn when the
+  section, the label or its keys change, never per caret move, and the search for copies is read
+  once per conversion state (`linkControls`). A rule that was drawn keeps that height while it
+  is out of view (`estimatedHeight`, `ruleHeightsField`), because one redrawn there would
+  otherwise stand in for a text line and move the lyrics under it. A rule nobody has drawn is
+  still one line high, and a change of format forgets every height, because the passage a
+  switch returns to is found through those estimates (`conversion-scroll.ts`,
+  `conversion-history.svelte.test.ts`). `conversion-linked.svelte.test.ts` covers the label,
+  the keys, the row's height at four widths and the phone's word.
 - **In Musixmatch a link reaches a tagged section's own stanza** (`conversionLinkRanges`).
   Where an untagged stanza follows inside the section, the range ends on the last line of the
   tagged one, read from the projection the writer tags. Those lines are never compared, aligned,
@@ -243,8 +261,17 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   switch stays true while the dialog holds the keyboard. The header retains its danger rail,
   wash, and explicit `Editing this section only` label. `makeDifferent` likewise records a source-only exclusion.
 - **The scope of the next key is stated where the caret is.** `sectionLinkScope` is the one
-  answer, kept per editor state, and the header label, the bar over the lyrics, the marks in the
-  lyric and the phone's scope bar all draw it. Only the active linked section shows ordinary
+  answer, kept per editor state, and the header label, the Musixmatch rule, the bar over the
+  lyrics, the marks in the lyric and the phone's scope bar all draw it. It has two sources and
+  one wording (`describeLinkedScope`, `linked-scope.ts`): a Genius draft's passages
+  (`readSectionLinkScope`) and a Musixmatch draft's conversion mirror (`conversionLinkScope`,
+  `conversion-linked.ts`). The Musixmatch reach is `linkedReachReader`'s answer for the exact
+  operation (typing at the caret, replacing the selection, Backspace, Delete), read from the
+  planner `expandMirrors` plans a committed edit with (`mirrorPlanner`, `reconcile.ts`), so the
+  label names no section the key will not change. `linked-reach.test.ts` asks it for every
+  position of three songs and checks the mirror then does exactly that. A caret in an untagged
+  stanza under a tag, or a selection that leaves the stanza, is in no linked section and has no
+  scope. Only the active linked section shows ordinary
   caret/selection scope: `Also edits …` or `Only this section`. If directional deletion differs
   from insertion, the label reads `Typing also edits …` / `Typing only in this section`, and each
   key that lands somewhere else is drawn after it as a keycap with its own reach
@@ -263,16 +290,23 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   lyrics, so no line changes height or position. It moves to the bottom edge when the caret's
   line would be under it, and `EditorView.scrollMargins` keeps a caret that is scrolled into view
   clear of it. It reads `LinkedScope.anchor`, the position whose line names the section, and asks
-  only whether that line is in view, so it depends on no header widget. Moving the caret up or
-  down through 16-line choruses leaves the scope on screen at every stop.
-  `linked-edit.svelte.test.ts` pins the bar.
+  only whether that line is in view, so it depends on no header widget. A Musixmatch section is
+  named by the rule drawn above its first line (`LinkedScope.above`), so there the bar asks
+  whether that rule's block is in view. Moving the caret up or down through 16-line choruses
+  leaves the scope on screen at every stop. `linked-edit.svelte.test.ts` pins the bar, and
+  `conversion-linked.svelte.test.ts` pins it over a Musixmatch rule.
 - **The active section's lyrics show what is shared.** There are three underlines, all
   `Decoration.mark` text decoration, so they add no character, draw over a performer tint and
   are never copied. A solid line marks words every other copy shares, a dashed line words only
   some share, and a dotted line words that are this copy's own. Where two dashed stretches meet
   and reach different copies, the second starts with a tick. Solid and dashed lines are drawn
   only in the section holding the caret, and not while that section is edited alone. The dotted
-  line is drawn in every linked section. An unlinked section draws none.
+  line is drawn in every linked section. An unlinked section draws none. `sharedStretchMarks`
+  (`linked-scope.ts`) draws them for both formats. A Musixmatch draft's stretches are its link's
+  stored passages, cut to the stanza the link reaches (`conversionLinkMarks`). The scope label is
+  the authority on one key: where a copy holds a rewritten spelling the mirror writes to it
+  whole or not at all, so a key inside a solid stretch can reach fewer copies than the line
+  shows, and the label then says so.
 - **On a phone the bar is the scope control.** The strip above the lyrics has no room for a
   sentence beside its commands (71px free at 390px wide, 41px at 360px), so the bar sits under
   it, across the editor's top edge, whenever the caret is in a linked section. It is one 44px
@@ -285,13 +319,26 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   (`dismissOnOutside`), and when the caret or the lyrics change. Nothing in the bar takes focus
   from the lyrics. The header draws its link icon alone on a phone. The mode toggle and the
   label are not drawn there, except `Editing this section only`, which outlasts the caret.
-  `linked-scope-phone.svelte.test.ts` pins the bar.
+  A Musixmatch draft gets the same bar. `Manage linking` sends the section's id, since no
+  header line names it, and the two ways of typing are switched by the draft's own source
+  (`LinkedSource.toggleLocal`), which announces what `Mod-Shift-L` announces in that format.
+  `linked-scope-phone.svelte.test.ts` pins the bar, and `conversion-linked-phone.svelte.test.ts`
+  pins it in a Musixmatch draft.
 - **A linked edit leaves a receipt.** `linkedEditField` (`linked-edit.ts`) keeps one record per
-  typing run: the document and passage state from before its first key, and every change since.
-  The mirror reports each mirrored transaction with `linkedEditEffect`, so typing, deleting, a
-  replaced selection, a paste and an IME commit are all covered. The record's changes outside the
-  typing section's own lyrics are what the receipt says: `Also changed Chorus 2 and Chorus 3`, a
-  `Line N` jump per section reached (the view scrolls and the caret stays), `Keep only here` and
+  typing run: the document from before its first key, every change since, and the run's link
+  state as a `LinkedRun`. It reads the draft's sections through a `LinkedSource`
+  (`linked-scope.ts`), so one field, one receipt and one set of marks serve both formats:
+  `sectionLinkSource` answers from Genius headers and passages, `conversionLinkedSource` from
+  Musixmatch tagged stanzas and the conversion model. `LinkedSource.begin` starts the run from
+  the links before its first key, and only that source reads what the run holds. A Musixmatch
+  section owns its lyrics up to the next section, and text added exactly where the next one
+  starts is that section's (`OwnedSpan.open`), as the mirror assigns it. Each mirror reports a
+  mirrored transaction with `linkedEditEffect` (`sectionLinkMirror`, and the conversion filter
+  for an edit made inside one linked Musixmatch section), so typing, deleting, a replaced
+  selection, a paste and an IME commit are all covered. An edit spread over several Musixmatch
+  sections, such as replace all, was typed in none of them: it mirrors and leaves no receipt.
+  The record's changes outside the typing section's own lyrics are what the receipt says:
+  `Also changed Chorus 2 and Chorus 3`, a `Line N` jump per section reached (the view scrolls and the caret stays), `Keep only here` and
   `Undo`. A run that leaves the other copies as they were (a letter typed and deleted) has no
   receipt. It is drawn and announced once per run, never per key, and its controls never take
   focus. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
@@ -303,14 +350,31 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 - **`Keep only here` (`Ctrl-Alt-H`) takes the run back out of the other sections.**
   `keepLinkedEditHere` reverts the other sections' changes to the run's base text, checks that
   the result equals the typing section's own changes applied to that base, and installs the link
-  state those edits would have left under `Edit this section only` (`localizedPassages`:
-  `mapPassageState`, then `detachPassageRange` per edit). The mirror passes the transaction
+  state those edits would have left under `Edit this section only` (`LinkedRun.keep`; in a
+  Genius draft `localizedPassages`: `mapPassageState`, then `detachPassageRange` per edit). The mirror passes the transaction
   untouched (`keepOnlyHereAnnotation`). It is one undo step, and the receipt then reads
   `Kept only in Chorus 1` with `Undo`. With nothing to keep, or with the lyrics changed under
   it, it refuses out loud. The chord is its own because `Mod-Shift-L` arms a mode for the keys
   to come and never rewrites lyrics.
-- **Lines a linked edit changed in other sections are marked in the gutter**: a dot before the
-  line number, and the number in semibold (`ll-linked-change` on the line-number cell, so the
+- **In a Musixmatch draft `Keep only here` leaves the model that typing with
+  `Edit this section only` on leaves.** The link state there is the conversion model, and an
+  edit's effect on it is the reconciler's, so the run is replayed and never approximated. The
+  conversion filter records each reconciled edit made inside one linked section as a
+  `conversionEditStepEffect`: the section and its changes counted from where the section
+  starts, which the other copies' halves of a mirrored edit never move. The run keeps the
+  steps (`LinkedRun.after`), an IME commit's included, and `conversionEditsKeptLocal` runs them
+  again from the conversion state before the run with `onlySectionId`. The result is installed with the
+  transaction that takes the run out of the other sections, and nothing is installed unless
+  its text is the document that transaction leaves. `conversion-linked.svelte.test.ts` types
+  the same words both ways and compares the models whole. Records a kept run adds are numbered
+  from the allocator's high-water mark, so a run that added a line matches that typing record
+  for record under other ids. A change to the model that is no edit of the run (a tag, a link,
+  a timestamp) ends the receipt (`LinkedSource.ends`), so `Keep only here` is never offered
+  over a model it would overwrite. Kept words are in no passage and are not stored as local
+  words, exactly as words typed with the mode on are. A key typed where they end against
+  shared words therefore reaches the copies again, and the rule says so before it is pressed.
+- **Lines a linked edit changed in other sections are marked in the gutter**, in both formats:
+  a dot before the line number, and the number in semibold (`ll-linked-change` on the line-number cell, so the
   gutter gains no column). The marks outlast the receipt and later edits, follow undo and redo,
   and leave with `Keep only here`. They clear at a save point. Here that is the lyrics being
   copied or exported (`settleLinkedEdits`, which the controller calls after `copy` and

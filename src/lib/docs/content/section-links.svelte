@@ -338,6 +338,20 @@
 		pencil button is <strong>Edit this section only</strong>.
 	</li>
 	<li>
+		While the cursor is in a linked section, its rule says where your next edit will land in
+		place of <strong>Linked</strong>, in the words a header uses: <strong>Also edits …</strong>,
+		<strong>Only this section</strong>, or <strong>Typing also edits …</strong> with the key that
+		differs. See <a href="#mirror">Edits reach every copy</a>. When the rule has scrolled out of
+		view, the bar at the top of the lyrics says it, and the same underlines show what is shared.
+	</li>
+	<li>
+		An edit that reached other copies leaves the same note, the same dots before the changed
+		lines and the same <strong>Keep only here</strong>. See
+		<a href="#receipt">See what an edit changed</a>. One thing differs: a letter typed exactly
+		where kept words end can reach the copies again. The rule says what the next edit reaches
+		before you type it.
+	</li>
+	<li>
 		<strong>Review</strong> suggests the link as well, under <strong>Retained details</strong>,
 		with a <strong>Review and link</strong> button.
 	</li>

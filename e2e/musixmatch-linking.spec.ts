@@ -10,6 +10,9 @@ const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name,
 /** The rule the editor draws above the `nth` tagged section. */
 const rule = (page: Page, nth: number) =>
 	editor(page).locator('.ll-conversion-section-row').nth(nth);
+/** The rules of linked sections. The one holding the caret states its scope in place of `Linked`. */
+const linkedRules = (page: Page) =>
+	editor(page).locator('.ll-conversion-section-row[data-link="linked"]');
 
 const CHORUS = 'Hold on tight\nCarry me home';
 const VERSE = 'Radio is playing\nHands are warm';
@@ -105,7 +108,7 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 
 	// The rule above a section with a copy offers the link, and its review
 	// changes the chosen line and links in one undoable press.
-	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(0);
+	await expect(linkedRules(page)).toHaveCount(0);
 	await rule(page, 1).getByRole('button', { name: 'Link repeats of Chorus 2' }).click();
 	const review = page.getByRole('dialog');
 	await expect(review.getByRole('checkbox')).toHaveCount(3);
@@ -113,7 +116,10 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	await review.getByRole('button', { name: 'Change 1 line and link', exact: true }).click();
 	await expect(review).toBeHidden();
 	await expect.poll(() => lyrics(page)).toBe(SAME);
-	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(3);
+	await expect(linkedRules(page)).toHaveCount(3);
+	// The caret rests in the last chorus, whose rule says where a key would land.
+	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(2);
+	await expect(rule(page, 2).getByText('Also edits Chorus 1 and Chorus 2')).toBeVisible();
 	await expect(panel.getByText('Linked: 3 choruses, all match')).toBeVisible();
 	await expect(
 		panel.getByRole('group', { name: 'Last link change' }).getByRole('button', {
@@ -149,7 +155,7 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	await review.getByRole('checkbox', { name: /Chorus 2/u }).uncheck();
 	await review.getByRole('button', { name: 'Unlink Chorus 2', exact: true }).click();
 	await expect(review).toBeHidden();
-	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(2);
+	await expect(linkedRules(page)).toHaveCount(2);
 	await expect(panel.getByRole('button', { name: 'Add Chorus 2', exact: true })).toBeVisible();
 
 	// Review suggests the link the panel offers.
@@ -161,5 +167,5 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	);
 	await suggestion.getByRole('button', { name: 'Review and add', exact: true }).click();
 	await review.getByRole('button', { name: 'Add Chorus 2', exact: true }).click();
-	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(3);
+	await expect(linkedRules(page)).toHaveCount(3);
 });
