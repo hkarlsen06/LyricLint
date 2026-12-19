@@ -3,6 +3,7 @@ import { createConversionEnvelope } from '#lib/persistence/conversion.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { cleanup, render } from 'vitest-browser-svelte';
+import { tick as settle } from 'svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { parseDocument } from '#lib/core/parser.js';
@@ -16,6 +17,12 @@ import SongPanel from '../tools/SongPanel.svelte';
 
 /** The revision `createTestWorkbench` mounts with; a fix off it would be stale. */
 const revision = 4;
+
+/** Past the redraw a press causes and whatever the list does once it has drawn. */
+const settled = async () => {
+	await settle();
+	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+};
 
 function spelling(from: number, to: number, replacement: string): Diagnostic {
 	return diagnostic({
@@ -437,12 +444,40 @@ describe('review continuity', () => {
 		expect(controller.feedback.announcement).toBe(
 			"Line 3 is in view now. Press again to apply “Replace with I'ma”."
 		);
+		// The press hands focus on only after the list has redrawn. Asserting
+		// before that passed while focus was about to leave for the heading.
+		await settled();
 		expect(fix).toHaveFocus();
 
+		// `Press again` is true of the key that pressed it.
 		visible = true;
-		await fireEvent.click(fix);
+		await userEvent.keyboard('{Enter}');
 		expect(calls.dispatched).toHaveLength(1);
 		expect(calls.revealed).toHaveLength(1);
+	});
+
+	test('keeps a held press’s button under the pointer when the heading is out of view', async () => {
+		const { controller, editor, calls } = createTestWorkbench({
+			text: 'Imma go on and stay\n'.repeat(5),
+			diagnostics: [spelling(40, 44, "I'ma")]
+		});
+		editor.isRangeVisible = () => false;
+		const screenful = await render(LinterPanel, { controller });
+		// A panel shorter than its open card, scrolled until the heading is gone.
+		const port = screenful.container;
+		port.style.cssText = 'height: 60px; overflow-y: auto;';
+		const fix = screen.getByRole('button', { name: "Replace with I'ma" });
+		fix.scrollIntoView({ block: 'end' });
+		fix.focus();
+		const heading = screen.getByRole('button', { name: /^Go to / }).getBoundingClientRect();
+		expect(heading.bottom).toBeLessThanOrEqual(port.getBoundingClientRect().top);
+		const at = fix.getBoundingClientRect().top;
+
+		await fireEvent.click(fix);
+		await settled();
+
+		expect(calls.dispatched).toEqual([]);
+		expect(fix.getBoundingClientRect().top).toBe(at);
 	});
 
 	test('retires the review preview while another tool is visible', async () => {

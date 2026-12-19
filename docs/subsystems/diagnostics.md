@@ -229,8 +229,12 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   editor still step by place. These
   commands and opening a card reveal the lyric range without taking keyboard focus from the
   panel. Text fields, IME composition, and visible pickers keep ownership of their keys. Removing a finding resolves focus against the newly rendered rows, whose keys never
-  include their array index. Pins: `LinterPanel.svelte.test.ts` (*moves between findings…*,
-  *keeps the next row mounted…*, *hands keyboard focus…*).
+  include their array index. A press that leaves its own button in place removed nothing (a
+  fix that showed its line first, a fix the editor refused), so focus stays on that button:
+  the next press lands on the same control, and no heading is focused into view from under
+  the pointer. Pins: `LinterPanel.svelte.test.ts` (*moves between findings…*,
+  *keeps the next row mounted…*, *hands keyboard focus…*, *shows a fix’s line before writing
+  it…*, *keeps a held press’s button under the pointer…*).
 - Applying a fix hands the workbench to the next finding (`leadAfterFix`). A fix or an ignore
   on one place of a decision leads first to that decision's next place in document order,
   wrapping within it, so its row stays open and still; otherwise a deliberately

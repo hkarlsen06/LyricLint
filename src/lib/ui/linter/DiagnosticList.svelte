@@ -513,6 +513,11 @@
 		const panel = trigger.closest('.right-panel');
 		action();
 		await tick();
+		// A press that left its own button in place removed nothing: a fix that
+		// showed its line first, or one the editor refused. Focus stays where it
+		// is, so the next press lands on the same control, and no heading is
+		// focused into view from under the pointer.
+		if (trigger.isConnected && !trigger.disabled) return;
 		const rows = Array.from(list?.children ?? []);
 		const next =
 			rows.find((candidate) => candidate.classList.contains('diagnostic-card--expanded')) ??
