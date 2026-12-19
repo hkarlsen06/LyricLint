@@ -1,6 +1,6 @@
 import { history, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
-import type { TransactionSpec } from '@codemirror/state';
+import type { Transaction, TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { PerformerRecord } from '#lib/core/types.js';
@@ -12,10 +12,17 @@ import {
 	setEditorContextEffect
 } from './extensions/editor-state.js';
 import {
+	applyPerformerRecordDelta,
+	conversionRosterEffect
+} from './extensions/conversion-roster.js';
+import {
 	headerRenameEffect,
 	headerRenameFilter,
+	headerRenameReceiptAction,
+	headerRenameReceiptField,
 	headerRenameSessionField
 } from './extensions/header-rename.js';
+import { headerRenameReceiptText } from './extensions/header-rename-receipt.js';
 import { legendCleanupFilter } from './extensions/legend-cleanup.js';
 
 function roster(...names: string[]): PerformerRecord[] {
@@ -48,6 +55,7 @@ function createState(text = document, performers = roster('Mara', 'Jun')): Edito
 			editorContextField,
 			editorComposingField,
 			headerRenameSessionField,
+			headerRenameReceiptField,
 			// Registered in the same order as the real editor, where the rename
 			// filter has to run before legend cleanup.
 			legendCleanupFilter(),
@@ -243,5 +251,202 @@ describe('headerRenameFilter', () => {
 			}
 		});
 		expect(undone?.doc.toString()).toBe(document);
+	});
+});
+
+/** The shell's half: publish the roster a transaction's deltas leave behind. */
+function follow(transaction: Transaction): EditorState {
+	let performers = transaction.state.field(editorContextField)?.performers ?? [];
+	for (const effect of transaction.effects) {
+		if (effect.is(conversionRosterEffect)) {
+			performers = applyPerformerRecordDelta(performers, effect.value);
+		}
+	}
+	return transaction.state.update({
+		effects: setEditorContextEffect.of({ language: 'en', performers, ruleSetVersion: 'test' })
+	}).state;
+}
+
+/**
+ * Type `letters` one at a time at the end of the name in `header`. The name's
+ * offset is read again for each letter, because mirroring into an earlier
+ * header moves it.
+ */
+function typeEach(state: EditorState, header: string, letters: string): EditorState {
+	let next = state;
+	for (const letter of letters) {
+		const text = next.doc.toString();
+		const from = text.indexOf(header);
+		next = follow(type(next, text.indexOf(']', from), letter));
+	}
+	return next;
+}
+
+function names(state: EditorState): string[] {
+	return (state.field(editorContextField)?.performers ?? []).map((record) => record.displayName);
+}
+
+describe('a typed name that is already another performer', () => {
+	const trio = roster('Mara', 'Jun', 'Kito');
+	const bridge = document.indexOf('[Bridge: Jun]') + '[Bridge: '.length;
+
+	it('reassigns the edited header and leaves every other header alone', () => {
+		const state = createState(document, trio);
+		const transaction = state.update({
+			changes: { from: bridge, to: bridge + 'Jun'.length, insert: 'Kito' }
+		});
+
+		expect(transaction.state.doc.toString()).toBe(
+			document.replace('[Bridge: Jun]', '[Bridge: Kito]')
+		);
+		expect(transaction.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+		expect(transaction.effects.find((effect) => effect.is(headerRenameEffect))?.value).toEqual({
+			performerId: 'performer-1',
+			previousName: 'Jun',
+			displayName: 'Jun',
+			occurrences: 1,
+			started: true,
+			reassignedTo: 'Kito'
+		});
+	});
+
+	// Letter by letter the name passes through spellings nobody has, and those
+	// are renames. The letter that completes another performer's name takes
+	// them all back.
+	it('takes back what the earlier letters renamed once the name is complete', () => {
+		const state = createState(document, trio);
+		const cleared = follow(
+			state.update({ changes: { from: bridge, to: bridge + 'Jun'.length, insert: 'K' } })
+		);
+		expect(cleared.doc.toString()).toContain('[Chorus: Mara & K]');
+		expect(names(cleared)).toEqual(['Mara', 'K', 'Kito']);
+
+		const typed = typeEach(cleared, '[Bridge: ', 'ito');
+		expect(typed.doc.toString()).toBe(document.replace('[Bridge: Jun]', '[Bridge: Kito]'));
+		// The roster has its record back: no second Kito, no alias on Jun.
+		expect(typed.field(editorContextField)?.performers).toEqual(trio);
+	});
+
+	it('renames again when the typing goes on past the other name', () => {
+		const state = createState(document, trio);
+		const kito = follow(
+			state.update({ changes: { from: bridge, to: bridge + 'Jun'.length, insert: 'Kito' } })
+		);
+		const typed = follow(type(kito, bridge + 'Kito'.length, 'x'));
+
+		expect(typed.doc.toString()).toBe(document.replaceAll('Jun]', 'Kitox]'));
+		expect(names(typed)).toEqual(['Mara', 'Kitox', 'Kito']);
+	});
+
+	it('still renames back to a spelling the same performer answered to', () => {
+		const aliased = roster('Mara', 'Jun', 'Kito').map((record) =>
+			record.displayName === 'Kito' ? { ...record, aliases: ['Junie'] } : record
+		);
+		const own = aliased.map((record) =>
+			record.displayName === 'Jun' ? { ...record, aliases: ['Junie'] } : record
+		);
+		const state = createState(document, own);
+		const typed = state.update({
+			changes: { from: bridge + 'Jun'.length, insert: 'ie' }
+		});
+
+		expect(typed.state.doc.toString()).toBe(document.replaceAll('Jun]', 'Junie]'));
+	});
+
+	it('restores the header with a single undo', () => {
+		const state = createState(document, trio);
+		const reassigned = state.update({
+			changes: { from: bridge, to: bridge + 'Jun'.length, insert: 'Kito' }
+		}).state;
+		let undone: EditorState | undefined;
+		undo({
+			state: reassigned,
+			dispatch: (transaction) => {
+				undone = transaction.state;
+			}
+		});
+		expect(undone?.doc.toString()).toBe(document);
+	});
+});
+
+describe('header rename receipt', () => {
+	const verse = endOfHeaderName(document, '[Verse 1: Mara]', 'Mara');
+	const renamed = () => follow(type(createState(), verse, 'h'));
+
+	it('states what the typed name did to the other headers', () => {
+		const receipt = renamed().field(headerRenameReceiptField);
+
+		expect(receipt).toMatchObject({ kind: 'renamed', previousName: 'Mara', displayName: 'Marah' });
+		expect(headerRenameReceiptText(receipt!)).toBe('Renamed Mara to Marah in 1 other header.');
+	});
+
+	it('says why nothing else changed when the name is another performer', () => {
+		const from = document.indexOf('[Bridge: Jun]') + '[Bridge: '.length;
+		const state = createState().update({
+			changes: { from, to: from + 'Jun'.length, insert: 'Mara' }
+		}).state;
+		const receipt = state.field(headerRenameReceiptField);
+
+		expect(headerRenameReceiptText(receipt!)).toBe(
+			'Mara is already a performer, so only this header changed.'
+		);
+		expect(headerRenameReceiptAction(state, 'undo')).toBeUndefined();
+		expect(headerRenameReceiptAction(state, 'only-here')).toBeUndefined();
+	});
+
+	it('outlives the rename and ends at the next edit elsewhere', () => {
+		const moved = renamed().update({ selection: { anchor: 0, head: 0 } }).state;
+		expect(moved.field(headerRenameSessionField)).toBeUndefined();
+		expect(moved.field(headerRenameReceiptField)).toBeDefined();
+
+		const lyric = moved.doc.toString().indexOf('opens');
+		expect(type(moved, lyric, 'x').state.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('keeps reading the last mirrored name while the name is unsettled', () => {
+		const padded = type(renamed(), verse + 1, ' ').state;
+
+		expect(padded.doc.toString()).toContain('[Chorus: Marah & Jun]');
+		expect(headerRenameReceiptText(padded.field(headerRenameReceiptField)!)).toBe(
+			'Renamed Mara to Marah in 1 other header.'
+		);
+	});
+
+	it('clears when the name is typed back to where it began', () => {
+		const state = renamed();
+		const back = state.update({ changes: { from: verse, to: verse + 1 } }).state;
+
+		expect(back.doc.toString()).toBe(document);
+		expect(back.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('undoes the rename in every header and on the roster', () => {
+		const state = renamed();
+		expect(names(state)).toEqual(['Marah', 'Jun']);
+		const undone = follow(state.update(headerRenameReceiptAction(state, 'undo')!));
+
+		expect(undone.doc.toString()).toBe(document);
+		expect(undone.field(editorContextField)?.performers).toEqual(roster('Mara', 'Jun'));
+		expect(undone.field(headerRenameReceiptField)).toBeUndefined();
+		expect(undone.field(headerRenameSessionField)).toBeUndefined();
+	});
+
+	it('keeps the typed name in the edited header only', () => {
+		const state = renamed();
+		const transaction = state.update(headerRenameReceiptAction(state, 'only-here')!);
+		const kept = follow(transaction);
+
+		expect(kept.doc.toString()).toBe(document.replace('[Verse 1: Mara]', '[Verse 1: Marah]'));
+		expect(kept.field(editorContextField)?.performers).toEqual(roster('Mara', 'Jun'));
+		expect(kept.field(headerRenameReceiptField)).toBeUndefined();
+		// The answer is one step of its own in history.
+		let undone: EditorState | undefined;
+		undo({
+			state: transaction.state,
+			dispatch: (step) => {
+				undone = step.state;
+			}
+		});
+		expect(undone?.doc.toString()).toBe(state.doc.toString());
 	});
 });

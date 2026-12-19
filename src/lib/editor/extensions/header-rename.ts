@@ -1,17 +1,18 @@
 import { profileProjection } from './conversion-effects.js';
 import { profileForState } from './conversion-state.js';
+import { isolateHistory } from '@codemirror/commands';
 import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import type { ChangeDesc, Extension, TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import type { PerformerId, TextEdit, TextRange } from '#lib/core/types.js';
+import type { PerformerId, PerformerRecord, TextEdit, TextRange } from '#lib/core/types.js';
 import {
 	findHeaderRenameTargets,
 	isMirrorableHeaderName,
 	nameBreaksHeaderStructure
 } from '#lib/performers/header-rename.js';
 import { decodeLegendText } from '#lib/performers/import.js';
-import { renamedPerformer } from '#lib/performers/identity.js';
-import { conversionRosterEffect } from './conversion-roster.js';
+import { findExactPerformer, renamedPerformer } from '#lib/performers/identity.js';
+import { conversionRosterEffect, validPerformerRecordDelta } from './conversion-roster.js';
 import {
 	editorCallbacksField,
 	editorComposingField,
@@ -24,6 +25,8 @@ interface HeaderRenameSession {
 	performerId: PerformerId;
 	/** The spelling the performer had when this rename began. */
 	previousName: string;
+	/** The roster record as it stood when this rename began. */
+	original?: PerformerRecord;
 	/** The edited occurrence, in current-document coordinates. */
 	source: TextRange;
 	/** Every mirrored occurrence, in current-document coordinates. */
@@ -34,11 +37,38 @@ interface HeaderRenameSession {
 interface HeaderRename {
 	performerId: PerformerId;
 	previousName: string;
+	/** The name the performer has after this step. */
 	displayName: string;
 	/** Number of other headers kept in sync. */
 	occurrences: number;
 	/** True only for the first step of a rename. */
 	started: boolean;
+	/**
+	 * Set when the typed name is another performer's. The other headers keep
+	 * `previousName`, and so does the performer.
+	 */
+	reassignedTo?: string;
+}
+
+/**
+ * What a typed header name did to the other headers, drawn beside the header
+ * that was edited until the next edit lands somewhere else.
+ */
+export interface HeaderRenameReceipt {
+	/** `reassigned`: the name was another performer's, so nothing else changed. */
+	kind: 'renamed' | 'reassigned';
+	performerId: PerformerId;
+	/** The name before the edit, as the roster spells it. */
+	previousName: string;
+	/** The name typed, as the roster spells it. */
+	displayName: string;
+	/** The header spelling to write back. */
+	previousText: string;
+	original?: PerformerRecord;
+	/** The edited occurrence, in current-document coordinates. */
+	source: TextRange;
+	/** Every other occurrence, in current-document coordinates. */
+	targets: TextRange[];
 }
 
 function mapRange(range: TextRange, changes: ChangeDesc): TextRange {
@@ -58,6 +88,16 @@ const setHeaderRenameSessionEffect = StateEffect.define<HeaderRenameSession | un
 		}
 });
 export const headerRenameEffect = StateEffect.define<HeaderRename>();
+// `null` clears. It cannot be `undefined`: an effect whose `map` returns that is
+// dropped from the transaction, and the receipt would outlive its own clearing.
+const setHeaderRenameReceiptEffect = StateEffect.define<HeaderRenameReceipt | null>({
+	map: (receipt, changes) =>
+		receipt && {
+			...receipt,
+			source: mapRange(receipt.source, changes),
+			targets: receipt.targets.map((target) => mapRange(target, changes))
+		}
+});
 
 /**
  * Track the name being renamed instead of re-deriving it from each keystroke.
@@ -90,6 +130,38 @@ export const headerRenameSessionField = StateField.define<HeaderRenameSession | 
 });
 
 /**
+ * The receipt of the last typed rename. It outlives the rename session, which
+ * ends when the caret leaves the name: the receipt stays until a document
+ * change that is not part of the same rename, so the consequence is still on
+ * screen when the user looks up from the header.
+ */
+export const headerRenameReceiptField = StateField.define<HeaderRenameReceipt | undefined>({
+	create: () => undefined,
+	update(value, transaction) {
+		for (const effect of transaction.effects) {
+			if (effect.is(setHeaderRenameReceiptEffect)) {
+				return effect.value ?? undefined;
+			}
+		}
+		if (!value || !transaction.docChanged) {
+			return value;
+		}
+		// An unsettled name (empty, or padded) keeps the rename open without
+		// mirroring. The other headers still read what the receipt says.
+		const open = transaction.effects.some(
+			(effect) => effect.is(setHeaderRenameSessionEffect) && effect.value !== undefined
+		);
+		return open
+			? {
+					...value,
+					source: mapRange(value.source, transaction.changes),
+					targets: value.targets.map((target) => mapRange(target, transaction.changes))
+				}
+			: undefined;
+	}
+});
+
+/**
  * The one contiguous region a transaction changed, if there is exactly one.
  *
  * Adjacent changes are reported as a single range, so replacing a selection
@@ -113,7 +185,51 @@ function beginSession(state: EditorState, change: TextRange): HeaderRenameSessio
 		return undefined;
 	}
 
-	return findHeaderRenameTargets(parsedDocumentForState(state), roster, change);
+	const found = findHeaderRenameTargets(parsedDocumentForState(state), roster, change);
+	if (!found) {
+		return undefined;
+	}
+	const session: HeaderRenameSession = found;
+	const original = roster.find((record) => record.id === found.performerId);
+	if (original) {
+		session.original = original;
+	}
+	return session;
+}
+
+/**
+ * The other performer a typed name already belongs to.
+ *
+ * Typing a singer's name over another singer's is the plain way to correct one
+ * header, so it must not turn every header of the first singer into the second.
+ * A spelling the renamed performer answered to before the edit is a rename back
+ * and not another singer.
+ */
+function otherPerformerNamed(
+	name: string,
+	roster: readonly PerformerRecord[],
+	session: HeaderRenameSession
+): PerformerRecord | undefined {
+	const other = findExactPerformer(
+		name,
+		roster.filter((record) => record.id !== session.performerId)
+	);
+	if (!other) {
+		return undefined;
+	}
+	const own = session.original;
+	if (
+		own &&
+		other.displayName !== name &&
+		(own.displayName === name || own.aliases.includes(name))
+	) {
+		return undefined;
+	}
+	return other;
+}
+
+function sameRecord(left: PerformerRecord, right: PerformerRecord): boolean {
+	return JSON.stringify(left) === JSON.stringify(right);
 }
 
 /**
@@ -189,68 +305,154 @@ export function headerRenameFilter(): Extension {
 			];
 		}
 
+		const reverted = name !== transaction.newDoc.sliceString(source.from, source.to);
+		const previousName = decodeLegendText(session.previousName);
+		const displayName = decodeLegendText(name);
+		const roster = transaction.startState.field(editorContextField, false)?.performers ?? [];
+		const performer = roster.find((record) => record.id === session.performerId);
+		// The name is another performer's: this header changes hands and every
+		// other header goes back to, or stays on, the name it had.
+		const other = reverted ? undefined : otherPerformerNamed(displayName, roster, session);
+		const mirrored = other ? session.previousName : name;
+
 		const edits: TextEdit[] = [];
 		const nextTargets: TextRange[] = [];
 		let delta = 0;
 		let sourceShift = 0;
 
 		for (const target of targets) {
-			if (transaction.newDoc.sliceString(target.from, target.to) !== name) {
-				edits.push({ from: target.from, to: target.to, insert: name });
+			if (transaction.newDoc.sliceString(target.from, target.to) !== mirrored) {
+				edits.push({ from: target.from, to: target.to, insert: mirrored });
 			}
 			const from = target.from + delta;
-			nextTargets.push({ from, to: from + name.length });
-			const growth = name.length - (target.to - target.from);
+			nextTargets.push({ from, to: from + mirrored.length });
+			const growth = mirrored.length - (target.to - target.from);
 			delta += growth;
 			if (target.to <= source.from) {
 				sourceShift += growth;
 			}
 		}
 
-		const reverted = name !== transaction.newDoc.sliceString(source.from, source.to);
-		const previousName = decodeLegendText(session.previousName);
-		const displayName = decodeLegendText(name);
-		const performer = transaction.startState
-			.field(editorContextField, false)
-			?.performers.find((record) => record.id === session.performerId);
+		const nextSession: HeaderRenameSession = {
+			...session,
+			source: { from: source.from + sourceShift, to: source.to + sourceShift },
+			targets: nextTargets
+		};
+		const rename: HeaderRename = {
+			performerId: session.performerId,
+			// The roster holds decoded names; the headers keep their own spelling.
+			previousName,
+			displayName: other ? previousName : displayName,
+			occurrences: targets.length,
+			started: !continues
+		};
+		if (other) {
+			rename.reassignedTo = other.displayName;
+		}
+		const receipt: HeaderRenameReceipt = {
+			kind: other ? 'reassigned' : 'renamed',
+			performerId: session.performerId,
+			previousName,
+			displayName: other ? other.displayName : displayName,
+			previousText: session.previousName,
+			source: nextSession.source,
+			targets: nextTargets
+		};
+		if (session.original) {
+			receipt.original = session.original;
+		}
+		const renamed =
+			performer &&
+			(other
+				? (session.original ?? renamedPerformer(performer, previousName, previousName))
+				: displayName.trim()
+					? renamedPerformer(performer, previousName, displayName.trim())
+					: undefined);
+		// A name typed back to where it began leaves nothing to report.
+		const settled = !reverted && displayName !== previousName;
 		const effects = [
-			setHeaderRenameSessionEffect.of(
-				reverted
-					? undefined
-					: {
-							...session,
-							source: { from: source.from + sourceShift, to: source.to + sourceShift },
-							targets: nextTargets
-						}
-			),
-			headerRenameEffect.of({
-				performerId: session.performerId,
-				// The roster holds decoded names; the headers keep their own spelling.
-				previousName,
-				displayName,
-				occurrences: targets.length,
-				started: !continues
-			}),
-			...(performer && displayName.trim()
-				? [
-						conversionRosterEffect.of({
-							before: [performer],
-							after: [renamedPerformer(performer, previousName, displayName.trim())]
-						})
-					]
+			setHeaderRenameSessionEffect.of(reverted ? undefined : nextSession),
+			setHeaderRenameReceiptEffect.of(settled ? receipt : null),
+			headerRenameEffect.of(rename),
+			...(performer && renamed && !(other && sameRecord(performer, renamed))
+				? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
 				: [])
 		];
-		const mirrored: TransactionSpec =
+		const spec: TransactionSpec =
 			edits.length === 0
 				? { effects, sequential: true }
 				: { changes: edits, sequential: true, effects };
-		return [transaction, mirrored];
+		return [transaction, spec];
 	});
 }
 
-function renameAnnouncement(rename: HeaderRename): string {
-	const headers = rename.occurrences === 1 ? 'header' : 'headers';
-	return `Renaming ${rename.previousName} in ${rename.occurrences} other ${headers}.`;
+type ReceiptAction = 'undo' | 'only-here';
+
+/**
+ * The receipt's two answers, as one atomic transaction each.
+ *
+ * `undo` puts the old name back in every header, the edited one included.
+ * `only-here` puts it back in every other header and leaves the edited one on
+ * the name that was typed. Both hand the performer its record back, so the old
+ * name is on the roster again with no alias pointing at the new one. Neither
+ * reaches into history: the typed rename may span several undo groups, and
+ * this reverses all of it against the document as it stands.
+ */
+export function headerRenameReceiptAction(
+	state: EditorState,
+	action: ReceiptAction
+): TransactionSpec | undefined {
+	const receipt = state.field(headerRenameReceiptField, false);
+	if (!receipt || receipt.kind !== 'renamed') {
+		return undefined;
+	}
+	const ranges = action === 'undo' ? [receipt.source, ...receipt.targets] : receipt.targets;
+	const changes = ranges
+		.filter((range) => state.sliceDoc(range.from, range.to) !== receipt.previousText)
+		.map((range) => ({ from: range.from, to: range.to, insert: receipt.previousText }))
+		.sort((left, right) => left.from - right.from);
+	const roster = state.field(editorContextField, false)?.performers ?? [];
+	const current = roster.find((record) => record.id === receipt.performerId);
+	const delta =
+		current && receipt.original && !sameRecord(current, receipt.original)
+			? { before: [current], after: [receipt.original] }
+			: undefined;
+	return {
+		changes,
+		effects: [
+			setHeaderRenameSessionEffect.of(undefined),
+			setHeaderRenameReceiptEffect.of(null),
+			headerRenameEffect.of({
+				performerId: receipt.performerId,
+				previousName: receipt.previousName,
+				displayName: receipt.previousName,
+				occurrences: receipt.targets.length,
+				started: false
+			}),
+			...(delta && validPerformerRecordDelta(roster, delta)
+				? [conversionRosterEffect.of(delta)]
+				: [])
+		],
+		annotations: [
+			Transaction.userEvent.of('input.atomic'),
+			Transaction.addToHistory.of(true),
+			isolateHistory.of('full')
+		]
+	};
+}
+
+/** `2 other headers`, as the receipt and the announcements count them. */
+export function otherHeaders(count: number): string {
+	return `${count} other ${count === 1 ? 'header' : 'headers'}`;
+}
+
+function renameAnnouncement(rename: HeaderRename): string | undefined {
+	if (rename.reassignedTo !== undefined) {
+		return `${rename.reassignedTo} is already a performer, so only this header changed.`;
+	}
+	return rename.started
+		? `Renaming ${rename.previousName} in ${otherHeaders(rename.occurrences)}. Undo and Only this header are beside the header.`
+		: undefined;
 }
 
 /** Report applied header renames so the shell can follow them in the roster. */
@@ -262,8 +464,9 @@ export function headerRenameNotifier(): Extension {
 					continue;
 				}
 				const callbacks = update.state.field(editorCallbacksField, false);
-				if (effect.value.started) {
-					callbacks?.onAnnouncement(renameAnnouncement(effect.value));
+				const announcement = renameAnnouncement(effect.value);
+				if (announcement) {
+					callbacks?.onAnnouncement(announcement);
 				}
 				callbacks?.onPerformerRenamed?.(effect.value);
 			}

@@ -44,8 +44,13 @@ import { fixPreviewField, fixPreviewTheme, setFixPreviewEffect } from './extensi
 import {
 	headerRenameFilter,
 	headerRenameNotifier,
+	headerRenameReceiptField,
 	headerRenameSessionField
 } from './extensions/header-rename.js';
+import {
+	headerRenameReceiptDecorations,
+	headerRenameReceiptTheme
+} from './extensions/header-rename-receipt.js';
 import { legendCleanupFilter } from './extensions/legend-cleanup.js';
 import {
 	anchorLineEffect,
@@ -919,6 +924,8 @@ export function createLyricEditor(
 		// user's own edit, not one already carrying appended cleanup changes.
 		// Cleanup then sees the fully mirrored document.
 		headerRenameSessionField,
+		headerRenameReceiptField,
+		headerRenameReceiptDecorations,
 		headerRenameFilter(),
 		headerRenameNotifier(),
 		// Last of the filters registered and therefore the first to run: like the
@@ -972,6 +979,7 @@ export function createLyricEditor(
 		}),
 		lineAnchorTheme,
 		sectionLinkTheme,
+		headerRenameReceiptTheme,
 		lyricSync(syncOptions),
 		lyricSyncTheme,
 		// The find keys are the bar's own. CodeMirror's search keymap is kept for

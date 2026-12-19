@@ -75,6 +75,33 @@ format itself: `docs/performer-tagging.md`
   `renamedPerformer` owns alias construction across the header, roster and controller paths.
   Names failing `isMirrorableHeaderName` are refused out loud. Regressions:
   `workbench performer renames` in `workbench.test.ts`.
+- A name typed over a performer in a header renames that performer only when nobody else has
+  the name. What the other headers read is a function of the name as it stands: when it is
+  another roster performer's (`otherPerformerNamed`: exact display name before alias, the
+  renamed performer left out, and a spelling that performer itself answered to counts as a
+  rename back), the other headers read the old name, the performer gets the record it had when
+  the session began (`HeaderRenameSession.original`), and the edited header alone changes
+  hands. Spellings typed on the way there are renames and are taken back by the letter that
+  completes the name; typing on past it renames again. Typing never merges two performers; the
+  only merge is the roster's `Possible duplicates` answer. `headerRenameEffect` then carries the old name as
+  `displayName` plus `reassignedTo`, so a shell that follows names restores it. Pins:
+  `header-rename.test.ts` (*a typed name that is already another performer*).
+- A typed rename is never silent. `headerRenameReceiptField` holds what the name did to the
+  other headers, and `header-rename-receipt.ts` draws it as a widget at the end of the edited
+  header's line: `Renamed Jun to June in 2 other headers.` with `Undo` and `Only this header`,
+  or `Kito is already a performer, so only this header changed.` with no answers. The receipt
+  outlives the rename session (a caret move ends the session, not the receipt) and ends at the
+  next document change that is not a step of the same rename, undo and redo included. It is
+  not a toast and has no timer. `headerRenameReceiptAction` builds each answer as one atomic,
+  isolated history step against the document as it stands, never through history, because a
+  typed rename can span several undo groups: `undo` writes the old spelling into every header,
+  `only-here` into every header but the edited one, and both return the performer's original
+  record. The name left in one header is then an ordinary unknown name, which import adds to
+  the roster. The widget sits in the line's flow after the caret and ahead of the linked
+  marker (`side: 0.5`); on a narrow line it wraps under the header and never covers a lyric.
+  Its buttons restate the coarse-pointer touch floor. A clearing receipt effect is `null`,
+  because an effect whose `map` returns `undefined` is dropped. Pins: `header-rename.test.ts`
+  (*header rename receipt*), `EditorPane.svelte.test.ts` (*keeps the rename receipt…*).
 - Atomic domain edits (`input.atomic`), including performer assignments and lint fixes, never
   start or continue a header rename. They carry their complete scope; assigning a different
   voice in one section must not rename the previous performer across the document. Pins:

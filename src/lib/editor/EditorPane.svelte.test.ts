@@ -653,12 +653,106 @@ describe('EditorPane', () => {
 			})
 		);
 		expect(editorCallbacks.onAnnouncement).toHaveBeenCalledWith(
-			'Renaming Avery in 1 other header.'
+			'Renaming Avery in 1 other header. Undo and Only this header are beside the header.'
+		);
+		// The consequence is on screen beside the header that was typed in.
+		const receipt = document.querySelector('.cm-line .ll-rename-receipt');
+		expect(receipt?.closest('.cm-line')?.textContent).toContain('[Verse 1: Averyn]');
+		expect(receipt?.querySelector('.ll-rename-receipt-text')?.textContent).toBe(
+			'Renamed Avery to Averyn in 1 other header.'
 		);
 
 		// The mirrored headers are part of the same history event.
 		handle.undo();
 		expect(handle.getSnapshot().text).toBe(text);
+		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
+	});
+
+	it('keeps the rename receipt until the next edit and answers Only this header', async () => {
+		const text = [
+			'[Verse 1: Avery]',
+			'Avery opens the song',
+			'',
+			'[Chorus: Avery & Blair]',
+			'Both of them together'
+		].join('\n');
+		const { handle, editorCallbacks } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+		handle.setSelection({ anchor: 15, head: 15 });
+		handle.focus();
+		await userEvent.keyboard('n');
+
+		// Moving the caret away ends the rename, and the receipt stays.
+		handle.setSelection({ anchor: text.length + 2, head: text.length + 2 });
+		await expect
+			.element(page.getByText('Renamed Avery to Averyn in 1 other header.'))
+			.toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+
+		await userEvent.click(page.getByRole('button', { name: 'Only this header', exact: true }));
+		expect(handle.getSnapshot().text).toBe(text.replace('[Verse 1: Avery]', '[Verse 1: Averyn]'));
+		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
+		expect(editorCallbacks.onPerformerRenamed).toHaveBeenLastCalledWith(
+			expect.objectContaining({ performerId: 'avery', displayName: 'Avery' })
+		);
+		expect(editorCallbacks.onAnnouncement).toHaveBeenLastCalledWith(
+			'Only this header reads Averyn. Avery is back in 1 other header.'
+		);
+	});
+
+	it('takes a typed rename back from its receipt and drops the receipt at the next edit', async () => {
+		const text = [
+			'[Verse 1: Avery]',
+			'Avery opens the song',
+			'',
+			'[Chorus: Avery & Blair]',
+			'Both of them together'
+		].join('\n');
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+		handle.setSelection({ anchor: 15, head: 15 });
+		handle.focus();
+		await userEvent.keyboard('n');
+		await userEvent.click(page.getByRole('button', { name: 'Undo', exact: true }));
+		expect(handle.getSnapshot().text).toBe(text);
+
+		handle.setSelection({ anchor: 15, head: 15 });
+		handle.focus();
+		await userEvent.keyboard('n');
+		expect(document.querySelector('.ll-rename-receipt')).not.toBeNull();
+		handle.setSelection({ anchor: 20, head: 20 });
+		await userEvent.keyboard('x');
+		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
+		expect(handle.getSnapshot().text).toContain('[Chorus: Averyn & Blair]');
+	});
+
+	it('reassigns one header when the typed name is another performer', async () => {
+		const text = [
+			'[Verse 1: Avery]',
+			'Avery opens the song',
+			'',
+			'[Chorus: Avery & Blair]',
+			'Both of them together'
+		].join('\n');
+		const { handle, editorCallbacks } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+		handle.setSelection({ anchor: 10, head: 15 });
+		handle.focus();
+		await userEvent.keyboard('Blair');
+
+		expect(handle.getSnapshot().text).toBe(text.replace('[Verse 1: Avery]', '[Verse 1: Blair]'));
+		expect(editorCallbacks.onPerformerRenamed).toHaveBeenLastCalledWith(
+			expect.objectContaining({ performerId: 'avery', displayName: 'Avery' })
+		);
+		const receipt = document.querySelector('.ll-rename-receipt');
+		expect(receipt?.textContent).toBe('Blair is already a performer, so only this header changed.');
+		expect(receipt?.querySelector('button')).toBeNull();
 	});
 
 	it('applies a different performer to a whole section without renaming the previous voice', async () => {

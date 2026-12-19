@@ -156,7 +156,9 @@ interface EditorOverlayCallbacks {
 	/**
 	 * A performer's name was edited in one section header and mirrored into the
 	 * others. The shell follows this in the roster; the document edit itself is
-	 * already applied and owns undo.
+	 * already applied and owns undo. `displayName` is the old name again when the
+	 * rename was taken back, or when the typed name turned out to be another
+	 * performer's and only that header changed hands.
 	 */
 	onPerformerRenamed?(rename: {
 		performerId: PerformerId;
