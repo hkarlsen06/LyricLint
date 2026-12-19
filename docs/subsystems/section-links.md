@@ -277,7 +277,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   states it and offers no switch. Pin: `linked-legend.svelte.test.ts` (*linked performer scope*).
 - `Edit this section only` (`Mod-Shift-L`) remains a section-scoped toggle. It detaches only that
   occurrence's touched range; the other copies stay connected. Moving the caret does not disable
-  the mode. Turning it off resumes untouched shared passages and preserves its local exclusions.
+  the mode, and neither does typing: a draft that carries a conversion model restates its links
+  beside every lyric edit, in the edit's own transaction, and those are the same links, so the
+  mode stays on for the next key (`linksFollowEdit`). Links set any other way end it
+  (`typeOnlyHereField`). Pin: `linked-edit.test.ts` (*Edit this section only in a Genius draft
+  that carries a conversion state*). Turning it off resumes untouched shared passages and preserves its local exclusions.
   With audio attached, `Escape` controls playback and leaves the mode active; without audio,
   it can turn the mode off. The mode control and `Mod-Shift-L` remain explicit ways to exit.
   On a phone the mode control is the scope bar's pair of choices (below).

@@ -1,5 +1,5 @@
 import { describeLinkDifferences } from '#lib/core/link-differences.js';
-import { profileProjection } from './conversion-effects.js';
+import { profileProjection, setConversionStateEffect } from './conversion-effects.js';
 import { profileForState } from './conversion-state.js';
 // Rules: docs/subsystems/section-links.md, read it before changing this file, and update it with any behavior change.
 import { invertedEffects } from '@codemirror/commands';
@@ -711,6 +711,26 @@ export const sectionLinkCompositionField = StateField.define<LinkComposition | u
 	}
 });
 
+/**
+ * Whether the links this transaction sets are the draft's model following a
+ * lyric edit, and not links arriving from somewhere else.
+ *
+ * A draft that carries a conversion model restates its links beside every
+ * edit to the lyrics, in the transaction that makes the edit. A format switch,
+ * an undo, a redo and a draft read back replace the links, and so does every
+ * link command, which changes no lyric.
+ */
+function linksFollowEdit(transaction: Transaction): boolean {
+	return (
+		transaction.docChanged &&
+		transaction.effects.some((effect) => effect.is(setConversionStateEffect)) &&
+		transaction.annotation(Transaction.addToHistory) !== false &&
+		!transaction.isUserEvent('input.profile') &&
+		!transaction.isUserEvent('undo') &&
+		!transaction.isUserEvent('redo')
+	);
+}
+
 /** The linked section currently being edited independently, if any. */
 export const typeOnlyHereField = StateField.define<TypeOnlyHereState | undefined>({
 	create: () => undefined,
@@ -719,7 +739,14 @@ export const typeOnlyHereField = StateField.define<TypeOnlyHereState | undefined
 			if (effect.is(setTypeOnlyHereEffect)) {
 				return effect.value;
 			}
-			if (effect.is(setSectionLinksEffect) || effect.is(setSectionLinkEffect)) {
+			// Links that arrive end the mode: the section it was switched on for
+			// may be linked to something else now, or to nothing. Links restated
+			// beside the writer's own key are the same links, and ending the
+			// mode there sent the next key to every copy.
+			if (
+				(effect.is(setSectionLinksEffect) || effect.is(setSectionLinkEffect)) &&
+				!linksFollowEdit(transaction)
+			) {
 				return undefined;
 			}
 		}

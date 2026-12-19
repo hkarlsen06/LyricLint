@@ -584,3 +584,57 @@ describe('Keep only here in a Genius draft that carries a conversion state', () 
 		expect(doc().match(/Carrys me home/gu)).toHaveLength(3);
 	});
 });
+
+describe('Edit this section only in a Genius draft that carries a conversion state', () => {
+	// The draft's model restates the links beside every edit. That restatement
+	// is the model following the edit, not links arriving from somewhere else,
+	// so the mode the writer switched on is still on for the next key.
+	it('stays on from one key to the next, wherever in the section the next key lands', () => {
+		const { view, state, caret, type, doc, section, scope, summary } = draft(
+			THREE,
+			headersOf(/^\[Chorus \d\]/gmu)
+		);
+		expect(switchEditorProfile(view, 'musixmatch')).toEqual({ ok: true });
+		expect(switchEditorProfile(view, 'genius')).toEqual({ ok: true });
+		expect(conversionForState(state())?.envelope.profile).toBe('genius');
+
+		expect(typeOnlyHere(view, 0)).toBe(true);
+		caret(doc().indexOf('Hold on') + 'Hold on'.length);
+		expect(scope()?.scope.label).toBe('Editing this section only');
+		type('X');
+		expect(scope()).toMatchObject({ local: true, scope: { label: 'Editing this section only' } });
+
+		// Another line of the same section: the words there are still shared.
+		caret(doc().indexOf('Carry me home') + 'Carry'.length);
+		expect(scope()?.scope.label).toBe('Editing this section only');
+		type('s');
+		expect(section('[Chorus 1]')).toBe('[Chorus 1]\nHold onX\nCarrys me home');
+		for (const number of [2, 3])
+			expect(section(`[Chorus ${number}]`)).toBe(`[Chorus ${number}]\nHold on\nCarry me home`);
+		expect(summary()).toBeUndefined();
+		expect(conversionForState(state())?.recovery).toBeUndefined();
+
+		// Switched off, a key in words the copies still share reaches them again.
+		expect(typeOnlyHere(view, 0)).toBe(true);
+		caret(doc().indexOf('me home') + 'me'.length);
+		expect(scope()?.local).toBe(false);
+		type('!');
+		expect(doc().match(/ me! home/gu)).toHaveLength(3);
+	});
+
+	it('ends when the links themselves are replaced', () => {
+		const { view, state, caret, type, doc, scope } = draft(THREE, headersOf(/^\[Chorus \d\]/gmu));
+		expect(switchEditorProfile(view, 'musixmatch')).toEqual({ ok: true });
+		expect(switchEditorProfile(view, 'genius')).toEqual({ ok: true });
+		expect(typeOnlyHere(view, 0)).toBe(true);
+		caret(doc().indexOf('Hold on') + 'Hold on'.length);
+		type('X');
+		expect(state().field(typeOnlyHereField)).toEqual({ header: 0 });
+
+		// A format switch brings the other format's links, and the mode ends.
+		expect(switchEditorProfile(view, 'musixmatch')).toEqual({ ok: true });
+		expect(state().field(typeOnlyHereField)).toBeUndefined();
+		expect(switchEditorProfile(view, 'genius')).toEqual({ ok: true });
+		expect(scope()?.local ?? false).toBe(false);
+	});
+});
