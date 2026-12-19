@@ -5,7 +5,11 @@ import type { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
 import { englishLanguagePack } from '#lib/languages/en.js';
 import type { LyricEditorCallbacks } from './contracts.js';
-import { conversionState } from './extensions/conversion-state.js';
+import {
+	conversionForState,
+	conversionState,
+	switchEditorProfile
+} from './extensions/conversion-state.js';
 import {
 	editorCallbacksField,
 	editorComposingField,
@@ -547,5 +551,37 @@ describe('a mark and the line it is on', () => {
 		remove(header.from, header.to + 1);
 		expect(state().doc.line(5).text).toBe('onX');
 		expect(marked()).toEqual([5, 9]);
+	});
+});
+
+describe('Keep only here in a Genius draft that carries a conversion state', () => {
+	it('puts the copies back, keeps the link and leaves the draft out of recovery', () => {
+		const { view, state, caret, type, keep, doc, section, summary, marked, links, scope } = draft(
+			THREE,
+			headersOf(/^\[Chorus \d\]/gmu)
+		);
+		// Switched to Musixmatch and back, the draft keeps its conversion model beside the lyrics.
+		expect(switchEditorProfile(view, 'musixmatch')).toEqual({ ok: true });
+		expect(switchEditorProfile(view, 'genius')).toEqual({ ok: true });
+		expect(doc()).toBe(THREE);
+		expect(conversionForState(state())?.envelope.profile).toBe('genius');
+
+		caret(doc().indexOf('Hold on') + 'Hold on'.length);
+		type('X');
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+		expect(keep()).toBe(true);
+
+		expect(section('[Chorus 1]')).toBe('[Chorus 1]\nHold onX\nCarry me home');
+		for (const number of [2, 3])
+			expect(section(`[Chorus ${number}]`)).toBe(`[Chorus ${number}]\nHold on\nCarry me home`);
+		expect(summary()).toMatchObject({ message: 'Kept only in Chorus 1', kept: true });
+		expect(marked()).toEqual([]);
+		expect(conversionForState(state())?.recovery).toBeUndefined();
+		// The link still has its passages: the kept word is this section's, the rest is shared.
+		expect(links()[0]?.passages?.length).toBeGreaterThan(0);
+		expect(scope()?.scope.label).toBe('Typing only in this section');
+		caret(doc().indexOf('Carry me home', doc().indexOf('[Chorus 2]')) + 'Carry'.length);
+		type('s');
+		expect(doc().match(/Carrys me home/gu)).toHaveLength(3);
 	});
 });
