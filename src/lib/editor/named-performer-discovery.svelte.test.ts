@@ -350,6 +350,28 @@ it('mirrors a letter composed mid-rename into every header and the roster', () =
 	expect(controller.performers.map((record) => record.displayName)).toEqual(['Beyonc']);
 });
 
+/** The find bar, opened, with its fields and buttons by their labels. */
+function findBar(editor: LyricEditorInstance, refresh: () => void) {
+	editor.handle.toggleSearch!();
+	const bar = editor.view.dom.querySelector('.ll-find')!;
+	return {
+		fill(label: string, value: string) {
+			const input = bar.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+			input.value = value;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		},
+		press(label: string) {
+			const button = [...bar.querySelectorAll('button')].find(
+				(entry) => !entry.hidden && entry.textContent === label
+			);
+			if (!button) throw new Error(`The bar offers no ${label}.`);
+			button.click();
+			refresh();
+		},
+		status: () => bar.querySelector('.ll-find__status')?.textContent
+	};
+}
+
 it('replaces only the header match it previewed, and renames the performer once no header keeps the name', () => {
 	const { editor, controller, refresh } = mount();
 	const song =
@@ -360,22 +382,7 @@ it('replaces only the header match it previewed, and renames the performer once 
 	const [original] = controller.performers;
 	expect(names()).toEqual(['Mara Lune']);
 
-	editor.handle.toggleSearch!();
-	const bar = editor.view.dom.querySelector('.ll-find')!;
-	const fill = (label: string, value: string) => {
-		const input = bar.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
-		input.value = value;
-		input.dispatchEvent(new Event('input', { bubbles: true }));
-	};
-	const press = (label: string) => {
-		const button = [...bar.querySelectorAll('button')].find(
-			(entry) => !entry.hidden && entry.textContent === label
-		);
-		if (!button) throw new Error(`The bar offers no ${label}.`);
-		button.click();
-		refresh();
-	};
-	const status = () => bar.querySelector('.ll-find__status')?.textContent;
+	const { fill, press, status } = findBar(editor, refresh);
 	fill('Find', 'lune');
 	fill('Replace with', 'luna');
 	expect(status()).toBe('1 of 3');
@@ -490,6 +497,25 @@ it('gives the only header that names a performer to another one typed over it, a
 	expect(editor.view.dom.querySelector('.ll-rename-receipt')).toBeNull();
 });
 
+// The find bar agrees with typing: a name replaced in the only header that
+// spells it is the same performer under the new name.
+it('renames a performer whose only header name the find bar replaced', () => {
+	const { editor, controller, refresh } = mount();
+	insert(editor, duet);
+	refresh();
+	const [kito, mara] = controller.performers;
+	const { fill, press } = findBar(editor, refresh);
+	fill('Find', 'Kito');
+	fill('Replace with', 'Juno');
+	press('Replace');
+
+	expect(editor.handle.getSnapshot().text).toBe(duet.replace('Kito', 'Juno'));
+	expect(controller.performers).toEqual([
+		{ ...kito, displayName: 'Juno', normalizedKey: 'juno', aliases: ['Kito'] },
+		mara
+	]);
+});
+
 /** Type `letters` one key at a time, publishing the roster after each as the shell does. */
 async function typeKeys(letters: string, refresh: () => void) {
 	// A `{Named}` key is one press; `[` opens a descriptor too, so it is doubled.
@@ -582,5 +608,34 @@ it('adds one performer for a name typed into a closed header, and one for a head
 		'Kito',
 		'Kira',
 		'Noor'
+	]);
+});
+
+// The header of a linked section is no passage, so the link mirror carries
+// nothing: the copies' own headers are the other headers of the rename.
+it('renames once across the headers of linked sections, with one receipt', async () => {
+	const { editor, controller, refresh } = mount();
+	const song = '[Chorus: Kito]\nHold on\n\n[Verse: Mara]\nStay\n\n[Chorus: Kito]\nHold on';
+	insert(editor, song);
+	refresh();
+	const first = song.indexOf('[Chorus');
+	editor.handle.linkSections?.({ headers: [first, song.indexOf('[Chorus', first + 1)] });
+	refresh();
+	expect(editor.handle.getSectionLinks?.()).toHaveLength(1);
+	const [kito, mara] = controller.performers;
+
+	const end = song.indexOf(']');
+	editor.handle.setSelection({ anchor: end, head: end });
+	editor.handle.focus();
+	await typeKeys('s', refresh);
+
+	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Kito]', 'Kitos]'));
+	expect(controller.performers).toEqual([
+		{ ...kito, displayName: 'Kitos', normalizedKey: 'kitos', aliases: ['Kito'] },
+		mara
+	]);
+	const receipts = editor.view.dom.querySelectorAll('.ll-rename-receipt-text');
+	expect([...receipts].map((receipt) => receipt.textContent)).toEqual([
+		'Renamed Kito to Kitos in 1 other header.'
 	]);
 });

@@ -106,6 +106,10 @@ format itself: `docs/performer-tagging.md`
   Pins: `header-rename.test.ts` (*keeps no alias for the first letters…*),
   `named-performer-discovery.svelte.test.ts` (*adds one performer for a name typed into a
   closed header…*).
+- The header of a linked section is no passage (`docs/subsystems/section-links.md`), so the
+  link mirror carries no part of a typed rename. The copies' own headers are the rename's
+  other headers: one rename, one receipt. Pin: `named-performer-discovery.svelte.test.ts`
+  (*renames once across the headers of linked sections…*).
 - A typed name renames the performer only when nobody else has the name. What the other
   headers read is a function of the name as it stands: when it is
   another roster performer's (`otherPerformerNamed`: exact display name before alias, the
@@ -180,9 +184,11 @@ format itself: `docs/performer-tagging.md`
   receipt is drawn, because the press was the whole decision. While another header still
   carries the old spelling, or the replace changed two spellings of one performer, the
   changed headers name somebody new, as any other edit there would. The answer reads only
-  the document and the changes, so `Replace all` and a `Replace` of the same matches agree.
+  the document and the changes, so `Replace all` and a `Replace` of the same matches agree,
+  and a name replaced in the only header that spells it is renamed as typing over it renames.
   Pins: `header-rename.test.ts` (*a find-bar replace in a performer's header name*),
-  `named-performer-discovery.svelte.test.ts` (*replaces only the header match it previewed…*).
+  `named-performer-discovery.svelte.test.ts` (*replaces only the header match it previewed…*,
+  *renames a performer whose only header name the find bar replaced*).
 - Atomic domain edits (`input.atomic`), including performer assignments and lint fixes, never
   start or continue a header rename. They carry their complete scope; assigning a different
   voice in one section must not rename the previous performer across the document. Pins:
