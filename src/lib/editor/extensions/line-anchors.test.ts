@@ -448,6 +448,104 @@ describe('line anchors in the undo history', () => {
 	});
 });
 
+// An edit can leave the list of times as it was and still move a time to
+// another line, or leave it somewhere the edit's inverse cannot bring it back
+// from. Undo has to return the text and every time on its own line, and redo
+// has to return what the edit made, whatever the edit was.
+describe('an edit and its undo keep every time on its line', () => {
+	const chorus = ['[Chorus]', 'first line', 'second line'].join('\n');
+	const timed = [
+		{ line: 2, time: 20 },
+		{ line: 3, time: 24 }
+	];
+
+	/** Apply one step, then check undo, redo and undo again against both ends. */
+	function roundTrip(editor: ReturnType<typeof historied>, step: TransactionSpec): void {
+		const before = { text: editor.text(), anchors: editor.anchors() };
+		editor.apply(step);
+		const after = { text: editor.text(), anchors: editor.anchors() };
+
+		expect(editor.undo()).toBe(true);
+		expect({ text: editor.text(), anchors: editor.anchors() }).toEqual(before);
+		expect(editor.redo()).toBe(true);
+		expect({ text: editor.text(), anchors: editor.anchors() }).toEqual(after);
+		expect(editor.undo()).toBe(true);
+		expect({ text: editor.text(), anchors: editor.anchors() }).toEqual(before);
+	}
+
+	// Backspace at the start of a timed line under an untimed one. The merged
+	// line holds the time, and the unmerge alone left it on the line above.
+	it('gives a time back to its line when a merge into an untimed line is undone', () => {
+		const editor = historied(timed, chorus);
+		const first = editor.state.doc.line(2);
+
+		roundTrip(editor, { changes: { from: first.from - 1, to: first.from } });
+	});
+
+	it('gives a time back when a selection from an untimed line into a timed one is deleted', () => {
+		const editor = historied(timed, chorus);
+		const first = editor.state.doc.line(2);
+
+		roundTrip(editor, { changes: { from: 3, to: first.from + 6 } });
+	});
+
+	// The same song pasted over itself with another line count: the times and
+	// their order are the ones the document held, on other lines. Undo brought
+	// the text back with no time at all.
+	it('keeps every time when the whole song is replaced by a copy with more lines', () => {
+		const editor = historied(timed, chorus);
+		const pasted = ['[Intro]', '', '[Chorus]', 'first line', 'second line'].join('\n');
+		const starts = [pasted.indexOf('first line'), pasted.indexOf('second line')];
+
+		roundTrip(editor, {
+			changes: { from: 0, to: editor.state.doc.length, insert: pasted },
+			effects: [
+				anchorLineEffect.of({ pos: starts[0]!, time: 20 }),
+				anchorLineEffect.of({ pos: starts[1]!, time: 24 })
+			]
+		});
+	});
+
+	it('keeps a time through typing inside its line', () => {
+		const editor = historied(timed, chorus);
+
+		roundTrip(editor, { changes: { from: lineStart(editor.state, 2) + 5, insert: ' more' } });
+	});
+
+	it('keeps times through a line inserted above them, and one deleted above them', () => {
+		const editor = historied(timed, ['[Intro]', 'la la', chorus].join('\n'));
+
+		roundTrip(editor, { changes: { from: 0, insert: 'spoken\n' } });
+		const second = editor.state.doc.line(2);
+		roundTrip(editor, { changes: { from: second.from, to: second.to + 1 } });
+	});
+
+	it('keeps both times apart when a merge of two timed lines is undone', () => {
+		const editor = historied(timed, chorus);
+		const first = editor.state.doc.line(2);
+
+		roundTrip(editor, { changes: { from: first.to, to: first.to + 1 } });
+	});
+
+	it('keeps a time on the first half when a timed line is split, and through its undo', () => {
+		const editor = historied(timed, chorus);
+
+		roundTrip(editor, { changes: { from: lineStart(editor.state, 2) + 5, insert: '\n' } });
+		// Enter at the very start of a timed line moves the words, and the time
+		// goes with them.
+		roundTrip(editor, { changes: { from: lineStart(editor.state, 2), insert: '\n' } });
+	});
+
+	// A timed line with no text keeps its time through a character typed into
+	// it, and deleting that character again must not read as deleting the line.
+	it('keeps a time on an empty line through typing into it and its undo', () => {
+		const editor = historied([], ['[Chorus]', '', 'second line'].join('\n'));
+		editor.apply({ effects: anchorLineEffect.of({ pos: lineStart(editor.state, 2), time: 20 }) });
+
+		roundTrip(editor, { changes: { from: lineStart(editor.state, 2), insert: 'a' } });
+	});
+});
+
 // What sync mode holds for the length of a run, so a retime stopped early can
 // be weighed against, and put back over, the times it started from.
 describe('a held set of line anchors', () => {

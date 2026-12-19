@@ -11,7 +11,7 @@ import {
 	StateField,
 	Transaction
 } from '@codemirror/state';
-import type { ChangeDesc, Extension, Range, Text } from '@codemirror/state';
+import type { ChangeDesc, ChangeSet, Extension, Range, Text } from '@codemirror/state';
 import {
 	Decoration,
 	EditorView,
@@ -704,13 +704,10 @@ function stampGlyph(anchored: boolean | 'clear'): SVGElement {
 	return svg;
 }
 
-function rangesForLines(
-	state: EditorState,
-	times: ReadonlyMap<number, number>
-): RangeSet<AnchorValue> {
+function rangesForLines(doc: Text, times: ReadonlyMap<number, number>): RangeSet<AnchorValue> {
 	const ranges: Range<AnchorValue>[] = [];
 	for (const [lineNumber, time] of [...times].sort(([left], [right]) => left - right)) {
-		const line = state.doc.line(lineNumber);
+		const line = doc.line(lineNumber);
 		ranges.push(new AnchorValue(time).range(line.from, line.to));
 	}
 	return RangeSet.of(ranges, true);
@@ -734,7 +731,7 @@ function anchorsFromLines(
 		}
 		times.set(anchor.line, anchor.time);
 	}
-	return rangesForLines(state, times);
+	return rangesForLines(state.doc, times);
 }
 
 /** The set a history step remembered, re-seated on the lines its positions now sit in. */
@@ -748,7 +745,7 @@ function anchorsFromPositions(
 		const existing = times.get(line);
 		if (existing === undefined || anchor.time < existing) times.set(line, anchor.time);
 	}
-	return rangesForLines(state, times);
+	return rangesForLines(state.doc, times);
 }
 
 /**
@@ -806,18 +803,15 @@ function dropErasedAnchors(
  * not rescued, because deleting every word of a line stays what it always
  * was: the end of that anchor.
  */
-function rescueRewrittenLines(
-	anchors: RangeSet<AnchorValue>,
-	transaction: Transaction
-): Map<number, number> {
+function rescueRewrittenLines(anchors: RangeSet<AnchorValue>, edit: Edit): Map<number, number> {
 	const rescued = new Map<number, number>();
-	const startDoc = transaction.startState.doc;
+	const { startDoc, changes, doc } = edit;
 	const cursor = anchors.iter();
 	while (cursor.value) {
 		const { from, to, value } = cursor;
 		let overlap: { fromA: number; toA: number; fromB: number; inserted: Text } | undefined;
 		let overlaps = 0;
-		transaction.changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
+		changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
 			if (fromA < to && toA > from) {
 				overlaps += 1;
 				overlap = { fromA, toA, fromB, inserted };
@@ -831,12 +825,12 @@ function rescueRewrittenLines(
 				// one swallowed whole re-seats on its ordinal line of the insert.
 				const point =
 					from < overlap.fromA
-						? transaction.changes.mapPos(from, 1)
+						? changes.mapPos(from, 1)
 						: overlap.fromB +
 							overlap.inserted.line(
 								startDoc.lineAt(from).number - startDoc.lineAt(overlap.fromA).number + 1
 							).from;
-				const line = transaction.state.doc.lineAt(Math.min(point, transaction.state.doc.length));
+				const line = doc.lineAt(Math.min(point, doc.length));
 				if (line.length > 0) {
 					const existing = rescued.get(line.number);
 					if (existing === undefined || value.time < existing) {
@@ -863,14 +857,14 @@ function rescueRewrittenLines(
  * mapped anchors left bare.
  */
 function normalize(
-	state: EditorState,
+	doc: Text,
 	anchors: RangeSet<AnchorValue>,
 	fills?: ReadonlyMap<number, number>
 ): RangeSet<AnchorValue> {
 	const times = new Map<number, number>();
 	const cursor = anchors.iter();
 	while (cursor.value) {
-		const lineNumber = state.doc.lineAt(cursor.from).number;
+		const lineNumber = doc.lineAt(cursor.from).number;
 		const existing = times.get(lineNumber);
 		if (existing === undefined || cursor.value.time < existing) {
 			times.set(lineNumber, cursor.value.time);
@@ -884,18 +878,34 @@ function normalize(
 			}
 		}
 	}
-	return rangesForLines(state, times);
+	return rangesForLines(doc, times);
+}
+
+/**
+ * One edit as carrying a set through it needs it: the document either side
+ * and the changes between. A transaction is one, and so is its inverse, which
+ * is how `undoCarriesBack` asks what undo would do before there is an undo.
+ */
+interface Edit {
+	startDoc: Text;
+	changes: ChangeSet;
+	doc: Text;
+}
+
+function editOf(transaction: Transaction): Edit {
+	return {
+		startDoc: transaction.startState.doc,
+		changes: transaction.changes,
+		doc: transaction.newDoc
+	};
 }
 
 /** A set of anchors as an edit leaves it: erased lines dropped, the rest re-seated. */
-function carryThrough(
-	anchors: RangeSet<AnchorValue>,
-	transaction: Transaction
-): RangeSet<AnchorValue> {
+function carryThrough(anchors: RangeSet<AnchorValue>, edit: Edit): RangeSet<AnchorValue> {
 	return normalize(
-		transaction.state,
-		dropErasedAnchors(anchors, transaction.changes).map(transaction.changes),
-		rescueRewrittenLines(anchors, transaction)
+		edit.doc,
+		dropErasedAnchors(anchors, edit.changes).map(edit.changes),
+		rescueRewrittenLines(anchors, edit)
 	);
 }
 
@@ -972,12 +982,14 @@ function derive(
 export const lineAnchorField = StateField.define<LineAnchorState>({
 	create: () => derive(RangeSet.empty, undefined, undefined),
 	update(value, transaction) {
-		let anchors = transaction.docChanged ? carryThrough(value.anchors, transaction) : value.anchors;
+		let anchors = transaction.docChanged
+			? carryThrough(value.anchors, editOf(transaction))
+			: value.anchors;
 		// Carried exactly as the anchors are, so a copied time and the line
 		// holding it cannot drift apart under an edit.
 		let derived =
 			transaction.docChanged && value.derived.size > 0
-				? carryThrough(value.derived, transaction)
+				? carryThrough(value.derived, editOf(transaction))
 				: value.derived;
 		let playhead = value.playhead;
 		let playing = value.playing;
@@ -1137,11 +1149,16 @@ function anchorPositions(anchors: RangeSet<AnchorValue>): { pos: number; time: n
  * two: one rule covers all of them, and redo falls out of it, because history
  * inverts its own undo through this same function.
  *
- * A step that only carried the anchors along with the text remembers nothing.
- * Mapping keeps every time on its line, so the set after such an edit is the
- * set before it, moved, and the edit's own inverse moves it back. The test is
- * the times in order: an anchor lost or merged shortens the list, and a time
- * written or corrected changes an entry.
+ * A step that only carried the anchors along with the text remembers nothing,
+ * and "only carried" is tested, not assumed: the set the step left is carried
+ * back through the step's own inverse, exactly as undo will carry it, and the
+ * step is remembered unless that gives the set it started from, every time on
+ * the line it was on (`undoCarriesBack`). The times in order used to be the
+ * test, and an edit can keep that list and still move a time. Backspace at the
+ * start of a timed line under an untimed one merges the two, the merged line
+ * holds the time from its first character, and the unmerge leaves the time on
+ * the upper line. A whole song pasted over itself with another line count
+ * keeps the list too, and its inverse erases every line a time was on.
  *
  * History asks only about transactions it records, so a draft being read back
  * (`setLineAnchorsEffect` with `addToHistory` off) never becomes a step.
@@ -1150,17 +1167,49 @@ export const lineAnchorHistory = invertedEffects.of((transaction) => {
 	const before = transaction.startState.field(lineAnchorField, false)?.anchors;
 	const after = transaction.state.field(lineAnchorField, false)?.anchors;
 	if (!before || !after || before === after) return [];
-	const was = anchorPositions(before);
-	const now = anchorPositions(after);
-	const moved = transaction.docChanged;
-	const same =
-		was.length === now.length &&
-		was.every(
-			(anchor, index) =>
-				anchor.time === now[index]!.time && (moved || anchor.pos === now[index]!.pos)
-		);
-	return same ? [] : [restoreLineAnchorsEffect.of(was)];
+	return undoCarriesBack(before, after, transaction)
+		? []
+		: [restoreLineAnchorsEffect.of(anchorPositions(before))];
 });
+
+/** Whether two sets hold the same times on the same lines of one document. */
+function sameAnchorSet(left: RangeSet<AnchorValue>, right: RangeSet<AnchorValue>): boolean {
+	if (left === right) return true;
+	if (left.size !== right.size) return false;
+	const a = left.iter();
+	const b = right.iter();
+	while (a.value && b.value) {
+		if (a.from !== b.from || a.value.time !== b.value.time) return false;
+		a.next();
+		b.next();
+	}
+	return !a.value && !b.value;
+}
+
+/**
+ * Whether undoing `transaction` would, by its changes alone, turn the set it
+ * left (`after`) back into the set it started from (`before`).
+ *
+ * Without an edit there is nothing to carry, so the two have to be the same
+ * set. With one, the answer is what the field itself will compute when
+ * history applies the inverse: `carryThrough` over the inverted changes.
+ */
+function undoCarriesBack(
+	before: RangeSet<AnchorValue>,
+	after: RangeSet<AnchorValue>,
+	transaction: Transaction
+): boolean {
+	if (!transaction.docChanged) return sameAnchorSet(before, after);
+	const startDoc = transaction.startState.doc;
+	return sameAnchorSet(
+		before,
+		carryThrough(after, {
+			startDoc: transaction.newDoc,
+			changes: transaction.changes.invert(startDoc),
+			doc: startDoc
+		})
+	);
+}
 
 /**
  * A copy of the anchors as they stood at some moment, for a caller that may
@@ -1180,7 +1229,7 @@ export function lineAnchorSetFor(state: EditorState): LineAnchorSet {
 
 /** Carry a held set through an edit exactly as the live one is carried. */
 export function mapLineAnchorSet(set: LineAnchorSet, transaction: Transaction): LineAnchorSet {
-	return transaction.docChanged ? carryThrough(set, transaction) : set;
+	return transaction.docChanged ? carryThrough(set, editOf(transaction)) : set;
 }
 
 /**

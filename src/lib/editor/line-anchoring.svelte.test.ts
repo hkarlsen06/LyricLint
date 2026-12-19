@@ -3296,6 +3296,111 @@ describe('timing in the undo history', () => {
 		expect(handle.getUndoDepth?.()).toBe(0);
 	});
 
+	// The reported failure, through the keys: Backspace at the start of a timed
+	// line under an untimed one, then `Ctrl+Z`. The text came back and the time
+	// stayed on the header.
+	it('gives a time back to its line when Backspace merged it into the line above', async () => {
+		const chorus = ['[Chorus]', 'first line', 'second line'].join('\n');
+		const heard = [
+			{ line: 2, time: 20 },
+			{ line: 3, time: 24 }
+		];
+		const caret = chorus.indexOf('first line');
+		const { handle } = await mount({ text: chorus, selection: { anchor: caret, head: caret } });
+		handle.setLineAnchors?.(heard);
+		handle.focus();
+
+		await userEvent.keyboard('{Backspace}');
+		expect(handle.getSnapshot().text).toBe('[Chorus]first line\nsecond line');
+		const merged = handle.getLineAnchors?.();
+		expect(merged).toEqual([
+			{ line: 1, time: 20 },
+			{ line: 2, time: 24 }
+		]);
+
+		await userEvent.keyboard('{Control>}z{/Control}');
+		expect(handle.getSnapshot().text).toBe(chorus);
+		expect(handle.getLineAnchors?.()).toEqual(heard);
+
+		handle.redo?.();
+		expect(handle.getSnapshot().text).toBe('[Chorus]first line\nsecond line');
+		expect(handle.getLineAnchors?.()).toEqual(merged);
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()).toEqual(heard);
+	});
+
+	// A run of Backspaces is one step in the history. Only its last press
+	// merged the lines, and the one undo still has to seat the time.
+	it('gives the time back when one undo takes a whole run of Backspaces back', async () => {
+		const chorus = ['[Chorus]', 'first line', 'second line'].join('\n');
+		const heard = [
+			{ line: 2, time: 20 },
+			{ line: 3, time: 24 }
+		];
+		const caret = chorus.indexOf('rst line');
+		const { handle } = await mount({ text: chorus, selection: { anchor: caret, head: caret } });
+		handle.setLineAnchors?.(heard);
+		handle.focus();
+
+		await userEvent.keyboard('{Backspace}{Backspace}{Backspace}');
+		expect(handle.getSnapshot().text).toBe('[Chorus]rst line\nsecond line');
+		expect(handle.getUndoDepth?.()).toBe(1);
+
+		await userEvent.keyboard('{Control>}z{/Control}');
+
+		expect(handle.getSnapshot().text).toBe(chorus);
+		expect(handle.getLineAnchors?.()).toEqual(heard);
+	});
+
+	// A linked section's mirror writes the same edit into every copy, and the
+	// copies' times have to come back with the text on undo and go with it on
+	// redo.
+	it('keeps every copy’s times through a mirrored edit, its undo and its redo', async () => {
+		const doc = [
+			'[Chorus]',
+			'Hold on tight',
+			'Never let go',
+			'',
+			'[Chorus 2]',
+			'Hold on tight',
+			'Never let go'
+		].join('\n');
+		const heard = [
+			{ line: 2, time: 1 },
+			{ line: 3, time: 3 },
+			{ line: 6, time: 20 },
+			{ line: 7, time: 23 }
+		];
+		const { handle } = await mount({ text: doc, mediaTime: () => 0 });
+		handle.linkSections?.({ headers: [doc.indexOf('[Chorus]'), doc.indexOf('[Chorus 2]')] });
+		handle.setLineAnchors?.(heard);
+		// Backspace at the start of a timed line: the merge, mirrored into the copy.
+		const caret = doc.indexOf('Never let go');
+		handle.focus();
+		handle.setSelection({ anchor: caret, head: caret });
+
+		await userEvent.keyboard('{Backspace}');
+		const mirrored = handle.getSnapshot().text;
+		expect(mirrored.split('Hold on tightNever let go')).toHaveLength(3);
+		const merged = handle.getLineAnchors?.();
+		expect(merged).toEqual([
+			{ line: 2, time: 1 },
+			{ line: 5, time: 20 }
+		]);
+
+		handle.undo?.();
+		expect(handle.getSnapshot().text).toBe(doc);
+		expect(handle.getLineAnchors?.()).toEqual(heard);
+
+		handle.redo?.();
+		expect(handle.getSnapshot().text).toBe(mirrored);
+		expect(handle.getLineAnchors?.()).toEqual(merged);
+
+		handle.undo?.();
+		expect(handle.getSnapshot().text).toBe(doc);
+		expect(handle.getLineAnchors?.()).toEqual(heard);
+	});
+
 	it('brings a time deleted in the column back', async () => {
 		const { handle, anchorsChanged } = await mount({ text: lyric, mediaTime: () => 0 });
 		await withColumn(handle, 0);

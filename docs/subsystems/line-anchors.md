@@ -31,7 +31,11 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   `lineAnchorHistory` gives any recorded transaction that wrote, corrected or lost a time an
   inverse holding the whole previous set as positions (`restoreLineAnchorsEffect`), so `Ctrl-Z`
   takes back the timing change and no text, redo works, and undoing an edit that erased a
-  timed line brings its time back. An edit that only carried the times along records nothing.
+  timed line brings its time back. An edit that only carried the times along records nothing,
+  and that is tested by carrying the set the edit left back through the edit's own inverse
+  (`undoCarriesBack`): unless that returns every time to the line it was on, the edit records
+  the previous set. Comparing the times in order is not that test. A merge into an untimed
+  line and a whole song pasted over itself keep the list and move or lose the times on undo.
   Undo and redo report through `onLineAnchorsChanged`, so what is saved follows them, and the
   conversion model's own inverse restores the same set for a draft with retained details.
   A run's `armed` flag travels with a tap's step; a move that writes no time (skip, a
