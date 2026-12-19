@@ -2,19 +2,25 @@
 import { invertedEffects, undo } from '@codemirror/commands';
 import { ChangeSet, MapMode, RangeSet, StateEffect, StateField } from '@codemirror/state';
 import type { EditorState, Extension, Text, Transaction } from '@codemirror/state';
-import { EditorView, GutterMarker, lineNumberMarkers, ViewPlugin } from '@codemirror/view';
+import {
+	BlockType,
+	EditorView,
+	GutterMarker,
+	lineNumberMarkers,
+	ViewPlugin
+} from '@codemirror/view';
 import type { ViewUpdate } from '@codemirror/view';
-import type { TextEdit, TextRange } from '#lib/core/types.js';
+import type { EditorAnchorRequest, TextEdit } from '#lib/core/types.js';
 import { dismissOnOutside } from '#lib/interaction/dismiss.js';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import { editingScopeLabel } from '#lib/ui/linking/scope.js';
-import type { PassageState } from '../link-passage-edits.js';
 import { linkingSectionNames } from '../section-links.js';
 import {
 	editorCallbacksField,
 	parsedDocumentForState,
 	setComposingEffect
 } from './editor-state.js';
+import { ownsChange, type LinkedRun, type LinkedSource, type OwnedSpan } from './linked-scope.js';
 import { renderLinkScope } from './section-link-marker.js';
 import {
 	keepOnlyHereAnnotation,
@@ -33,6 +39,48 @@ import {
 } from './section-links.js';
 
 /**
+ * A Genius draft's sections, as the receipt reads them: a section is addressed
+ * by the start of its header and owns the lyrics down to the next one.
+ */
+const sectionLinkSource: LinkedSource = {
+	span: (state, key) => ownedSpan(state, key),
+	sections(state) {
+		const parsed = parsedDocumentForState(state);
+		const names = linkingSectionNames(parsed);
+		const headers = parsed.sections.flatMap((section) =>
+			section.header ? [section.header.from] : []
+		);
+		return {
+			name: (key) => names.get(key),
+			at(position) {
+				const key = headers.findLast((header) => header <= position);
+				return key === undefined ? undefined : { key, name: names.get(key) ?? 'a linked section' };
+			}
+		};
+	},
+	begin(state) {
+		const passages = state.field(sectionPassageField, false);
+		if (!passages) return undefined;
+		// The passages before the run and its net change are all `keep` reads.
+		const run: LinkedRun = {
+			after: () => run,
+			keep: ({ key, edits, changes, before, after }) => [
+				replacePassageStateEffect.of(
+					localizedPassages(passages, key, edits, changes, before.toString(), after.toString())
+				)
+			]
+		};
+		return run;
+	},
+	toggleLocal(view, scope) {
+		const turnsOn = !scope.local;
+		return typeOnlyHere(view, scope.header)
+			? { ok: true, message: turnsOn ? SECTION_ONLY_ON : SECTION_ONLY_OFF }
+			: { ok: false, message: SECTION_ONLY_REFUSED };
+	}
+};
+
+/**
  * What a mirrored edit did outside the section it was typed in, for as long as
  * that can still be read off the document: the receipt beside the edit, the
  * marks on the lines it touched, and `Keep only here`.
@@ -43,11 +91,13 @@ import {
  * bookkeeping of what the mirror did.
  */
 interface LinkedEditReceipt {
+	source: LinkedSource;
+	/** The links `baseDoc` had and what the run's edits added, as the source keeps them. */
+	run: LinkedRun;
 	baseDoc: Text;
-	basePassages: PassageState;
-	/** The typing section's header, and the lyrics it owns, in `baseDoc`. */
-	baseHeader: number;
-	baseSpan: TextRange;
+	/** The typing section, and the lyrics it owns, in `baseDoc`. */
+	baseKey: number;
+	baseSpan: OwnedSpan;
 	baseMarks: RangeSet<GutterMarker>;
 	/** `baseDoc` to the document this value belongs to. */
 	total: ChangeSet;
@@ -107,7 +157,7 @@ function partChanges(receipt: LinkedEditReceipt) {
 	const own: Chunk[] = [];
 	const peers: Chunk[] = [];
 	receipt.total.iterChangedRanges((fromA, toA, fromB, toB) => {
-		const inside = receipt.baseSpan.from <= fromA && toA <= receipt.baseSpan.to;
+		const inside = ownsChange(receipt.baseSpan, fromA, toA);
 		(inside ? own : peers).push({ fromA, toA, fromB, toB });
 	});
 	return { own, peers };
@@ -130,13 +180,14 @@ function touchedStarts(state: EditorState, fromB: number, toB: number): number[]
 function markTouched(
 	marks: RangeSet<GutterMarker>,
 	transaction: Transaction,
-	source: number
+	source: LinkedSource,
+	key: number
 ): RangeSet<GutterMarker> {
-	const span = ownedSpan(transaction.startState, source);
+	const span = source.span(transaction.startState, key);
 	if (!span) return marks;
 	const starts = new Set<number>();
 	transaction.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
-		if (span.from <= fromA && toA <= span.to) return;
+		if (ownsChange(span, fromA, toA)) return;
 		for (const start of touchedStarts(transaction.state, fromB, toB)) starts.add(start);
 	});
 	const add = [...starts]
@@ -155,7 +206,8 @@ function markTouched(
 function startReceipt(
 	value: LinkedEdits,
 	transaction: Transaction,
-	source: number
+	source: LinkedSource,
+	key: number
 ): LinkedEditReceipt | undefined {
 	const composing = transaction.startState.field(sectionLinkCompositionField, false);
 	const committed =
@@ -165,15 +217,16 @@ function startReceipt(
 	// transaction. The run starts where the composition did.
 	const base = committed ? composing.base : transaction.startState;
 	const back = committed ? composing.changes.invertedDesc : undefined;
-	const baseHeader = back ? back.mapPos(source, 1) : source;
-	const baseSpan = ownedSpan(base, baseHeader);
-	const basePassages = base.field(sectionPassageField, false);
-	if (!baseSpan || !basePassages) return undefined;
+	const baseKey = back ? back.mapPos(key, 1) : key;
+	const baseSpan = source.span(base, baseKey);
+	const run = source.begin(base);
+	if (!baseSpan || !run) return undefined;
 	const caret = transaction.newSelection.main;
 	return {
+		source,
+		run: run.after(transaction),
 		baseDoc: base.doc,
-		basePassages,
-		baseHeader,
+		baseKey,
 		baseSpan,
 		baseMarks: back ? value.marks.map(back) : value.marks,
 		total: committed ? composing.changes.compose(transaction.changes) : transaction.changes,
@@ -195,7 +248,14 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 		if (restored) return restored;
 		let marks = settled ? RangeSet.empty : value.marks;
 		let receipt = value.receipt;
+		// The links were changed from outside the lyrics: what the receipt would
+		// take back is no longer what stands.
+		if (receipt?.source.ends?.(transaction)) receipt = undefined;
+		const run = receipt && !receipt.kept ? receipt.run.after(transaction) : undefined;
 		if (!transaction.docChanged) {
+			// An IME commit that reached no other section settles its text without
+			// changing the lyrics again. It is still an edit of the run.
+			if (receipt && run && run !== receipt.run) receipt = { ...receipt, run };
 			const caret = transaction.newSelection.main;
 			if (
 				receipt?.caret !== undefined &&
@@ -222,12 +282,15 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 			receipt = {
 				...receipt,
 				total: receipt.total.compose(transaction.changes),
+				run: run ?? receipt.run,
 				caret: caret.empty ? caret.head : undefined
 			};
 		} else {
-			receipt = mirrored ? startReceipt(value, transaction, mirrored.source) : undefined;
+			receipt = mirrored
+				? startReceipt(value, transaction, sectionLinkSource, mirrored.source)
+				: undefined;
 		}
-		if (mirrored) marks = markTouched(marks, transaction, mirrored.source);
+		if (mirrored) marks = markTouched(marks, transaction, sectionLinkSource, mirrored.source);
 		return { receipt, marks };
 	},
 	provide: (field) => lineNumberMarkers.from(field, (value) => value.marks)
@@ -267,13 +330,8 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 	if (!receipt) return undefined;
 	const known = summaries.get(receipt);
 	if (known !== undefined) return known ?? undefined;
-	const parsed = parsedDocumentForState(state);
-	const names = linkingSectionNames(parsed);
-	const headers = parsed.sections.flatMap((section) =>
-		section.header ? [section.header.from] : []
-	);
-	const sectionAt = (position: number) => headers.findLast((header) => header <= position);
-	const source = names.get(receipt.total.mapPos(receipt.baseHeader, 1)) ?? 'this section';
+	const sections = receipt.source.sections(state);
+	const source = sections.name(receipt.total.mapPos(receipt.baseKey, 1)) ?? 'this section';
 	const parts = partChanges(receipt);
 	const at = parts.own.at(-1)?.toB ?? receipt.total.mapPos(receipt.baseSpan.from, 1);
 	let summary: LinkedEditSummary | null = null;
@@ -282,14 +340,10 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 	} else {
 		const lines = new Map<number, { line: number; from: number; name: string }>();
 		for (const chunk of parts.peers) {
-			const header = sectionAt(chunk.fromB);
-			if (header === undefined || lines.has(header)) continue;
+			const section = sections.at(chunk.fromB);
+			if (!section || lines.has(section.key)) continue;
 			const from = touchedStarts(state, chunk.fromB, chunk.toB)[0] ?? chunk.fromB;
-			lines.set(header, {
-				line: state.doc.lineAt(from).number,
-				from,
-				name: names.get(header) ?? 'a linked section'
-			});
+			lines.set(section.key, { line: state.doc.lineAt(from).number, from, name: section.name });
 		}
 		if (lines.size > 0) {
 			const reached = [...lines.values()].sort((left, right) => left.from - right.from);
@@ -351,20 +405,21 @@ export function keepLinkedEditHere(view: EditorView): boolean {
 	// makes from the run's start. Anything else is not this run's to take back.
 	if (!expected.eq(revertChanges.apply(state.doc)))
 		return refuse(view, 'The lyrics changed since that edit. Use Undo to take it back.');
-	const passages = localizedPassages(
-		receipt.basePassages,
-		receipt.baseHeader,
+	const links = receipt.run.keep({
+		state,
+		key: receipt.baseKey,
 		edits,
-		ownChanges,
-		receipt.baseDoc.toString(),
-		expected.toString()
-	);
+		changes: ownChanges,
+		before: receipt.baseDoc,
+		after: expected
+	});
+	if (!links) return refuse(view, 'The lyrics changed since that edit. Use Undo to take it back.');
 	const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 	const kept = `Kept only in ${summary.source}`;
 	view.dispatch({
 		changes: revertChanges,
 		effects: [
-			replacePassageStateEffect.of(passages),
+			...links,
 			restoreLinkedEditsEffect.of({
 				receipt: {
 					...receipt,
@@ -670,10 +725,10 @@ class LinkedEditSurface {
 		const scope = sectionLinkScope(this.view.state);
 		this.setOpen(false);
 		if (scope && scope.local !== local) {
-			const callbacks = this.view.state.field(editorCallbacksField, false);
-			if (typeOnlyHere(this.view, scope.header))
-				callbacks?.onAnnouncement(local ? SECTION_ONLY_ON : SECTION_ONLY_OFF);
-			else refuse(this.view, SECTION_ONLY_REFUSED);
+			const switched = sectionLinkSource.toggleLocal(this.view, scope);
+			if (switched.ok)
+				this.view.state.field(editorCallbacksField, false)?.onAnnouncement(switched.message);
+			else refuse(this.view, switched.message);
 		}
 		this.view.focus();
 	}
@@ -684,16 +739,19 @@ class LinkedEditSurface {
 		this.setOpen(false);
 		if (!scope) return;
 		const line = state.doc.lineAt(Math.max(0, Math.min(state.doc.length, scope.anchor)));
-		state.field(editorCallbacksField, false)?.onSectionLinkRequest?.(
-			{ range: { from: line.from, to: line.to }, prefer: 'above' },
-			{
-				takesFocus: true,
-				returnFocus: () => {
-					this.view.focus();
-					return true;
-				}
+		const request: EditorAnchorRequest = {
+			range: { from: line.from, to: line.to },
+			prefer: 'above'
+		};
+		// A tagged stanza has no header line to point at: the request names it.
+		if (scope.sectionId !== undefined) request.sectionId = scope.sectionId;
+		state.field(editorCallbacksField, false)?.onSectionLinkRequest?.(request, {
+			takesFocus: true,
+			returnFocus: () => {
+				this.view.focus();
+				return true;
 			}
-		);
+		});
 	}
 
 	/** Once per run: the sentence, and the key that takes it back out. */
@@ -715,8 +773,14 @@ class LinkedEditSurface {
 		if (scope && phone) {
 			pinned = true;
 		} else if (scope) {
-			// The header states the scope only while its whole line is in view.
-			const block = view.lineBlockAt(Math.min(scope.anchor, state.doc.length));
+			// The header states the scope only while its whole line is in view. A
+			// Musixmatch section is named by the rule drawn above its first line.
+			const line = view.lineBlockAt(Math.min(scope.anchor, state.doc.length));
+			const rule =
+				scope.above && Array.isArray(line.type)
+					? line.type.find((part) => part.type === BlockType.WidgetBefore)
+					: undefined;
+			const block = rule ?? line;
 			const top = view.documentTop + block.top;
 			const bottom = view.documentTop + block.bottom;
 			pinned = top < scroller.top - 0.5 || bottom > scroller.bottom + 0.5;

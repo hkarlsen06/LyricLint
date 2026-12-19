@@ -62,12 +62,10 @@ import {
 	setComposingEffect,
 	parsedDocumentForState
 } from './editor-state.js';
-import {
-	SectionLinkMarker,
-	type SectionLinkKey,
-	type SectionLinkScope
-} from './section-link-marker.js';
+import { SectionLinkMarker } from './section-link-marker.js';
+import { describeLinkedScope, sharedStretchMarks, type LinkedScope } from './linked-scope.js';
 export { sectionLinkTheme } from './section-link-marker.js';
+export type { LinkedScope } from './linked-scope.js';
 
 /**
  * Membership in one link group, carried on a range over the header's own line.
@@ -2012,31 +2010,6 @@ export function typeOnlyHereNotifier(): Extension {
 	});
 }
 
-/**
- * Where the next key lands, for every surface that states it: the header's
- * label, the strip pinned over the lyrics, the phone's scope control and the
- * marks in the text.
- *
- * `anchor` is the position whose line names the section on screen. The surfaces
- * ask only whether that line is in view, so a readout built for a section with
- * no header line (a Musixmatch stanza) supplies the line it does have.
- */
-export interface LinkedScope {
-	header: number;
-	anchor: number;
-	/** This section as every linking surface names it: `Chorus 2`. */
-	name: string;
-	scope: SectionLinkScope;
-	/** Every section in the link, this one included, in document order. */
-	members: readonly number[];
-	/** The same sections as a sentence counts them: three `Refreng` are three choruses. */
-	named: readonly { name: string; kind?: string }[];
-	/** The other sections typing or replacing the selection reaches. */
-	peers: readonly number[];
-	/** `Edit this section only` is on for this section. */
-	local: boolean;
-}
-
 const scopes = new WeakMap<EditorState, { scope: LinkedScope | undefined }>();
 
 /** The same complete-operation planner supplies both the readout and actual mirroring. */
@@ -2045,26 +2018,29 @@ export function sectionLinkScope(state: EditorState): LinkedScope | undefined {
 	// the shell all ask after the same transaction.
 	const known = scopes.get(state);
 	if (known) return known.scope;
-	const scope = readSectionLinkScope(state);
+	const scope = settledSectionLinkScope(state);
 	scopes.set(state, { scope });
 	return scope;
 }
 
-function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
+/** Provisional IME text keeps the scope that was settled before it. */
+function settledSectionLinkScope(state: EditorState): LinkedScope | undefined {
 	const composition = state.field(sectionLinkCompositionField, false);
-	if (composition) {
-		const settled = sectionLinkScope(composition.base);
-		const at = (position: number) => composition.changes.mapPos(position, 1);
-		return settled
-			? {
-					...settled,
-					header: at(settled.header),
-					anchor: at(settled.anchor),
-					members: settled.members.map(at),
-					peers: settled.peers.map(at)
-				}
-			: undefined;
-	}
+	if (!composition) return readSectionLinkScope(state);
+	const settled = sectionLinkScope(composition.base);
+	const at = (position: number) => composition.changes.mapPos(position, 1);
+	return settled
+		? {
+				...settled,
+				header: at(settled.header),
+				anchor: at(settled.anchor),
+				members: settled.members.map(at),
+				peers: settled.peers.map(at)
+			}
+		: undefined;
+}
+
+function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 	const range = state.selection.main;
 	const header = passageSource(state, range);
 	if (header === undefined) return undefined;
@@ -2098,39 +2074,22 @@ function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 			local: true,
 			scope: { label: 'Editing this section only' }
 		};
-	const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 	const peersFor = (span: TextRange) =>
 		passageTargets(value, state.doc.toString(), header, span).map((peer) => peer.header);
-	const describe = (peers: number[]) =>
-		peers.length
-			? `Also edits ${list.format(peers.map((peer) => names.get(peer) ?? 'linked section'))}`
-			: 'Only this section';
+	const reached = (found: readonly number[]) =>
+		found.map((peer) => ({ key: peer, name: names.get(peer) ?? 'linked section' }));
 	const peers = peersFor(range);
-	let label = describe(peers);
-	const detail: string[] = [];
-	const keys: SectionLinkKey[] = [];
+	let keys: Parameters<typeof describeLinkedScope>[1];
 	if (range.empty) {
 		const text = state.doc.toString();
-		const backward = peersFor({ from: findClusterBreak(text, range.from, false), to: range.from });
-		const forward = peersFor({ from: range.from, to: findClusterBreak(text, range.from, true) });
-		const same = (other: number[]) => other.join(',') === peers.join(',');
-		if (!same(backward) || !same(forward)) {
-			label = peers.length
-				? `Typing also edits ${list.format(peers.map((peer) => names.get(peer) ?? 'linked section'))}`
-				: 'Typing only in this section';
-			detail.push(`Backspace: ${describe(backward)}. Delete: ${describe(forward)}.`);
-			// Drawn beside the label, so which key does what is read, not recalled.
-			const reach = (other: number[]) =>
-				describe(other).replace(/^./u, (first) => first.toLowerCase());
-			if (!same(backward)) keys.push({ key: 'Backspace', reach: reach(backward) });
-			if (!same(forward)) keys.push({ key: 'Delete', reach: reach(forward) });
-		}
-	} else if (!peers.length) {
-		detail.push('The selection includes wording that is independent in the other sections.');
+		keys = {
+			backward: reached(
+				peersFor({ from: findClusterBreak(text, range.from, false), to: range.from })
+			),
+			forward: reached(peersFor({ from: range.from, to: findClusterBreak(text, range.from, true) }))
+		};
 	}
-	const scope: SectionLinkScope = { label };
-	if (detail.length) scope.detail = detail.join(' ');
-	if (keys.length) scope.keys = keys;
+	const scope = describeLinkedScope(reached(peers), keys);
 	return { header, anchor: header, name, scope, members, named, peers, local: false };
 }
 
@@ -2173,21 +2132,10 @@ export const sectionLinkDecorations = EditorView.decorations.compute(
 		}
 		const parsed = parsedDocumentForState(state);
 		const passages = state.field(sectionPassageField, false)?.passages ?? [];
-		const divergent = Decoration.mark({ class: 'll-link-divergent' });
-		const sharedAll = Decoration.mark({ class: 'll-link-shared' });
-		const sharedSome = Decoration.mark({ class: 'll-link-shared ll-link-shared--some' });
-		const sharedSplit = Decoration.mark({
-			class: 'll-link-shared ll-link-shared--some ll-link-shared--split'
-		});
 		for (const group of memberGroups(state, parsed)) {
 			for (const header of group) {
 				const body = sectionBodyRange(parsed, header);
 				if (!body) continue;
-				// Shared stretches are drawn where the next key is about to land and
-				// nowhere else: one section at a time, and none while it edits alone.
-				const active = scope?.header === header && !scope.local;
-				let at = body.from;
-				let before: { to: number; reach: string } | undefined;
 				const shared = passages
 					.flatMap((passage) => {
 						const own = passage.members.find(
@@ -2200,24 +2148,10 @@ export const sectionLinkDecorations = EditorView.decorations.compute(
 						return [{ from: own.from, to: own.to, others }];
 					})
 					.sort((a, b) => a.from - b.from);
-				for (const member of shared) {
-					if (at < member.from && at < body.to)
-						marks.push(divergent.range(at, Math.min(member.from, body.to)));
-					if (active && member.from < member.to) {
-						const reach = member.others.join(',');
-						const every = member.others.length === group.length - 1;
-						// Two stretches that reach different copies and meet: the second
-						// starts with a tick, since one dashed line would read as one stretch.
-						const split =
-							!every && before?.to === member.from && before.reach !== reach && before.reach !== '';
-						marks.push(
-							(every ? sharedAll : split ? sharedSplit : sharedSome).range(member.from, member.to)
-						);
-						before = { to: member.to, reach: every ? '' : reach };
-					}
-					at = Math.max(at, member.to);
-				}
-				if (at < body.to) marks.push(divergent.range(at, body.to));
+				// Shared stretches are drawn where the next key is about to land and
+				// nowhere else: one section at a time, and none while it edits alone.
+				const active = scope?.header === header && !scope.local;
+				marks.push(...sharedStretchMarks(body, shared, group.length - 1, active));
 			}
 		}
 		return Decoration.set(marks, true);
