@@ -127,6 +127,16 @@ format itself: `docs/performer-tagging.md`
   assistive tech, because the toolbar has an `Undo` of its own. A clearing receipt effect is `null`,
   because an effect whose `map` returns `undefined` is dropped. Pins: `header-rename.test.ts`
   (*header rename receipt*), `EditorPane.svelte.test.ts` (*keeps the rename receipt…*).
+- A composition (a dead key, an accent popup, an IME) inside the name being renamed is a step
+  of that rename. Its provisional text is never mirrored. `composedRename` carries the open
+  session through each composition change, so the receipt stays, and the transaction that
+  ends the composition (`setComposingEffect` false) mirrors the name it settled on, with the
+  roster delta and the receipt, as `input.type.compose`: they join the composition's history
+  event, and one undo takes back the composed letter and its mirrors. A composition that
+  writes outside the name ends the rename. A composition with no session open begins none,
+  so a name typed entirely through an IME changes its own header only. Pins:
+  `header-rename.test.ts` (*a composed character in the middle of a rename*),
+  `named-performer-discovery.svelte.test.ts` (*mirrors a letter composed mid-rename…*).
 - Atomic domain edits (`input.atomic`), including performer assignments and lint fixes, never
   start or continue a header rename. They carry their complete scope; assigning a different
   voice in one section must not rename the previous performer across the document. Pins:

@@ -20,7 +20,8 @@ import {
 	editorCallbacksField,
 	editorComposingField,
 	editorContextField,
-	parsedDocumentForState
+	parsedDocumentForState,
+	setComposingEffect
 } from './editor-state.js';
 
 /** The performer name currently being edited and the headers mirroring it. */
@@ -138,7 +139,8 @@ export const headerRenameSessionField = StateField.define<HeaderRenameSession | 
 			}
 		}
 		// A document change that the filter did not claim (an edit elsewhere,
-		// undo, redo, or IME composition) ends the rename.
+		// undo or redo) ends the rename. Provisional IME text inside the name is
+		// claimed: the filter carries the session through it.
 		if (transaction.docChanged || !value) {
 			return undefined;
 		}
@@ -261,8 +263,9 @@ function sameRecord(left: PerformerRecord, right: PerformerRecord): boolean {
  * document is never briefly inconsistent, one snapshot is emitted, and one undo
  * restores every header at once, the same contract `legendCleanupFilter` uses.
  * Atomic domain edits already describe their complete scope and must not become
- * global renames. Undo, redo, and IME composition are exempt so history replays
- * byte for byte and composition is never interrupted.
+ * global renames. Undo and redo are exempt so history replays byte for byte.
+ * Provisional IME text is never mirrored, so a composition is never
+ * interrupted: `composedRename` settles the name when the composition ends.
  */
 export function headerRenameFilter(): Extension {
 	return EditorState.transactionFilter.of((transaction) => {
@@ -271,10 +274,12 @@ export function headerRenameFilter(): Extension {
 			profileForState(transaction.startState) === 'musixmatch'
 		)
 			return transaction;
-		if (!transaction.docChanged) {
-			return transaction;
-		}
-		if (transaction.startState.field(editorComposingField, false)) {
+		const composing = transaction.startState.field(editorComposingField, false) === true;
+		// The transaction that ends a composition changes no text of its own.
+		const settles =
+			composing &&
+			transaction.effects.some((effect) => effect.is(setComposingEffect) && !effect.value);
+		if (!transaction.docChanged && !settles) {
 			return transaction;
 		}
 		const userEvent = transaction.annotation(Transaction.userEvent);
@@ -282,152 +287,209 @@ export function headerRenameFilter(): Extension {
 			return transaction;
 		}
 
+		const active = transaction.startState.field(headerRenameSessionField, false);
+		if (composing) {
+			return composedRename(transaction, active, settles);
+		}
+
 		const change = singleChangedRange(transaction.changes);
 		if (!change) {
 			return transaction;
 		}
-
-		const active = transaction.startState.field(headerRenameSessionField, false);
-		const continues =
-			active !== undefined && active.source.from <= change.from && change.to <= active.source.to;
+		const continues = active !== undefined && nameHolds(active, change);
 		const session = continues ? active : beginSession(transaction.startState, change);
-		if (!session) {
+		return session ? mirroredRename(transaction, session, continues) : transaction;
+	});
+}
+
+/** Whether a change stays inside the name a rename is editing. */
+function nameHolds(session: HeaderRenameSession, change: TextRange): boolean {
+	return session.source.from <= change.from && change.to <= session.source.to;
+}
+
+/**
+ * A rename typed through a composition: a dead key, an accent popup, an IME.
+ *
+ * The text of an open composition is provisional, and writing into the
+ * document under it can break the composition, so no header is mirrored yet.
+ * The open rename is carried through instead, so its session and its receipt
+ * are still there when the composition ends, and the transaction that ends it
+ * mirrors the name it settled on as part of the composition's own history
+ * event. Without this the composed letter stayed in one header while the
+ * others kept the spelling typed before it, with no receipt left to answer.
+ *
+ * A composition begins no rename: with no session open it is left alone.
+ */
+function composedRename(
+	transaction: Transaction,
+	active: HeaderRenameSession | undefined,
+	settles: boolean
+): Transaction | readonly TransactionSpec[] {
+	if (!active) {
+		return transaction;
+	}
+	if (transaction.docChanged) {
+		const change = singleChangedRange(transaction.changes);
+		if (!change || !nameHolds(active, change)) {
 			return transaction;
 		}
+	}
+	if (settles) {
+		return mirroredRename(transaction, active, true, 'input.type.compose');
+	}
+	return [
+		transaction,
+		{
+			effects: setHeaderRenameSessionEffect.of({
+				...active,
+				source: mapRange(active.source, transaction.changes),
+				targets: mapTargets(active.targets, transaction.changes)
+			}),
+			sequential: true
+		}
+	];
+}
 
-		// Insertions at either end of the name belong to the name, so the start
-		// maps before and the end maps after the inserted text.
-		const source = mapRange(session.source, transaction.changes);
-		let name = transaction.newDoc.sliceString(source.from, source.to);
-		const targets = mapTargets(session.targets, transaction.changes).sort(
-			(left, right) => left.from - right.from
-		);
+/**
+ * Bring every other header, the roster and the receipt in line with the name
+ * as the transaction leaves it in the edited header.
+ */
+function mirroredRename(
+	transaction: Transaction,
+	session: HeaderRenameSession,
+	continues: boolean,
+	userEvent?: string
+): Transaction | readonly TransactionSpec[] {
+	// Insertions at either end of the name belong to the name, so the start
+	// maps before and the end maps after the inserted text.
+	const source = mapRange(session.source, transaction.changes);
+	let name = transaction.newDoc.sliceString(source.from, source.to);
+	const targets = mapTargets(session.targets, transaction.changes).sort(
+		(left, right) => left.from - right.from
+	);
 
-		// The name was never being renamed if it survives whole beside the
-		// structure just typed (`Kim, Mara`: a new group in front of it). Put
-		// back what the letters before the comma mirrored, then end the rename.
-		let reverted = false;
-		if (nameBreaksHeaderStructure(name)) {
-			const kept = name
-				.split(/[[\]<>,\n\r]/u)
-				.some((piece) => piece.trim() === session.previousName);
-			if (!continues || !kept) {
-				return transaction;
+	// The name was never being renamed if it survives whole beside the
+	// structure just typed (`Kim, Mara`: a new group in front of it). Put
+	// back what the letters before the comma mirrored, then end the rename.
+	let reverted = false;
+	if (nameBreaksHeaderStructure(name)) {
+		const kept = name.split(/[[\]<>,\n\r]/u).some((piece) => piece.trim() === session.previousName);
+		if (!continues || !kept) {
+			return transaction;
+		}
+		name = session.previousName;
+		reverted = true;
+	}
+
+	// An empty or padded name, or a joint waiting for its next member, is
+	// still being typed: the rename stays open and nothing is mirrored.
+	if (!isMirrorableHeaderName(name) || endsOnJointSeparator(name)) {
+		return [
+			transaction,
+			{
+				effects: setHeaderRenameSessionEffect.of({ ...session, source, targets }),
+				sequential: true
 			}
-			name = session.previousName;
-			reverted = true;
-		}
-
-		// An empty or padded name, or a joint waiting for its next member, is
-		// still being typed: the rename stays open and nothing is mirrored.
-		if (!isMirrorableHeaderName(name) || endsOnJointSeparator(name)) {
-			return [
-				transaction,
-				{
-					effects: setHeaderRenameSessionEffect.of({ ...session, source, targets }),
-					sequential: true
-				}
-			];
-		}
-
-		const previousName = decodeLegendText(session.previousName);
-		const displayName = decodeLegendText(name);
-		const roster = transaction.startState.field(editorContextField, false)?.performers ?? [];
-		const performer = roster.find((record) => record.id === session.performerId);
-		// The name is another performer's: this header changes hands and every
-		// other header goes back to, or stays on, the spelling it had. A name
-		// typed back to where it began does the same.
-		const back = name === session.previousName;
-		const other = back ? undefined : otherPerformerNamed(displayName, roster, session);
-		// A joint whose members are all roster performers is singers taking this
-		// header (`Kito & June`, or `& June` added after the name), read against
-		// the roster as the rename found it. One unknown member makes it a name.
-		const joint =
-			back || other
-				? undefined
-				: jointMembers(
-						name,
-						roster.map((record) =>
-							record.id === session.performerId ? (session.original ?? record) : record
-						)
-					);
-		const takers = other ? [other] : joint;
-		const restores = back || takers !== undefined;
-		// What the performer is called once the other headers have their own
-		// spelling back. The edited header may have spelled an alias.
-		const restoredName = session.original?.displayName ?? previousName;
-
-		const edits: TextEdit[] = [];
-		const nextTargets: MirroredName[] = [];
-		let delta = 0;
-		let sourceShift = 0;
-
-		for (const target of targets) {
-			// A header gets its own spelling back, never the edited header's.
-			const mirrored = restores ? target.original : name;
-			if (transaction.newDoc.sliceString(target.from, target.to) !== mirrored) {
-				edits.push({ from: target.from, to: target.to, insert: mirrored });
-			}
-			const from = target.from + delta;
-			nextTargets.push({ from, to: from + mirrored.length, original: target.original });
-			const growth = mirrored.length - (target.to - target.from);
-			delta += growth;
-			if (target.to <= source.from) {
-				sourceShift += growth;
-			}
-		}
-
-		const nextSession: HeaderRenameSession = {
-			...session,
-			source: { from: source.from + sourceShift, to: source.to + sourceShift },
-			targets: nextTargets
-		};
-		const rename: HeaderRename = {
-			performerId: session.performerId,
-			// The roster holds decoded names; the headers keep their own spelling.
-			previousName,
-			displayName: restores ? restoredName : displayName,
-			occurrences: targets.length,
-			started: !continues
-		};
-		const receipt: HeaderRenameReceipt = {
-			kind: takers ? 'reassigned' : 'renamed',
-			performerId: session.performerId,
-			previousName,
-			displayName: other ? other.displayName : displayName,
-			previousText: session.previousName,
-			source: nextSession.source,
-			targets: nextTargets
-		};
-		if (takers) {
-			// The performer who had the header is not news when it stays in a
-			// joint (`Mara Lune & June`): the receipt names who joined.
-			const names = [...new Set(takers.map((record) => record.displayName))];
-			const joined = names.filter((entry) => entry !== restoredName);
-			rename.reassignedTo = receipt.reassignedTo = joined.length > 0 ? joined : names;
-		}
-		if (session.original) {
-			receipt.original = session.original;
-		}
-		const renamed =
-			performer &&
-			(restores
-				? (session.original ?? renamedPerformer(performer, previousName, previousName))
-				: displayName.trim()
-					? renamedPerformer(performer, previousName, displayName.trim())
-					: undefined);
-		// A name typed back to where it began leaves nothing to report.
-		const settled = !reverted && displayName !== previousName;
-		const effects = [
-			setHeaderRenameSessionEffect.of(reverted ? undefined : nextSession),
-			setHeaderRenameReceiptEffect.of(settled ? receipt : null),
-			headerRenameEffect.of(rename),
-			...(performer && renamed && !sameRecord(performer, renamed)
-				? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
-				: [])
 		];
-		return appended(transaction, edits, effects);
-	});
+	}
+
+	const previousName = decodeLegendText(session.previousName);
+	const displayName = decodeLegendText(name);
+	const roster = transaction.startState.field(editorContextField, false)?.performers ?? [];
+	const performer = roster.find((record) => record.id === session.performerId);
+	// The name is another performer's: this header changes hands and every
+	// other header goes back to, or stays on, the spelling it had. A name
+	// typed back to where it began does the same.
+	const back = name === session.previousName;
+	const other = back ? undefined : otherPerformerNamed(displayName, roster, session);
+	// A joint whose members are all roster performers is singers taking this
+	// header (`Kito & June`, or `& June` added after the name), read against
+	// the roster as the rename found it. One unknown member makes it a name.
+	const joint =
+		back || other
+			? undefined
+			: jointMembers(
+					name,
+					roster.map((record) =>
+						record.id === session.performerId ? (session.original ?? record) : record
+					)
+				);
+	const takers = other ? [other] : joint;
+	const restores = back || takers !== undefined;
+	// What the performer is called once the other headers have their own
+	// spelling back. The edited header may have spelled an alias.
+	const restoredName = session.original?.displayName ?? previousName;
+
+	const edits: TextEdit[] = [];
+	const nextTargets: MirroredName[] = [];
+	let delta = 0;
+	let sourceShift = 0;
+
+	for (const target of targets) {
+		// A header gets its own spelling back, never the edited header's.
+		const mirrored = restores ? target.original : name;
+		if (transaction.newDoc.sliceString(target.from, target.to) !== mirrored) {
+			edits.push({ from: target.from, to: target.to, insert: mirrored });
+		}
+		const from = target.from + delta;
+		nextTargets.push({ from, to: from + mirrored.length, original: target.original });
+		const growth = mirrored.length - (target.to - target.from);
+		delta += growth;
+		if (target.to <= source.from) {
+			sourceShift += growth;
+		}
+	}
+
+	const nextSession: HeaderRenameSession = {
+		...session,
+		source: { from: source.from + sourceShift, to: source.to + sourceShift },
+		targets: nextTargets
+	};
+	const rename: HeaderRename = {
+		performerId: session.performerId,
+		// The roster holds decoded names; the headers keep their own spelling.
+		previousName,
+		displayName: restores ? restoredName : displayName,
+		occurrences: targets.length,
+		started: !continues
+	};
+	const receipt: HeaderRenameReceipt = {
+		kind: takers ? 'reassigned' : 'renamed',
+		performerId: session.performerId,
+		previousName,
+		displayName: other ? other.displayName : displayName,
+		previousText: session.previousName,
+		source: nextSession.source,
+		targets: nextTargets
+	};
+	if (takers) {
+		// The performer who had the header is not news when it stays in a
+		// joint (`Mara Lune & June`): the receipt names who joined.
+		const names = [...new Set(takers.map((record) => record.displayName))];
+		const joined = names.filter((entry) => entry !== restoredName);
+		rename.reassignedTo = receipt.reassignedTo = joined.length > 0 ? joined : names;
+	}
+	if (session.original) {
+		receipt.original = session.original;
+	}
+	const renamed =
+		performer &&
+		(restores
+			? (session.original ?? renamedPerformer(performer, previousName, previousName))
+			: displayName.trim()
+				? renamedPerformer(performer, previousName, displayName.trim())
+				: undefined);
+	// A name typed back to where it began leaves nothing to report.
+	const settled = !reverted && displayName !== previousName;
+	const effects = [
+		setHeaderRenameSessionEffect.of(reverted ? undefined : nextSession),
+		setHeaderRenameReceiptEffect.of(settled ? receipt : null),
+		headerRenameEffect.of(rename),
+		...(performer && renamed && !sameRecord(performer, renamed)
+			? [conversionRosterEffect.of({ before: [performer], after: [renamed] })]
+			: [])
+	];
+	return appended(transaction, edits, effects, userEvent);
 }
 
 /**
@@ -442,12 +504,13 @@ export function headerRenameFilter(): Extension {
 function appended(
 	transaction: Transaction,
 	edits: readonly TextEdit[],
-	effects: readonly StateEffect<unknown>[]
+	effects: readonly StateEffect<unknown>[],
+	userEvent?: string
 ): readonly TransactionSpec[] {
 	return [
 		transaction,
 		...(edits.length > 0 ? [{ changes: [...edits], sequential: true }] : []),
-		{ effects, sequential: true }
+		{ effects, sequential: true, ...(userEvent ? { userEvent } : {}) }
 	];
 }
 

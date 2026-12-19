@@ -299,3 +299,52 @@ it('keeps an empty styled legend anonymous in native edits and Genius file impor
 	expect(saved.conversion?.model.voices.flatMap((voice) => voice.performerIds)).toEqual([]);
 	expect(saved.text).toBe(text);
 });
+
+// A dead key in the middle of a typed rename: the composed letter is mirrored
+// when the composition ends, so discovery finds the renamed performer in
+// every header and adds nobody.
+it('mirrors a letter composed mid-rename into every header and the roster', () => {
+	const { editor, controller, refresh } = mount();
+	const song = '[Verse 1: Beyonce]\nOne\n\n[Chorus: Beyonce]\nTwo\n\n[Bridge: Beyonce]\nThree';
+	insert(editor, song);
+	refresh();
+	expect(controller.performers.map((record) => record.displayName)).toEqual(['Beyonce']);
+	const end = song.indexOf('Beyonce') + 'Beyonce'.length;
+
+	editor.view.dispatch({
+		changes: { from: end - 1, to: end },
+		selection: { anchor: end - 1 },
+		userEvent: 'delete.backward'
+	});
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Beyonce', 'Beyonc'));
+
+	editor.view.dispatch({ effects: setComposingEffect.of(true) });
+	editor.view.dispatch({
+		changes: { from: end - 1, insert: '´' },
+		selection: { anchor: end },
+		userEvent: 'input.type.compose.start',
+		annotations: isolateHistory.of('before')
+	});
+	editor.view.dispatch({
+		changes: { from: end - 1, to: end, insert: 'é' },
+		selection: { anchor: end },
+		userEvent: 'input.type.compose'
+	});
+	expect(editor.view.state.doc.toString()).toContain('[Chorus: Beyonc]');
+	editor.view.dispatch({ effects: setComposingEffect.of(false) });
+	refresh();
+
+	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Beyonce', 'Beyoncé'));
+	expect(controller.performers.map((record) => record.displayName)).toEqual(['Beyoncé']);
+	const receipt = editor.view.dom.querySelector('.ll-rename-receipt');
+	expect(receipt?.querySelector('.ll-rename-receipt-text')?.textContent).toBe(
+		'Renamed Beyonce to Beyoncé in 2 other headers.'
+	);
+	expect(receipt?.querySelectorAll('button')).toHaveLength(2);
+
+	editor.handle.undo();
+	refresh();
+	expect(editor.handle.getSnapshot().text).toBe(song.replaceAll('Beyonce', 'Beyonc'));
+	expect(controller.performers.map((record) => record.displayName)).toEqual(['Beyonc']);
+});

@@ -1,4 +1,4 @@
-import { history, undo } from '@codemirror/commands';
+import { history, isolateHistory, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import type { Transaction, TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
@@ -215,7 +215,7 @@ describe('headerRenameFilter', () => {
 		expect(transaction.state.field(headerRenameSessionField)).toBeUndefined();
 	});
 
-	it('is exempt from undo, redo, and IME composition', () => {
+	it('is exempt from undo, redo, and a composition that began no rename', () => {
 		const state = createState();
 		const at = endOfHeaderName(document, '[Verse 1: Mara]', 'Mara');
 
@@ -487,9 +487,9 @@ describe('mirrored edits that change the length of the document', () => {
 		const receipt = typed.field(headerRenameReceiptField);
 		expect(receipt?.kind).toBe('reassigned');
 		expect(typed.doc.sliceString(receipt!.source.from, receipt!.source.to)).toBe('Kito');
-		expect(
-			receipt!.targets.map((target) => typed.doc.sliceString(target.from, target.to))
-		).toEqual(['Mara Lune', 'Mara Lune']);
+		expect(receipt!.targets.map((target) => typed.doc.sliceString(target.from, target.to))).toEqual(
+			['Mara Lune', 'Mara Lune']
+		);
 	});
 
 	it('renames in a draft of headers alone, where one letter outgrows the document', () => {
@@ -599,9 +599,9 @@ describe('headers that spell one performer differently', () => {
 		const reassigned = createState(song, aliased).update({
 			changes: { from: chorus, to: chorus + 'Mara'.length, insert: 'Kito' }
 		});
-		expect(
-			reassigned.effects.find((effect) => effect.is(headerRenameEffect))?.value
-		).toMatchObject({ previousName: 'Mara', displayName: 'Mara Lune', reassignedTo: ['Kito'] });
+		expect(reassigned.effects.find((effect) => effect.is(headerRenameEffect))?.value).toMatchObject(
+			{ previousName: 'Mara', displayName: 'Mara Lune', reassignedTo: ['Kito'] }
+		);
 
 		const renamed = follow(type(createState(song, aliased), chorus + 'Mara'.length, 'h'));
 		const undone = renamed.update(headerRenameReceiptAction(renamed, 'undo')!);
@@ -655,7 +655,9 @@ describe('a typed joint of existing performers', () => {
 	it('changes only this header, and no other header keeps a spelling from the way there', () => {
 		const typed = typeEach(kito(), '[Verse 1: ', ' & June');
 
-		expect(typed.doc.toString()).toBe(song.replace('[Verse 1: Mara Lune]', '[Verse 1: Kito & June]'));
+		expect(typed.doc.toString()).toBe(
+			song.replace('[Verse 1: Mara Lune]', '[Verse 1: Kito & June]')
+		);
 		expect(typed.field(editorContextField)?.performers).toEqual(trio);
 		expect(headerRenameReceiptText(typed.field(headerRenameReceiptField)!)).toBe(
 			'Kito and June are already performers, so only this header changed.'
@@ -720,5 +722,123 @@ describe('a typed joint of existing performers', () => {
 
 		expect(typed.doc.toString()).toContain('[Verse 1: Mara Lune & The Tide]');
 		expect(names(typed)).toEqual(['Mara Lune & The Tide', 'Kito', 'June']);
+	});
+});
+
+// A dead key, an accent popup and an IME all write through a composition. The
+// rename must not end there: its session and receipt follow the provisional
+// text, and the name the composition settles on is mirrored when it ends.
+describe('a composed character in the middle of a rename', () => {
+	const song = [
+		'[Verse 1: Beyonce]',
+		'One',
+		'',
+		'[Chorus: Beyonce]',
+		'Two',
+		'',
+		'[Bridge: Beyonce]',
+		'Three'
+	].join('\n');
+	const end = song.indexOf('Beyonce') + 'Beyonce'.length;
+
+	/** Backspace the `e`, then hold a dead key over the gap it left. */
+	function composing(): EditorState {
+		const shortened = follow(
+			createState(song, roster('Beyonce')).update({
+				changes: { from: end - 1, to: end },
+				selection: { anchor: end - 1 },
+				userEvent: 'delete.backward'
+			})
+		);
+		expect(shortened.doc.toString()).toBe(song.replaceAll('Beyonce', 'Beyonc'));
+		expect(names(shortened)).toEqual(['Beyonc']);
+
+		const started = shortened.update({ effects: setComposingEffect.of(true) }).state;
+		return follow(
+			started.update({
+				changes: { from: end - 1, insert: '´' },
+				selection: { anchor: end },
+				userEvent: 'input.type.compose.start',
+				annotations: isolateHistory.of('before')
+			})
+		);
+	}
+
+	it('keeps the session and the receipt while the composition is open', () => {
+		const preedit = composing();
+
+		// Provisional text is never mirrored.
+		expect(preedit.doc.toString()).toContain('[Chorus: Beyonc]');
+		expect(preedit.field(headerRenameSessionField)).toBeDefined();
+		expect(headerRenameReceiptText(preedit.field(headerRenameReceiptField)!)).toBe(
+			'Renamed Beyonce to Beyonc in 2 other headers.'
+		);
+	});
+
+	it('mirrors the settled name when the composition ends', () => {
+		const composed = follow(
+			composing().update({
+				changes: { from: end - 1, to: end, insert: 'é' },
+				selection: { anchor: end },
+				userEvent: 'input.type.compose'
+			})
+		);
+		const settled = follow(composed.update({ effects: setComposingEffect.of(false) }));
+
+		expect(settled.doc.toString()).toBe(song.replaceAll('Beyonce', 'Beyoncé'));
+		expect(names(settled)).toEqual(['Beyoncé']);
+		expect(headerRenameReceiptText(settled.field(headerRenameReceiptField)!)).toBe(
+			'Renamed Beyonce to Beyoncé in 2 other headers.'
+		);
+
+		// The receipt still offers its answers, against every header.
+		const undone = follow(settled.update(headerRenameReceiptAction(settled, 'undo')!));
+		expect(undone.doc.toString()).toBe(song);
+		expect(undone.field(editorContextField)?.performers).toEqual(roster('Beyonce'));
+	});
+
+	it('takes the composed letter and its mirrors back in one undo', () => {
+		const composed = composing().update({
+			changes: { from: end - 1, to: end, insert: 'é' },
+			selection: { anchor: end },
+			userEvent: 'input.type.compose'
+		}).state;
+		const settled = composed.update({ effects: setComposingEffect.of(false) }).state;
+		expect(settled.doc.toString()).toBe(song.replaceAll('Beyonce', 'Beyoncé'));
+
+		let undone: EditorState | undefined;
+		undo({
+			state: settled,
+			dispatch: (transaction) => {
+				undone = transaction.state;
+			}
+		});
+		expect(undone?.doc.toString()).toBe(song.replaceAll('Beyonce', 'Beyonc'));
+	});
+
+	it('ends the rename when the composition writes somewhere else', () => {
+		const started = composing();
+		const lyric = started.doc.toString().indexOf('Two');
+		const elsewhere = started.update({
+			changes: { from: lyric, insert: 'x' },
+			userEvent: 'input.type.compose'
+		}).state;
+
+		expect(elsewhere.field(headerRenameSessionField)).toBeUndefined();
+		expect(elsewhere.field(headerRenameReceiptField)).toBeUndefined();
+	});
+
+	it('leaves a composition that began no rename alone', () => {
+		const started = createState(song, roster('Beyonce')).update({
+			effects: setComposingEffect.of(true)
+		}).state;
+		const composed = started.update({
+			changes: { from: end, insert: 'é' },
+			userEvent: 'input.type.compose.start'
+		}).state;
+		const settled = composed.update({ effects: setComposingEffect.of(false) });
+
+		expect(settled.state.doc.toString()).toBe(song.replace('Beyonce]', 'Beyonceé]'));
+		expect(settled.effects.some((effect) => effect.is(headerRenameEffect))).toBe(false);
 	});
 });
