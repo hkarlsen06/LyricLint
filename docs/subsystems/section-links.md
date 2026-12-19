@@ -128,7 +128,10 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   voices, empty-section bookkeeping, tag placement and the export read; a new link's legacy
   `holes` cover it too. A record saved while a section ran on to the next tag is read as it is:
   loading rewrites neither lyrics nor the record, and its passages past a stanza are inert in
-  Musixmatch. A boundary placed inside linked lyrics cuts the stored members there
+  Musixmatch. A paste that carries copied details is written to one section, so `pasteDocument`
+  refuses it inside linked lyrics and leaves the ordinary mirrored paste to run. It tests the
+  selection against the part of each stored member the link reaches, so the paste is refused
+  inside the tagged stanza on such a record as on a new one, and allowed in the verse under it. A boundary placed inside linked lyrics cuts the stored members there
   (`retainLinksInsideSections`): the part every member still owns stays one passage and the
   rest stays connected among the sections that still own it. `link-ranges.test.ts` covers the
   ranges, the mirror, an older record and the cut.

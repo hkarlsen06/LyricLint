@@ -224,6 +224,9 @@ export function pasteDocument(
 	const lower = contentOffset(projection, selection.from, 1);
 	const upper = contentOffset(projection, selection.to, -1);
 	// Lyrics past a section's own stanza belong to no link, whatever is stored there.
+	// So the selection is tested against the part of a member the link reaches:
+	// a record saved while a section ran on to the next tag holds members that
+	// end past the stanza, and a paste inside the stanza is still a linked one.
 	const reach = document.links.length ? conversionLinkRanges(document, projection) : undefined;
 	if (
 		document.links.some((link) =>
@@ -231,8 +234,7 @@ export function pasteDocument(
 				passage.members.some(
 					(member) =>
 						member.from <= lower &&
-						upper <= member.to &&
-						member.to <= (reach?.get(member.sectionId)?.to ?? Infinity)
+						upper <= Math.min(member.to, reach?.get(member.sectionId)?.to ?? Infinity)
 				)
 			)
 		)

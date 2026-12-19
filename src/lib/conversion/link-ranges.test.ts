@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pasteDocument, sliceDocument } from './clipboard.js';
 import {
 	importDocument,
 	renderProfile,
@@ -167,6 +168,55 @@ describe('a link saved while a section ran on to the next tag', () => {
 			})
 		);
 		expect(mirrored.projection.text.match(/Carrys me home/gu)).toHaveLength(2);
+	});
+
+	it('refuses a detail paste inside the tagged stanza as it does on a stanza-wide record', () => {
+		let document = musixmatch();
+		for (const nth of [0, 1]) document = tag(document, 'Hold on tight', nth);
+		const stanzaWide = value(
+			resolveLinkDecision(document, plain(document), {
+				kind: 'linkSections',
+				sectionIds: document.sections.map((section) => section.id)
+			})
+		).document;
+		const source = musixmatch('s');
+		const fragment = value(sliceDocument(source, plain(source), { from: 0, to: 1 }));
+		for (const linked of [stanzaWide, wideLink(document)]) {
+			const projection = plain(linked);
+			const inChorus = projection.text.indexOf('Carry') + 'Carry'.length;
+			// Typed there, the letter goes to both copies. Pasted details would go to one.
+			expect(
+				value(
+					reconcileEdit(linked, projection, {
+						changes: [{ from: inChorus, to: inChorus, insert: 's' }]
+					})
+				).projection.text.match(/Carrys me home/gu)
+			).toHaveLength(2);
+			const refused = pasteDocument(
+				linked,
+				projection,
+				{ from: inChorus, to: inChorus },
+				fragment,
+				'musixmatch'
+			);
+			expect(
+				refused,
+				linked === stanzaWide ? 'a stanza-wide record' : 'a wide record'
+			).toMatchObject({
+				ok: false,
+				refusal: {
+					message:
+						'Linked lyrics need their ordinary mirrored paste before copied details can be attached.'
+				}
+			});
+			// The verse under the chorus is in no link, so the paste is its own.
+			const inVerse = projection.text.indexOf('Radio') + 'Radio'.length;
+			const pasted = value(
+				pasteDocument(linked, projection, { from: inVerse, to: inVerse }, fragment, 'musixmatch')
+			);
+			expect(pasted.projection.text.match(/Radios is playing/gu)).toHaveLength(1);
+			expect(pasted.projection.text.match(/Radio is playing/gu)).toHaveLength(1);
+		}
 	});
 
 	it('lets the stanza that follows be tagged, and takes it out of the stored link', () => {
