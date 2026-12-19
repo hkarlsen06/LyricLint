@@ -184,22 +184,75 @@ function capitalize(text: string): string {
 	return text;
 }
 
+/** The text of a match's line on either side of the match. */
+export interface MatchLine {
+	before: string;
+	after: string;
+}
+
+const NO_LINE: MatchLine = { before: '', after: '' };
+const TAG = /<[^<>]*>/gu;
+const WORDS = /[\p{L}\p{M}\p{N}'\u2019\u02bc\uff07]+/gu;
+
+function casedLetters(text: string): string[] {
+	return [...text].filter((char) => isUpper(char) || isLower(char));
+}
+
+/**
+ * Whether the line around a match in capitals is itself in capitals.
+ *
+ * Markup is not lyrics, and the match's own repeats on the line are no
+ * evidence either way: `OK, OK, OK` is three words spelled in capitals.
+ */
+function isShouted(found: string, line: MatchLine): boolean {
+	const rest = casedLetters(`${line.before} ${line.after}`.replace(TAG, '').split(found).join(''));
+	return rest.length > 0 && rest.every(isUpper);
+}
+
+/** Whether no lyric comes before the match on its line. */
+function beginsLine(before: string): boolean {
+	return !WORD.test(before.replace(TAG, ''));
+}
+
+/** Whether a match of two or more words begins every one of them with a capital. */
+function isCapitalizedByWord(found: string): boolean {
+	const initials = (found.match(WORDS) ?? [])
+		.map((word) => casedLetters(word)[0])
+		.filter((initial) => initial !== undefined);
+	return initials.length > 1 && initials.every(isUpper);
+}
+
 /**
  * What one match is replaced with.
  *
  * A search typed in lower case finds `hold`, `Hold` and `HOLD` alike, so the
- * replacement takes the capitals of the match it lands on: `wait`, `Wait`,
- * `WAIT`. Without that, every line that began with the word would begin in
- * lower case afterwards. A match counts as all capitals only with two or more
- * letters, so the pronoun `I` passes on an initial capital and not a shout.
+ * replacement takes the capitals of the match it lands on:
+ *
+ * - `Hold` gives `Wait`. Without that, every line that began with the word
+ *   would begin in lower case afterwards. The pronoun `I` is one capital too.
+ * - A match capitalised word by word gives a capital for each word of the
+ *   replacement: `New York` gives `Los Angeles`.
+ * - A match all in capitals gives a replacement all in capitals only where the
+ *   rest of its line is in capitals as well: `HOLD` gives `WAIT` in `NOW HOLD
+ *   ME`. In a line with lower-case words the capitals are how the word is
+ *   spelled (`OK`, `DJ`) and say nothing of the word that replaces it, which is
+ *   written as typed, with a capital only where the match begins its line.
  *
  * A search with a capital in it matched only that exact spelling, so its
  * replacement is written exactly as typed.
  */
-export function replacementFor(found: string, search: string, replace: string): string {
+export function replacementFor(
+	found: string,
+	search: string,
+	replace: string,
+	line: MatchLine = NO_LINE
+): string {
 	if (isCaseSensitive(search)) return replace;
-	const cased = [...found].filter((char) => isUpper(char) || isLower(char));
+	const cased = casedLetters(found);
 	if (cased.length === 0 || !isUpper(cased[0]!)) return replace;
-	if (cased.length > 1 && cased.every(isUpper)) return replace.toUpperCase();
-	return capitalize(replace);
+	if (cased.length > 1 && cased.every(isUpper)) {
+		if (isShouted(found, line)) return replace.toUpperCase();
+		return beginsLine(line.before) ? capitalize(replace) : replace;
+	}
+	return isCapitalizedByWord(found) ? replace.replace(WORDS, capitalize) : capitalize(replace);
 }

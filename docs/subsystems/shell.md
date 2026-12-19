@@ -436,15 +436,22 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   that would cut a character in two (a base letter under a combining mark, half a ligature) is
   never a match.
   A search typed in lower case matches either case and writes each replacement in its match's
-  capitals (`replacementFor`): `Hold` becomes `Wait`, `HOLD` becomes `WAIT`, a one-letter
-  capital passes on an initial capital only, and capitals typed into the replacement are kept.
-  A capital in the search means that exact spelling and a replacement written as typed.
+  capitals (`replacementFor`, which reads the match with the rest of its line). `Hold` becomes
+  `Wait`, and a one-letter capital passes on an initial capital only. A match capitalised word
+  by word passes a capital to each word: `New York` becomes `Los Angeles`. A match all in
+  capitals is a shout only where the rest of its line is in capitals too, leaving out markup
+  and the match's own repeats: `HOLD` becomes `WAIT` in `NOW HOLD ME`. In any other line the
+  capitals are the word's own spelling (`OK`, `DJ`) and the replacement is written as typed,
+  with an initial capital only where the match begins its line: `It's gonna be OK` becomes
+  `It's gonna be okay`, and `OK, OK` becomes `Okay, okay`. Capitals typed into the replacement
+  are kept. A capital in the search means that exact spelling and a replacement written as
+  typed.
   Reopening the bar on a selection its search already matches keeps the search and the
   replacement; any other single-line selection of up to 100 characters starts a new search.
   `Replace all` is one transaction, so one undo restores every match.
   Pins: `find-matches.test.ts`, `search-replace.svelte.test.ts` (*searches for whole words…*,
-  *counts the matches inside other words in…*, *writes each replacement…*, *reopens on the
-  search…*).
+  *counts the matches inside other words in…*, *writes each replacement…*, *reads capitals as
+  a shout…*, *reopens on the search…*).
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

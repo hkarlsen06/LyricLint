@@ -92,10 +92,17 @@ function currentMatch(state: EditorState): Current {
 	return { count: matches.length, index: index + 1, match: matches[index] };
 }
 
-/** What `Replace` writes over one match: the typed replacement in that match's capitals. */
+/**
+ * What `Replace` writes over one match: the typed replacement in that match's
+ * capitals, read with the rest of the line the match stands in.
+ */
 function replacementAt(state: EditorState, match: MatchRange): string {
 	const { search, replace } = state.field(findField);
-	return replacementFor(state.sliceDoc(match.from, match.to), search, replace);
+	const { doc } = state;
+	return replacementFor(doc.sliceString(match.from, match.to), search, replace, {
+		before: doc.sliceString(doc.lineAt(match.from).from, match.from),
+		after: doc.sliceString(match.to, doc.lineAt(match.to).to)
+	});
 }
 
 /**

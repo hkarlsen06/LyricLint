@@ -347,10 +347,10 @@ describe('find and replace', () => {
 
 	// Every line that began `Hold` used to begin lower-case `wait` afterwards.
 	it("writes each replacement in its match's capitals, and previews it that way", async () => {
-		const handle = await mount({}, SONG);
+		const handle = await mount({}, ['Hold me close', 'HOLD ON, HOLD TIGHT', 'hold on'].join('\n'));
 		openFind();
 		await page.getByRole('textbox', { name: 'Find' }).fill('hold');
-		await expect.poll(status).toBe('1 of 3');
+		await expect.poll(status).toBe('1 of 4');
 		await page.getByRole('textbox', { name: 'Replace with' }).fill('wait');
 		// The diff shows what the press will write, capital included.
 		await expect
@@ -363,8 +363,36 @@ describe('find and replace', () => {
 			.poll(() => document.querySelector('.ll-fix-preview-insert')?.textContent)
 			.toBe('WAIT');
 
+		await page.getByRole('button', { name: 'Replace all 3' }).click();
+		expect(handle.getSnapshot().text).toBe('Wait me close\nWAIT ON, WAIT TIGHT\nwait on');
+	});
+
+	// `OKAY` in a line that was not shouted, and `Los angeles` for a city.
+	it('reads capitals as a shout only in a shouted line, and carries one for each word', async () => {
+		const handle = await mount(
+			{},
+			["It's gonna be OK", 'OK, OK', 'From New York to new york'].join('\n')
+		);
+		openFind();
+		const find = page.getByRole('textbox', { name: 'Find' });
+		const replace = page.getByRole('textbox', { name: 'Replace with' });
+		await find.fill('ok');
+		await expect.poll(status).toBe('1 of 3');
+		await replace.fill('okay');
+		await expect
+			.poll(() => document.querySelector('.ll-fix-preview-insert')?.textContent)
+			.toBe('okay');
+		await page.getByRole('button', { name: 'Replace all 3' }).click();
+		expect(handle.getSnapshot().text.split('\n').slice(0, 2)).toEqual([
+			"It's gonna be okay",
+			'Okay, okay'
+		]);
+
+		await find.fill('new york');
+		await expect.poll(status).toBe('1 of 2');
+		await replace.fill('los angeles');
 		await page.getByRole('button', { name: 'Replace all 2' }).click();
-		expect(handle.getSnapshot().text.split('\n')[3]).toBe('WAIT ON, wait on');
+		expect(handle.getSnapshot().text.split('\n')[2]).toBe('From Los Angeles to los angeles');
 	});
 
 	it('writes the replacement as typed when the search has a capital', async () => {

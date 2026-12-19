@@ -92,12 +92,50 @@ describe('scanFind', () => {
 });
 
 describe('replacementFor', () => {
+	/** The replacement for the first `found` in `line`, read with the rest of that line. */
+	function within(line: string, found: string, search: string, replace: string): string {
+		const at = line.indexOf(found);
+		return replacementFor(found, search, replace, {
+			before: line.slice(0, at),
+			after: line.slice(at + found.length)
+		});
+	}
+
 	it("carries a match's capitals to the replacement of a lower-case search", () => {
 		expect(replacementFor('hold', 'hold', 'wait')).toBe('wait');
 		expect(replacementFor('Hold', 'hold', 'wait')).toBe('Wait');
-		expect(replacementFor('HOLD', 'hold', 'wait')).toBe('WAIT');
-		expect(replacementFor('HOLD ON', 'hold on', 'wait up')).toBe('WAIT UP');
-		expect(replacementFor('Hold On', 'hold on', 'wait up')).toBe('Wait up');
+		expect(within('NOW HOLD ME', 'HOLD', 'hold', 'wait')).toBe('WAIT');
+		expect(within('JUST HOLD ON TIGHT', 'HOLD ON', 'hold on', 'wait up')).toBe('WAIT UP');
+		expect(within('HOLD ON, HOLD TIGHT', 'HOLD', 'hold', 'wait')).toBe('WAIT');
+		expect(within('HEY <i>DJ</i> PLAY', 'DJ', 'dj', 'deejay')).toBe('DEEJAY');
+	});
+
+	it('shouts only where the rest of the line is shouted', () => {
+		expect(within("It's gonna be OK", 'OK', 'ok', 'okay')).toBe('okay');
+		expect(within('Hey Mr. DJ, play it', 'DJ', 'dj', 'deejay')).toBe('deejay');
+		expect(within('I said STOP right now', 'STOP', 'stop', 'halt')).toBe('halt');
+		// Its own repeats and the markup around it are not evidence of a shout.
+		expect(replacementFor('OK', 'ok', 'okay', { before: 'OK, ', after: ', OK' })).toBe('okay');
+		expect(within('and (<i>OK</i>)', 'OK', 'ok', 'okay')).toBe('okay');
+	});
+
+	it('gives a word spelled in capitals an initial capital where it begins its line', () => {
+		expect(replacementFor('OK', 'ok', 'okay')).toBe('Okay');
+		expect(within('OK, OK, OK', 'OK', 'ok', 'okay')).toBe('Okay');
+		expect(within("DJ, won't you play it", 'DJ', 'dj', 'deejay')).toBe('Deejay');
+		expect(within('(<i>OK</i>) alright', 'OK', 'ok', 'okay')).toBe('Okay');
+	});
+
+	it('carries a capital for each word of a match capitalised word by word', () => {
+		expect(replacementFor('New York', 'new york', 'los angeles')).toBe('Los Angeles');
+		expect(within('In New York tonight', 'New York', 'new york', 'los angeles')).toBe(
+			'Los Angeles'
+		);
+		expect(replacementFor('Hold On', 'hold on', 'wait up')).toBe('Wait Up');
+		expect(replacementFor("Don't Stop", "don't stop", "can't quit")).toBe("Can't Quit");
+		// One capital at the head of a phrase is the start of a line, not a title.
+		expect(replacementFor('Hold on', 'hold on', 'wait up')).toBe('Wait up');
+		expect(replacementFor('Hold', 'hold', 'wait up')).toBe('Wait up');
 	});
 
 	it('gives a one-letter capital an initial capital, not a shout', () => {
