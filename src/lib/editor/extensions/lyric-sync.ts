@@ -1214,6 +1214,9 @@ export function syncMoveTo(view: EditorView, pos: number): boolean {
 export function lyricSync(options: LyricSyncOptions): Extension {
 	// When this editor last said a refused edit out loud. See `refusalRestMs`.
 	let lastRefusal = Number.NEGATIVE_INFINITY;
+	// The caret move a redone step is waiting to make, if one is. See the
+	// `caretEffect` listener below.
+	let pendingCaret: object | undefined;
 	return [
 		lyricSyncField,
 		// A tap and a step back are steps of the editor's history (the anchors
@@ -1358,6 +1361,19 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// A redone tap or step back puts the caret where the step had put it.
 		// See `caretEffect`. Undo carries the effect too, and there it names the
 		// selection history has already restored, so nothing moves.
+		//
+		// **The move waits for the update it answers to finish.** Dispatched from
+		// inside this listener it nested a second update in the first: every
+		// listener registered after this one saw the caret's update and then the
+		// redo's, newest first. The snapshot bridge is the last of them, so the
+		// shell was left holding history's selection, the line above the caret,
+		// and the Song panel's line timing read and wrote that line. A microtask
+		// runs once the redo's update has been handed to every listener, and
+		// before the next key, so nothing sees the two out of order.
+		//
+		// A move not yet made is dropped by anything that places the caret or
+		// changes the text after it: an undo made in the same breath as the redo
+		// names its own caret, and the redone one must not land on top of it.
 		EditorView.updateListener.of((update) => {
 			let caret: number | undefined;
 			for (const transaction of update.transactions) {
@@ -1365,13 +1381,26 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 					if (effect.is(caretEffect)) caret = effect.value;
 				}
 			}
-			if (caret === undefined) return;
+			if (caret === undefined) {
+				if (update.docChanged || update.selectionSet) pendingCaret = undefined;
+				return;
+			}
+			pendingCaret = undefined;
 			const pos = Math.min(caret, update.state.doc.length);
 			if (update.state.selection.main.head === pos) return;
-			update.view.dispatch({
-				selection: { anchor: pos },
-				effects: EditorView.scrollIntoView(pos, { y: 'nearest' }),
-				annotations: Transaction.addToHistory.of(false)
+			const move = {};
+			pendingCaret = move;
+			const { view } = update;
+			queueMicrotask(() => {
+				if (pendingCaret !== move) return;
+				pendingCaret = undefined;
+				const at = Math.min(pos, view.state.doc.length);
+				if (view.state.selection.main.head === at) return;
+				view.dispatch({
+					selection: { anchor: at },
+					effects: EditorView.scrollIntoView(at, { y: 'nearest' }),
+					annotations: Transaction.addToHistory.of(false)
+				});
 			});
 		}),
 		// The linked fill's notice, reported whenever what the strip draws would

@@ -55,6 +55,8 @@ async function mount(options: {
 	/** Every report of a linked fill's notice, newest last. */
 	fills: (FillReport | undefined)[];
 	anchorsChanged: ReturnType<typeof vi.fn>;
+	/** The caret in the last snapshot the shell was handed, which is the one it holds. */
+	reportedCaret: () => number | undefined;
 }> {
 	let handle: EditorHandle | undefined;
 	const seek = vi.fn();
@@ -64,8 +66,11 @@ async function mount(options: {
 	const notices: string[] = [];
 	const retimes: ({ changed: number } | undefined)[] = [];
 	const fills: (FillReport | undefined)[] = [];
+	let reported: number | undefined;
 	const callbacks: LyricEditorCallbacks = {
-		onSnapshot: vi.fn(),
+		onSnapshot: (snapshot) => {
+			reported = snapshot.selection.head;
+		},
 		onAssignRequest: vi.fn(),
 		onSectionHeaderRequest: vi.fn(),
 		onDiagnosticActivate: vi.fn(),
@@ -113,7 +118,17 @@ async function mount(options: {
 	if (!handle) throw new Error('CodeMirror did not publish its editor handle.');
 	// Gutter hit testing uses measured line heights, settled on CodeMirror's next frame.
 	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-	return { handle, seek, syncChanges, announcements, notices, retimes, fills, anchorsChanged };
+	return {
+		handle,
+		seek,
+		syncChanges,
+		announcements,
+		notices,
+		retimes,
+		fills,
+		anchorsChanged,
+		reportedCaret: () => reported
+	};
 }
 
 /**
@@ -1927,6 +1942,67 @@ describe('sync mode', () => {
 		handle.undo?.();
 		handle.redo?.();
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
+		await userEvent.keyboard(' ');
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
+	});
+
+	// History restores the selection a tap started from, on redo as on undo,
+	// and the run moves the caret to where the tap had put it. The shell reads
+	// the caret off the last snapshot it was handed (the Song panel's line
+	// timing does), and that snapshot was the one history's selection made:
+	// the caret was on the redone line and the shell held the line above.
+	it('hands the shell the caret a redone tap leaves, and an undone one', async () => {
+		const longer = [...song.split('\n'), 'third line'].join('\n');
+		const { handle, reportedCaret } = await mount({
+			text: longer,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard('  ');
+		expect(reportedCaret()).toBe(longer.indexOf('second line'));
+
+		await userEvent.keyboard('{Control>}z{/Control}');
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
+		expect(reportedCaret()).toBe(longer.indexOf('first line'));
+
+		await userEvent.keyboard('{Control>}y{/Control}');
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('second line'));
+		expect(reportedCaret()).toBe(longer.indexOf('second line'));
+
+		// A step back is a step too: taken back and redone, the caret and the
+		// snapshot agree at both ends.
+		await userEvent.keyboard('{Backspace}');
+		expect(reportedCaret()).toBe(longer.indexOf('first line'));
+		await userEvent.keyboard('{Control>}z{/Control}');
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('second line'));
+		expect(reportedCaret()).toBe(longer.indexOf('second line'));
+		await userEvent.keyboard('{Control>}y{/Control}');
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
+		expect(reportedCaret()).toBe(longer.indexOf('first line'));
+	});
+
+	// A redo and an undo made in one breath: the redo's caret has not been
+	// placed yet when the undo lands, and must not be placed after it.
+	it('drops a redone caret that an undo overtook', async () => {
+		const longer = [...song.split('\n'), 'third line'].join('\n');
+		const { handle, reportedCaret } = await mount({
+			text: longer,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard('  ');
+		handle.undo?.();
+
+		handle.redo?.();
+		handle.undo?.();
+		await Promise.resolve();
+
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
+		expect(reportedCaret()).toBe(longer.indexOf('first line'));
 		await userEvent.keyboard(' ');
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
 	});

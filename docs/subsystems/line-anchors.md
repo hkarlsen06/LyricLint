@@ -174,7 +174,12 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 - A redone tap or step back puts the caret where the step had put it. History restores the
   selection an effect-only step started from, on redo as on undo, so the step's inverse
   carries the caret (`caretEffect`) and a listener in `lyricSync` moves it. Left alone, the
-  next tap rewrote the redone line.
+  next tap rewrote the redone line. The move is made in a microtask, once the redo's update
+  has reached every listener. Dispatched from inside the listener it nested an update, the
+  listeners after it saw the two newest first, and the snapshot bridge, which is last, left
+  the shell holding history's selection: the Song panel's line timing then read and wrote the
+  line above the caret. A move not yet made is dropped by a later caret, selection or text
+  change. `line-anchoring.svelte.test.ts` reads the last snapshot after undo and redo.
 - The tap is also a control (`Tap each line`), bound to the `lyricSyncTap` command, drawn on
   every pointer, never focusing the editor; entry focus is deferred one frame. Phone task
   views focus the tap control on entry to dismiss the keyboard, while desktop focuses
