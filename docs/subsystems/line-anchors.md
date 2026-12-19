@@ -180,7 +180,9 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   back or the lyric format changes, `setArrives`). A draft with a conversion model restates
   the whole set beside every recorded step, its undo and its redo (`setLineAnchorsEffect`
   inside history), and that restatement empties nothing: it rides the transaction that marks
-  a fill's copies. A line draws `ll-time-cell--derived`, a tilde hung off the start of the number, out
+  a fill's copies. The open ± pair follows the same test: it closes when the set arrives, and
+  through a restated set it stays while its line holds a time, so a nudge on such a draft
+  leaves the pair for the next press. A line draws `ll-time-cell--derived`, a tilde hung off the start of the number, out
   of flow and with no width, while the time it carries is the copied one. So a tap, a stamp,
   a nudge or a cleared time takes the mark off with no bookkeeping, and undo of any of them
   puts it back. An entry is removed only when the tape has played `derivedHeardSeconds` of

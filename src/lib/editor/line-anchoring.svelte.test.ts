@@ -3585,6 +3585,32 @@ describe('timing in the undo history', () => {
 		expect(handle.getUndoDepth?.()).toBe(0);
 	});
 
+	// A draft that has been through a format switch restates the whole set
+	// beside every timing step. The pair asks about one line's time, and that
+	// line is still timed after a nudge, so the second press has its button.
+	it('keeps the pair open through a nudge on a draft with a conversion model', async () => {
+		const { handle } = await mount({ text: lyric, mediaTime: () => 0 });
+		expect(handle.switchProfile?.('musixmatch')).toEqual({ ok: true });
+		expect(handle.switchProfile?.('genius')).toEqual({ ok: true });
+		expect(handle.getSnapshot().conversion).toBeDefined();
+		await withColumn(handle, 0);
+		handle.setLineAnchors?.(timed);
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10'));
+		press(cellFor('first line'), '[data-anchor-stamp]');
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.00'));
+
+		press(cellFor('first line'), '[data-anchor-nudge="1"]');
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.25'));
+		press(cellFor('first line'), '[data-anchor-nudge="1"]');
+		await vi.waitFor(() => expect(cellFor('first line').textContent).toContain('0:10.50'));
+
+		// Clearing the time takes the pair's subject away, and the pair with it.
+		handle.setLineTiming?.(2, undefined);
+		await vi.waitFor(() =>
+			expect(cellFor('first line').querySelector('[data-anchor-nudge]')).toBeNull()
+		);
+	});
+
 	// The reported failure, through the keys: Backspace at the start of a timed
 	// line under an untimed one, then `Ctrl+Z`. The text came back and the time
 	// stayed on the header.

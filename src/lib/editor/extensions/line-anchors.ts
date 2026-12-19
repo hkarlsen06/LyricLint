@@ -1023,8 +1023,23 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 				// that is the model following the step. Emptying there left a fill
 				// on such a draft with no marks at all. A mark left on a line that
 				// now holds another time is inert, so nothing needs removing.
-				if (setArrives(transaction)) derived = RangeSet.empty;
-				adjusting = undefined;
+				//
+				// The open pair follows the same line: it closes when the set
+				// arrives, and through a restated set it stays for as long as its
+				// line holds a time, so a nudge leaves the pair for the next press.
+				if (setArrives(transaction)) {
+					derived = RangeSet.empty;
+					adjusting = undefined;
+				} else if (
+					adjusting !== undefined &&
+					!anchorOnLine(
+						transaction.state,
+						anchors,
+						Math.min(adjusting, transaction.state.doc.length)
+					)
+				) {
+					adjusting = undefined;
+				}
 			} else if (effect.is(markDerivedAnchorsEffect)) {
 				for (const mark of effect.value) {
 					derived = withAnchor(
