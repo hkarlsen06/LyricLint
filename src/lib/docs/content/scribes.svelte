@@ -70,7 +70,7 @@
 </p>
 <p>
 	Within a session, <Keys combo="Mod-z" /> and <strong>Undo</strong> in the toolbar take back edits, including
-	fixes and line times.
+	fixes and line times. In a narrow window <strong>Undo</strong> may be behind <strong>Document</strong>.
 </p>
 <p>
 	Browsers can clear site storage when the disk runs low. If yours treats LyricLint's storage as

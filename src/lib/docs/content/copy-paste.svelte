@@ -48,6 +48,12 @@
 	a message asks you to check its clipboard permission.
 </p>
 <p>
+	The copy button and <strong>Export</strong> stay in the toolbar at every window size. In a
+	narrow window a long title shortens first. If the window is still too narrow for both of them
+	and the rest, <strong>Undo</strong>, <strong>Redo</strong>, the language and
+	<strong>Compare</strong> move behind <strong>Document</strong>, beside them.
+</p>
+<p>
 	The copy is exactly the text in the editor, character for character. Performer formatting stays as
 	the literal markup Genius uses, such as <code>&lt;i&gt;</code> and <code>&lt;b&gt;</code>, and
 	annotation markup stays as it was.

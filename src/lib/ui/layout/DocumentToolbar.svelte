@@ -28,7 +28,22 @@
 		brandRevealed?: boolean;
 	} = $props();
 	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	// One row holds the whole bar down to 78rem. Under that a draft whose export
+	// draws has more outputs than a laptop or split-screen window has room for,
+	// so the commands that act on the document fold into the phone's `Document`
+	// disclosure and the outputs keep the trailing edge. The test is the window
+	// and the draft's format tools, never the title or whether there are lyrics
+	// yet: a control that moved because a name got longer, or on the first
+	// character, would be a bar that cannot be learned. Under 56rem the bar takes
+	// a second row (the stylesheet's stacked tier), which has room for all of it.
+	const laptop = new MediaQuery('(min-width: 56.001rem) and (max-width: 77.999rem)');
+	const folded = $derived(phone.current || (laptop.current && controller.showsFormatTools));
 	let commandsOpen = $state(false);
+	// A menu left open by a window that then grew would reopen, unasked, the next
+	// time the window narrowed.
+	$effect(() => {
+		if (!folded) commandsOpen = false;
+	});
 	let commandsTrigger = $state<HTMLButtonElement>();
 	let undoButton = $state<HTMLButtonElement>();
 	let redoButton = $state<HTMLButtonElement>();
@@ -179,10 +194,10 @@
 {#snippet secondaryCommands()}
 	<div
 		class="document-toolbar__secondary"
-		class:document-toolbar__secondary--phone={phone.current}
+		class:document-toolbar__secondary--folded={folded}
 		{@attach dismissOnOutside(() => (commandsOpen = false))}
 	>
-		{#if phone.current}
+		{#if folded}
 			<button
 				bind:this={commandsTrigger}
 				type="button"
@@ -195,8 +210,8 @@
 		<div
 			id="document-commands"
 			class="document-toolbar__secondary-actions"
-			class:surface-lift={phone.current}
-			hidden={phone.current && !commandsOpen}
+			class:surface-lift={folded}
+			hidden={folded && !commandsOpen}
 		>
 			{#if phone.current}
 				<button
@@ -220,26 +235,26 @@
 			<button
 				bind:this={undoButton}
 				type="button"
-				class="{phone.current ? 'button' : 'icon-button'} button--quiet document-toolbar__history"
+				class="{folded ? 'button' : 'icon-button'} button--quiet document-toolbar__history"
 				aria-label="Undo"
 				title="Undo"
 				disabled={!controller.snapshot.canUndo}
 				onclick={(event) => runHistory(event, false)}
 			>
 				<ArrowCounterClockwiseIcon aria-hidden="true" size={16} weight="bold" />
-				{#if phone.current}Undo{/if}
+				{#if folded}Undo{/if}
 			</button>
 			<button
 				bind:this={redoButton}
 				type="button"
-				class="{phone.current ? 'button' : 'icon-button'} button--quiet document-toolbar__history"
+				class="{folded ? 'button' : 'icon-button'} button--quiet document-toolbar__history"
 				aria-label="Redo"
 				title="Redo"
 				disabled={!controller.snapshot.canRedo}
 				onclick={(event) => runHistory(event, true)}
 			>
 				<ArrowClockwiseIcon aria-hidden="true" size={16} weight="bold" />
-				{#if phone.current}Redo{/if}
+				{#if folded}Redo{/if}
 			</button>
 			<LanguagePicker
 				language={controller.language}
@@ -247,7 +262,9 @@
 				recentLanguages={controller.recentLanguages}
 				onchoose={(tag) => controller.setLanguage(tag)}
 				label="Document language"
-				triggerLabel={phone.current ? 'Document language' : `Document: ${controller.language}`}
+				triggerLabel={phone.current
+					? 'Document language'
+					: `${folded ? 'Document language' : 'Document'}: ${controller.language}`}
 				custom
 				disabled={!!controller.snapshot.conversionRecovery ||
 					!!controller.snapshot.originalRecovery}
@@ -256,14 +273,12 @@
 			<!-- Reviewing what the copy will change on the page is the step before
 		     copying it, so it sits beside the action it precedes. The component
 		     gates itself on the document being empty. -->
-			{#if !phone.current && !controller.isEmpty}<span
-					class="document-toolbar__divider"
-					aria-hidden="true"
+			{#if !folded && !controller.isEmpty}<span class="document-toolbar__divider" aria-hidden="true"
 				></span>{/if}
 			<CompareDialog
 				{controller}
 				onDismiss={() => (commandsOpen = false)}
-				returnFocus={phone.current ? commandsTrigger : undefined}
+				returnFocus={folded ? commandsTrigger : undefined}
 			/>
 		</div>
 	</div>
@@ -336,7 +351,7 @@
 		>
 			{#if controller.saveStatus === 'failed'}
 				<WarningIcon class="save-status__icon" aria-hidden="true" size={13} weight="bold" />
-				Save failed
+				<span class="save-status__words">Save failed</span>
 			{/if}
 		</span>
 	</div>
@@ -458,6 +473,9 @@
 		position: relative;
 		display: flex;
 		min-width: 0;
+		/* The name is what gives way when the row is short, and all of it goes
+		   before the failed-save readout loses a letter. */
+		flex-shrink: 999;
 		border: var(--border-width) solid transparent;
 		border-radius: var(--radius-control);
 		align-items: center;
@@ -513,42 +531,56 @@
 		flex: none;
 	}
 
+	.save-status__words {
+		overflow: hidden;
+		min-width: 0;
+		text-overflow: ellipsis;
+	}
+
+	/* The one readout that draws is the last thing in the strip to give way: with
+	   the title already at its floor the words shorten, and the alert glyph, the
+	   colour and the tooltip still carry the state. */
 	.save-status.failed {
+		min-width: 0;
 		color: var(--color-danger);
 		font-weight: var(--font-weight-semibold);
 	}
 
-	/* The toolbar scrolls sideways rather than wrapping, for the reason the transport
-	   strip does: wrapped, it became a two-line band across the top of the window,
-	   which is a second header's worth of chrome taken off the document for a row
-	   whose contents never grew. Both groups stop absorbing slack (a growing
-	   identity strip has nothing to push the commands against once the row is wider
-	   than the window), and the bar is hidden, like the strip's, so a permanent grey
-	   rule is not drawn under the toolbar at every narrow width. */
-	@media (max-width: 78rem) {
-		.document-toolbar {
-			overflow-x: auto;
-			scrollbar-width: none;
-		}
-
-		.document-toolbar__identity,
-		.document-toolbar__commands {
-			flex: none;
+	/* The words already name the outputs, so in the short half of the one-row
+	   range their glyphs go and the width is the title's. */
+	@media (max-width: 62rem) {
+		.document-toolbar__commands > :global(.button > svg) {
+			display: none;
 		}
 	}
 
-	@media (pointer: fine) and (max-width: 46rem) {
-		/* Identity and commands get their own row before either can be clipped.
-		   Labels stay visible; very narrow windows wrap the command row. */
+	/* The bar never scrolls sideways: a hidden scroller put the outputs outside
+	   the window with nothing to say they existed. At every width the commands
+	   keep the trailing edge and the identity strip gives way, which is the title
+	   truncating. What cannot fit beside the outputs then folds into `Document`
+	   (the script's `folded`), and under 56rem the two groups take a row each,
+	   which is a second header's worth of chrome and so the last resort. */
+	@media (pointer: fine) and (max-width: 56rem) {
 		.document-toolbar {
 			flex-wrap: wrap;
-			padding: var(--space-2);
-			gap: var(--space-2);
 		}
 
 		.document-toolbar__identity,
 		.document-toolbar__commands {
 			flex: 1 1 100%;
+		}
+
+		.document-toolbar__commands {
+			flex-wrap: wrap;
+			justify-content: flex-end;
+		}
+	}
+
+	@media (pointer: fine) and (max-width: 46rem) {
+		/* Labels stay visible; very narrow windows wrap the command row. */
+		.document-toolbar {
+			padding: var(--space-2);
+			gap: var(--space-2);
 		}
 
 		.document-toolbar__identity {
@@ -572,20 +604,12 @@
 		}
 
 		.document-toolbar__commands {
-			flex-wrap: wrap;
-			justify-content: flex-end;
 			gap: var(--space-1);
 		}
 
 		.document-toolbar__commands > .button {
 			padding-inline: var(--space-2);
 			font-size: var(--font-size-sm);
-		}
-
-		/* The words already name these actions. Keep the history glyphs, which
-		   have no visible text, and spend the remaining width on full labels. */
-		.document-toolbar__commands > :global(.button > svg) {
-			display: none;
 		}
 
 		.document-toolbar__history + .document-toolbar__history {
@@ -612,7 +636,7 @@
 	/* History and language are settings and corrections, so they rest muted;
 	   Compare opens the first of the document's outputs and reads at full tone
 	   beside Export, which shares its group. */
-	.document-toolbar__secondary:not(.document-toolbar__secondary--phone)
+	.document-toolbar__secondary:not(.document-toolbar__secondary--folded)
 		.document-toolbar__secondary-actions
 		:global(.compare-trigger:not(:disabled)) {
 		color: var(--color-text);
@@ -644,19 +668,24 @@
 	.document-toolbar__secondary-actions > :global(.language-trigger) {
 		max-width: 12rem;
 	}
+	.document-toolbar__secondary--folded
+		.document-toolbar__secondary-actions
+		> :global(.language-trigger) {
+		max-width: none;
+	}
 	.document-toolbar__secondary-actions[hidden] {
 		display: none;
 	}
-	.document-toolbar__secondary--phone {
+	.document-toolbar__secondary--folded {
 		flex: none;
 		position: relative;
 	}
 	/* The way into the document's other commands rests muted beside Open, the
 	   other way into something; the title is the one strong word in the row. */
-	.document-toolbar__secondary--phone > .button[aria-expanded='false'] {
+	.document-toolbar__secondary--folded > .button[aria-expanded='false'] {
 		color: var(--color-text-muted);
 	}
-	.document-toolbar__secondary--phone .document-toolbar__secondary-actions {
+	.document-toolbar__secondary--folded .document-toolbar__secondary-actions {
 		position: absolute;
 		inset-block-start: 100%;
 		inset-inline-end: 0;
@@ -672,11 +701,11 @@
 		flex-direction: column;
 		align-items: stretch;
 	}
-	.document-toolbar__secondary--phone
+	.document-toolbar__secondary--folded
 		.document-toolbar__secondary-actions:has(:global(dialog:modal)) {
 		visibility: hidden;
 	}
-	.document-toolbar__secondary--phone .document-toolbar__secondary-actions :global(dialog:modal) {
+	.document-toolbar__secondary--folded .document-toolbar__secondary-actions :global(dialog:modal) {
 		visibility: visible;
 	}
 	.document-toolbar--phone {
@@ -751,14 +780,16 @@
 			padding-inline: var(--space-2);
 		}
 	}
-	.document-toolbar__secondary--phone .document-toolbar__secondary-actions > :global(button) {
+	.document-toolbar__secondary--folded .document-toolbar__secondary-actions > :global(button) {
 		width: 100%;
 		margin-inline: 0;
 		justify-content: flex-start;
 		text-align: start;
 		white-space: normal;
 	}
-	.document-toolbar__secondary--phone .document-toolbar__secondary-actions > :global(button > svg) {
+	.document-toolbar__secondary--folded
+		.document-toolbar__secondary-actions
+		> :global(button > svg) {
 		flex: none;
 	}
 </style>

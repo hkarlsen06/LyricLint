@@ -284,13 +284,27 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   children the button order tests count. Phones keep the tag on the command row. When
   `Musixmatch tools` hides the tag and Export, the divider still parts language from Compare
   and the copy.
-  The draft-title group shrinks within the identity strip, truncating a long title before
-  it can overlap Open, New or the document commands. The complete title remains editable.
+  The bar never scrolls sideways, at any width. The commands keep the trailing edge and
+  the identity strip gives way: the draft-title group shrinks, truncating a long title
+  before it can overlap Open, New or the document commands, and the complete title remains
+  editable. Copy and Export are the last controls to leave. Between 56rem and 78rem a
+  draft whose Export draws folds Undo, Redo, the document language and Compare into the
+  `Document` disclosure, which sits before the outputs and opens the phone's menu (minus
+  `New 'scribe`, which keeps its plus, and the selection language); the language row there
+  names the language. A draft with no Export keeps all of it in the bar at those widths,
+  because it fits. The fold reads the window and `showsFormatTools` only, never the title or
+  whether there are lyrics yet, so no control moves when a name gets longer or on the first
+  character. Under 62rem the outputs drop their glyphs, and under 56rem a mouse-driven
+  window gives the identity and the commands a row each, with every command in the open.
+  A failed save takes its room from the title and shortens its own words last. Pins:
+  `DocumentToolbar.svelte.test.ts`, and `Workspace.svelte.test.ts` (*keeps every toolbar
+  command on screen…*).
   Enter in the title commits it and focuses the lyrics on desktop; on the phone layout it
   only blurs, so no keyboard opens. Pins: `Workspace.svelte.test.ts` (*returns the keyboard
   to the lyrics…*), `MobileCommands.svelte.test.ts` (*commits a phone title…*).
 - When Undo or Redo exhausts its history while holding focus, focus moves to the available
-  opposite command. The phone Document menu stays open; history never opens the editor keyboard.
+  opposite command. The Document menu stays open, on a phone and on a folded desktop bar;
+  history never opens the editor keyboard.
 - Undo and redo answer from the whole window. `create-editor.ts` binds the editor's own
   history chords at the window (`windowHistory`, on the `windowFind` gate) and stands down
   for a text field or contenteditable, which covers the lyrics and leaves every field its

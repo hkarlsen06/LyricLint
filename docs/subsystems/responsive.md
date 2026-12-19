@@ -24,9 +24,12 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   `e2e/mobile-workbench.spec.ts` pins the writing, tools, rotation, and recovery flow.
 - `PHONE_WORKSPACE_QUERY` selects task views only on primary coarse pointers at or below
   `68rem`. It aliases the shared interaction query used by the editor. The matching CSS
-  query must move with it. Fine-pointer windows retain the split, document commands, and
-  explicit Expand editor control at every width. `DesktopWorkspace.svelte.test.ts` pins narrow
-  mouse-driven windows; `MobileWorkspace.svelte.test.ts` uses real coarse-pointer task views. `Workspace.svelte.test.ts` pins expansion.
+  query must move with it. Fine-pointer windows retain the split and the explicit Expand
+  editor control at every width. Their document commands stay in the toolbar too, except
+  between 56rem and 78rem on a draft whose Export draws, where they fold into `Document`
+  so the outputs stay in the window (`docs/subsystems/shell.md`, the toolbar rule); under
+  56rem the bar takes a second row and draws them all. `DesktopWorkspace.svelte.test.ts` pins narrow
+  mouse-driven windows; `DocumentToolbar.svelte.test.ts` pins the fold; `MobileWorkspace.svelte.test.ts` uses real coarse-pointer task views. `Workspace.svelte.test.ts` pins expansion.
 - Review opens the list with no automatic preview. Selecting a finding reveals the real
   editor above one decision surface, sharing the ordinary diagnostic implementation and
   diff. Tapping an editor underline or count badge opens the chosen finding in this same
