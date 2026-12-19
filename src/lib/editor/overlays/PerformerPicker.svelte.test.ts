@@ -824,6 +824,186 @@ describe('PerformerPicker section questions', () => {
 	});
 });
 
+describe('PerformerPicker linked scope', () => {
+	beforeAll(async () => {
+		await page.viewport(900, 600);
+	});
+
+	afterAll(async () => {
+		await page.viewport(414, 896);
+	});
+
+	const peers = ['Chorus 2', 'Outro'];
+	const line = () => document.querySelector('.picker__scope-line')?.textContent?.trim();
+
+	it('draws no scope row for a section that is not linked', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		expect(document.querySelector('.picker__scope')).toBeNull();
+		expect(page.getByRole('button', { name: 'Only this section' }).elements()).toHaveLength(0);
+	});
+
+	it('names the link at rest and every section the pressed answer changes', async () => {
+		const reach = vi.fn((ids: string[]) => (ids.includes('lars ulrik') ? peers : ['Chorus 2']));
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers, sectionOnly: false, reach },
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		// Nothing to apply yet, so there is no change to describe.
+		expect(line()).toBe('Linked with Chorus 2 and Outro');
+		expect(reach).not.toHaveBeenCalled();
+		// Announced as it changes, since it is the consequence of the press.
+		expect(document.querySelector('.picker__scope-line')?.getAttribute('aria-live')).toBe('polite');
+
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		expect(line()).toBe('Also changes Chorus 2 and Outro');
+		expect(reach).toHaveBeenLastCalledWith(['lars ulrik']);
+
+		await userEvent.click(page.getByRole('button', { name: 'Leif Terje' }));
+		expect(line()).toBe('Also changes Chorus 2, not Outro');
+	});
+
+	it('keeps the answer here with Only this section, and says what stays', async () => {
+		const onApply = vi.fn();
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers, sectionOnly: false, reach: () => peers },
+			onApply,
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+		const onlyHere = page.getByRole('button', { name: 'Only this section', exact: true });
+		await expect.element(onlyHere).toHaveAttribute('aria-pressed', 'false');
+		expect(document.querySelector('.only-here')?.classList.contains('button--quiet')).toBe(true);
+
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		await userEvent.click(onlyHere);
+
+		await expect.element(onlyHere).toHaveAttribute('aria-pressed', 'true');
+		// Raised out of the quiet tier, so the state is not colour alone.
+		expect(document.querySelector('.only-here')?.classList.contains('button--quiet')).toBe(false);
+		expect(line()).toBe('Chorus 2 and Outro stay as they are');
+
+		await userEvent.click(page.getByRole('button', { name: /Apply/u }));
+		expect(onApply).toHaveBeenCalledExactlyOnceWith(['lars ulrik'], { onlyHere: true });
+	});
+
+	it('applies to the linked sections unless told otherwise', async () => {
+		const onApply = vi.fn();
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers, sectionOnly: false, reach: () => peers },
+			onApply,
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+		await userEvent.click(page.getByRole('button', { name: /Apply/u }));
+
+		expect(onApply).toHaveBeenCalledExactlyOnceWith(['lars ulrik'], { onlyHere: false });
+	});
+
+	it('reaches the switch by Tab and by the section-only chord', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers, sectionOnly: false, reach: () => peers },
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+		const onlyHere = page.getByRole('button', { name: 'Only this section', exact: true });
+
+		await userEvent.keyboard('{Control>}{Shift>}l{/Shift}{/Control}');
+		await expect.element(onlyHere).toHaveAttribute('aria-pressed', 'true');
+		await userEvent.keyboard('{Control>}{Shift>}l{/Shift}{/Control}');
+		await expect.element(onlyHere).toHaveAttribute('aria-pressed', 'false');
+
+		// Apply is disabled until the answer changes, so the switch follows the roster.
+		await userEvent.keyboard('{Tab}');
+		expect(document.activeElement).toBe(onlyHere.element());
+		await userEvent.keyboard(' ');
+		await expect.element(onlyHere).toHaveAttribute('aria-pressed', 'true');
+	});
+
+	it('carries the switch from an earlier step of the same card', async () => {
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: [],
+			allowRemoval: false,
+			linked: { peers, sectionOnly: false, reach: () => peers },
+			initialOnlyHere: true,
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		await expect
+			.element(page.getByRole('button', { name: 'Only this section', exact: true }))
+			.toHaveAttribute('aria-pressed', 'true');
+		expect(line()).toBe('Chorus 2 and Outro stay as they are');
+	});
+
+	it('offers no switch where the section is already edited on its own', async () => {
+		const reach = vi.fn(() => peers);
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers, sectionOnly: true, reach },
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+
+		expect(line()).toBe('Editing this section only. Chorus 2 and Outro stay as they are.');
+		expect(page.getByRole('button', { name: 'Only this section' }).elements()).toHaveLength(0);
+		expect(reach).not.toHaveBeenCalled();
+	});
+
+	it('keeps the row inside the card and under the answer, however many sections', async () => {
+		const many = ['Chorus 2', 'Chorus 3', 'Chorus 4', 'Post-Chorus 2', 'Bridge 2', 'Outro'];
+		await render(PerformerPicker, {
+			performers: crowdedRoster(),
+			initialSelectedIds: ['leif tore'],
+			linked: { peers: many, sectionOnly: false, reach: () => many },
+			onApply: vi.fn(),
+			onCancel: vi.fn(),
+			returnFocus: () => {}
+		});
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
+
+		expect(line()).toBe(
+			'Also changes Chorus 2, Chorus 3, Chorus 4, Post-Chorus 2, Bridge 2, and Outro'
+		);
+		const card = document.querySelector<HTMLElement>('.picker')!.getBoundingClientRect();
+		const row = document.querySelector<HTMLElement>('.picker__scope')!.getBoundingClientRect();
+		const roster = document.querySelector<HTMLElement>('.roster')!.getBoundingClientRect();
+		const button = document.querySelector<HTMLElement>('.only-here')!.getBoundingClientRect();
+		expect(row.left).toBeGreaterThanOrEqual(card.left);
+		expect(row.right).toBeLessThanOrEqual(card.right);
+		expect(button.right).toBeLessThanOrEqual(card.right);
+		expect(row.top).toBeGreaterThanOrEqual(roster.bottom);
+		// Every name is on screen: the line wraps, it is never cut.
+		const text = document.querySelector<HTMLElement>('.picker__scope-line')!;
+		expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+	});
+});
+
 describe('PerformerPicker unknown voices', () => {
 	it('makes Add voice the named-voice CTA and keeps Unknown voice secondary', async () => {
 		await render(PerformerPicker, {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LinkBreakIcon from 'phosphor-svelte/lib/LinkBreakIcon';
+	import LinkIcon from 'phosphor-svelte/lib/LinkIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import { onMount, tick, untrack } from 'svelte';
@@ -9,6 +11,15 @@
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import type { ScreenRect } from '../contracts.js';
 	import { clearOfPlacement, preferredControlPlacement } from './anchored-position.js';
+	import { linkScopeLine } from './link-scope.js';
+
+	/**
+	 * How an answer is applied in a linked section: `onlyHere` keeps it out of
+	 * the sections it is linked with. Handed over only by a card that is linked.
+	 */
+	interface ApplyOptions {
+		onlyHere: boolean;
+	}
 
 	interface Props {
 		performers: readonly PerformerRecord[];
@@ -41,9 +52,23 @@
 		 * `Whole section`: the chosen performers sing every line of the section,
 		 * answered in one press at the first question. Drawn only with a handler.
 		 */
-		onApplyWhole?: (performerIds: PerformerId[]) => void | Promise<void>;
+		onApplyWhole?: (performerIds: PerformerId[], options?: ApplyOptions) => void | Promise<void>;
 		/** The section the card is about, as the Linking panel names it. */
 		sectionName?: string;
+		/**
+		 * The link the section belongs to, when it is linked: an assignment made
+		 * here is also written to those sections. The card then carries one line
+		 * naming every section the pressed answer changes (`reach`, asked of the
+		 * expansion that will write them) and `Only this section` beside it.
+		 * `reach` answers `undefined` for an answer that writes nothing.
+		 */
+		linked?: {
+			peers: readonly string[];
+			sectionOnly: boolean;
+			reach: (performerIds: PerformerId[]) => readonly string[] | undefined;
+		};
+		/** `Only this section` as answered at an earlier step of the same card. */
+		initialOnlyHere?: boolean;
 		applyLabel?: string;
 		/**
 		 * What applying with nobody selected does, when that is a real answer:
@@ -91,8 +116,8 @@
 		 */
 		canAddUnknown?: boolean;
 		/** Pressed with a slot to join it, without one to allocate the next free slot. */
-		onAssignUnknown?: (styleSlot?: StyleSlot) => void | Promise<void>;
-		onApply: (performerIds: PerformerId[]) => void | Promise<void>;
+		onAssignUnknown?: (styleSlot?: StyleSlot, options?: ApplyOptions) => void | Promise<void>;
+		onApply: (performerIds: PerformerId[], options?: ApplyOptions) => void | Promise<void>;
 		onCancel: () => void;
 		returnFocus: () => void;
 		onAddPerformer?: (displayName: string) => void;
@@ -110,6 +135,8 @@
 		firstAnswer,
 		onApplyWhole,
 		sectionName,
+		linked,
+		initialOnlyHere = false,
 		applyLabel = 'Apply',
 		emptyApplyLabel,
 		takesFocus = true,
@@ -140,6 +167,12 @@
 	 * turns it on.
 	 */
 	let together = $state(false);
+	/*
+	 * Whether this answer stays out of the linked sections. Off on every open:
+	 * linked sections change together unless the reader says otherwise, and the
+	 * line beside the switch names the ones that will.
+	 */
+	let onlyHere = $state(untrack(() => initialOnlyHere));
 	/*
 	 * An empty roster has no voice to pick, so the name field is the answer the
 	 * card is asking for and it opens already drawn. Left behind `Add voice`, the
@@ -204,6 +237,25 @@
 		(selectedIds.length > 0 || canRemoveFormatting || emptyApplyLabel !== undefined) &&
 			(!requireChange || selectionChanged)
 	);
+	/*
+	 * The line is about the answer as pressed. With nothing an Apply or `Whole
+	 * section` press would write, there is no change to describe and it names
+	 * the link instead.
+	 */
+	const linkScope = $derived.by(() => {
+		if (!linked) return undefined;
+		const answerable = canApply || (onApplyWhole !== undefined && selectedIds.length > 0);
+		const reached =
+			answerable && !linked.sectionOnly && !onlyHere ? linked.reach([...selectedIds]) : undefined;
+		return linkScopeLine(
+			reached
+				? { peers: linked.peers, reached, sectionOnly: linked.sectionOnly }
+				: { peers: linked.peers, sectionOnly: linked.sectionOnly },
+			onlyHere
+		);
+	});
+	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
+	const onlyHereShortcut = mac ? '⇧⌘L' : 'Ctrl+Shift+L';
 	const firstAnswerNames = $derived(
 		(firstAnswer?.performerIds ?? []).flatMap((id) => {
 			const performer = performers.find((candidate) => candidate.id === id);
@@ -289,7 +341,7 @@
 		return [
 			...(rosterStop ? [rosterStop] : []),
 			...root.querySelectorAll<HTMLButtonElement>(
-				'.actions button:not([data-picker-chip]):not(:disabled)'
+				'.actions button:not([data-picker-chip]):not(:disabled), .picker__scope button'
 			)
 		];
 	}
@@ -334,7 +386,7 @@
 		}
 		const restoreFocus = returnFocusOnApply ? returnFocus : undefined;
 		try {
-			await onApply([...selectedIds]);
+			await (linked ? onApply([...selectedIds], { onlyHere }) : onApply([...selectedIds]));
 		} finally {
 			await tick();
 			restoreFocus?.();
@@ -350,7 +402,9 @@
 		}
 		const restoreFocus = returnFocus;
 		try {
-			await onApplyWhole([...selectedIds]);
+			await (linked
+				? onApplyWhole([...selectedIds], { onlyHere })
+				: onApplyWhole([...selectedIds]));
 		} finally {
 			await tick();
 			restoreFocus();
@@ -385,7 +439,7 @@
 		}
 		const restoreFocus = returnFocusOnApply ? returnFocus : undefined;
 		try {
-			await onAssignUnknown(styleSlot);
+			await (linked ? onAssignUnknown(styleSlot, { onlyHere }) : onAssignUnknown(styleSlot));
 		} finally {
 			await tick();
 			restoreFocus?.();
@@ -475,6 +529,20 @@
 		// Runs before the add-input bail-out: Tab has to stay trapped there too.
 		if (event.key === 'Tab') {
 			trapTab(event);
+			return;
+		}
+		// The editor's own chord for `Edit this section only`, answered here while
+		// the card holds the keyboard: it flips the switch for this one answer.
+		if (
+			linked &&
+			!linked.sectionOnly &&
+			event.shiftKey &&
+			(event.metaKey || event.ctrlKey) &&
+			event.key.toLocaleLowerCase() === 'l'
+		) {
+			event.preventDefault();
+			event.stopPropagation();
+			onlyHere = !onlyHere;
 			return;
 		}
 		if (adding && event.target === addInput) {
@@ -781,6 +849,36 @@
 				</span>
 			{/if}
 		</div>
+		{#if linked && linkScope}
+			<!-- The consequence sits where the decision is made, under the answer
+			     and beside the way out of it. The glyph is the header's own: a link
+			     while the sections change together, a broken one while this answer
+			     stays here, so the state reads without the words or the colour. -->
+			<div class="picker__scope">
+				{#if onlyHere || linked.sectionOnly}
+					<LinkBreakIcon aria-hidden="true" size={14} />
+				{:else}
+					<LinkIcon aria-hidden="true" size={14} />
+				{/if}
+				<span class="picker__scope-line" aria-live="polite">{linkScope}</span>
+				{#if !linked.sectionOnly}
+					<button
+						type="button"
+						class="button only-here"
+						class:button--quiet={!onlyHere}
+						aria-pressed={onlyHere}
+						aria-keyshortcuts={mac ? 'Meta+Shift+L' : 'Control+Shift+L'}
+						onclick={() => (onlyHere = !onlyHere)}
+						{@attach describeControl(() => ({
+							label: 'Keep this change out of the linked sections',
+							shortcut: onlyHereShortcut
+						}))}
+					>
+						Only this section
+					</button>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </div>
 
@@ -973,6 +1071,34 @@
 	/* The switch keeps the roster row's compact height, so turning it on raises
 	   it in place and moves no chip. */
 	.together {
+		flex: none;
+		min-height: var(--control-height-sm);
+		padding: var(--space-1) var(--space-2-5);
+	}
+
+	/* The last row of the card, under the answer it is about. It spans the card
+	   without widening it: the line wraps before the switch is pushed out, and a
+	   longer list of sections grows the card downwards, away from the roster. */
+	.picker__scope {
+		grid-column: 1 / -1;
+		display: flex;
+		min-width: 0;
+		gap: var(--space-1-5);
+		align-items: center;
+		font-weight: var(--font-weight-regular);
+	}
+
+	.picker__scope :global(svg) {
+		flex: none;
+		color: var(--color-text-muted);
+	}
+
+	.picker__scope-line {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.only-here {
 		flex: none;
 		min-height: var(--control-height-sm);
 		padding: var(--space-1) var(--space-2-5);

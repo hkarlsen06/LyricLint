@@ -147,9 +147,10 @@
 <p>The underlines are decoration and are never copied.</p>
 
 <p>
-	Assigning a performer to shared words applies to the linked copies too. See <a
-		href={resolve('docs/performers/')}>Performers</a
-	>.
+	Assigning a performer to shared words applies to the linked copies too. The performer picker says
+	which ones before you apply, for example <strong>Also changes Chorus 2 and Outro</strong>. Turn on
+	<strong>Only this section</strong> beside that line when this copy is sung differently. See
+	<a href={resolve('docs/performers/')}>Performers</a>.
 </p>
 
 <Accordion.Root type="multiple">

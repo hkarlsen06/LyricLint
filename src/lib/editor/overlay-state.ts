@@ -79,6 +79,12 @@ type OverlayState =
 			 * so the card does not depend on a selection staying in place.
 			 */
 			sectionVoice?: { sectionFrom: number };
+			/**
+			 * `Only this section`, as answered at an earlier step of the same card.
+			 * The picker re-keys between steps, so the answer is carried here and
+			 * never outlives the card: every opening starts without it.
+			 */
+			onlyHere?: boolean;
 	  }
 	| { kind: 'section'; range: TextRange }
 	/**
@@ -350,6 +356,20 @@ export function askSectionVoice(
 	return session.overlay.kind === 'performer'
 		? withOverlay(session, { ...session.overlay, pendingVoice: [...performerIds] })
 		: session;
+}
+
+/**
+ * Carry `Only this section` to the next step of the card that is open. The
+ * switch belongs to the whole answer, and a two-step answer is given on two
+ * mounts of the picker.
+ */
+export function keepOnlyHere(session: OverlaySession, onlyHere: boolean): OverlaySession {
+	const { overlay } = session;
+	if (overlay.kind !== 'performer' || (overlay.onlyHere ?? false) === onlyHere) return session;
+	const next = { ...overlay };
+	if (onlyHere) next.onlyHere = true;
+	else delete next.onlyHere;
+	return withOverlay(session, next);
 }
 
 /**

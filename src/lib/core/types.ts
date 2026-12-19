@@ -947,6 +947,19 @@ export interface EditorSnapshot {
 }
 
 /** Shell-safe control surface for the CodeMirror-owned editor. */
+/**
+ * Where a performer edit stands among linked sections. Sections are named as
+ * the Linking panel names them, so `Chorus 2` here is `Chorus 2` there.
+ */
+export interface LinkedPerformerReach {
+	/** Every other section in the link, in document order. */
+	peers: string[];
+	/** The peers the given edit would rewrite. Absent when no edit was given. */
+	reached?: string[];
+	/** `Edit this section only` is on for the section, so no edit leaves it. */
+	sectionOnly: boolean;
+}
+
 export interface EditorHandle {
 	applyClipboardReview?(): { ok: true } | { ok: false; message: string };
 	prepareInterpretation?(
@@ -994,8 +1007,25 @@ export interface EditorHandle {
 	 * mirror accepts one contiguous body edit only, while a performer assignment
 	 * is a validated domain operation that may rewrite a header and several lyric
 	 * lines together.
+	 *
+	 * `options.onlyHere` keeps the edit in its own section: no peer is
+	 * rewritten, and what it changed there is recorded as that copy's own
+	 * wording in the same undo step.
 	 */
-	dispatchLinkedPerformer?(edit: AtomicDocumentEdit, anchor: number): void;
+	dispatchLinkedPerformer?(
+		edit: AtomicDocumentEdit,
+		anchor: number,
+		options?: { onlyHere?: boolean }
+	): void;
+	/**
+	 * The link a performer edit at `anchor` would be made inside: the other
+	 * members and, with `edit`, the ones that edit would rewrite. `undefined`
+	 * for a section no link holds.
+	 */
+	linkedPerformerScope?(
+		anchor: number,
+		edit?: AtomicDocumentEdit
+	): LinkedPerformerReach | undefined;
 	/**
 	 * Apply an atomic edit without carrying it to linked peers, recording the
 	 * addressed span as a deliberate difference in the same undo step.

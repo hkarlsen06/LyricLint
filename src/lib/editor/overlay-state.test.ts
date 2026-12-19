@@ -15,6 +15,7 @@ import {
 	dismissDiagnostic,
 	finishPerformerAssignment,
 	forgetDismissedSelection,
+	keepOnlyHere,
 	openPerformerPicker,
 	openSectionPicker,
 	overlayRange,
@@ -491,6 +492,20 @@ describe('performer assignment', () => {
 
 		expect(applyWholeSection(open, [])).toEqual({ kind: 'none' });
 		expect(applyWholeSection(closedOverlaySession(), ['avery'])).toEqual({ kind: 'none' });
+	});
+
+	// `Only this section` belongs to the whole answer, and a two-step answer is
+	// given on two mounts of the picker, so the session carries it between them.
+	it('carries Only this section to the next step, and never to the next card', () => {
+		const first = openPerformerPicker(closedOverlaySession(), selection, true);
+		const second = keepOnlyHere(askSectionVoice(first, ['avery']), true);
+
+		expect(second.overlay).toMatchObject({ pendingVoice: ['avery'], onlyHere: true });
+		expect(keepOnlyHere(second, false).overlay).not.toHaveProperty('onlyHere');
+		// Nothing to change, nothing rebuilt.
+		expect(keepOnlyHere(first, false)).toBe(first);
+		expect(keepOnlyHere(closedOverlaySession(), true).overlay).toEqual({ kind: 'none' });
+		expect(openPerformerPicker(second, otherRange, true).overlay).not.toHaveProperty('onlyHere');
 	});
 
 	it('suppresses the selection an applied assignment consumed', () => {

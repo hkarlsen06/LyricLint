@@ -216,6 +216,19 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   the source). Any other peer is left exactly as it was, and `linkedPerformerAnnotation` keeps the
   ordinary mirror from carrying the body half there alone. An edit that leaves the source header
   unchanged (an unknown voice) never rewrites a peer's legend. Pin: `linked-legend.svelte.test.ts`.
+- The expansion also answers before the press. Its `reached` lists the peers an edit rewrites,
+  and `linkedPerformerReach` names them, with every member of the link, as the Linking panel
+  does (`linkingSectionNames`). The performer picker draws its scope line from that answer, so
+  the sections named on the card are the sections the press writes
+  (`docs/subsystems/performers.md`).
+- The picker's `Only this section` keeps one performer edit in its own copy.
+  `dispatchLinkedPerformer` then sends the edit unexpanded under `localPerformerAnnotation`: the
+  mirror carries nothing to any peer and detaches the body ranges the edit rewrote in that copy,
+  the exclusion `Edit this section only` records for a typed edit, in the same undo step. The
+  header is no passage, so its legend simply differs afterwards, which is also what keeps later
+  assignments from the other copies out of this one. It is one answer's choice, not a mode: the
+  section's `Edit this section only` state is untouched, and while that mode is on the picker
+  states it and offers no switch. Pin: `linked-legend.svelte.test.ts` (*linked performer scope*).
 - `Edit this section only` (`Mod-Shift-L`) remains a section-scoped toggle. It detaches only that
   occurrence's touched range; the other copies stay connected. Moving the caret does not disable
   the mode. Turning it off resumes untouched shared passages and preserves its local exclusions.

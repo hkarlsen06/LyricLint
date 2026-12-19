@@ -162,6 +162,22 @@ format itself: `docs/performer-tagging.md`
   Enter flips it without applying. It draws only where a second name exists to join: two
   performers, or one and the name field. Pinned in `PerformerPicker.svelte.test.ts` (*one press,
   one singer*) and `transform-boundaries.test.ts`.
+- In a linked section the card's last row is its scope: one line and `Only this section`. The
+  line is `linkScopeLine` over the link engine's own answer (`linkedPerformerReach`), asked with
+  the edit the pressed answer would write (`prospectiveEdit` in `EditorPane.svelte`, the host's
+  transforms over the editor's text). It names every section that answer also changes
+  (`Also changes Chorus 2 and Outro`), names the linked sections it leaves alone beside them
+  (`…, not Outro`), and names the link (`Linked with …`) while no answer would write anything.
+  The first of two questions writes only through `Whole section`, so its line describes that
+  press. The line is `aria-live`; the row draws for every linked section and never otherwise.
+- `Only this section` is a pressed toggle in that row, off on every open and carried between
+  the steps of one card (`keepOnlyHere`). On, the answer is applied through
+  `dispatchLinkedPerformer` with `onlyHere`, named and unknown voices alike
+  (`docs/subsystems/section-links.md`), and the line says which sections stay as they are.
+  `Mod-Shift-L` flips it while the card holds the keyboard, and Tab reaches it after the
+  actions. A section already in `Edit this section only` gets the line without the switch. Pinned
+  in `link-scope.test.ts`, `PerformerPicker.svelte.test.ts` (*linked scope*) and
+  `linked-legend.svelte.test.ts`.
 - The question heads the card over an `aria-hidden` step bar spanning its width, with a
   `sr-only` `Step 2 of 2` carrying the fact; the roster and the action column share the row
   beneath, so the card is only as wide as those two.

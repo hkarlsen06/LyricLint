@@ -104,6 +104,9 @@ import {
 	canTypeOnlyHere,
 	expandLinkedPerformerEdit,
 	linkedPerformerAnnotation,
+	linkedPerformerReach,
+	localPerformerAnnotation,
+	localPerformerEdit,
 	isTypeOnlyHere,
 	linkDifferencesFor,
 	linkConnectionsFor,
@@ -1292,20 +1295,30 @@ export function createLyricEditor(
 				annotations: Transaction.addToHistory.of(false)
 			});
 		},
-		dispatchLinkedPerformer(edit, anchor) {
-			// The expansion is computed against the same revision the domain edit
-			// targets. It reaches every peer before dispatch, so the general mirror
-			// sees one complete multi-range operation and correctly leaves it alone.
-			const linked = expandLinkedPerformerEdit(view.state, edit, anchor);
-			dispatchAtomicEdit(
-				view,
-				linked.edit,
-				linked.peersSkipped ? [linkedPerformerAnnotation.of(true)] : []
-			);
+		dispatchLinkedPerformer(edit, anchor, options) {
+			if (options?.onlyHere) {
+				// Kept in its own section: the edit goes out as written, and the
+				// mirror records what it rewrote there as that copy's own wording.
+				const local = localPerformerEdit(view.state, edit, anchor);
+				dispatchAtomicEdit(view, edit, local ? [localPerformerAnnotation.of(local)] : []);
+			} else {
+				// The expansion is computed against the same revision the domain edit
+				// targets. It reaches every peer before dispatch, so the general mirror
+				// sees one complete multi-range operation and correctly leaves it alone.
+				const linked = expandLinkedPerformerEdit(view.state, edit, anchor);
+				dispatchAtomicEdit(
+					view,
+					linked.edit,
+					linked.peersSkipped ? [linkedPerformerAnnotation.of(true)] : []
+				);
+			}
 			view.dispatch({
 				effects: setFixPreviewEffect.of(undefined),
 				annotations: Transaction.addToHistory.of(false)
 			});
+		},
+		linkedPerformerScope(anchor, edit) {
+			return linkedPerformerReach(view.state, anchor, edit);
 		},
 		dispatchAtomicOnlyHere(edit, range) {
 			if (conversionForState(view.state)?.recovery)

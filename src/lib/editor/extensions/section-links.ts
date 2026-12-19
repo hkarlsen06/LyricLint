@@ -24,6 +24,7 @@ import type {
 	AtomicDocumentEdit,
 	LinkDifference,
 	LinkConnectionPreview,
+	LinkedPerformerReach,
 	LinkPassageOccurrence,
 	ParsedDocument,
 	Section,
@@ -951,6 +952,10 @@ function mirroredLegendEdit(
  * already differed (its own ad-lib voice) or whose wording diverged is left
  * exactly as it was, and `peersSkipped` tells the dispatcher to keep the
  * ordinary mirror from carrying the body half there on its own.
+ *
+ * `reached` names the peers the edit actually rewrites, by header position.
+ * It is the picker's scope line: the same computation that will write the
+ * peers says, before the press, which ones they are.
  */
 /** Style slots of a section's sung characters, other than those `skip` excludes. */
 function sungSlots(section: Section, skip: (at: number) => boolean): Set<StyleSlot> {
@@ -988,10 +993,108 @@ function nameInSlot(header: SectionHeader, slot: StyleSlot): string | undefined 
 interface LinkedPerformerEdit {
 	edit: AtomicDocumentEdit;
 	peersSkipped: boolean;
+	/** Headers of the linked peers the expanded edit rewrites. */
+	reached: number[];
 }
 
 /** Marks an edit whose linked peers were already decided; the mirror stays out. */
 export const linkedPerformerAnnotation = Annotation.define<true>();
+
+/**
+ * A performer edit kept in its own linked section: the body ranges it rewrites
+ * there, in pre-change coordinates. The mirror carries nothing to the peers and
+ * records each range as that copy's own wording, the exception `Edit this
+ * section only` records for a typed edit.
+ */
+export const localPerformerAnnotation = Annotation.define<{
+	header: number;
+	ranges: readonly TextRange[];
+}>();
+
+/** The headed section a performer edit anchored at `anchor` is made in. */
+function performerSourceSection(parsed: ParsedDocument, anchor: number): Section | undefined {
+	return parsed.sections.find(
+		(section) =>
+			section.header &&
+			(section.from === anchor ||
+				section.header.from === anchor ||
+				(section.from <= anchor && anchor <= section.to))
+	);
+}
+
+/** Where a performer edit stands among linked sections, by header position. */
+export interface LinkedPerformerScope {
+	/** The section the edit is made in. */
+	section: number;
+	/** Every other member of its link, in document order. */
+	peers: number[];
+	/** `Edit this section only` is on there, so no edit leaves the section. */
+	sectionOnly: boolean;
+}
+
+/**
+ * The link a performer edit at `anchor` would be made inside, or `undefined`
+ * for a section no link holds. Membership alone: which peers a given edit
+ * rewrites is `expandLinkedPerformerEdit`'s `reached`.
+ */
+export function linkedPerformerScope(
+	state: EditorState,
+	anchor: number
+): LinkedPerformerScope | undefined {
+	const parsed = parsedDocumentForState(state);
+	const header = performerSourceSection(parsed, anchor)?.header;
+	if (!header) return undefined;
+	const peers = linkedPeerHeaders(state, parsed, header.from);
+	return peers.length
+		? { section: header.from, peers, sectionOnly: isTypeOnlyHere(state, header.from) }
+		: undefined;
+}
+
+/**
+ * The same, in the words a reader is shown: sections named as the Linking
+ * panel names them, and with `edit` the peers that edit would rewrite. The
+ * names come from the expansion that will do the writing, so the list a card
+ * shows before the press is the list of what the press changes.
+ */
+export function linkedPerformerReach(
+	state: EditorState,
+	anchor: number,
+	edit?: AtomicDocumentEdit
+): LinkedPerformerReach | undefined {
+	const scope = linkedPerformerScope(state, anchor);
+	if (!scope) return undefined;
+	const names = linkingSectionNames(parsedDocumentForState(state));
+	const name = (header: number) => names.get(header) ?? 'linked section';
+	const reach: LinkedPerformerReach = {
+		peers: scope.peers.map(name),
+		sectionOnly: scope.sectionOnly
+	};
+	if (edit) reach.reached = expandLinkedPerformerEdit(state, edit, anchor).reached.map(name);
+	return reach;
+}
+
+/**
+ * What keeps a performer edit in its own linked section: the annotation that
+ * stops the mirror and names the body ranges to record as local. `undefined`
+ * where no link holds the section, and the edit is then an ordinary one.
+ */
+export function localPerformerEdit(
+	state: EditorState,
+	edit: AtomicDocumentEdit,
+	anchor: number
+): { header: number; ranges: TextRange[] } | undefined {
+	const scope = linkedPerformerScope(state, anchor);
+	if (!scope) return undefined;
+	const body = sectionBodyRange(parsedDocumentForState(state), scope.section);
+	return {
+		header: scope.section,
+		ranges: body
+			? edit.edits
+					.filter((change) => body.from <= change.from && change.to <= body.to)
+					.map(({ from, to }) => ({ from, to }))
+			: []
+	};
+}
 
 export function expandLinkedPerformerEdit(
 	state: EditorState,
@@ -999,30 +1102,25 @@ export function expandLinkedPerformerEdit(
 	anchor: number
 ): LinkedPerformerEdit {
 	const parsed = parsedDocumentForState(state);
-	const sourceSection = parsed.sections.find(
-		(section) =>
-			section.header &&
-			(section.from === anchor ||
-				section.header.from === anchor ||
-				(section.from <= anchor && anchor <= section.to))
-	);
+	const sourceSection = performerSourceSection(parsed, anchor);
 	const sourceHeader = sourceSection?.header;
-	if (!sourceSection || !sourceHeader) return { edit, peersSkipped: false };
-	if (isTypeOnlyHere(state, sourceHeader.from)) return { edit, peersSkipped: false };
+	const unexpanded: LinkedPerformerEdit = { edit, peersSkipped: false, reached: [] };
+	if (!sourceSection || !sourceHeader) return unexpanded;
+	if (isTypeOnlyHere(state, sourceHeader.from)) return unexpanded;
 
 	const group = memberGroups(state, parsed).find((headers) => headers.includes(sourceHeader.from));
-	if (!group) return { edit, peersSkipped: false };
+	if (!group) return unexpanded;
 	const ordered = [sourceHeader.from, ...group.filter((header) => header !== sourceHeader.from)];
 	const members = groupShape(state, parsed, ordered);
 	const source = members?.[0];
-	if (!members || !source) return { edit, peersSkipped: false };
+	if (!members || !source) return unexpanded;
 
 	const changedText = applyTextEdits(state.doc.toString(), edit.edits);
 	const changedSource = parseDocument(changedText).sections.find(
 		(section) => section.header?.from === sourceHeader.from
 	);
 	const changedSourceHeader = changedSource?.header;
-	if (!changedSource || !changedSourceHeader) return { edit, peersSkipped: false };
+	if (!changedSource || !changedSourceHeader) return unexpanded;
 	// Who sings the rest of the source once the edit lands: the singers a
 	// peer's own unshared words may newly be given.
 	const selected = edit.selectionAfter;
@@ -1048,6 +1146,7 @@ export function expandLinkedPerformerEdit(
 	);
 	const legendChanged = changedSourceHeader.legend !== sourceHeader.legend;
 	const additions: TextEdit[] = [];
+	const reached: number[] = [];
 	let skippedPeer = false;
 	for (const peer of members.slice(1)) {
 		const peerHeader = parsed.sections.find(
@@ -1080,6 +1179,7 @@ export function expandLinkedPerformerEdit(
 			skippedPeer = true;
 			continue;
 		}
+		const carried = additions.length;
 		const headerEdit = legendChanged
 			? mirroredLegendEdit(text, peerHeader, changedSourceHeader.legend)
 			: undefined;
@@ -1090,9 +1190,10 @@ export function expandLinkedPerformerEdit(
 				additions.push({ from: target.from, to: target.to, insert: change.insert });
 			}
 		});
+		if (additions.length > carried) reached.push(peer.header);
 	}
 
-	if (additions.length === 0) return { edit, peersSkipped: skippedPeer };
+	if (additions.length === 0) return { edit, peersSkipped: skippedPeer, reached };
 	const edits = [...edit.edits, ...additions].sort(
 		(left, right) => left.from - right.from || left.to - right.to
 	);
@@ -1106,7 +1207,7 @@ export function expandLinkedPerformerEdit(
 			head: edit.selectionAfter.head + precedingDelta
 		};
 	}
-	return { edit: expanded, peersSkipped: skippedPeer };
+	return { edit: expanded, peersSkipped: skippedPeer, reached: reached.sort((a, b) => a - b) };
 }
 
 /** Body-relative runs put back into document coordinates. */
@@ -1723,6 +1824,31 @@ export function sectionLinkMirror(): Extension {
 		}
 		if (transaction.annotation(linkedPerformerAnnotation)) return transaction;
 		if (transaction.annotation(keepOnlyHereAnnotation)) return transaction;
+		// A performer edit the picker kept in its own section: nothing is carried,
+		// and what it rewrote there becomes that copy's own wording, so later
+		// shared typing does not write over the variation.
+		const local = transaction.annotation(localPerformerAnnotation);
+		if (local) {
+			const ranges = local.ranges.filter(
+				(range) =>
+					!value.detached.some(
+						(member) =>
+							member.header === local.header && member.from <= range.from && range.to <= member.to
+					)
+			);
+			if (!ranges.length) return transaction;
+			return [
+				transaction,
+				{
+					effects: [
+						...ranges.map((range) =>
+							detachPassageEffect.of({ header: local.header, from: range.from, to: range.to })
+						),
+						typeOnlyHereAppliedEffect.of(null)
+					]
+				}
+			];
+		}
 		const onlyHere = transaction.annotation(applyOnlyHereAnnotation);
 		if (
 			onlyHere &&

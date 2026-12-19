@@ -142,6 +142,23 @@
 	</li>
 </ul>
 
+<h3>In a linked section</h3>
+
+<p>
+	When the section is <a href={resolve('docs/section-links/')}>linked</a> to others, the picker adds
+	a line that names every section your answer will also change, such as <strong
+		>Also changes Chorus 2 and Outro</strong
+	>. A linked section it would leave alone is named too, as in <strong
+		>Also changes Chorus 2, not Outro</strong
+	>.
+</p>
+
+<p>
+	To keep the change in the one section, turn on <strong>Only this section</strong> beside that line,
+	or press <Keys combo="Mod-Shift-l" /> while the picker is open. The other sections stay as they
+	are, and the words you changed are no longer kept in step with them.
+</p>
+
 <p>
 	Each assignment is one step you can undo. The selection must sit inside one section that has a
 	header, and the header gets updated in the same step. A section can hold four voices, because

@@ -16,6 +16,8 @@
 		type LegendAssignmentResolution
 	} from '#lib/performers/legend-assignment.js';
 	import {
+		assignVoiceGroup,
+		assignVoiceLegend,
 		assignmentNeedsSectionVoice,
 		assignmentSelectionRange,
 		unknownVoiceOffers
@@ -34,6 +36,7 @@
 		applyPerformerPicker,
 		applyWholeSection,
 		askSectionVoice,
+		keepOnlyHere,
 		beginLegendAssignment,
 		cachedAnchorRect,
 		cancelPerformerPicker,
@@ -603,25 +606,102 @@
 		session = cancelPerformerPicker(session);
 	}
 
-	async function applyPerformers(performerIds: PerformerId[]): Promise<void> {
+	async function applyPerformers(
+		performerIds: PerformerId[],
+		options?: { onlyHere: boolean }
+	): Promise<void> {
 		// A selection assignment that would open the legend at italic asks who
 		// sings the unstyled lyrics before it writes anything, because that is the
 		// one fact the document cannot supply and `performer.style-order` cannot
 		// invent. The picker stays mounted for the answer.
 		if (needsSectionVoice() && performerIds.length > 0) {
-			session = askSectionVoice(session, performerIds);
+			session = keepOnlyHere(askSectionVoice(session, performerIds), options?.onlyHere ?? false);
 			return;
 		}
-		await commitPerformerOutcome(applyPerformerPicker(session, performerIds));
+		await commitPerformerOutcome(applyPerformerPicker(session, performerIds), options);
 	}
 
 	// `Whole section` at the first question: one press, no second question.
-	async function applyWholeSectionVoice(performerIds: PerformerId[]): Promise<void> {
-		await commitPerformerOutcome(applyWholeSection(session, performerIds));
+	async function applyWholeSectionVoice(
+		performerIds: PerformerId[],
+		options?: { onlyHere: boolean }
+	): Promise<void> {
+		await commitPerformerOutcome(applyWholeSection(session, performerIds), options);
 	}
 
+	/** Where in the document an assignment's outcome is made, for the link engine. */
+	function outcomeAnchor(
+		outcome: Extract<ReturnType<typeof applyPerformerPicker>, { kind: 'legend' | 'range' }>
+	): number {
+		return outcome.kind === 'legend' ? outcome.sectionFrom : outcome.range.from;
+	}
+
+	/*
+	 * The edit an answer would write, built by the transforms the host builds it
+	 * with and from the editor's own text. It exists to be asked a question (which
+	 * linked sections would this change?) before anything is pressed. Nothing here
+	 * is dispatched: the press still goes through the host's callbacks.
+	 */
+	function prospectiveEdit(performerIds: PerformerId[]): AtomicDocumentEdit | undefined {
+		const snapshot = editor?.handle.getSnapshot();
+		if (!snapshot || context.profile === 'musixmatch') return undefined;
+		// The first of two questions writes only through `Whole section`.
+		const outcome = needsSectionVoice()
+			? applyWholeSection(session, performerIds)
+			: applyPerformerPicker(session, performerIds);
+		if (outcome.kind !== 'legend' && outcome.kind !== 'range') return undefined;
+		const request = {
+			revision: snapshot.revision,
+			text: snapshot.text,
+			document: snapshot.parsed,
+			roster: context.performers
+		};
+		const result =
+			outcome.kind === 'legend'
+				? assignVoiceLegend({
+						...request,
+						sectionFrom: outcome.sectionFrom,
+						assignments: outcome.assignments.map((assignment) => ({
+							styleSlot: assignment.styleSlot,
+							performerIds: [...assignment.performerIds]
+						})),
+						unwrapSlots: outcome.unwrapSlots
+					})
+				: assignVoiceGroup({
+						...request,
+						selection: { anchor: outcome.range.from, head: outcome.range.to },
+						performerIds: [...outcome.performerIds],
+						sectionPerformerIds: outcome.sectionPerformerIds
+					});
+		return result.status === 'applied' && result.edit.edits.length > 0 ? result.edit : undefined;
+	}
+
+	// The link the open card's section belongs to, for the card's scope line.
+	// Membership is read once per card; which members an answer rewrites is asked
+	// per answer, of the same expansion that will write them.
+	const linkedScope = $derived.by(() => {
+		const current = performerOverlay;
+		const handle = editor?.handle;
+		if (!current || !handle?.linkedPerformerScope || context.profile === 'musixmatch') {
+			return undefined;
+		}
+		const anchor =
+			current.legend?.sectionFrom ?? current.sectionVoice?.sectionFrom ?? current.range.from;
+		const scope = handle.linkedPerformerScope(anchor);
+		if (!scope) return undefined;
+		return {
+			peers: scope.peers,
+			sectionOnly: scope.sectionOnly,
+			reach: (performerIds: PerformerId[]) => {
+				const edit = prospectiveEdit(performerIds);
+				return edit ? handle.linkedPerformerScope?.(anchor, edit)?.reached : undefined;
+			}
+		};
+	});
+
 	async function commitPerformerOutcome(
-		outcome: ReturnType<typeof applyPerformerPicker>
+		outcome: ReturnType<typeof applyPerformerPicker>,
+		options?: { onlyHere: boolean }
 	): Promise<void> {
 		if (outcome.kind === 'none') {
 			return;
@@ -629,7 +709,7 @@
 		// Step one of the legend flow only records the section voice; the picker
 		// stays mounted and re-keys itself for the styled passage.
 		if (outcome.kind === 'advance') {
-			session = outcome.session;
+			session = keepOnlyHere(outcome.session, options?.onlyHere ?? false);
 			return;
 		}
 		try {
@@ -649,9 +729,8 @@
 				edit = await callbacks.createPerformerEdit?.(choice);
 			}
 			if (edit) {
-				const anchor = outcome.kind === 'legend' ? outcome.sectionFrom : outcome.range.from;
 				if (editor?.handle.dispatchLinkedPerformer) {
-					editor.handle.dispatchLinkedPerformer(edit, anchor);
+					editor.handle.dispatchLinkedPerformer(edit, outcomeAnchor(outcome), options);
 				} else {
 					editor?.handle.dispatchAtomic(edit);
 				}
@@ -674,7 +753,10 @@
 	 * question about who sings the rest), so the picker closes on it exactly as
 	 * a committed range assignment does, selection suppressed and all.
 	 */
-	async function applyUnknownVoice(styleSlot?: StyleSlot): Promise<void> {
+	async function applyUnknownVoice(
+		styleSlot?: StyleSlot,
+		options?: { onlyHere: boolean }
+	): Promise<void> {
 		const current = session.overlay;
 		if (current.kind !== 'performer') {
 			return;
@@ -685,7 +767,7 @@
 			const edit = await callbacks.createUnknownVoiceEdit?.(choice);
 			if (edit) {
 				if (editor?.handle.dispatchLinkedPerformer) {
-					editor.handle.dispatchLinkedPerformer(edit, range.from);
+					editor.handle.dispatchLinkedPerformer(edit, range.from, options);
 				} else {
 					editor?.handle.dispatchAtomic(edit);
 				}
@@ -1053,6 +1135,8 @@
 				stepCount={legendPrompt?.stepCount}
 				{firstAnswer}
 				sectionName={questionSectionName}
+				linked={linkedScope}
+				initialOnlyHere={performerOverlay.onlyHere ?? false}
 				clearOf={questionSectionRect}
 				onApplyWhole={needsSectionVoice() ? applyWholeSectionVoice : undefined}
 				applyLabel={legend?.step === 'section' || needsSectionVoice() ? 'Next' : 'Apply'}
