@@ -9,7 +9,8 @@
 	import SeverityIcon from '#lib/diagnostics/SeverityIcon.svelte';
 	import { severityPluralLabels } from '#lib/diagnostics/severity-labels.js';
 	import { countDecisions } from '#lib/diagnostics/decisions.js';
-	import { retainedFindings } from '#lib/conversion/review.js';
+	import { retainedFindings, type RetainedFinding } from '#lib/conversion/review.js';
+	import { linkRepeatFindings } from '#lib/ui/linking/link-findings.js';
 	import RetainedReview from '../tools/RetainedReview.svelte';
 	import { tick, untrack } from 'svelte';
 	import ConversionReview from '../tools/ConversionReview.svelte';
@@ -115,7 +116,16 @@
 
 	// Only blame the filters when they are actually what is hiding something;
 	// an otherwise clean draft should read as clean.
-	const detailFindings = $derived(retainedFindings(controller.snapshot));
+	// Tagged repeats that are not linked yet, where a Genius draft would raise
+	// `section.unlinked-repeat`. A tag is not text, so no rule can see it: the
+	// linking overview finds these. Comparing stanzas is only worth doing while
+	// Review is being read, so a hidden pane keeps what it last found.
+	let lastLinkFindings: RetainedFinding[] = [];
+	const linkFindings = $derived.by(() => {
+		if (listShown) lastLinkFindings = linkRepeatFindings(controller.snapshot);
+		return lastLinkFindings;
+	});
+	const detailFindings = $derived([...retainedFindings(controller.snapshot), ...linkFindings]);
 	const languages = $derived([
 		...new Set([
 			controller.language,

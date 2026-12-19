@@ -69,7 +69,9 @@
 		class="retained-review"
 		aria-label="Retained details needing review"
 	>
-		<h2 bind:this={heading} tabindex="-1">Retained details ({findings.length})</h2>
+		<h2 bind:this={heading} tabindex="-1" data-retained-heading>
+			Retained details ({findings.length})
+		</h2>
 		{#if !findings.length}<p role="status">No retained details need review.</p>{/if}
 		<ul>
 			{#each current ? [current] : [] as finding (finding.id)}
@@ -100,6 +102,17 @@
 								>Save section type</button
 							>
 						</form>
+					{:else if finding.kind === 'link-repeats'}
+						<!-- The same review Linking and the section's own rule open. -->
+						<button
+							type="button"
+							class="button button--quiet button--flush"
+							onclick={() =>
+								controller.openSectionLinking(finding.sectionId, {
+									add: finding.add,
+									fromOverview: true
+								})}>{finding.add ? 'Review and add' : 'Review and link'}</button
+						>
 					{:else if finding.kind === 'repeat-header'}
 						<button
 							type="button"

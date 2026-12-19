@@ -3,6 +3,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, test } from 'vitest';
 import { chooseOption, createTestWorkbench } from '../test-utils.js';
 import RetainedReview from './RetainedReview.svelte';
+import { linkRepeatFindings } from '#lib/ui/linking/link-findings.js';
 import { retainedFindings, type RetainedFinding } from '#lib/conversion/review.js';
 import {
 	importDocument,
@@ -309,4 +310,39 @@ test('sends untagged lyrics to the Sections outline in Song, with no section to 
 	await fireEvent.click(screen.getByRole('button', { name: 'Tag sections in Song' }));
 	expect(controller.activeTab).toBe('song');
 	expect(controller.requestedSection).toBeUndefined();
+});
+
+test('suggests linking tagged repeats and opens their review', async () => {
+	const imported = importDocument({
+		text: '[Chorus]\nHold on tight\n\n[Verse]\nWalk with me\n\n[Chorus]\nHold on tight',
+		profile: 'genius',
+		language: 'en'
+	});
+	if (!imported.ok) throw Error(imported.refusal.message);
+	const { controller } = createTestWorkbench({
+		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
+	});
+	const chorus = imported.value.sections[0]!.id;
+	const findings = linkRepeatFindings(controller.snapshot);
+	expect(findings).toEqual([
+		{
+			kind: 'link-repeats',
+			id: 'link:0,2',
+			sectionId: chorus,
+			message:
+				'Chorus 1 & 2 are not linked (2 choruses, identical). Link these repeats so one correction reaches them all.'
+		}
+	]);
+	const view = await render(RetainedReview, { controller, findings });
+	const review = within(view.container);
+	expect(view.container.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe(
+		findings[0]!.message
+	);
+	await fireEvent.click(review.getByRole('button', { name: 'Review and link' }));
+	expect(controller.linkReview).toMatchObject({ fromOverview: true, section: { id: chorus } });
+	// A Genius draft raises its own rule for this, so nothing is added there.
+	const genius = createTestWorkbench({
+		conversion: createConversionEnvelope(imported.value, 'genius', profilePolicyVersions)
+	});
+	expect(linkRepeatFindings(genius.controller.snapshot)).toEqual([]);
 });

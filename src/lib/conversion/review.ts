@@ -35,6 +35,9 @@ export function conversionReviewAction(
 export type RetainedFinding = { id: string; message: string } & (
 	| { kind: 'section-type' | 'repeat-header'; sectionId: string }
 	| { kind: 'metadata'; sectionId?: string }
+	// Tagged repeats that are not one link yet. Found by the linking overview,
+	// so Review and Linking name the same sets; `add` joins an existing link.
+	| { kind: 'link-repeats'; sectionId: string; add?: string[] }
 );
 
 /** Metadata has its own location; a hidden boundary is never invented lyric text. */

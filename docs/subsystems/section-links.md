@@ -75,6 +75,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   `Tag sections in Song` opens the tab where tags are set. With no link and no set to offer the
   panel says what a link needs in the words the Song tab uses (stanza, tag, section), with that
   button whenever there is a stanza to tag and no control that would do nothing.
+- **Review suggests a Musixmatch link where a Genius draft's rule would.** A tag is not text,
+  so no rule can see it. `linkRepeatFindings` raises one `link-repeats` retained finding per
+  unlinked set of a repeating kind that the overview offers, and one per copy left out of a
+  link; `Review and link` or `Review and add` opens that set's review. Repeats of any other
+  kind stay an offer in Linking, as `section.unlinked-repeat` leaves them.
 - **A Musixmatch section's rule carries its link controls** (`conversion-sections.ts`). After
   the tag, a linked section's rule shows the `Link` glyph (`Manage linking`, opening that
   section's review), the mode toggle (`Pen`, named `Edit this section only`, with
