@@ -89,6 +89,19 @@ format itself: `docs/performer-tagging.md`
   roster's `Possible duplicates` answer. `headerRenameEffect` then carries the performer's own
   name as `displayName` plus `reassignedTo`, so a shell that follows names restores it. Pins:
   `header-rename.test.ts` (*a typed name that is already another performer*).
+- A typed joint of roster performers is singers taking the header, not a new name: `Kito &
+  June` over a name, or ` & June` added after it, changes that header alone. The rule is
+  import's (`jointMembers`, which `headerNameAtoms` splits a group by): a name is read as a
+  joint only when every `&` member is already an exact roster identity, checked against the
+  roster with the renamed performer's record as the session found it. One unknown member
+  makes it a single name and so a rename (`Mara Lune & The Tide`), with its receipt. A name
+  that ends on a joint's `&` (`Kito &`, `endsOnJointSeparator`) is still being typed: like an
+  empty or padded name it keeps the session open and mirrors nothing. The letters of the last
+  member are renames like any spelling typed on the way (`Kito & J`), and the letter that
+  completes it takes them back. The receipt names who joined: `Kito and June are already
+  performers, so only this header changed.`, or `June is already a performer, …` when the
+  header's own performer stays in the joint (`reassignedSentence`). Pin: `header-rename.test.ts`
+  (*a typed joint of existing performers*).
 - Headers may spell one performer differently, its name in one and an alias in another. Each
   mirrored occurrence keeps the spelling it had when the session began (`MirroredName.original`,
   from `findHeaderRenameTargets`), and every restore writes that spelling back into its own
@@ -99,7 +112,8 @@ format itself: `docs/performer-tagging.md`
 - A typed rename is never silent. `headerRenameReceiptField` holds what the name did to the
   other headers, and `header-rename-receipt.ts` draws it as a widget at the end of the edited
   header's line: `Renamed Jun to June in 2 other headers.` with `Undo` and `Only this header`,
-  or `Kito is already a performer, so only this header changed.` with no answers. The receipt
+  or `Kito is already a performer, so only this header changed.` with no answers (a joint
+  names each performer who took the header). The receipt
   outlives the rename session (a caret move ends the session, not the receipt) and ends at the
   next document change that is not a step of the same rename, undo and redo included. It is
   not a toast and has no timer. `headerRenameReceiptAction` builds each answer as one atomic,

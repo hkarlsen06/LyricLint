@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { PerformerRecord, TextRange } from '#lib/core/types.js';
 import {
+	endsOnJointSeparator,
 	findHeaderRenameTargets,
 	headerNameAtoms,
 	isMirrorableHeaderName,
+	jointMembers,
 	nameBreaksHeaderStructure
 } from './header-rename.js';
 
@@ -131,6 +133,34 @@ describe('findHeaderRenameTargets', () => {
 		expect(
 			findHeaderRenameTargets(parsed, known, { from: source.from - 2, to: source.to })
 		).toBeUndefined();
+	});
+});
+
+describe('jointMembers', () => {
+	const known = roster('Mara', 'Jun', 'Echo');
+
+	it('reads a joint as its members only when every member is a roster identity', () => {
+		expect(jointMembers('Mara & Jun', known)?.map((record) => record.id)).toEqual([
+			'performer-0',
+			'performer-1'
+		]);
+		expect(jointMembers('Mara & Kit', known)).toBeUndefined();
+		expect(jointMembers('Echo & The Glass', known)).toBeUndefined();
+	});
+
+	it('answers nothing for one name, and for a joint with nothing after its ampersand', () => {
+		expect(jointMembers('Mara', known)).toBeUndefined();
+		expect(jointMembers('Mara &', known)).toBeUndefined();
+		expect(endsOnJointSeparator('Mara &')).toBe(true);
+		expect(endsOnJointSeparator('Mara & Jun')).toBe(false);
+		// No space before it: the ampersand is part of the name.
+		expect(endsOnJointSeparator('AT&')).toBe(false);
+	});
+
+	it('never splits one name that has an ampersand of its own', () => {
+		const pair = roster('Tom & Jerry', 'Jun');
+		expect(jointMembers('Tom & Jerry', pair)).toBeUndefined();
+		expect(jointMembers('Tom &amp; Jerry', pair)).toBeUndefined();
 	});
 });
 

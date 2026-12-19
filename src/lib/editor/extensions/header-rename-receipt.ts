@@ -5,6 +5,7 @@ import {
 	headerRenameReceiptAction,
 	headerRenameReceiptField,
 	otherHeaders,
+	reassignedSentence,
 	type HeaderRenameReceipt
 } from './header-rename.js';
 import { pressed } from './widget-press.js';
@@ -12,7 +13,7 @@ import { pressed } from './widget-press.js';
 /** The sentence the receipt reads, the same one the roster rename's notice uses. */
 export function headerRenameReceiptText(receipt: HeaderRenameReceipt): string {
 	return receipt.kind === 'reassigned'
-		? `${receipt.displayName} is already a performer, so only this header changed.`
+		? reassignedSentence(receipt.reassignedTo ?? [receipt.displayName])
 		: `Renamed ${receipt.previousName} to ${receipt.displayName} in ${otherHeaders(receipt.targets.length)}.`;
 }
 

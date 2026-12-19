@@ -86,14 +86,38 @@ function atomsForGroup(
 		return [{ ...whole, performerId: exact.id }];
 	}
 
-	const pieces = jointPieces(whole);
+	const members = jointMembers(whole.text, roster);
+	return members
+		? jointPieces(whole).map((piece, index) => ({ ...piece, performerId: members[index]?.id }))
+		: [whole];
+}
+
+/**
+ * The performers a name names together, when it is a joint (`Kito & June`)
+ * whose every member is already an exact roster identity. Anything else is one
+ * name, so `Echo & The Glass` is never split. A typed header name is read by
+ * this rule too: such a joint is singers taking the header, not a new name.
+ */
+export function jointMembers(
+	name: string,
+	roster: readonly PerformerRecord[]
+): PerformerRecord[] | undefined {
+	const pieces = jointPieces({ from: 0, to: name.length, text: name });
 	if (pieces.length < 2) {
-		return [whole];
+		return undefined;
 	}
 	const members = pieces.map((piece) => findExactPerformer(decodeLegendText(piece.text), roster));
-	return members.every((member) => member !== undefined)
-		? pieces.map((piece, index) => ({ ...piece, performerId: members[index]?.id }))
-		: [whole];
+	return members.every((member): member is PerformerRecord => member !== undefined)
+		? members
+		: undefined;
+}
+
+/**
+ * A joint still being typed: the name ends on the `&` its next member follows
+ * (`Kito &`). Like a padded name it is not mirrored yet.
+ */
+export function endsOnJointSeparator(name: string): boolean {
+	return /\s&$/u.test(name);
 }
 
 /** Every legend range that names exactly one performer, in document order. */

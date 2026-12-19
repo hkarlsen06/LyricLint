@@ -306,7 +306,7 @@ describe('a typed name that is already another performer', () => {
 			displayName: 'Jun',
 			occurrences: 1,
 			started: true,
-			reassignedTo: 'Kito'
+			reassignedTo: ['Kito']
 		});
 	});
 
@@ -601,7 +601,7 @@ describe('headers that spell one performer differently', () => {
 		});
 		expect(
 			reassigned.effects.find((effect) => effect.is(headerRenameEffect))?.value
-		).toMatchObject({ previousName: 'Mara', displayName: 'Mara Lune', reassignedTo: 'Kito' });
+		).toMatchObject({ previousName: 'Mara', displayName: 'Mara Lune', reassignedTo: ['Kito'] });
 
 		const renamed = follow(type(createState(song, aliased), chorus + 'Mara'.length, 'h'));
 		const undone = renamed.update(headerRenameReceiptAction(renamed, 'undo')!);
@@ -620,5 +620,105 @@ describe('headers that spell one performer differently', () => {
 		}
 
 		expect(state.doc.toString()).toBe(song.replace('Mara Lune]', 'Kim,Mara Lune]'));
+	});
+});
+
+// `Kito & June` over a name is two singers taking this header, not a new name
+// for the performer who had it. The rule is import's own: a joint is read as
+// its members only when every member is already an exact roster identity.
+describe('a typed joint of existing performers', () => {
+	const song = [
+		'[Verse 1: Mara Lune]',
+		'One',
+		'',
+		'[Chorus: Mara Lune & Kito]',
+		'Two',
+		'',
+		'[Bridge: Mara Lune]',
+		'Three'
+	].join('\n');
+	const trio = roster('Mara Lune', 'Kito', 'June');
+	const verse = song.indexOf('Mara Lune');
+	const others = (state: EditorState) => state.doc.toString().split('\n').slice(3).join('\n');
+	const untouched = song.split('\n').slice(3).join('\n');
+
+	/** `Kito` typed over the Verse 1 name, one letter at a time. */
+	function kito(): EditorState {
+		const cleared = follow(
+			createState(song, trio).update({
+				changes: { from: verse, to: verse + 'Mara Lune'.length, insert: 'K' }
+			})
+		);
+		return typeEach(cleared, '[Verse 1: ', 'ito');
+	}
+
+	it('changes only this header, and no other header keeps a spelling from the way there', () => {
+		const typed = typeEach(kito(), '[Verse 1: ', ' & June');
+
+		expect(typed.doc.toString()).toBe(song.replace('[Verse 1: Mara Lune]', '[Verse 1: Kito & June]'));
+		expect(typed.field(editorContextField)?.performers).toEqual(trio);
+		expect(headerRenameReceiptText(typed.field(headerRenameReceiptField)!)).toBe(
+			'Kito and June are already performers, so only this header changed.'
+		);
+		expect(headerRenameReceiptAction(typed, 'undo')).toBeUndefined();
+	});
+
+	it('reports the joint in one transaction as a reassignment, with no roster change', () => {
+		const transaction = createState(song, trio).update({
+			changes: { from: verse, to: verse + 'Mara Lune'.length, insert: 'Kito & June' }
+		});
+
+		expect(transaction.state.doc.toString()).toBe(
+			song.replace('[Verse 1: Mara Lune]', '[Verse 1: Kito & June]')
+		);
+		expect(transaction.effects.some((effect) => effect.is(conversionRosterEffect))).toBe(false);
+		expect(transaction.effects.find((effect) => effect.is(headerRenameEffect))?.value).toEqual({
+			performerId: 'performer-0',
+			previousName: 'Mara Lune',
+			displayName: 'Mara Lune',
+			occurrences: 2,
+			started: true,
+			reassignedTo: ['Kito', 'June']
+		});
+	});
+
+	it('mirrors nothing while the name ends on the ampersand of a joint', () => {
+		const dangling = typeEach(kito(), '[Verse 1: ', ' &');
+
+		expect(dangling.doc.toString()).toContain('[Verse 1: Kito &]');
+		expect(others(dangling)).toBe(untouched);
+		expect(dangling.field(editorContextField)?.performers).toEqual(trio);
+		expect(dangling.field(headerRenameSessionField)).toBeDefined();
+	});
+
+	// `Kito & J` is not yet anybody's name, so it is a rename like any other
+	// spelling typed on the way, with its receipt, and the `e` takes it back.
+	it('takes back what the letters of the second name renamed', () => {
+		const partial = typeEach(kito(), '[Verse 1: ', ' & J');
+		expect(partial.doc.toString()).toContain('[Bridge: Kito & J]');
+		expect(headerRenameReceiptAction(partial, 'undo')).toBeDefined();
+
+		const typed = typeEach(partial, '[Verse 1: ', 'une');
+		expect(others(typed)).toBe(untouched);
+		expect(typed.field(editorContextField)?.performers).toEqual(trio);
+	});
+
+	it('adds an existing performer after the name without renaming anyone', () => {
+		const typed = typeEach(createState(song, trio), '[Bridge: ', ' & June');
+
+		expect(typed.doc.toString()).toBe(
+			song.replace('[Bridge: Mara Lune]', '[Bridge: Mara Lune & June]')
+		);
+		expect(typed.field(editorContextField)?.performers).toEqual(trio);
+		expect(headerRenameReceiptText(typed.field(headerRenameReceiptField)!)).toBe(
+			'June is already a performer, so only this header changed.'
+		);
+	});
+
+	it('still renames to a joint spelling with a member the roster does not know', () => {
+		const typed = typeEach(createState(song, trio), '[Bridge: ', ' & The Tide');
+
+		expect(typed.doc.toString()).toContain('[Verse 1: Mara Lune & The Tide]');
+		expect(names(typed)).toEqual(['Mara Lune & The Tide', 'Kito', 'June']);
 	});
 });

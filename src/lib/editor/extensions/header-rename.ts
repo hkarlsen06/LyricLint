@@ -6,8 +6,10 @@ import type { ChangeDesc, Extension, TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { PerformerId, PerformerRecord, TextEdit, TextRange } from '#lib/core/types.js';
 import {
+	endsOnJointSeparator,
 	findHeaderRenameTargets,
 	isMirrorableHeaderName,
+	jointMembers,
 	nameBreaksHeaderStructure,
 	type MirroredName
 } from '#lib/performers/header-rename.js';
@@ -52,10 +54,11 @@ interface HeaderRename {
 	/** True only for the first step of a rename. */
 	started: boolean;
 	/**
-	 * Set when the typed name is another performer's. The other headers keep
-	 * `previousName`, and so does the performer.
+	 * Set when the typed name is another performer's, or a joint of roster
+	 * performers: the names this header now reads. The other headers keep their
+	 * spelling, and the performer keeps its name.
 	 */
-	reassignedTo?: string;
+	reassignedTo?: readonly string[];
 }
 
 /**
@@ -63,13 +66,15 @@ interface HeaderRename {
  * that was edited until the next edit lands somewhere else.
  */
 export interface HeaderRenameReceipt {
-	/** `reassigned`: the name was another performer's, so nothing else changed. */
+	/** `reassigned`: the name was other performers', so nothing else changed. */
 	kind: 'renamed' | 'reassigned';
 	performerId: PerformerId;
 	/** The name before the edit, as the roster spells it. */
 	previousName: string;
 	/** The name typed, as the roster spells it. */
 	displayName: string;
+	/** For `reassigned`: the performers the header was given to. */
+	reassignedTo?: readonly string[];
 	/** The spelling to write back in the edited header. */
 	previousText: string;
 	original?: PerformerRecord;
@@ -313,7 +318,9 @@ export function headerRenameFilter(): Extension {
 			reverted = true;
 		}
 
-		if (!isMirrorableHeaderName(name)) {
+		// An empty or padded name, or a joint waiting for its next member, is
+		// still being typed: the rename stays open and nothing is mirrored.
+		if (!isMirrorableHeaderName(name) || endsOnJointSeparator(name)) {
 			return [
 				transaction,
 				{
@@ -332,7 +339,20 @@ export function headerRenameFilter(): Extension {
 		// typed back to where it began does the same.
 		const back = name === session.previousName;
 		const other = back ? undefined : otherPerformerNamed(displayName, roster, session);
-		const restores = back || other !== undefined;
+		// A joint whose members are all roster performers is singers taking this
+		// header (`Kito & June`, or `& June` added after the name), read against
+		// the roster as the rename found it. One unknown member makes it a name.
+		const joint =
+			back || other
+				? undefined
+				: jointMembers(
+						name,
+						roster.map((record) =>
+							record.id === session.performerId ? (session.original ?? record) : record
+						)
+					);
+		const takers = other ? [other] : joint;
+		const restores = back || takers !== undefined;
 		// What the performer is called once the other headers have their own
 		// spelling back. The edited header may have spelled an alias.
 		const restoredName = session.original?.displayName ?? previousName;
@@ -370,11 +390,8 @@ export function headerRenameFilter(): Extension {
 			occurrences: targets.length,
 			started: !continues
 		};
-		if (other) {
-			rename.reassignedTo = other.displayName;
-		}
 		const receipt: HeaderRenameReceipt = {
-			kind: other ? 'reassigned' : 'renamed',
+			kind: takers ? 'reassigned' : 'renamed',
 			performerId: session.performerId,
 			previousName,
 			displayName: other ? other.displayName : displayName,
@@ -382,6 +399,13 @@ export function headerRenameFilter(): Extension {
 			source: nextSession.source,
 			targets: nextTargets
 		};
+		if (takers) {
+			// The performer who had the header is not news when it stays in a
+			// joint (`Mara Lune & June`): the receipt names who joined.
+			const names = [...new Set(takers.map((record) => record.displayName))];
+			const joined = names.filter((entry) => entry !== restoredName);
+			rename.reassignedTo = receipt.reassignedTo = joined.length > 0 ? joined : names;
+		}
 		if (session.original) {
 			receipt.original = session.original;
 		}
@@ -492,9 +516,22 @@ export function otherHeaders(count: number): string {
 	return `${count} other ${count === 1 ? 'header' : 'headers'}`;
 }
 
+/**
+ * Why a typed name changed one header only: `Kito is already a performer, so
+ * only this header changed.`, or `Kito and June are already performers, …`.
+ */
+export function reassignedSentence(names: readonly string[]): string {
+	const last = names.at(-1) ?? '';
+	const subject =
+		names.length < 2
+			? `${last} is already a performer`
+			: `${names.slice(0, -1).join(', ')} and ${last} are already performers`;
+	return `${subject}, so only this header changed.`;
+}
+
 function renameAnnouncement(rename: HeaderRename): string | undefined {
 	if (rename.reassignedTo !== undefined) {
-		return `${rename.reassignedTo} is already a performer, so only this header changed.`;
+		return reassignedSentence(rename.reassignedTo);
 	}
 	return rename.started
 		? `Renaming ${rename.previousName} in ${otherHeaders(rename.occurrences)}. Undo and Only this header are beside the header.`
