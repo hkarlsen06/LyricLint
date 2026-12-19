@@ -25,6 +25,7 @@ import {
 	lineAnchorSetOverwritten,
 	lineAnchorsChangedBy,
 	mapLineAnchorSet,
+	markDerivedAnchorsEffect,
 	restoreLineAnchorSet,
 	setPlayheadEffect,
 	suppressPlayheadFollow
@@ -32,6 +33,7 @@ import {
 import type { LineAnchorSet } from './line-anchors.js';
 import { parsedDocumentForState } from './editor-state.js';
 import { linePairingLimits, linkedPeerHeaders } from './section-links.js';
+import { linkingSectionNames } from '../section-links.js';
 
 /**
  * Timing a whole lyric by tapping along with the song.
@@ -44,9 +46,10 @@ import { linePairingLimits, linkedPeerHeaders } from './section-links.js';
  * It is a mode, and that is deliberate. The whole value is one key hit in rhythm
  * without thinking about it, which rules out a chord; and a bare `Space` is only
  * free while the run owns it, which the mode's own keymap sees to at the highest
- * precedence. Every way out is loud: `Escape`, the strip's own control, running
- * off the end of the document, and writing a word, which ends the run and lets
- * the character land where it was typed.
+ * precedence. Every way out is said: the strip's own control, the sync chord,
+ * running off the end of the document, and a change made to the text from
+ * somewhere other than the lyric. `Escape` is not one of them (it plays and
+ * pauses), and a character typed at the lyric is refused, not taken.
  *
  * **This is the one place the audio is allowed to move the document.** Everywhere
  * else, following the playhead with the caret or the scroll position is the
@@ -90,8 +93,34 @@ const setLyricSyncEffect = StateEffect.define<boolean>();
 /** Internal: the caret's line has been timed by this run, or it has not. */
 const armEffect = StateEffect.define<boolean>();
 
+/**
+ * Internal: where the caret stood before a run's timing step, carried by the
+ * step's inverse.
+ *
+ * History puts back the selection an effect-only step *started* from, on redo
+ * as on undo, because it only learns where a step ended from the edits in it
+ * and a tap has none. Redone, a tap's time came back while the caret stayed on
+ * the line above, so the next tap wrote the redone line a second time. The
+ * inverse of the undo holds the caret the undo left, which is where the tap
+ * had put it, and the listener in `lyricSync` moves the caret there.
+ */
+const caretEffect = StateEffect.define<number>({
+	map: (pos, changes) => changes.mapPos(pos)
+});
+
 /** Internal: this section has had its timings written from a linked peer. */
 const markFilledEffect = StateEffect.define<number>();
+
+/**
+ * Internal: a linked fill has something standing on screen, or (`null`) it no
+ * longer has. See `fill` in `LyricSyncState`.
+ *
+ * `null` and never `undefined`: an effect is mapped whenever a transaction
+ * extender adds to its transaction, and one whose value maps to `undefined`
+ * is dropped as deleted. Undo carries this effect beside a restore, which an
+ * extender in `line-anchors.ts` always adds to.
+ */
+const setFillEffect = StateEffect.define<FillNotice | null>();
 
 /** Internal: this run ends on the line starting here: it covers a selection. */
 const scopeEffect = StateEffect.define<number>();
@@ -198,6 +227,35 @@ interface LyricSyncState {
 	 * there is nothing left to decide: undo has taken every new time back.
 	 */
 	startedFrom?: LineAnchorSet;
+	/**
+	 * The last linked fill, for as long as its notice stands.
+	 *
+	 * One tap wrote a section's worth of times, moved the caret to its last
+	 * line and sent the tape there, none of which the press asked for by name.
+	 * The strip says so, with the way to refuse it, and goes on saying so
+	 * while the caret is in that section: the next tap is the next section
+	 * starting, and by then the user has gone on.
+	 *
+	 * A fill that times the last line ends the run in the same press, which is
+	 * every song that closes on a chorus, so the notice outlives a run it
+	 * finished (`end`). Outside a run its offsets have nothing to keep them
+	 * true, so any change to the document drops it.
+	 */
+	fill?: FillNotice;
+}
+
+/** What a linked fill wrote, kept while the strip is still saying so. */
+interface FillNotice {
+	/** The filled section, from its header to its end. */
+	from: number;
+	to: number;
+	/** The section's first and last lyric lines: the tapped one, and where `Time by hand` stops. */
+	first: number;
+	last: number;
+	label: string;
+	peerLabel: string;
+	/** The times the fill wrote, each on its own line. */
+	anchors: readonly { pos: number; time: number }[];
 }
 
 const lyricSyncField = StateField.define<LyricSyncState>({
@@ -220,12 +278,22 @@ const lyricSyncField = StateField.define<LyricSyncState>({
 					startedFrom: effect.value ? lineAnchorSetFor(transaction.startState) : next.startedFrom
 				};
 			} else if (effect.is(armEffect)) next = { ...next, armed: effect.value };
+			else if (effect.is(setFillEffect)) next = { ...next, fill: effect.value ?? undefined };
 			else if (effect.is(scopeEffect)) next = { ...next, until: effect.value };
 			else if (effect.is(markFilledEffect)) {
 				next = { ...next, filled: [...next.filled, effect.value] };
 			} else if (effect.is(settleRetimeEffect) || effect.is(clearAllLineAnchorsEffect)) {
 				next = { ...next, startedFrom: undefined };
 			}
+		}
+		// The notice is about one section and stands while the caret is in it.
+		// A redone step names its own caret (`caretEffect`), which the selection
+		// has not caught up with yet.
+		if (next.fill) {
+			const redone = transaction.effects.find((effect) => effect.is(caretEffect));
+			const head = redone ? redone.value : transaction.newSelection.main.head;
+			const left = head < next.fill.from || head > next.fill.to;
+			if (left || (!next.active && transaction.docChanged)) next = { ...next, fill: undefined };
 		}
 		if (next.startedFrom === undefined) return next;
 		// A format switch replaces the document, and positions mapped through a
@@ -281,6 +349,36 @@ export function answerLyricSyncRetime(view: EditorView, keep: boolean): boolean 
 			: [restoreLineAnchorSet(view.state, sync.startedFrom), settleRetimeEffect.of(null)]
 	});
 	return true;
+}
+
+/** What a linked fill leaves said in the strip. */
+export interface LyricSyncFill {
+	/** The section the tap walked into, named as the Linking panel names it. */
+	section: string;
+	/** The earlier copy its rhythm came from. */
+	from: string;
+	/** How many of its lines still carry the copied time. */
+	lines: number;
+	/** Whether a run is on, which decides what `Time by hand` has to do. */
+	syncing: boolean;
+}
+
+/**
+ * The linked fill still standing on screen, if there is one.
+ *
+ * The count is read off the document and not remembered: a line stepped back
+ * over, tapped again or undone no longer holds the copied time, and a notice
+ * with nothing left to refuse is not drawn.
+ */
+export function lyricSyncFill(state: EditorState): LyricSyncFill | undefined {
+	const sync = state.field(lyricSyncField, false);
+	const fill = sync?.fill;
+	if (!sync || !fill) return undefined;
+	const lines = fill.anchors.filter(
+		(anchor) => anchorTimeAt(state, Math.min(anchor.pos, state.doc.length)) === anchor.time
+	).length;
+	if (lines === 0) return undefined;
+	return { section: fill.label, from: fill.peerLabel, lines, syncing: sync.active };
 }
 
 /** The first stampable line at or after `number`, if the document has one. */
@@ -374,20 +472,27 @@ interface LyricSyncOptions {
 	 * count, or was settled (`undefined`). See `lyricSyncRetime`.
 	 */
 	onRetimeChange?(retime: LyricSyncRetime | undefined): void;
+	/**
+	 * A linked fill's notice appeared, changed its count, or went (`undefined`).
+	 * See `lyricSyncFill`.
+	 */
+	onFillChange?(fill: LyricSyncFill | undefined): void;
 	announce(message: string): void;
 	/**
-	 * Something happened in the run that the user has to be able to *see*.
+	 * Something happened in the run that the user has to be able to *see*, and
+	 * that nothing on screen shows: a tap refused against a paused tape, an edit
+	 * refused, a run ended by a change made somewhere else.
 	 *
 	 * `announce` reaches the `sr-only` live region and nothing else, which is the
 	 * right channel for every other thing a run says: entering, resuming, stepping
 	 * back and stopping are all loud on screen already: the rail, the caret and
-	 * the times say them. Filling a section from a linked peer is not. Several
-	 * lines are dated at once, the caret jumps past them, and the tape moves,
-	 * without a press having asked for any of it, so the one thing it owes is a
-	 * sentence saying what it did and how to undo the decision.
+	 * the times say them.
 	 *
 	 * Both are called, because the toast region is not a live region and either
 	 * alone loses an audience, the same split `report` in `editor-session` makes.
+	 * A linked fill is not said here: its notice stands in the strip
+	 * (`onFillChange`), because a sentence that carries the only way to refuse
+	 * several written times cannot be one that leaves on a timer.
 	 */
 	notify(message: string): void;
 }
@@ -404,15 +509,30 @@ function stampableLines(state: EditorState, section: Section): Line[] {
 	return lines;
 }
 
-/** A header as the reader wrote it, ordinal and all: `Chorus 2`. */
-function headerLabel(section: Section | undefined): string {
-	return (section?.header?.rawNamePart.trim() || section?.header?.raw.trim()) ?? '';
+/**
+ * A section as the Linking panel names it.
+ *
+ * The header as written, numbered where the song writes the same header more
+ * than once: two sections both headed `Chorus` are `Chorus 1` and `Chorus 2`.
+ * The fill is the one sentence that has to tell a section from its own copy,
+ * and the header alone made it `Chorus timed from Chorus`. One naming
+ * (`linkingSectionNames`), so the strip and the panel cannot disagree about
+ * which chorus is which.
+ */
+function sectionLabel(names: ReadonlyMap<number, string>, section: Section | undefined): string {
+	const header = section?.header;
+	if (!header) return '';
+	return names.get(header.from) ?? (header.rawNamePart.trim() || header.raw.trim());
 }
 
 /** What a run writes when it walks into a section it has already timed elsewhere. */
 interface LinkedFill {
 	/** The filled section's header, so one run fills it at most once. */
 	header: number;
+	/** Where the section ends, and its first and last lyric lines. */
+	to: number;
+	first: number;
+	final: number;
 	label: string;
 	peerLabel: string;
 	/** Every line after the tapped one this peer can date, and when. */
@@ -521,10 +641,14 @@ function linkedFill(
 			lastTime = time;
 		}
 		if (anchors.length === 0) continue;
+		const names = linkingSectionNames(parsed);
 		return {
 			header: header.from,
-			label: headerLabel(section),
-			peerLabel: headerLabel(peerSection),
+			to: section.to,
+			first: line.from,
+			final: own[own.length - 1]!.from,
+			label: sectionLabel(names, section),
+			peerLabel: sectionLabel(names, peerSection),
 			anchors,
 			last,
 			lastTime
@@ -534,17 +658,23 @@ function linkedFill(
 }
 
 /**
- * One short sentence: what was written, and the way out of it.
- *
- * The way out is half the message rather than a nicety. Nothing else on screen
- * says that these times were derived, and the section may well be the one place
- * this song departs from itself, so the sentence that reports the shortcut is
- * also the only place the user is told they can refuse it.
+ * What a fill wrote, as the strip words it: `Chorus 2: 3 lines timed from
+ * Chorus 1`. The count is the copied lines, not the tapped one: that line is
+ * the user's own.
  */
-function fillMessage(fill: LinkedFill): string {
-	const name = fill.label || 'The linked section';
-	const from = fill.peerLabel || 'its earlier copy';
-	return `${name} timed from ${from}: ${fill.anchors.length + 1} lines. Press a line number to time it by hand instead.`;
+function fillSentence(fill: Pick<LyricSyncFill, 'section' | 'from' | 'lines'>): string {
+	const name = fill.section || 'This section';
+	const from = fill.from || 'its earlier copy';
+	return `${name}: ${fill.lines} ${fill.lines === 1 ? 'line' : 'lines'} timed from ${from}`;
+}
+
+/**
+ * The same, read out once when it happens, with where the way out is. The
+ * strip draws the notice and its control; a screen reader has no other way to
+ * learn that one press wrote several times.
+ */
+function fillAnnouncement(fill: LinkedFill): string {
+	return `${fillSentence({ section: fill.label, from: fill.peerLabel, lines: fill.anchors.length })}. Time by hand is in the player.`;
 }
 
 /**
@@ -557,9 +687,18 @@ function end(
 	message: string,
 	finished = false
 ): boolean {
+	// A fill that timed the last line finished the run in the same press, so
+	// its notice has had no time on screen at all. It is set again after the
+	// leave, which drops it: a run that reached its end keeps the notice, and a
+	// run that was stopped does not, because stopping is the user going on.
+	const standing = finished ? view.state.field(lyricSyncField).fill : undefined;
 	view.dispatch({
 		effects: finished
-			? [setLyricSyncEffect.of(false), settleRetimeEffect.of(null)]
+			? [
+					setLyricSyncEffect.of(false),
+					settleRetimeEffect.of(null),
+					...(standing ? [setFillEffect.of(standing)] : [])
+				]
 			: [setLyricSyncEffect.of(false)]
 	});
 	// Said after the dispatch, so it is the last word. Where stopping left the
@@ -684,7 +823,23 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 					anchorLineEffect.of({ pos: anchor.pos, time: anchor.time })
 				),
 				armEffect.of(true),
-				...(fill ? [markFilledEffect.of(fill.header)] : []),
+				...(fill
+					? [
+							markFilledEffect.of(fill.header),
+							// The copied times are marked in the column until they are
+							// heard, and the strip says what was written.
+							markDerivedAnchorsEffect.of(fill.anchors),
+							setFillEffect.of({
+								from: fill.header,
+								to: fill.to,
+								first: fill.first,
+								last: fill.final,
+								label: fill.label,
+								peerLabel: fill.peerLabel,
+								anchors: fill.anchors
+							})
+						]
+					: []),
 				// The wash moves with the caret, in the same transaction.
 				//
 				// The marked line is the last anchor at or before the *playhead*, and the
@@ -722,10 +877,10 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 			// answered: leaving the user to listen through a chorus that is already
 			// timed is asking them to wait for a tap they are not going to make.
 			options.onSeek(fill.lastTime);
-			const message = fillMessage(fill);
-			options.announce(message);
-			options.notify(message);
 		}
+		// Said once, and last: where the fill also finished the run, the two are
+		// one sentence, or the second announcement would replace the first.
+		const said = fill ? fillAnnouncement(fill) : undefined;
 
 		// Nothing left to time, so the run is over, and it ends here rather than on
 		// a further tap, because a press that only stopped the mode would be a press
@@ -736,10 +891,72 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 			return end(
 				view,
 				options,
-				`Last ${scopeDone ? 'selected ' : ''}line timed at ${formatAnchorTime(fill?.lastTime ?? time)}. Sync finished.`,
+				`${said ? `${said} ` : ''}Last ${scopeDone ? 'selected ' : ''}line timed at ${formatAnchorTime(fill?.lastTime ?? time)}. Sync finished.`,
 				true
 			);
 		}
+		if (said) options.announce(said);
+		return true;
+	};
+}
+
+/**
+ * Refuse a linked fill: go back to the section's first line and time the rest
+ * by hand.
+ *
+ * The copied times stay where they are, marked as copies, and each tap
+ * replaces one. Clearing them first would leave a section of dashes behind a
+ * user who pressed this and then stopped, which is less than they had; kept,
+ * the worst case is the rhythm of the copy, still marked.
+ *
+ * Inside a run it is the line-number press on the section's first line, as
+ * one control: the caret goes there armed and the tape goes to that line's
+ * own time, so the next tap is the second line with a whole line of run-up.
+ * After a run the fill itself finished, there is no run to move, so it starts
+ * one over this section alone, entered exactly as a selection over those lines
+ * would enter it. Either way this run does not fill the section again: the
+ * tap that fills is the one on a section's first line, and that line is the
+ * one already timed.
+ */
+export function lyricSyncTimeByHand(options: LyricSyncOptions) {
+	return (view: EditorView): boolean => {
+		const sync = view.state.field(lyricSyncField, false);
+		const fill = sync?.fill;
+		if (!sync || !fill) return false;
+		const line = view.state.doc.lineAt(Math.min(fill.first, view.state.doc.length));
+		const time = anchorTimeAt(view.state, line.from);
+		const label = fill.label || 'This section';
+		if (sync.active) {
+			view.dispatch({
+				effects: [
+					armEffect.of(time !== undefined),
+					setFillEffect.of(null),
+					...(time !== undefined ? [setPlayheadEffect.of(time)] : []),
+					...(sync.until !== undefined ? [EditorView.scrollIntoView(line.from)] : [])
+				],
+				selection: { anchor: line.from }
+			});
+			if (sync.until === undefined) holdReadingLine(view, line.from);
+			if (time !== undefined) options.onSeek(time);
+		} else {
+			// Entering drops the notice with everything else a run starts clean
+			// of, and the mode's own listener sends the tape to the line's time.
+			view.dispatch({
+				effects: [
+					setLyricSyncEffect.of(true),
+					scopeEffect.of(Math.min(fill.last, view.state.doc.length)),
+					...(time !== undefined ? [armEffect.of(true)] : []),
+					EditorView.scrollIntoView(line.from)
+				],
+				selection: { anchor: line.from }
+			});
+		}
+		// The last word either way, so it is the one a screen reader keeps.
+		options.announce(
+			time === undefined
+				? `${label}: tap each line to time it by hand.`
+				: `${label}: back to ${formatAnchorTime(time)}. Tap each line to time it by hand.`
+		);
 		return true;
 	};
 }
@@ -880,7 +1097,8 @@ export function lyricSyncSkip(options: LyricSyncOptions) {
  * the run in different places, which is the failure `stepBack` seeks for, met
  * from the other side.
  *
- * It is the way out of a section filled from a linked peer, and the only one:
+ * It is also a way out of a section filled from a linked peer, the one the
+ * strip's `Time by hand` makes as a single press (`lyricSyncTimeByHand`):
  * pressing that section's first line number rewinds the tape to it and the run
  * walks the copy by hand from the line after, which is the first one the fill
  * wrote rather than the user's own tap.
@@ -934,12 +1152,22 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// time the second. Only steps that changed a time are answered here: a
 		// skip or a line-number press arms without writing anything, and must not
 		// become an undo step of its own.
-		invertedEffects.of((transaction) =>
-			lineAnchorsChangedBy(transaction) &&
-			transaction.effects.some((effect) => effect.is(armEffect))
-				? [armEffect.of(transaction.startState.field(lyricSyncField).armed)]
-				: []
-		),
+		//
+		// A fill's notice travels the same way, for the same reason: undo takes
+		// the copied times back, and a notice left standing would be reporting
+		// times that are no longer there, while redo has to say it again.
+		invertedEffects.of((transaction) => {
+			if (!lineAnchorsChangedBy(transaction)) return [];
+			const before = transaction.startState.field(lyricSyncField);
+			return [
+				...(transaction.effects.some((effect) => effect.is(armEffect))
+					? [armEffect.of(before.armed), caretEffect.of(transaction.startState.selection.main.head)]
+					: []),
+				...(transaction.effects.some((effect) => effect.is(setFillEffect))
+					? [setFillEffect.of(before.fill ?? null)]
+					: [])
+			];
+		}),
 		// **A scoped run does not scroll, and that includes the playhead follow.**
 		// The reading-line hold exists for a pass over the whole song, where the
 		// caret descends out of view; a scoped run's lines were on screen when the
@@ -1041,6 +1269,39 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 			const message = kind === 'type' ? 'Stop syncing to type.' : 'Stop syncing to edit.';
 			options.announce(message);
 			options.notify(message);
+		}),
+		// A redone tap or step back puts the caret where the step had put it.
+		// See `caretEffect`. Undo carries the effect too, and there it names the
+		// selection history has already restored, so nothing moves.
+		EditorView.updateListener.of((update) => {
+			let caret: number | undefined;
+			for (const transaction of update.transactions) {
+				for (const effect of transaction.effects) {
+					if (effect.is(caretEffect)) caret = effect.value;
+				}
+			}
+			if (caret === undefined) return;
+			const pos = Math.min(caret, update.state.doc.length);
+			if (update.state.selection.main.head === pos) return;
+			update.view.dispatch({
+				selection: { anchor: pos },
+				effects: EditorView.scrollIntoView(pos, { y: 'nearest' }),
+				annotations: Transaction.addToHistory.of(false)
+			});
+		}),
+		// The linked fill's notice, reported whenever what the strip draws would
+		// change: it appeared, its count moved, the run around it ended, it went.
+		EditorView.updateListener.of((update) => {
+			const before = lyricSyncFill(update.startState);
+			const after = lyricSyncFill(update.state);
+			if (
+				before?.section === after?.section &&
+				before?.from === after?.from &&
+				before?.lines === after?.lines &&
+				before?.syncing === after?.syncing
+			)
+				return;
+			options.onFillChange?.(after);
 		}),
 		// The question a run stopped early leaves behind, reported whenever its
 		// answer on screen would change. It is asked out loud once, when it first

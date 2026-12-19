@@ -74,9 +74,11 @@ import {
 	lyricSyncSkip,
 	lyricSyncTap,
 	lyricSyncTheme,
+	lyricSyncTimeByHand,
 	setLyricSync,
 	syncMoveTo
 } from './extensions/lyric-sync.js';
+import type { LyricSyncFill } from './extensions/lyric-sync.js';
 import { invisibleMarks, invisibleMarksTheme } from './extensions/invisible-marks.js';
 import {
 	markupDimField,
@@ -633,6 +635,7 @@ const lyricEditorCallbackKeySet = {
 	onLineAnchorsChanged: true,
 	onLyricSyncChange: true,
 	onLyricSyncRetimeChange: true,
+	onLyricSyncFillChange: true,
 	onLyricSyncNotice: true,
 	onDiagnosticHighlight: true,
 	onDiagnosticHover: true,
@@ -713,6 +716,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 				? read().onLyricSyncChange?.(active, startAt, scoped)
 				: read().onLyricSyncChange?.(active, startAt, scoped, reason),
 		onLyricSyncRetimeChange: (retime) => read().onLyricSyncRetimeChange?.(retime),
+		onLyricSyncFillChange: (fill) => read().onLyricSyncFillChange?.(fill),
 		onLyricSyncNotice: (message) => read().onLyricSyncNotice?.(message),
 		onLineAnchorsChanged: () => read().onLineAnchorsChanged?.(),
 		onDiagnosticHighlight: (diagnostic) => read().onDiagnosticHighlight?.(diagnostic),
@@ -815,14 +819,16 @@ export function createLyricEditor(
 				: callbackProxy.onLyricSyncChange?.(active, startAt, scoped, reason),
 		onRetimeChange: (retime: { changed: number } | undefined) =>
 			callbackProxy.onLyricSyncRetimeChange?.(retime),
+		onFillChange: (fill: LyricSyncFill | undefined) => callbackProxy.onLyricSyncFillChange?.(fill),
 		announce: (message: string) => callbackProxy.onAnnouncement(message),
 		// The second audience. `announce` above reaches the `sr-only` region and
-		// nothing else, and a run filling a whole section from a linked peer is the
-		// one thing it does that has to be readable on screen as well.
+		// nothing else, and a refusal or an exit nobody asked for has to be
+		// readable on screen as well.
 		notify: (message: string) => callbackProxy.onLyricSyncNotice?.(message)
 	};
 	const syncTap = lyricSyncTap(syncOptions);
 	const syncSkip = lyricSyncSkip(syncOptions);
+	const syncTimeByHand = lyricSyncTimeByHand(syncOptions);
 
 	// Held rather than inlined for the same reason the tap is: the line-number
 	// press is one gesture with two meanings (play from here, and, while a run is
@@ -1454,6 +1460,10 @@ export function createLyricEditor(
 		},
 		answerLyricSyncRetime(keep) {
 			return answerLyricSyncRetime(view, keep);
+		},
+		// The strip's `Time by hand`. Like the tap it does not focus the editor.
+		timeLyricSyncByHand() {
+			return syncTimeByHand(view);
 		},
 		setFollowPlayhead(follow) {
 			view.dispatch({

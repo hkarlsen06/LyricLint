@@ -124,6 +124,27 @@ export const restoreLineAnchorsEffect = StateEffect.define<
 });
 
 /**
+ * These lines' times were copied from a linked section, not tapped: the linked
+ * fill in sync mode dispatches it beside the anchors it writes.
+ *
+ * A copied time is a rhythm at one remove. It is right when the repeat is sung
+ * as its peer was and wrong where the song departs from itself, and nothing
+ * about the number says which, so the column marks it until one of two things
+ * makes it the user's own: the tape plays half a second of the line, or the
+ * time is written by hand. See `derived` in `LineAnchorState`.
+ */
+export const markDerivedAnchorsEffect =
+	StateEffect.define<readonly { pos: number; time: number }[]>();
+
+/**
+ * How much of a line the tape has to play before a copied time on it counts
+ * as heard, in seconds of the track. Long enough to tell whether the line
+ * sounds where the time says, and far more than the moment a seek spends on
+ * the wrong side of an anchor.
+ */
+export const derivedHeardSeconds = 0.5;
+
+/**
  * Open the nudge pair on the line containing `pos`, or close it with `undefined`.
  *
  * The stamp control on an *anchored* line no longer writes the playhead over its
@@ -228,6 +249,28 @@ interface LineAnchorState {
 	/** Start position of the anchor the playhead is currently inside. */
 	currentFrom: number | undefined;
 	/**
+	 * The times a linked fill copied, each on the line it was written to, until
+	 * the line is heard.
+	 *
+	 * A line draws as derived while the time it carries is the one held here,
+	 * and that comparison is the whole of "written by hand": a tap, a nudge, a
+	 * stamp or a cleared time leaves the line holding something else, and undo
+	 * of any of them puts the copied time back, mark and all, because the mark
+	 * was never a flag to keep in step. The one thing that removes an entry is
+	 * the tape playing its line (`listening`). Session state: it is not written
+	 * to the draft, and a draft read back starts with none.
+	 */
+	derived: RangeSet<AnchorValue>;
+	/**
+	 * The copied time the tape is playing on, and the first reading of this
+	 * stay on its line, or `undefined` while the tape is not playing on one.
+	 *
+	 * It is replaced when the tape reaches another line and dropped when it
+	 * stops, so it holds one object for a whole stay and playback ticks leave
+	 * the field's value identical, as they do everywhere else.
+	 */
+	listening: { time: number; since: number } | undefined;
+	/**
 	 * A position on the one line showing its nudge pair, or `undefined`.
 	 *
 	 * One at a time, like every other transient surface in the workbench: the
@@ -291,7 +334,8 @@ class TimeGutterMarker extends GutterMarker {
 	constructor(
 		readonly time: number | undefined,
 		readonly current: boolean,
-		readonly adjusting: boolean
+		readonly adjusting: boolean,
+		readonly derived = false
 	) {
 		super();
 	}
@@ -300,13 +344,18 @@ class TimeGutterMarker extends GutterMarker {
 		return (
 			other.time === this.time &&
 			other.current === this.current &&
-			other.adjusting === this.adjusting
+			other.adjusting === this.adjusting &&
+			other.derived === this.derived
 		);
 	}
 
 	override toDOM(): HTMLElement {
 		const cell = document.createElement('div');
 		cell.className = this.adjusting ? 'll-time-cell ll-time-cell--adjusting' : 'll-time-cell';
+		// A time copied from a linked section wears a tilde until it is heard.
+		// Not while the pair is open: `−` hangs in the same lane, and a time
+		// being corrected by hand is about to stop being a copy.
+		if (this.derived && !this.adjusting) cell.classList.add('ll-time-cell--derived');
 
 		// One at each end of the number, lifted off the rail: `−` hangs outside the
 		// cell entirely and `+` follows the last digit. Set as two glyphs after the
@@ -350,6 +399,8 @@ class TimeGutterMarker extends GutterMarker {
 			// could, and two tooltips for one control is the platform's and ours
 			// disagreeing in front of the user.
 			time.dataset.anchorSeek = String(this.time);
+			// The hover is delegated and reads the element, never editor state.
+			if (this.derived) time.dataset.anchorDerived = 'true';
 		}
 		cell.append(time);
 
@@ -494,9 +545,15 @@ function timeGutterHint(
 	const target = event.target instanceof Element ? event.target : null;
 	const seek = target?.closest<HTMLElement>('[data-anchor-seek]');
 	if (seek) {
+		// A copied time says what it is and what makes it stop being one, on
+		// the control that does it: playing from here is hearing it.
+		const play = `Play from ${formatAnchorTime(Number(seek.dataset.anchorSeek))}`;
 		return {
 			node: seek,
-			label: `Play from ${formatAnchorTime(Number(seek.dataset.anchorSeek))}`,
+			label:
+				seek.dataset.anchorDerived === 'true'
+					? `${play}. Copied from a linked section, not played yet`
+					: play,
 			shortcut: onCaretLine(seek) ? seekKeystroke : undefined
 		};
 	}
@@ -906,6 +963,8 @@ function derive(
 		playing: true,
 		washRested: false,
 		currentFrom: currentAnchorFrom(anchors, playhead),
+		derived: RangeSet.empty,
+		listening: undefined,
 		adjusting
 	};
 }
@@ -914,6 +973,12 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 	create: () => derive(RangeSet.empty, undefined, undefined),
 	update(value, transaction) {
 		let anchors = transaction.docChanged ? carryThrough(value.anchors, transaction) : value.anchors;
+		// Carried exactly as the anchors are, so a copied time and the line
+		// holding it cannot drift apart under an edit.
+		let derived =
+			transaction.docChanged && value.derived.size > 0
+				? carryThrough(value.derived, transaction)
+				: value.derived;
 		let playhead = value.playhead;
 		let playing = value.playing;
 		let washRested = value.washRested;
@@ -927,7 +992,17 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 		for (const effect of transaction.effects) {
 			if (effect.is(setLineAnchorsEffect)) {
 				anchors = anchorsFromLines(transaction.state, effect.value);
+				derived = RangeSet.empty;
 				adjusting = undefined;
+			} else if (effect.is(markDerivedAnchorsEffect)) {
+				for (const mark of effect.value) {
+					derived = withAnchor(
+						transaction.state,
+						derived,
+						Math.min(mark.pos, transaction.state.doc.length),
+						mark.time
+					);
+				}
 			} else if (effect.is(setAnchorAdjustEffect)) {
 				adjusting = effect.value;
 			} else if (effect.is(anchorLineEffect)) {
@@ -987,11 +1062,44 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 				: value.currentFrom;
 		if (playing || playhead === undefined || currentFrom !== restedFrom) washRested = false;
 
+		// **A copied time is heard once the tape has played half a second of its
+		// line.** That is when the user can judge it: the wash is on the line and
+		// the line has been sounding. A parked tape hears nothing.
+		//
+		// It is measured between two readings on the line and never from the
+		// line's own time. A seek to an anchor can land a hair before it, which
+		// puts the tape at the far end of the line above for one reading, and a
+		// fill sends the tape to its last line with exactly such a seek. Read
+		// against the line's time, that one reading is deep into the line above
+		// and its mark went with nothing played.
+		let listening = value.listening;
+		const copied =
+			derived.size > 0 && playing && playhead !== undefined && currentFrom !== undefined
+				? anchorOnLine(transaction.state, derived, currentFrom)?.time
+				: undefined;
+		if (
+			copied === undefined ||
+			playhead === undefined ||
+			currentFrom === undefined ||
+			anchorOnLine(transaction.state, anchors, currentFrom)?.time !== copied
+		) {
+			listening = undefined;
+		} else if (listening?.time !== copied || playhead < listening.since) {
+			// A new stay, or the tape went back inside this one.
+			listening = { time: copied, since: playhead };
+		} else if (playhead - listening.since >= derivedHeardSeconds) {
+			const line = transaction.state.doc.lineAt(currentFrom);
+			derived = derived.update({ filter: (from) => from < line.from || from > line.to });
+			listening = undefined;
+		}
+
 		// Exact time has no visual consumer here: attachment is its definedness and
 		// the marked cell is `currentFrom`. Keeping the value identical within that
 		// cell prevents every dependent facet from recomputing on playback ticks.
 		if (
 			anchors === value.anchors &&
+			derived === value.derived &&
+			listening === value.listening &&
 			currentFrom === value.currentFrom &&
 			adjusting === value.adjusting &&
 			playing === value.playing &&
@@ -1000,7 +1108,7 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 		) {
 			return value;
 		}
-		return { anchors, playhead, playing, washRested, currentFrom, adjusting };
+		return { anchors, playhead, playing, washRested, currentFrom, derived, listening, adjusting };
 	}
 });
 
@@ -1177,6 +1285,17 @@ export function anchorTimeAt(state: EditorState, pos: number): number | undefine
 	const field = state.field(lineAnchorField, false);
 	if (!field) return undefined;
 	return anchorOnLine(state, field.anchors, pos)?.time;
+}
+
+/**
+ * Whether the line containing `pos` carries a time copied from a linked
+ * section that has not been heard or rewritten since.
+ */
+export function anchorDerivedAt(state: EditorState, pos: number): boolean {
+	const field = state.field(lineAnchorField, false);
+	if (!field || field.derived.size === 0) return false;
+	const time = anchorOnLine(state, field.anchors, pos)?.time;
+	return time !== undefined && anchorOnLine(state, field.derived, pos)?.time === time;
 }
 
 /** Whether the line containing `pos` already carries an anchor. */
@@ -1541,7 +1660,10 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 				return new TimeGutterMarker(
 					found?.time,
 					found?.from === field.currentFrom,
-					found !== undefined && adjustingLineStart(view.state) === line.from
+					found !== undefined && adjustingLineStart(view.state) === line.from,
+					found !== undefined &&
+						field.derived.size > 0 &&
+						anchorOnLine(view.state, field.derived, line.from)?.time === found.time
 				);
 			},
 			// The playhead arrives several times a second and almost never crosses an
@@ -1552,6 +1674,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 				const after = update.state.field(lineAnchorField);
 				return (
 					before.anchors !== after.anchors ||
+					before.derived !== after.derived ||
 					before.currentFrom !== after.currentFrom ||
 					before.adjusting !== after.adjusting ||
 					(before.playhead === undefined) !== (after.playhead === undefined)
@@ -1765,6 +1888,20 @@ export const lineAnchorTheme = EditorView.baseTheme({
 	},
 	'.ll-time-action:hover': {
 		color: 'var(--color-text)'
+	},
+	// **A time copied from a linked section is marked until it is heard.** A
+	// tilde, the mark for "about" a reader already knows, so the state is a
+	// glyph and not a tint. It hangs off the start of the number, in the cell's
+	// own leading padding and out of flow, as `−` does: set in flow it would
+	// push the digits one character right and break the column the times are
+	// read down.
+	'.ll-time-cell--derived::before': {
+		content: '"~"',
+		position: 'absolute',
+		top: '50%',
+		insetInlineEnd: '100%',
+		transform: 'translateY(-50%)',
+		color: 'var(--color-text-muted)'
 	},
 	// Packed from the left while the pair is open, so `+` lands against the last
 	// digit instead of being spread to the far side of the reserved slot.

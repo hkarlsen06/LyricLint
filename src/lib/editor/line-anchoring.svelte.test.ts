@@ -7,7 +7,7 @@ import { hideControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import ControlTooltip from '#lib/ui/primitives/ControlTooltip.svelte';
 import { assignVoiceGroup } from '#lib/performers/transform.js';
 import type { EditorDisplayContext, LyricEditorCallbacks } from './contracts.js';
-import { washRestDelayMs } from './extensions/line-anchors.js';
+import { derivedHeardSeconds, washRestDelayMs } from './extensions/line-anchors.js';
 import { tapOffsetSeconds } from './extensions/lyric-sync.js';
 import EditorPane from './EditorPane.svelte';
 
@@ -22,6 +22,14 @@ function context(): EditorDisplayContext {
 		ruleSetVersion: 'anchor-test',
 		diagnostics: { revision: 0, items: [] }
 	};
+}
+
+/** What the strip is told about a linked fill. */
+interface FillReport {
+	section: string;
+	from: string;
+	lines: number;
+	syncing: boolean;
 }
 
 async function mount(options: {
@@ -44,6 +52,8 @@ async function mount(options: {
 	notices: string[];
 	/** Every report of the question a run stopped early leaves, newest last. */
 	retimes: ({ changed: number } | undefined)[];
+	/** Every report of a linked fill's notice, newest last. */
+	fills: (FillReport | undefined)[];
 	anchorsChanged: ReturnType<typeof vi.fn>;
 }> {
 	let handle: EditorHandle | undefined;
@@ -53,6 +63,7 @@ async function mount(options: {
 	const announcements: string[] = [];
 	const notices: string[] = [];
 	const retimes: ({ changed: number } | undefined)[] = [];
+	const fills: (FillReport | undefined)[] = [];
 	const callbacks: LyricEditorCallbacks = {
 		onSnapshot: vi.fn(),
 		onAssignRequest: vi.fn(),
@@ -81,6 +92,7 @@ async function mount(options: {
 			}
 		},
 		onLyricSyncRetimeChange: (retime) => void retimes.push(retime),
+		onLyricSyncFillChange: (fill) => void fills.push(fill),
 		onLyricSyncNotice: (message: string) => void notices.push(message),
 		onLineAnchorsChanged: anchorsChanged
 	};
@@ -101,7 +113,7 @@ async function mount(options: {
 	if (!handle) throw new Error('CodeMirror did not publish its editor handle.');
 	// Gutter hit testing uses measured line heights, settled on CodeMirror's next frame.
 	await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-	return { handle, seek, syncChanges, announcements, notices, retimes, anchorsChanged };
+	return { handle, seek, syncChanges, announcements, notices, retimes, fills, anchorsChanged };
 }
 
 /**
@@ -1560,7 +1572,7 @@ describe('sync mode', () => {
 			'Never let go',
 			'Stay with me'
 		].join('\n');
-		const { handle, notices, syncChanges } = await mount({ text: doc, mediaTime: () => 60 });
+		const { handle, fills, syncChanges } = await mount({ text: doc, mediaTime: () => 60 });
 		handle.linkSections?.({ headers: [doc.indexOf('[Chorus]'), doc.indexOf('[Chorus 2]')] });
 		handle.setLineAnchors?.([
 			{ line: 2, time: 10 },
@@ -1581,7 +1593,13 @@ describe('sync mode', () => {
 		// stopped there (line 9 is outside the selection and stays untimed), and
 		// landing on the boundary ended the run.
 		expect((handle.getLineAnchors?.() ?? []).map((anchor) => anchor.line)).toEqual([2, 3, 4, 7, 8]);
-		expect(notices.at(-1)).toContain('2 lines');
+		// One copied line, and the notice outlives the run the fill finished.
+		expect(fills.at(-1)).toEqual({
+			section: 'Chorus 2',
+			from: 'Chorus',
+			lines: 1,
+			syncing: false
+		});
 		expect(syncChanges.at(-1)?.active).toBe(false);
 	});
 
@@ -2418,7 +2436,7 @@ describe('sync mode across linked sections', () => {
 	// chorus would land in the first. What repeats is the distance between lines.
 	it('times a linked repeat from the intervals of the copy already timed', async () => {
 		let now = 0;
-		const { handle, seek, syncChanges, notices, announcements } = await halfTimed(() => now);
+		const { handle, seek, syncChanges, notices, fills, announcements } = await halfTimed(() => now);
 
 		handle.setLyricSync?.(true);
 		// The run resumes on the last line that already has a time, so its first tap
@@ -2460,28 +2478,257 @@ describe('sync mode across linked sections', () => {
 		expect(seek).toHaveBeenCalledTimes(1);
 		expect(seek.mock.calls[0]?.[0]).toBeCloseTo(104.5 - tapOffsetSeconds, 5);
 
-		const message =
-			'Chorus 2 timed from Chorus: 3 lines. Press a line number to time it by hand instead.';
-		// Both audiences: the toast region is not a live region, and either alone
-		// loses one of them.
-		expect(notices).toEqual([message]);
-		expect(announcements).toContain(message);
+		// What was written is reported for the strip to draw, and it is not a
+		// toast: the sentence carries the only way to refuse two written times, so
+		// it cannot be one that leaves on a timer. The count is the copied lines;
+		// the tapped one is the user's own.
+		expect(fills).toEqual([{ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: true }]);
+		expect(notices).toEqual([]);
+		// Said once for a screen reader, with where the way out is.
+		expect(announcements).toContain(
+			'Chorus 2: 2 lines timed from Chorus. Time by hand is in the player.'
+		);
 
-		// The run carries on into the outro rather than ending on the fill.
+		// The run carries on into the outro rather than ending on the fill, and the
+		// next section starting is what takes the notice down.
 		expect(syncChanges.at(-1)?.active).toBe(true);
 		now = 120;
 		handle.tapLyricSync?.();
 		expect(times(handle)[18]).toBeCloseTo(120 - tapOffsetSeconds, 5);
+		expect(fills.at(-1)).toBeUndefined();
 	});
 
-	// The way out, and the only one. Pressing the repeat's first line number sends
+	// Two sections under the same header are told apart by number, the way the
+	// Linking panel tells them apart. The header alone made the one sentence that
+	// has to name both read `Chorus timed from Chorus`.
+	it('names two sections with the same header as the Linking panel does', async () => {
+		const sameHeader = linkedSong.replace('[Chorus 2]', '[Chorus]');
+		let now = 0;
+		const { handle, fills, announcements } = await mount({
+			text: sameHeader,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => now
+		});
+		await withColumn(handle, 0);
+		handle.setLineAnchors?.(timedFirstCopy);
+		handle.setSectionLinks?.([{ lines: [4, 12] }]);
+
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+
+		expect(fills.at(-1)).toEqual({
+			section: 'Chorus 2',
+			from: 'Chorus 1',
+			lines: 2,
+			syncing: true
+		});
+		expect(announcements).toContain(
+			'Chorus 2: 2 lines timed from Chorus 1. Time by hand is in the player.'
+		);
+	});
+
+	// The copied times look like any other time unless the column says so, and
+	// the section may be the one place the song departs from itself. Each wears a
+	// mark until the tape has played half a second of its line: that is when it
+	// can be judged.
+	it('marks the copied times until the tape plays them', async () => {
+		let now = 0;
+		const { handle } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+
+		const marked = () =>
+			['hold on tight', 'we go again', 'all night long'].map((text) => {
+				const cells = [...document.querySelectorAll<HTMLElement>('.ll-time-cell')];
+				// The repeat's cells are the last three before the outro's.
+				const cell = cells.at(text === 'hold on tight' ? -4 : text === 'we go again' ? -3 : -2);
+				return cell?.classList.contains('ll-time-cell--derived') ?? false;
+			});
+		// The tapped line is the user's own; the two after it are copies. The first
+		// chorus, which they were copied from, is not marked at all.
+		await vi.waitFor(() => expect(marked()).toEqual([false, true, true]));
+		expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2);
+		// The mark is a glyph hung off the number, not a tint, and takes no width.
+		const copied = document.querySelector<HTMLElement>('.ll-time-cell--derived')!;
+		const mark = getComputedStyle(copied, '::before');
+		expect(mark.content).toBe('"~"');
+		expect(mark.position).toBe('absolute');
+
+		const skipped = 102 - tapOffsetSeconds;
+		const landing = 104.5 - tapOffsetSeconds;
+		// The tape was sent to the last line's own first moment. That is not yet
+		// hearing it, and neither is a tape parked further in.
+		handle.setMediaPlayhead?.(landing + 1, false);
+		await vi.waitFor(() => expect(marked()).toEqual([false, true, true]));
+
+		// The seek that sent it there can land a hair short, which is one reading
+		// at the far end of the line above with none of that line played.
+		handle.setMediaPlayhead?.(landing - 1e-6, true);
+		expect(marked()).toEqual([false, true, true]);
+
+		// Half a second of the last line played, and it has been heard.
+		handle.setMediaPlayhead?.(landing + 0.1, true);
+		handle.setMediaPlayhead?.(landing + 0.1 + derivedHeardSeconds, true);
+		await vi.waitFor(() => expect(marked()).toEqual([false, true, false]));
+
+		// The line the tape skipped keeps its mark until it is played too.
+		handle.setMediaPlayhead?.(skipped + 0.1, true);
+		handle.setMediaPlayhead?.(skipped + 0.1 + derivedHeardSeconds, true);
+		await vi.waitFor(() => expect(marked()).toEqual([false, false, false]));
+	});
+
+	// "Written by hand" is the time no longer being the copied one, so a nudge
+	// takes the mark off and undoing the nudge puts it back: the time is the
+	// copy again.
+	it('drops the mark from a copied time corrected by hand, and undo brings it back', async () => {
+		let now = 0;
+		const { handle } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+		const cell = () => [...document.querySelectorAll<HTMLElement>('.ll-time-cell')].at(-3)!;
+		await vi.waitFor(() => expect(cell().classList).toContain('ll-time-cell--derived'));
+
+		handle.setLineTiming?.(14, 101);
+		await vi.waitFor(() => expect(cell().classList).not.toContain('ll-time-cell--derived'));
+
+		handle.undo?.();
+		await vi.waitFor(() => expect(cell().classList).toContain('ll-time-cell--derived'));
+	});
+
+	// The mark says what it is on the control that clears it: playing from the
+	// time is hearing it.
+	it('says a copied time is one on its own hint', async () => {
+		let now = 0;
+		const { handle } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+
+		await render(ControlTooltip, { props: {} });
+
+		const copied = document.querySelector<HTMLElement>('.ll-time-cell--derived .ll-time-value')!;
+		copied.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+		await vi.waitFor(() =>
+			expect(document.querySelector('.control-tooltip')?.textContent).toContain(
+				'Play from 1:41. Copied from a linked section, not played yet'
+			)
+		);
+	});
+
+	// One press refuses the fill: the caret and the tape go back to the section's
+	// first line, the copied times stay as marked copies, and each tap replaces
+	// one. The count in the notice is read off the document, so it follows.
+	it('goes back to the first line on Time by hand, and times the rest by taps', async () => {
+		let now = 0;
+		const { handle, seek, fills, announcements } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+
+		expect(handle.timeLyricSyncByHand?.()).toBe(true);
+
+		expect(seek.mock.calls.at(-1)?.[0]).toBeCloseTo(100 - tapOffsetSeconds, 5);
+		expect(handle.getSnapshot().selection.head).toBe(linkedSong.lastIndexOf('hold on tight'));
+		// The notice has been answered, so it goes; the times it was about stay.
+		expect(fills.at(-1)).toBeUndefined();
+		expect(times(handle)[14]).toBeCloseTo(102 - tapOffsetSeconds, 5);
+		expect(announcements.at(-1)).toBe('Chorus 2: back to 1:39. Tap each line to time it by hand.');
+		// Nothing is standing, so a second press has nothing to refuse.
+		expect(handle.timeLyricSyncByHand?.()).toBe(false);
+
+		// Armed on the tapped line: the next tap is the second line, and the
+		// section is not written a second time.
+		now = 200;
+		handle.tapLyricSync?.();
+		expect(times(handle)[13]).toBeCloseTo(100 - tapOffsetSeconds, 5);
+		expect(times(handle)[14]).toBeCloseTo(200 - tapOffsetSeconds, 5);
+		expect(times(handle)[15]).toBeCloseTo(104.5 - tapOffsetSeconds, 5);
+		expect(fills.at(-1)).toBeUndefined();
+	});
+
+	// Every song that closes on a chorus: the fill times the last line, so the
+	// same press ends the run. The notice has had no time on screen, so it
+	// outlives that run, and its action starts one over that section alone.
+	it('keeps the notice after a run the fill finished, and Time by hand starts a run there', async () => {
+		const closing = linkedLines.slice(0, 15).join('\n');
+		let now = 0;
+		const { handle, fills, syncChanges, announcements } = await mount({
+			text: closing,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => now
+		});
+		await withColumn(handle, 0);
+		handle.setLineAnchors?.(timedFirstCopy);
+		handle.setSectionLinks?.([{ lines: [4, 12] }]);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(fills.at(-1)).toEqual({ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: false });
+		// One sentence for both facts, so the second does not replace the first.
+		expect(announcements.at(-1)).toBe(
+			'Chorus 2: 2 lines timed from Chorus. Time by hand is in the player. Last line timed at 1:44. Sync finished.'
+		);
+		// The run is over, so the tape stopping on the last line is not hearing it.
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+
+		expect(handle.timeLyricSyncByHand?.()).toBe(true);
+
+		// A run over that section, entered as a selection of its lines would be:
+		// on the tapped line, armed, with the tape sent to that line's own time.
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		expect(syncChanges.at(-1)?.scoped).toBe(true);
+		expect(syncChanges.at(-1)?.startAt).toBeCloseTo(100 - tapOffsetSeconds, 5);
+		expect(handle.getSnapshot().selection.head).toBe(closing.lastIndexOf('hold on tight'));
+		expect(fills.at(-1)).toBeUndefined();
+
+		now = 200;
+		handle.tapLyricSync?.();
+		expect(times(handle)[14]).toBeCloseTo(200 - tapOffsetSeconds, 5);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		now = 203;
+		handle.tapLyricSync?.();
+		expect(times(handle)[15]).toBeCloseTo(203 - tapOffsetSeconds, 5);
+		// The section's last line ends it.
+		expect(syncChanges.at(-1)?.active).toBe(false);
+	});
+
+	// Stopping is the user going on, so the notice goes with the run. The marks
+	// in the column stay: those times are still copies nobody has heard.
+	it('drops the notice when the run is stopped, and keeps the marks', async () => {
+		let now = 0;
+		const { handle, fills } = await halfTimed(() => now);
+		handle.setLyricSync?.(true);
+		now = 100;
+		handle.tapLyricSync?.();
+		expect(fills.at(-1)?.lines).toBe(2);
+
+		handle.setLyricSync?.(false);
+
+		expect(fills.at(-1)).toBeUndefined();
+		expect(handle.timeLyricSyncByHand?.()).toBe(false);
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+	});
+
+	// The same way out by pointer. Pressing the repeat's first line number sends
 	// the tape back to it and the run's caret with it (the two ends of a run
 	// cannot be in different places), and the section is not written a second time,
 	// or the shortcut would take the correction away on the very press it exists
 	// for.
 	it('hands the section back on a press of its line number, and does not refill it', async () => {
 		let now = 0;
-		const { handle, seek, notices } = await halfTimed(() => now);
+		const { handle, seek, fills } = await halfTimed(() => now);
 		handle.setLyricSync?.(true);
 		now = 100;
 		handle.tapLyricSync?.();
@@ -2504,18 +2751,21 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[14]).toBeCloseTo(200 - tapOffsetSeconds, 5);
 		// And it stays a plain tap, with nothing written below it.
 		expect(times(handle)[15]).toBeCloseTo(104.5 - tapOffsetSeconds, 5);
-		expect(notices).toHaveLength(1);
+		// The notice counts the lines that still carry a copied time.
+		expect(fills.at(-1)?.lines).toBe(1);
 
 		now = 210;
 		handle.tapLyricSync?.();
 		expect(times(handle)[15]).toBeCloseTo(210 - tapOffsetSeconds, 5);
+		// With none left there is nothing to refuse, and it is not drawn.
+		expect(fills.map((fill) => fill?.lines)).toEqual([2, 1, undefined]);
 	});
 
 	// One tap wrote the section, so one undo takes the section back: the tapped
 	// line and every line derived from it, and nothing of the copy it came from.
 	it('takes a whole linked fill back in one undo', async () => {
 		let now = 0;
-		const { handle } = await halfTimed(() => now);
+		const { handle, fills } = await halfTimed(() => now);
 		handle.setLyricSync?.(true);
 		now = 100;
 		handle.tapLyricSync?.();
@@ -2524,6 +2774,17 @@ describe('sync mode across linked sections', () => {
 		handle.undo?.();
 
 		expect(times(handle)).toEqual({ 2: 5, 5: 10, 6: 12, 7: 14.5, 10: 20 });
+		// The notice was about times that are no longer there, and redo writes
+		// them again, so it goes and comes back with them.
+		expect(fills.at(-1)).toBeUndefined();
+		handle.redo?.();
+		expect(fills.at(-1)).toEqual({ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: true });
+		await vi.waitFor(() =>
+			expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(2)
+		);
+		handle.undo?.();
+		expect(fills.at(-1)).toBeUndefined();
+		expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(0);
 		// Back on the line the run resumed from, still armed, so the next tap is
 		// the repeat's first line again. It is a plain tap now: the section was
 		// refused once and is not written a second time.
@@ -2560,7 +2821,7 @@ describe('sync mode across linked sections', () => {
 	// there yet, so those are the times the user is on their way to correcting.
 	it('never fills a copy from the one below it', async () => {
 		let now = 0;
-		const { handle, notices } = await mount({
+		const { handle, fills } = await mount({
 			text: linkedSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2584,14 +2845,14 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[5]).toBeCloseTo(20 - tapOffsetSeconds, 5);
 		expect(times(handle)[6]).toBeUndefined();
 		expect(handle.getSnapshot().selection.head).toBe(linkedSong.indexOf('hold on tight'));
-		expect(notices).toEqual([]);
+		expect(fills).toEqual([]);
 	});
 
 	// A link the user has not made says nothing about the words, so two choruses
 	// that happen to match are still tapped one line at a time.
 	it('says nothing about a repeat that is not linked', async () => {
 		let now = 0;
-		const { handle, seek, notices } = await mount({
+		const { handle, seek, fills } = await mount({
 			text: linkedSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2607,7 +2868,8 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[14]).toBeUndefined();
 		expect(handle.getSnapshot().selection.head).toBe(linkedSong.lastIndexOf('hold on tight'));
 		expect(seek).not.toHaveBeenCalled();
-		expect(notices).toEqual([]);
+		expect(fills).toEqual([]);
+		expect(document.querySelectorAll('.ll-time-cell--derived')).toHaveLength(0);
 	});
 
 	/*
@@ -2640,7 +2902,7 @@ describe('sync mode across linked sections', () => {
 		];
 		const divergedSong = divergedLines.join('\n');
 		let now = 0;
-		const { handle, seek, notices } = await mount({
+		const { handle, seek, fills } = await mount({
 			text: divergedSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2663,7 +2925,7 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[16]).toBeUndefined();
 		expect(handle.getSnapshot().selection.head).toBe(divergedSong.lastIndexOf('hold on tight'));
 		expect(seek).not.toHaveBeenCalled();
-		expect(notices).toEqual([]);
+		expect(fills).toEqual([]);
 
 		// The run carries on by hand, and the copy's own line is timed like any
 		// other.
@@ -2696,7 +2958,7 @@ describe('sync mode across linked sections', () => {
 		];
 		const trailingSong = trailingLines.join('\n');
 		let now = 0;
-		const { handle, seek, notices } = await mount({
+		const { handle, seek, fills } = await mount({
 			text: trailingSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2718,13 +2980,14 @@ describe('sync mode across linked sections', () => {
 		// next tap belongs to the line the fill refused.
 		expect(handle.getSnapshot().selection.head).toBe(trailingSong.lastIndexOf('all night long'));
 		expect(seek.mock.calls.at(-1)?.[0]).toBeCloseTo(104.5 - tapOffsetSeconds, 5);
-		expect(notices).toEqual([
-			'Chorus 2 timed from Chorus: 3 lines. Press a line number to time it by hand instead.'
-		]);
+		expect(fills).toEqual([{ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: true }]);
 
+		// The line the fill refused is in the same section, so the notice is still
+		// standing when the tap on it ends the run, and it stays.
 		now = 110;
 		handle.tapLyricSync?.();
 		expect(times(handle)[16]).toBeCloseTo(110 - tapOffsetSeconds, 5);
+		expect(fills.at(-1)).toEqual({ section: 'Chorus 2', from: 'Chorus', lines: 2, syncing: false });
 	});
 
 	// A word-level difference moves no line boundary, so it must not cost the
@@ -2735,7 +2998,7 @@ describe('sync mode across linked sections', () => {
 		wordedLines[14] = 'all night here';
 		const wordedSong = wordedLines.join('\n');
 		let now = 0;
-		const { handle, notices } = await mount({
+		const { handle, fills } = await mount({
 			text: wordedSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2751,7 +3014,7 @@ describe('sync mode across linked sections', () => {
 		expect(times(handle)[13]).toBeCloseTo(100 - tapOffsetSeconds, 5);
 		expect(times(handle)[14]).toBeCloseTo(102 - tapOffsetSeconds, 5);
 		expect(times(handle)[15]).toBeCloseTo(104.5 - tapOffsetSeconds, 5);
-		expect(notices).toHaveLength(1);
+		expect(fills).toHaveLength(1);
 	});
 
 	// A peer this run derived is a rhythm at one remove, and a chain of fills
@@ -2777,7 +3040,7 @@ describe('sync mode across linked sections', () => {
 		];
 		const threeSong = threeLines.join('\n');
 		let now = 0;
-		const { handle, notices } = await mount({
+		const { handle, fills } = await mount({
 			text: threeSong,
 			selection: { anchor: 0, head: 0 },
 			mediaTime: () => now
@@ -2793,16 +3056,13 @@ describe('sync mode across linked sections', () => {
 		handle.setLyricSync?.(true);
 		now = 50;
 		handle.tapLyricSync?.();
-		expect(notices).toEqual([
-			'Chorus 2 timed from Chorus: 2 lines. Press a line number to time it by hand instead.'
-		]);
+		expect(fills).toEqual([{ section: 'Chorus 2', from: 'Chorus', lines: 1, syncing: true }]);
 
 		now = 150;
 		handle.tapLyricSync?.();
-		// Nearest-first alone would name Chorus 2 here.
-		expect(notices[1]).toBe(
-			'Chorus 3 timed from Chorus: 2 lines. Press a line number to time it by hand instead.'
-		);
+		// Nearest-first alone would name Chorus 2 here. The fill timed the song's
+		// last line, so the notice it leaves is one for a finished run.
+		expect(fills.at(-1)).toEqual({ section: 'Chorus 3', from: 'Chorus', lines: 1, syncing: false });
 		expect(times(handle)[13]).toBeCloseTo(150 - tapOffsetSeconds, 5);
 		expect(times(handle)[14]).toBeCloseTo(152 - tapOffsetSeconds, 5);
 	});

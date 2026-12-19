@@ -286,19 +286,33 @@ interface EditorOverlayCallbacks {
 	 */
 	onLyricSyncRetimeChange?(retime: { changed: number } | undefined): void;
 	/**
-	 * A run did something, or refused something, that the user has to be able
-	 * to see.
+	 * A linked fill's notice appeared, changed, or went (`undefined`).
 	 *
 	 * Walking into a linked section whose earlier copy is already timed writes
-	 * the whole section from that copy's intervals and moves the tape past it.
-	 * That one dates lines nobody tapped, so it says what it did and how to
-	 * refuse it. The rest are refusals and exits that change nothing else on
-	 * screen: a tap made while the tape is paused is refused rather than spent,
-	 * a character typed (or a paste, a cut, a delete key) into the lyric during
-	 * a run is refused rather than written, and a change made to the text from
-	 * outside the lyric ends the run. The sentence saying why is the whole of
-	 * the feedback for the press. Every other thing a run does is announced and
-	 * drawn (the caret, the rail, the times) and needs no toast.
+	 * the rest of the section from that copy's intervals and moves the tape
+	 * past it. That dates lines nobody tapped, so the shell says so in the
+	 * player's own row, with a control that refuses it
+	 * (`timeLyricSyncByHand`), for as long as the caret is in that section.
+	 * `section` and `from` are the two sections as the Linking panel names
+	 * them, `lines` is how many lines still carry a copied time, and `syncing`
+	 * is false once the fill has finished the run it was made in. The editor
+	 * announces the fill once itself; the shell draws it.
+	 */
+	onLyricSyncFillChange?(
+		fill: { section: string; from: string; lines: number; syncing: boolean } | undefined
+	): void;
+	/**
+	 * A run refused something, or ended without being asked to, and the user
+	 * has to be able to see why.
+	 *
+	 * These are refusals and exits that change nothing else on screen: a tap
+	 * made while the tape is paused is refused rather than spent, a character
+	 * typed (or a paste, a cut, a delete key) into the lyric during a run is
+	 * refused rather than written, and a change made to the text from outside
+	 * the lyric ends the run. The sentence saying why is the whole of the
+	 * feedback for the press. Every other thing a run does is announced and
+	 * drawn (the caret, the rail, the times, the linked fill's own notice) and
+	 * needs no toast.
 	 *
 	 * The editor announces the same sentence itself, so a shell that leaves this
 	 * hook off loses the toast and not the message. The shell draws it and does

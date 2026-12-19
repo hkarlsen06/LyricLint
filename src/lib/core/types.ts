@@ -1147,6 +1147,13 @@ export interface EditorHandle {
 	 * undo can take back. False when nothing is asked.
 	 */
 	answerLyricSyncRetime?(keep: boolean): boolean;
+	/**
+	 * Refuse the linked fill whose notice is standing: go back to that
+	 * section's first line and time the rest by hand. Inside a run it moves
+	 * the run there; after a run the fill finished, it starts one over that
+	 * section alone. False when no notice stands.
+	 */
+	timeLyricSyncByHand?(): boolean;
 	/** Whether the document scrolls to keep the playing line at the reading line. */
 	setFollowPlayhead?(follow: boolean): void;
 }

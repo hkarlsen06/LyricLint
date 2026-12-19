@@ -705,6 +705,139 @@ describe('MediaStrip', () => {
 		}
 	});
 
+	// One tap in a linked section timed the rest of it. The strip says what was
+	// written, by the names the Linking panel uses, with the one press that
+	// refuses it, and the sentence stays for as long as the editor reports it.
+	it('says what a linked fill timed, with Time by hand beside it', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		let fill = $state<
+			{ section: string; from: string; lines: number; syncing: boolean } | undefined
+		>({ section: 'Chorus 2', from: 'Chorus 1', lines: 3, syncing: true });
+		let refused = 0;
+		const sync = {
+			active: true,
+			get fill() {
+				return fill;
+			},
+			timeByHand: () => {
+				refused += 1;
+				fill = undefined;
+			},
+			toggle: () => {},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		const notice = page.getByRole('group', { name: 'Linked section timed' });
+		await expect.element(notice).toBeVisible();
+		await expect.element(notice.getByText('Chorus 2: 3 lines timed from Chorus 1')).toBeVisible();
+		// The run's own controls are still there: this is a notice, not a question
+		// that holds the run.
+		await expect.element(page.getByRole('button', { name: 'Stop syncing' })).toBeVisible();
+
+		fill = { section: 'Chorus 2', from: 'Chorus 1', lines: 1, syncing: true };
+		await expect.element(notice.getByText('Chorus 2: 1 line timed from Chorus 1')).toBeVisible();
+
+		await notice.getByRole('button', { name: 'Time by hand' }).click();
+
+		expect(refused).toBe(1);
+		expect(page.getByRole('group', { name: 'Linked section timed' }).elements()).toHaveLength(0);
+	});
+
+	// The tap is pressed in rhythm without looking, so nothing under it may move
+	// when the notice arrives or leaves. It takes a line of its own above the
+	// controls at every width, and the strip grows upward by that line.
+	it('puts the notice above the controls and moves none of them', async () => {
+		const { audio, media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		audio.setDuration(125);
+		let fill = $state<
+			{ section: string; from: string; lines: number; syncing: boolean } | undefined
+		>();
+		const sync = {
+			active: true,
+			get fill() {
+				return fill;
+			},
+			timeByHand: () => {},
+			toggle: () => {},
+			tap: () => {}
+		};
+
+		try {
+			for (const width of [1280, 700]) {
+				fill = undefined;
+				await page.viewport(width, 600);
+				if (width === 1280) await render(MediaStrip, { props: { media, sync } });
+				await fontsSettled();
+				const row = document.querySelector<HTMLElement>('.media-strip__controls')!;
+				const left = (name: string | RegExp) =>
+					page.getByRole('button', { name }).element().getBoundingClientRect().left;
+				const before = {
+					stop: left('Stop syncing'),
+					tap: left('Tap each line'),
+					play: left(/^(Play|Pause)$/u)
+				};
+				const fromBottom = (name: string) =>
+					row.getBoundingClientRect().bottom -
+					page.getByRole('button', { name }).element().getBoundingClientRect().bottom;
+				const stopFromBottom = fromBottom('Stop syncing');
+
+				fill = { section: 'Chorus 2', from: 'Chorus 1', lines: 3, syncing: true };
+				const notice = page.getByRole('group', { name: 'Linked section timed' });
+				await expect.element(notice).toBeVisible();
+				const box = notice.element().getBoundingClientRect();
+				const stop = page
+					.getByRole('button', { name: 'Stop syncing' })
+					.element()
+					.getBoundingClientRect();
+
+				// Above the run's controls, whole, and nothing scrolled off the end.
+				expect(box.bottom).toBeLessThanOrEqual(stop.top);
+				expect(row.scrollWidth).toBe(row.clientWidth);
+				expect(box.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+				// No control moved sideways, and each kept its distance from the
+				// strip's foot, which is the edge that stays put in the workbench.
+				// Within half a pixel: a wrapped row is measured in fractions.
+				const still = (now: number, was: number) =>
+					expect(Math.abs(now - was)).toBeLessThanOrEqual(0.5);
+				still(left('Stop syncing'), before.stop);
+				still(left('Tap each line'), before.tap);
+				still(left(/^(Play|Pause)$/u), before.play);
+				still(fromBottom('Stop syncing'), stopFromBottom);
+			}
+		} finally {
+			await page.viewport(800, 600);
+		}
+	});
+
+	// A fill that timed the song's last line finished the run in the same press.
+	// The notice is still owed, so it stands beside the resting control, and its
+	// action says what it does from there.
+	it('keeps the notice after a run the fill finished', async () => {
+		const { media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		const sync = {
+			active: false,
+			complete: true,
+			fill: { section: 'Chorus 3', from: 'Chorus 1', lines: 3, syncing: false },
+			timeByHand: () => {},
+			toggle: () => {},
+			tap: () => {}
+		};
+
+		await render(MediaStrip, { props: { media, sync } });
+
+		const notice = page.getByRole('group', { name: 'Linked section timed' });
+		await expect.element(notice.getByText('Chorus 3: 3 lines timed from Chorus 1')).toBeVisible();
+		await expect
+			.element(notice.getByRole('button', { name: 'Time by hand' }))
+			.toHaveAttribute('title', 'Start a run over this section and tap its lines yourself');
+		await expect.element(page.getByRole('button', { name: 'Retime lyrics' })).toBeVisible();
+	});
+
 	// A standing selection renames the press before it is made: the run it
 	// starts covers the selection and nothing else, and a label that only changed
 	// afterwards would be a control doing something it never offered. It outranks

@@ -1206,6 +1206,11 @@
 		onLyricSyncRetimeChange: (next) => {
 			retime = next;
 		},
+		// The same for a linked fill: the editor says what one tap wrote and for
+		// how long the notice stands, and the strip draws it with the way out.
+		onLyricSyncFillChange: (next) => {
+			syncFill = next;
+		},
 		// A toast and nothing else. The editor has already announced the same
 		// sentence (it owns the run and the message is its own) so announcing here
 		// as well would read it into the live region twice for one event. Every
@@ -1219,6 +1224,8 @@
 	let syncing = $state(false);
 	// What a run stopped early left asked, as the editor reports it.
 	let retime = $state<{ changed: number }>();
+	// What a linked fill wrote, while the editor still has it standing.
+	let syncFill = $state<{ section: string; from: string; lines: number; syncing: boolean }>();
 	// Whether the active run covers a selection rather than the song, reported
 	// by the editor with the mode itself, because the editor owns the scope.
 	let syncScoped = $state(false);
@@ -1306,6 +1313,24 @@
 		get retime() {
 			return retime;
 		},
+		get fill() {
+			return syncFill;
+		},
+		// The editor says what it did (the caret, the tape and its own
+		// announcement), so nothing is said here. The control leaves with the
+		// notice, and pressed from the keyboard it takes focus with it, so focus
+		// goes where a run's keys are: the lyric, or the tap on a phone.
+		timeByHand: () => {
+			if (!editorHandle?.timeLyricSyncByHand?.()) return;
+			requestAnimationFrame(() => {
+				if (!syncing || document.activeElement !== document.body) return;
+				if (phone.current) {
+					workspaceElement
+						?.querySelector<HTMLButtonElement>('.media-strip__tap')
+						?.focus({ preventScroll: true });
+				} else editorHandle?.focus();
+			});
+		},
 		toggle: () => editorHandle?.setLyricSync?.(!syncing),
 		tap: () => editorHandle?.tapLyricSync?.(),
 		skip: () => editorHandle?.skipLyricSync?.(),
@@ -1345,6 +1370,7 @@
 				// The held times belonged to the editor that is gone, so there is
 				// nothing left to put back: leaving a draft keeps the new timing.
 				retime = undefined;
+				syncFill = undefined;
 			}
 			controller.setEditorHandle(handle);
 			// Read the anchors back on the same pass, because that call is where a

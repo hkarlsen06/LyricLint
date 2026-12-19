@@ -3,6 +3,7 @@ import { EditorState, Transaction } from '@codemirror/state';
 import type { TransactionSpec } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import {
+	anchorDerivedAt,
 	anchorLineEffect,
 	anchorTimeAt,
 	clearAllLineAnchorsEffect,
@@ -12,11 +13,14 @@ import {
 	lineAnchorHistory,
 	lineAnchorSetFor,
 	lineAnchorSetOverwritten,
+	derivedHeardSeconds,
 	lineAnchorsFor,
 	mapLineAnchorSet,
+	markDerivedAnchorsEffect,
 	restoreLineAnchorSet,
 	setLineAnchorsEffect,
-	setPlayheadEffect
+	setPlayheadEffect,
+	setPlayingEffect
 } from './line-anchors.js';
 import type { LineAnchor } from './line-anchors.js';
 
@@ -518,5 +522,139 @@ describe('a held set of line anchors', () => {
 			{ line: 2, time: 10 },
 			{ line: 3, time: 30 }
 		]);
+	});
+});
+
+// A time a linked fill copied is a rhythm at one remove. It is marked until it
+// is the user's own, and "the user's own" is one of two things: they heard it,
+// or they wrote over it.
+describe('times copied from a linked section', () => {
+	/** Lines 2 and 3 timed by a tap, line 4 copied in the same step. */
+	function copied() {
+		const editor = historied([
+			{ line: 2, time: 10 },
+			{ line: 3, time: 20 }
+		]);
+		const pos = lineStart(editor.state, 4);
+		editor.apply({
+			effects: [
+				anchorLineEffect.of({ pos, time: 30 }),
+				markDerivedAnchorsEffect.of([{ pos, time: 30 }]),
+				setPlayheadEffect.of(0),
+				setPlayingEffect.of(false)
+			]
+		});
+		return { editor, pos };
+	}
+	const play = (time: number, playing = true): TransactionSpec => ({
+		effects: [setPlayheadEffect.of(time), setPlayingEffect.of(playing)],
+		annotations: Transaction.addToHistory.of(false)
+	});
+
+	it('marks the copied line and no other', () => {
+		const { editor, pos } = copied();
+
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+		expect(anchorDerivedAt(editor.state, lineStart(editor.state, 3))).toBe(false);
+	});
+
+	// Hearing is half a second of the line played, measured between two
+	// readings on it. A parked tape plays nothing, wherever it is parked.
+	it('keeps the mark until the tape has played half a second of the line', () => {
+		const { editor, pos } = copied();
+
+		editor.apply(play(30));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+		editor.apply(play(30 + derivedHeardSeconds * 4, false));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+		// Playing in another line hears nothing of this one.
+		editor.apply(play(25));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+
+		// A pause ends the stretch, and the next one is counted from its start.
+		editor.apply(play(31));
+		editor.apply(play(31 + derivedHeardSeconds / 2, false));
+		editor.apply(play(31 + derivedHeardSeconds / 2));
+		editor.apply(play(31 + derivedHeardSeconds));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+
+		editor.apply(play(31 + derivedHeardSeconds * 1.5));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
+		// Heard is heard: the tape leaving and coming back does not mark it again.
+		editor.apply(play(0));
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
+	});
+
+	// A seek to an anchor can land a hair before it, at the far end of the line
+	// above, and a fill sends the tape to its last line with such a seek. That
+	// one reading is seconds into the line above with none of it played.
+	it('hears nothing of the line above when a seek lands just short', () => {
+		const editor = historied([{ line: 2, time: 10 }]);
+		const above = lineStart(editor.state, 3);
+		const landing = lineStart(editor.state, 4);
+		const copies = [
+			{ pos: above, time: 20 },
+			{ pos: landing, time: 30 }
+		];
+		editor.apply({
+			effects: [
+				...copies.map((copy) => anchorLineEffect.of(copy)),
+				markDerivedAnchorsEffect.of(copies),
+				// The fill publishes where it sends the tape, and the tape is running.
+				setPlayheadEffect.of(30),
+				setPlayingEffect.of(true)
+			]
+		});
+
+		editor.apply(play(30 - 1e-6));
+		expect(anchorDerivedAt(editor.state, above)).toBe(true);
+
+		// The tape plays on into the landing line, and that one is heard.
+		editor.apply(play(30.2));
+		editor.apply(play(30.2 + derivedHeardSeconds));
+		expect(anchorDerivedAt(editor.state, landing)).toBe(false);
+		expect(anchorDerivedAt(editor.state, above)).toBe(true);
+	});
+
+	// No flag to keep in step: the line is a copy while it holds the copied
+	// time, so a correction ends that and undoing the correction restores it.
+	it('follows the time, through a correction and its undo', () => {
+		const { editor, pos } = copied();
+
+		editor.apply({ effects: anchorLineEffect.of({ pos, time: 30.25 }) });
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
+
+		editor.undo();
+		expect(anchorTimeAt(editor.state, pos)).toBe(30);
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+
+		// Taking the fill itself back leaves no time to mark, and redo marks it.
+		editor.undo();
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
+		editor.redo();
+		expect(anchorDerivedAt(editor.state, pos)).toBe(true);
+	});
+
+	it('travels with its line through an edit above it', () => {
+		const { editor } = copied();
+
+		editor.apply({ changes: { from: 0, insert: 'A new first line\n' } });
+
+		expect(anchorDerivedAt(editor.state, lineStart(editor.state, 5))).toBe(true);
+		expect(anchorDerivedAt(editor.state, lineStart(editor.state, 4))).toBe(false);
+	});
+
+	// A draft read back starts clean: the marks are this session's, and a set
+	// of times arriving from storage says nothing about how each was written.
+	it('is forgotten when the draft is read back', () => {
+		const { editor, pos } = copied();
+
+		editor.apply({
+			effects: setLineAnchorsEffect.of(lineAnchorsFor(editor.state)),
+			annotations: Transaction.addToHistory.of(false)
+		});
+
+		expect(anchorTimeAt(editor.state, pos)).toBe(30);
+		expect(anchorDerivedAt(editor.state, pos)).toBe(false);
 	});
 });

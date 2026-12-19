@@ -69,8 +69,18 @@
 	Repeated sections you have <a href={resolve('docs/section-links/')}>linked</a> time themselves. When
 	the run reaches a linked copy whose earlier copy you already tapped, one tap on its first line times
 	the rest of the copy from the earlier one's rhythm, as far as the two copies line up, and the song
-	jumps ahead to match. A message says how
-	many lines were timed. Press a line number to time a line by hand instead.
+	jumps ahead to match.
+</p>
+<p>
+	The player says what was timed, for example <em>Chorus 2: 3 lines timed from Chorus 1</em>, and
+	keeps saying it until you tap into the next section. Press <strong>Time by hand</strong> beside it to
+	go back to the first line of that section and tap the rest yourself. If the copy was the last
+	section of the song, the run has already finished: the message stays, and
+	<strong>Time by hand</strong> starts a run over that section alone.
+</p>
+<p>
+	Each copied time has a <strong>~</strong> in front of it in the column of times until you play
+	that line, or set its time yourself. A time without the mark is one you tapped or have heard.
 </p>
 
 <h2 id="anchors">Line times</h2>

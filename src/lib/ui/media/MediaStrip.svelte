@@ -55,6 +55,21 @@
 		readonly retime?: { readonly changed: number };
 		/** Answer it: `true` keeps the new times, `false` restores the previous. */
 		answerRetime?(keep: boolean): void;
+		/**
+		 * One tap walked into a linked section and its earlier copy timed the
+		 * rest: `lines` lines of `section`, from `from`, each named as the
+		 * Linking panel names it. The strip says so, with the way to refuse it,
+		 * for as long as the editor reports it: while the run is in that
+		 * section, and after a run the fill itself finished.
+		 */
+		readonly fill?: {
+			readonly section: string;
+			readonly from: string;
+			readonly lines: number;
+			readonly syncing: boolean;
+		};
+		/** Refuse it: back to that section's first line, to tap the rest. */
+		timeByHand?(): void;
 		toggle(): void;
 		/** One tap of a run. The same command `Space` runs. See `tapLyricSync`. */
 		tap(): void;
@@ -310,7 +325,11 @@
 	{#if player.attached && drawsCoverBand(player.sourceKind)}
 		<MediaArtwork {media} {announce} />
 	{/if}
-	<div class="media-strip__controls" data-syncing={sync?.active ? 'true' : undefined}>
+	<div
+		class="media-strip__controls"
+		data-syncing={sync?.active ? 'true' : undefined}
+		data-fill={sync?.fill ? 'true' : undefined}
+	>
 		{#if player.attached}
 			<div class="media-strip__transport">
 				<MediaTransport {player} />
@@ -701,6 +720,43 @@
 					<span class="media-strip__key"><kbd>{syncChord}</kbd> stop</span>
 				</span>
 			{/if}
+			{#if sync?.fill}
+				<!--
+		One tap in a linked section timed the rest of it from the earlier copy,
+		moved the caret to its last line and sent the tape there. This says what
+		was written and carries the way to refuse it, and it stays for as long as
+		the run is in that section: it was a toast once, gone in two seconds at
+		the foot of the window while the eyes were on the lyric.
+
+		It takes a line of its own above the controls and never a place among
+		them, so nothing under the pointer or the thumb moves when it arrives or
+		leaves: the tap is pressed in rhythm, without looking. The strip grows
+		upward by that line and gives it back.
+
+		One action. Carrying on tapping is the other answer, and it needs no
+		control: the copied times stay, marked in the time column until they are
+		played.
+	-->
+				<div class="media-strip__fill" role="group" aria-label="Linked section timed">
+					<span class="media-strip__fill-text">
+						{sync.fill.section || 'This section'}: {sync.fill.lines}
+						{sync.fill.lines === 1 ? 'line' : 'lines'} timed from
+						{sync.fill.from || 'its earlier copy'}
+					</span>
+					{#if sync.timeByHand}
+						<button
+							type="button"
+							class="button media-strip__fill-answer"
+							title={sync.fill.syncing
+								? 'Go back to the first line of this section and tap the rest yourself'
+								: 'Start a run over this section and tap its lines yourself'}
+							onclick={sync.timeByHand}
+						>
+							Time by hand
+						</button>
+					{/if}
+				</div>
+			{/if}
 		{:else if media.pendingName}
 			<!--
 			The draft remembers its audio but nothing may act on that without a
@@ -1010,6 +1066,51 @@
 		padding: 0 var(--space-2);
 		font-size: var(--font-size-xs);
 		white-space: nowrap;
+	}
+
+	/* A linked fill's notice: a sentence and its one action on the row's
+	   baseline, no box of its own. `flex-basis: 100%` is what keeps it off the
+	   controls' line at every width: beside them it would take the scrubber's
+	   slack and slide the run's controls sideways the moment it appeared. */
+	.media-strip__fill {
+		display: flex;
+		flex: 1 0 100%;
+		min-width: 0;
+		gap: var(--space-2);
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.media-strip__fill-text {
+		min-width: 0;
+		color: var(--color-text);
+		font-size: var(--font-size-xs);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.media-strip__fill-answer {
+		flex: none;
+		min-height: var(--control-height-sm);
+		padding: 0 var(--space-2);
+		font-size: var(--font-size-xs);
+		white-space: nowrap;
+	}
+
+	/* The row wraps upward while the notice stands, in a run or after one, so
+	   the notice is the top line and the controls keep theirs. The transport
+	   and the scrubber are held as the legend's rule above holds them, for the
+	   same two reasons. */
+	.media-strip__controls[data-fill='true'] {
+		flex-wrap: wrap-reverse;
+		row-gap: var(--space-1);
+	}
+
+	.media-strip__controls[data-fill='true'] .media-strip__transport {
+		min-height: var(--control-height-lg);
+	}
+
+	.media-strip__controls[data-fill='true'] .media-strip__seek {
+		flex-basis: 6rem;
 	}
 
 	.media-strip__error {
@@ -1344,6 +1445,24 @@
 			flex-basis: 100%;
 		}
 
+		/* This layout wraps downward, with the details under the transport, so
+		   the notice is ordered to the top: the strip still grows upward and the
+		   tap stays under the thumb. The sentence may take two lines; the action
+		   keeps its own width beside it. */
+		.media-strip .media-strip__controls[data-fill='true'] {
+			flex-wrap: wrap;
+		}
+
+		.media-strip .media-strip__fill {
+			order: -1;
+			justify-content: space-between;
+			padding-block: var(--space-1);
+		}
+
+		.media-strip .media-strip__fill-text {
+			font-size: var(--font-size-sm);
+		}
+
 		.media-strip .media-strip__seek {
 			min-width: 0;
 			width: 0;
@@ -1403,6 +1522,14 @@
 			flex: 1 0 100%;
 			overflow-x: auto;
 			padding-bottom: var(--space-1);
+		}
+
+		.media-strip .media-strip__controls[data-fill='true'] {
+			flex-wrap: wrap;
+		}
+
+		.media-strip .media-strip__fill {
+			order: -1;
 		}
 
 		.media-strip__seek {

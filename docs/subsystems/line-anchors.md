@@ -3,7 +3,8 @@
 Touches: `src/lib/editor/extensions/line-anchors.ts`,
 `src/lib/editor/extensions/lyric-sync.ts`, `src/lib/editor/keymap.ts`
 (`Ctrl-Alt-M`, `Ctrl-Alt-Enter`), `src/lib/editor/contracts.ts`
-(`onLyricSyncChange`, `onSeekMedia`, `onRequestMediaPlayback`),
+(`onLyricSyncChange`, `onLyricSyncRetimeChange`, `onLyricSyncFillChange`, `onSeekMedia`,
+`onRequestMediaPlayback`),
 `src/lib/editor/create-editor.ts`, `src/lib/ui/state/workbench.svelte.ts`,
 `src/lib/ui/tools/SongPanel.svelte`
 
@@ -125,9 +126,39 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   the top (`holdReadingLine`, instant, only once the caret would pass it).
 - The linked fill times a repeat from an earlier tapped peer's intervals (shape, never
   times) with six refusals (way-in only, earlier copy, stop at gaps, at time reversals, at
-  structure divergence via `linePairingLimits`, once per section per run) and one toast
-  (`onLyricSyncNotice`; the editor announces, the shell must not announce again). Inside a
+  structure divergence via `linePairingLimits`, once per section per run). Inside a
   run the line number's seek also moves the caret, armed (`syncMoveTo`), and stays armed.
+- A linked fill says what it wrote in the strip, and the notice is not a toast. The sync
+  field holds the fill (`fill`), `lyricSyncFill` reports the two sections and how many lines
+  still carry a copied time, and `onLyricSyncFillChange` hands that to the shell. `MediaStrip`
+  draws `Chorus 2: 3 lines timed from Chorus 1` and `Time by hand` on a line of its own above
+  the controls (ordered to the top in the phone layout), so no control moves when it arrives
+  or leaves. Both sections are named by `linkingSectionNames`, the Linking panel's own
+  naming. The notice stands while the caret is in that section: a tap in the next section, a
+  skip, a line-number press elsewhere and stopping the run each take it down, and undo of the
+  fill takes it with the times (redo brings both back). A fill that times the last line ends
+  the run in the same press, so the notice outlives a run that reached its end, until the
+  caret leaves the section, the document changes or another run starts. `Time by hand`
+  (`lyricSyncTimeByHand`, `timeLyricSyncByHand` on the handle) inside a run puts the caret on
+  the section's first line, armed, and seeks to that line's time. After the run it starts a
+  run scoped to that section, entered the same way. It clears no time. The editor announces
+  the fill once and the shell does not announce again. Pinned in
+  `line-anchoring.svelte.test.ts` and `MediaStrip.svelte.test.ts`.
+- A time a linked fill copied is marked in the time column until it is heard or rewritten.
+  `markDerivedAnchorsEffect` records the copied times in the anchor field (`derived`: carried
+  through edits as the anchors are, never written to the draft, emptied when a draft is read
+  back). A line draws `ll-time-cell--derived`, a tilde hung off the start of the number, out
+  of flow and with no width, while the time it carries is the copied one. So a tap, a stamp,
+  a nudge or a cleared time takes the mark off with no bookkeeping, and undo of any of them
+  puts it back. An entry is removed only when the tape has played `derivedHeardSeconds` of
+  that line, measured between two readings on the line (`listening`) and never from the
+  line's own time: a seek to an anchor can land a hair before it, at the far end of the line
+  above. The time's hint says it is a copy that has not been played. Pinned in
+  `line-anchors.test.ts` and `line-anchoring.svelte.test.ts`.
+- A redone tap or step back puts the caret where the step had put it. History restores the
+  selection an effect-only step started from, on redo as on undo, so the step's inverse
+  carries the caret (`caretEffect`) and a listener in `lyricSync` moves it. Left alone, the
+  next tap rewrote the redone line.
 - The tap is also a control (`Tap each line`), bound to the `lyricSyncTap` command, drawn on
   every pointer, never focusing the editor; entry focus is deferred one frame. Phone task
   views focus the tap control on entry to dismiss the keyboard, while desktop focuses
