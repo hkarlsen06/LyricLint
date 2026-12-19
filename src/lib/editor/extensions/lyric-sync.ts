@@ -146,29 +146,50 @@ const refuseEditEffect = StateEffect.define<'type' | 'edit'>();
 const refusalRestMs = 2000;
 
 /**
+ * The user events the app gives an edit it makes for a press somewhere other
+ * than the lyric. Each lands, and ends the run in its own transaction:
+ *
+ * - `input.atomic`: a fix applied from Review, a performer assignment, the
+ *   rename receipt's answers, an unknown-lyric marker (`dispatchAtomicEdit`).
+ * - `input.profile`: a format switch, and a detail resolved in Song
+ *   (`input.profile.details`).
+ * - `input.replace`: the find bar's replace, one match or all of them.
+ * - `input.keeponlyhere`: `Keep only here` on a linked edit.
+ * - `input.clipboard-review`: copied details applied from Song.
+ *
+ * A linked-section mirror and a legend cleanup carry no event of their own:
+ * they ride the transaction they follow, and are whatever that one is.
+ */
+const appEdits = [
+	'input.atomic',
+	'input.profile',
+	'input.replace',
+	'input.keeponlyhere',
+	'input.clipboard-review'
+] as const;
+
+/**
  * Whether a transaction is the hands writing straight into the lyric, and how.
  *
  * Read off the user event CodeMirror gives every direct edit, never off a list
  * of keys: a dead key, an IME composition, a paste, a cut, a drop and a delete
- * key are all named there, on any keyboard layout. An edit the app makes on
- * the user's behalf (a fix applied from a panel is `input.atomic`, a format
- * switch `input.profile`) is a deliberate press somewhere else and is not one
- * of these, and neither is undo or redo.
+ * key are all named there, on any keyboard layout.
+ *
+ * **Every `input`, `delete`, `move` and `indent` event is the hands, except
+ * the ones the app names as its own (`appEdits`).** It was the other way
+ * round, a list of the events to refuse, and a list like that is only as long
+ * as the commands somebody remembered: `Shift+Alt+ArrowDown` is
+ * `input.copyline`, which was not on it, so the line was duplicated and the
+ * run ended. An edit with no user event, an undo and a redo are not the hands
+ * either.
  */
-function directEdit(transaction: Transaction): 'type' | 'edit' | undefined {
+export function lyricSyncDirectEdit(transaction: Transaction): 'type' | 'edit' | undefined {
 	if (!transaction.docChanged) return undefined;
+	if (appEdits.some((event) => transaction.isUserEvent(event))) return undefined;
 	if (transaction.isUserEvent('input.type')) return 'type';
-	if (
-		transaction.annotation(Transaction.userEvent) === 'input' ||
-		transaction.isUserEvent('input.paste') ||
-		transaction.isUserEvent('input.drop') ||
-		transaction.isUserEvent('input.indent') ||
-		transaction.isUserEvent('input.complete') ||
-		transaction.isUserEvent('delete') ||
-		transaction.isUserEvent('move')
-	)
-		return 'edit';
-	return undefined;
+	return ['input', 'delete', 'move', 'indent'].some((event) => transaction.isUserEvent(event))
+		? 'edit'
+		: undefined;
 }
 
 interface LyricSyncState {
@@ -1198,7 +1219,7 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// had already typed into.
 		EditorState.transactionFilter.of((transaction) => {
 			if (!transaction.startState.field(lyricSyncField).active) return transaction;
-			const kind = directEdit(transaction);
+			const kind = lyricSyncDirectEdit(transaction);
 			if (!kind) return transaction;
 			return {
 				effects: refuseEditEffect.of(kind),

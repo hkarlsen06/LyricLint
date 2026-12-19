@@ -1724,6 +1724,30 @@ describe('sync mode', () => {
 		expect(handle.getSnapshot().text).toContain('pasted words');
 	});
 
+	// `Shift+Alt+ArrowDown` copies the caret's line below itself, and
+	// `Shift+Alt+ArrowUp` above. Both are the hands writing into the lyric, and
+	// both went through: the line was duplicated and the run ended.
+	it('refuses the copy-line keys, and keeps the run', async () => {
+		const { handle, syncChanges, notices } = await mount({ text: song, mediaTime: () => 30 });
+		handle.setLyricSync?.(true);
+		handle.focus();
+
+		await userEvent.keyboard(' {Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}');
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		expect(notices).toEqual(['Stop syncing to edit.']);
+
+		await userEvent.keyboard('{Shift>}{Alt>}{ArrowUp}{/Alt}{/Shift}');
+
+		expect(handle.getSnapshot().text).toBe(song);
+		expect(syncChanges.at(-1)?.active).toBe(true);
+		// The same key copies the line once the run is over.
+		handle.setLyricSync?.(false);
+		await userEvent.keyboard('{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}');
+		expect(handle.getSnapshot().text).toBe(song.replace('first line', 'first line\nfirst line'));
+	});
+
 	// An edit made from somewhere else is a deliberate press, and it moves the
 	// lines the run was counting through. It lands, the run ends, and the exit
 	// is said on both channels because nobody asked for it by name.

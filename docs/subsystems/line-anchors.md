@@ -78,9 +78,13 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   that question to its own message so it is never the sentence that gets overwritten.
   `shortcuts.test.ts` fails if the keymap binds a key the shortcuts page does not name.
 - A run does not take typing. A `transactionFilter` refuses every edit the hands make straight
-  into the lyric (`directEdit`: read off CodeMirror's user event, so a letter, a dead key, an
-  IME composition, a paste, a cut, a drop and a delete key are all covered on any layout):
-  no character, no moved caret, no history step, and the run and the tape carry on. The
+  into the lyric (`lyricSyncDirectEdit`: read off CodeMirror's user event, so a letter, a dead
+  key, an IME composition, a paste, a cut, a drop, a delete key and a copied or moved line are
+  all covered on any layout): no character, no moved caret, no history step, and the run and
+  the tape carry on. Every `input`, `delete`, `move` and `indent` event is the hands, except
+  the events the app gives its own edits (`appEdits`: `input.atomic`, `input.profile`,
+  `input.replace`, `input.keeponlyhere`, `input.clipboard-review`). An app edit with a new
+  user event joins that list, or a run refuses it. `lyric-sync.test.ts` pins both lists. The
   refusal is said on both channels (`announce` and `onLyricSyncNotice`), once per burst of
   keys (`refusalRestMs`): `Stop syncing to type.` for a character, `Stop syncing to edit.` for
   the rest. Any other change to the document (a fix applied from a panel, an undo that takes
