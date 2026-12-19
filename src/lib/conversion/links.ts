@@ -1,7 +1,13 @@
 import { narrowEdit } from '#lib/performers/transform.js';
 import { alignBodies } from '#lib/core/link-shape.js';
 import { describeLinkDifferences } from '#lib/core/link-differences.js';
-import type { SectionLinkChoice, LinkDifference, TextEdit } from '#lib/core/types.js';
+import type {
+	LinkDifference,
+	LinkUnification,
+	SectionLinkChoice,
+	TextEdit,
+	TextRange
+} from '#lib/core/types.js';
 import { projectOffset } from './projection.js';
 import { applyTextEdits, reconcileEdit } from './reconcile.js';
 import { alignPassages, type PassageMember, type SharedPassage } from '#lib/core/link-passages.js';
@@ -19,10 +25,24 @@ import {
 import { renderProfile } from './projection.js';
 import { conversionLinkRanges, conversionSectionRanges } from './link-ranges.js';
 
+/**
+ * One answered link review. A position indexes the action's `sectionIds`, which
+ * is how the review addresses the sections it listed.
+ */
+export interface LinkReviewPlan {
+	/** The sections that are one link afterwards. Empty when none is formed or extended. */
+	headers: readonly number[];
+	unify?: readonly LinkUnification[];
+	fills?: readonly { header: number; from: number }[];
+	/** Members that leave their link, lyrics untouched. */
+	unlink?: readonly number[];
+}
+
 export type LinkDecision =
 	| { kind: 'linkSections'; sectionIds: string[] }
 	| { kind: 'unlinkSection'; sectionId: string }
-	| { kind: 'reviewLinkDifferences'; sectionIds: string[]; choice: SectionLinkChoice };
+	| { kind: 'reviewLinkDifferences'; sectionIds: string[]; choice: SectionLinkChoice }
+	| { kind: 'reviewLinks'; sectionIds: string[]; plan: LinkReviewPlan };
 
 /** Retained section identity supplies comparison bounds, never hidden header parsing. */
 export function conversionLinkDifferences(
@@ -48,6 +68,89 @@ export function conversionLinkDifferences(
 	);
 }
 
+/**
+ * The edits a review's line answers ask for, in this projection.
+ *
+ * Each answer names the differing words of one line per member, and each fill
+ * names an empty member and the member whose lyrics it takes. Positions index
+ * `sectionIds`. Anything outside a member's own stanza was read from another
+ * projection, and nothing is applied.
+ */
+function answeredEdits(
+	document: ConversionDocument,
+	projection: Projection,
+	ranges: ReadonlyMap<string, TextRange>,
+	sectionIds: readonly string[],
+	answers: Pick<LinkReviewPlan, 'unify' | 'fills'>
+): EngineResult<{ changes: TextEdit[]; sectionFills: { sectionId: string; text: string }[] }> {
+	const changes: TextEdit[] = [];
+	const sectionFills: { sectionId: string; text: string }[] = [];
+	const bodies = sectionIds.map((id) => {
+		const range = ranges.get(id);
+		return range
+			? {
+					from: projectOffset(projection, range.from, 1),
+					to: projectOffset(projection, range.to, -1)
+				}
+			: undefined;
+	});
+	const cutsUnit = (edit: TextEdit): boolean =>
+		projection.segments.some(
+			(segment) =>
+				segment.kind === 'transformed' &&
+				((segment.from < edit.from && edit.from < segment.to) ||
+					(segment.from < edit.to && edit.to < segment.to))
+		);
+	for (const answer of answers.unify ?? []) {
+		for (const range of answer.ranges) {
+			const body = bodies[range.header];
+			if (!body || range.from > range.to || range.from < body.from || range.to > body.to)
+				return refuse('stale-basis', 'These sections changed. Open the link review again.');
+			if (projection.text.slice(range.from, range.to) === answer.text) continue;
+			const narrow = { from: range.from, to: range.to, insert: answer.text };
+			if (!cutsUnit(narrow)) {
+				changes.push(narrow);
+				continue;
+			}
+			// A rewritten unit is replaced with its line, never cut through.
+			const start = projection.text.lastIndexOf('\n', range.from - 1) + 1;
+			const stop = projection.text.indexOf('\n', range.to);
+			const end = stop < 0 ? projection.text.length : stop;
+			changes.push({
+				from: start,
+				to: end,
+				insert:
+					projection.text.slice(start, range.from) +
+					answer.text +
+					projection.text.slice(range.to, end)
+			});
+		}
+	}
+	for (const fill of answers.fills ?? []) {
+		const sectionId = sectionIds[fill.header];
+		const source = bodies[fill.from];
+		const target = sectionId ? ranges.get(sectionId) : undefined;
+		if (!sectionId || !source || !target)
+			return refuse('stale-basis', 'These sections changed. Open the link review again.');
+		if (document.content.slice(target.from, target.to).trim())
+			return refuse('invalid-input', 'Only an empty section can receive this lyric copy.');
+		const text = applyTextEdits(
+			projection.text.slice(source.from, source.to),
+			changes
+				.filter((change) => source.from <= change.from && change.to <= source.to)
+				.sort((a, b) => a.from - b.from)
+				.map((change) => ({
+					from: change.from - source.from,
+					to: change.to - source.from,
+					insert: change.insert
+				}))
+		).trim();
+		if (!text) return refuse('invalid-input', 'An empty section cannot replace populated lyrics.');
+		sectionFills.push({ sectionId, text });
+	}
+	return { ok: true, value: { changes, sectionFills } };
+}
+
 /** Explicit membership changes discover correspondence once; rendering never calls the aligner. */
 export function resolveLinkDecision(
 	document: ConversionDocument,
@@ -61,6 +164,55 @@ export function resolveLinkDecision(
 	// A link reaches a section's own stanza. What the section owns beyond it (an
 	// untagged stanza) is never compared, filled over or aligned.
 	const ranges = conversionLinkRanges(document, projection);
+	if (action.kind === 'reviewLinks') {
+		const ids = action.sectionIds;
+		const { plan } = action;
+		const positions = [...plan.headers, ...(plan.unlink ?? [])];
+		if (
+			new Set(ids).size !== ids.length ||
+			ids.some((id) => !ranges.has(id)) ||
+			positions.some((position) => !Number.isSafeInteger(position) || ids[position] === undefined)
+		)
+			return refuse('stale-basis', 'These sections changed. Open the link review again.');
+		const answered = answeredEdits(document, projection, ranges, ids, plan);
+		if (!answered.ok) return answered;
+		// Wording first, while no new connection can carry it anywhere: a section
+		// that joins afterwards is aligned on the lyrics it ends up with.
+		let state: ReconciledDocument = { document, projection: current.value, changes: [] };
+		if (answered.value.changes.length || answered.value.sectionFills.length) {
+			const edited = reconcileEdit(document, projection, {
+				changes: answered.value.changes.sort((a, b) => a.from - b.from),
+				sectionFills: answered.value.sectionFills,
+				mirror: false
+			});
+			if (!edited.ok) return edited;
+			state = edited.value;
+		}
+		const changes = state.changes;
+		const linkedTogether = (document: ConversionDocument, members: readonly string[]) =>
+			document.links.some((link) => members.every((id) => link.sectionIds.includes(id)));
+		for (const position of plan.unlink ?? []) {
+			const sectionId = ids[position]!;
+			// The last member of a link that was just taken apart has already left it.
+			if (!linkedTogether(state.document, [sectionId])) continue;
+			const left = resolveLinkDecision(state.document, state.projection, {
+				kind: 'unlinkSection',
+				sectionId
+			});
+			if (!left.ok) return left;
+			state = left.value;
+		}
+		const members = plan.headers.map((position) => ids[position]!);
+		if (members.length > 1 && !linkedTogether(state.document, members)) {
+			const joined = resolveLinkDecision(state.document, state.projection, {
+				kind: 'linkSections',
+				sectionIds: members
+			});
+			if (!joined.ok) return joined;
+			state = joined.value;
+		}
+		return { ok: true, value: { ...state, changes } };
+	}
 	if (action.kind === 'reviewLinkDifferences') {
 		const group = document.links.find(
 			(link) =>
@@ -74,75 +226,9 @@ export function resolveLinkDecision(
 		)
 			return refuse('stale-basis', 'This linked group changed. Open Manage again.');
 		const differences = conversionLinkDifferences(document, projection, group.sectionIds);
-		const changes: TextEdit[] = [];
-		const sectionFills: { sectionId: string; text: string }[] = [];
-		// The review dialog's answers: each names the differing words of one line
-		// in this projection, per member. Anything outside a member's own lyrics
-		// was read from another projection, and nothing is applied.
-		const bodies = group.sectionIds.map((id) => {
-			const range = ranges.get(id);
-			return range
-				? {
-						from: projectOffset(projection, range.from, 1),
-						to: projectOffset(projection, range.to, -1)
-					}
-				: undefined;
-		});
-		const cutsUnit = (edit: TextEdit): boolean =>
-			projection.segments.some(
-				(segment) =>
-					segment.kind === 'transformed' &&
-					((segment.from < edit.from && edit.from < segment.to) ||
-						(segment.from < edit.to && edit.to < segment.to))
-			);
-		for (const answer of action.choice.unify ?? []) {
-			for (const range of answer.ranges) {
-				const body = bodies[range.header];
-				if (!body || range.from > range.to || range.from < body.from || range.to > body.to)
-					return refuse('stale-basis', 'This linked group changed. Open Manage again.');
-				if (projection.text.slice(range.from, range.to) === answer.text) continue;
-				const narrow = { from: range.from, to: range.to, insert: answer.text };
-				if (!cutsUnit(narrow)) {
-					changes.push(narrow);
-					continue;
-				}
-				// A rewritten unit is replaced with its line, never cut through.
-				const start = projection.text.lastIndexOf('\n', range.from - 1) + 1;
-				const stop = projection.text.indexOf('\n', range.to);
-				const end = stop < 0 ? projection.text.length : stop;
-				changes.push({
-					from: start,
-					to: end,
-					insert:
-						projection.text.slice(start, range.from) +
-						answer.text +
-						projection.text.slice(range.to, end)
-				});
-			}
-		}
-		for (const fill of action.choice.fills ?? []) {
-			const sectionId = group.sectionIds[fill.header];
-			const source = bodies[fill.from];
-			const target = sectionId ? ranges.get(sectionId) : undefined;
-			if (!sectionId || !source || !target)
-				return refuse('stale-basis', 'This linked group changed. Open Manage again.');
-			if (document.content.slice(target.from, target.to).trim())
-				return refuse('invalid-input', 'Only an empty section can receive this lyric copy.');
-			const text = applyTextEdits(
-				projection.text.slice(source.from, source.to),
-				changes
-					.filter((change) => source.from <= change.from && change.to <= source.to)
-					.sort((a, b) => a.from - b.from)
-					.map((change) => ({
-						from: change.from - source.from,
-						to: change.to - source.from,
-						insert: change.insert
-					}))
-			).trim();
-			if (!text)
-				return refuse('invalid-input', 'An empty section cannot replace populated lyrics.');
-			sectionFills.push({ sectionId, text });
-		}
+		const answered = answeredEdits(document, projection, ranges, group.sectionIds, action.choice);
+		if (!answered.ok) return answered;
+		const { changes, sectionFills } = answered.value;
 		for (const difference of differences) {
 			if (action.choice.keepDifferent?.[difference.index] !== false) continue;
 			const winner = action.choice.replaceFromByDifference?.[difference.index];

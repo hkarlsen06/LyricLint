@@ -6,7 +6,7 @@ import { reconcileEdit, applyTextEdits } from './reconcile.js';
 import { parseScribe, serializeScribe } from '../scribe/format.js';
 import { projectOffset, renderProfile } from './projection.js';
 import { resolveDecision } from './index.js';
-import { conversionLinkDifferences, resolveLinkDecision } from './links.js';
+import { conversionLinkDifferences, resolveLinkDecision, type LinkReviewPlan } from './links.js';
 import type { ConversionDocument, EngineResult } from './model.js';
 
 function value<T>(result: EngineResult<T>): T {
@@ -420,4 +420,91 @@ it('maps a preceding section end empty anchor before a collocated fill', () => {
 		p.members.every((m) => m.from === m.to)
 	)!;
 	expect(empty.members.find((m) => m.sectionId === ids[0])!.from).toBe(own.from);
+});
+
+describe('one answered link review', () => {
+	const typo =
+		'[Chorus 1]\nHold on tight\nCarry me home\n\n[Verse]\nWalk with me\n\n[Chorus 2]\nHold on tighht\nCarry me home (Oh)\n\n[Chorus 3]\nHold on tight\nCarry me home';
+	function review(document: ConversionDocument, sectionIds: string[], plan: LinkReviewPlan) {
+		return resolveLinkDecision(document, value(renderProfile(document, 'musixmatch')), {
+			kind: 'reviewLinks',
+			sectionIds,
+			plan
+		});
+	}
+
+	it('changes the chosen line and links the sections in one result', () => {
+		const original = song(typo);
+		const projection = value(renderProfile(original, 'musixmatch'));
+		const ids = [original.sections[0]!.id, original.sections[2]!.id, original.sections[3]!.id];
+		const wrong = projection.text.indexOf('tighht');
+		const result = value(
+			review(original, ids, {
+				headers: [0, 1, 2],
+				unify: [{ text: 'tight', ranges: [{ header: 1, from: wrong, to: wrong + 6 }] }]
+			})
+		);
+		expect(result.projection.text).toBe(projection.text.replace('tighht', 'tight'));
+		expect(result.changes).toEqual([{ from: wrong, to: wrong + 6, insert: 'tight' }]);
+		expect(result.document.links).toHaveLength(1);
+		expect(result.document.links[0]!.sectionIds).toEqual(ids);
+		// The corrected line is aligned as it now reads, so it is shared by all three.
+		const line = result.document.content.indexOf(
+			'Hold on tight',
+			1 + result.document.content.indexOf('Walk')
+		);
+		expect(
+			result.document.links[0]!.passages!.some(
+				(passage) =>
+					passage.members.length === 3 &&
+					passage.members.some((member) => member.from <= line && line + 13 <= member.to)
+			)
+		).toBe(true);
+		expect(original.links).toEqual([]);
+	});
+
+	it('adds a section, unlinks another and takes a whole link apart', () => {
+		const original = song(typo);
+		const ids = [original.sections[0]!.id, original.sections[2]!.id, original.sections[3]!.id];
+		const pair = value(review(original, ids, { headers: [0, 1] })).document;
+		expect(pair.links[0]!.sectionIds).toEqual(ids.slice(0, 2));
+
+		const swapped = value(review(pair, ids, { headers: [0, 2], unlink: [1] })).document;
+		expect(swapped.links).toHaveLength(1);
+		expect(swapped.links[0]!.sectionIds).toEqual([ids[0], ids[2]]);
+		expect(swapped.content).toBe(original.content);
+
+		const none = value(review(swapped, ids, { headers: [], unlink: [0, 2] })).document;
+		expect(none.links).toEqual([]);
+		expect(none.content).toBe(original.content);
+	});
+
+	it('leaves a link as it is when its own members are named again', () => {
+		const original = song(typo);
+		const ids = [original.sections[0]!.id, original.sections[3]!.id];
+		const linked = link(original, ids);
+		expect(value(review(linked, ids, { headers: [0, 1] })).document.links).toEqual(linked.links);
+	});
+
+	it('refuses an answer outside a section, a missing section and a stale projection, applying nothing', () => {
+		const original = song(typo);
+		const ids = [original.sections[0]!.id, original.sections[2]!.id];
+		const before = structuredClone(original);
+		expect(
+			review(original, ids, {
+				headers: [0, 1],
+				unify: [{ text: 'x', ranges: [{ header: 0, from: 0, to: 9999 }] }]
+			}).ok
+		).toBe(false);
+		expect(review(original, [ids[0]!, 'missing'], { headers: [0, 1] }).ok).toBe(false);
+		expect(review(original, ids, { headers: [0, 5] }).ok).toBe(false);
+		expect(
+			resolveLinkDecision(
+				original,
+				{ ...value(renderProfile(original, 'musixmatch')), text: 'different' },
+				{ kind: 'reviewLinks', sectionIds: ids, plan: { headers: [0, 1] } }
+			).ok
+		).toBe(false);
+		expect(original).toEqual(before);
+	});
 });

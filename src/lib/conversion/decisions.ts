@@ -273,6 +273,7 @@ export function resolveDecision(
 			return expandRepeat(document, projection, action);
 		case 'linkSections':
 		case 'reviewLinkDifferences':
+		case 'reviewLinks':
 		case 'unlinkSection':
 			return resolveLinkDecision(document, projection, action);
 		case 'confirmQuantity':
