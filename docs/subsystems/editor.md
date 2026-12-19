@@ -104,9 +104,9 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   fragment's active projection. A copied fragment contains wholly selected wrappers and sections,
   selected language ranges, and owned timing/link records; neighboring hidden lyrics and names
   never travel. A partial generated delimiter falls back to the exact selected text.
-- The legend voice of a styled passage is not clipboard payload. A cut or copy records it in
-  editor state (`voicesInFlightField`; the copy through a DOM observer that claims nothing), and
-  the paste that brings the passage back names the voice in the same transaction. The rule is in
+- The legend voice of a styled passage is clipboard payload (`voices`, in both metadata
+  versions). A paste that lands as text hands it to the legend cleanup in its own transaction
+  (`arrivingVoices`); a paste that attaches a fragment does not need it. The rule is in
   [performers](performers.md).
 - Same-profile carrying pastes attach the validated fragment and allocate fresh record identities
   in one editor transaction. Performer ID collisions are remapped deterministically and the shell
@@ -229,10 +229,14 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   it still runs forward: a carried timing lands after the anchor above the paste and
   before the anchor below it, strictly increasing, and anything earlier drops while the
   words still land.
-- The extension owns a copy outright or leaves it to CodeMirror untouched: only single
-  non-empty ranges with something to carry, and only where the live DOM selection is the
-  editor's own. A link travels only where its whole group is inside the copy; landed links go
-  through `setSectionLinkEffect` (a second transaction), never the restore effect.
+- The extension owns a copy outright or leaves it to CodeMirror untouched: only a single
+  range with something to carry, and only where the live DOM selection is the editor's own.
+  With nothing selected it owns the caret's line only for that line's legend voices
+  (`linewise`), and then does what CodeMirror's line copy does: the plain flavor is the line,
+  a cut takes the line and its break, and the paste lands above the caret's line. A copy that
+  carries only voices does not stand in for the link recovery of a replacement paste. A link
+  travels only where its whole group is inside the copy; landed links go through
+  `setSectionLinkEffect` (a second transaction), never the restore effect.
 - A media source rides only as an id, only as a rider on a carrying copy, and lands as a
   restored (pending) record: a draft with audio keeps it, a build that cannot carry the
   source out does not adopt it, a provisional name titles nothing. `clipboardSource` /

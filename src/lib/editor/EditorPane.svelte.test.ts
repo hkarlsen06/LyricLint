@@ -12,6 +12,7 @@ import type {
 	SourceReference
 } from '#lib/core/types.js';
 import type { EditorDisplayContext, LyricEditorCallbacks } from './contracts.js';
+import { metadataFromClipboardHtml } from './clipboard-metadata.js';
 import { createLyricEditor } from './create-editor.js';
 import { assignVoiceGroup, insertSectionHeader } from '#lib/performers/transform.js';
 import EditorPane from './EditorPane.svelte';
@@ -847,6 +848,72 @@ describe('EditorPane', () => {
 		send('paste', copy);
 		expect(handle.getSnapshot().text).toContain('[Verse 1: Avery & <i>Blair</i>]');
 		expect(handle.getSnapshot().text).toContain('[Verse 2: Avery & <i>Blair</i>]');
+	});
+
+	it('names nobody for an ad-lib pasted from somewhere else, and carries a line cut whole', async () => {
+		const text = [
+			'[Verse 1: Avery & <i>Blair</i>]',
+			'First line (<i>Hey</i>)',
+			'Second line',
+			'',
+			'[Verse 2: Avery]',
+			'Third line'
+		].join('\n');
+		const adLib = ' (<i>Hey</i>)';
+		const { handle } = await mountEditor({
+			text,
+			displayContext: context({ performers: performers() })
+		});
+		const content = document.querySelector('.cm-content')!;
+		const send = (type: 'cut' | 'copy' | 'paste', clipboardData: DataTransfer) =>
+			content.dispatchEvent(
+				new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true })
+			);
+		const caretAfter = (needle: string) => {
+			const at = handle.getSnapshot().text.indexOf(needle) + needle.length;
+			handle.setSelection({ anchor: at, head: at });
+		};
+
+		// The copy says who sang it in its own flavor, and nowhere else.
+		const from = text.indexOf(adLib);
+		handle.setSelection({ anchor: from, head: from + adLib.length });
+		handle.focus();
+		const copied = new DataTransfer();
+		send('copy', copied);
+		expect(copied.getData('text/plain')).toBe(adLib);
+		expect(metadataFromClipboardHtml(copied.getData('text/html'))?.voices).toEqual([
+			{ slot: 2, raw: '<i>Blair</i>', name: 'Blair' }
+		]);
+
+		// The same words copied on another page bring no singer with them.
+		const foreign = new DataTransfer();
+		foreign.setData('text/plain', adLib);
+		caretAfter('Third line');
+		send('paste', foreign);
+		expect(handle.getSnapshot().text).toBe(`${text}${adLib}`);
+		handle.undo();
+		expect(handle.getSnapshot().text).toBe(text);
+
+		// Nothing selected: the cut takes the caret's line, and its singer.
+		caretAfter('First line');
+		const line = new DataTransfer();
+		send('cut', line);
+		expect(line.getData('text/plain')).toBe('First line (<i>Hey</i>)');
+		expect(handle.getSnapshot().text).toBe(
+			['[Verse 1: Avery]', 'Second line', '', '[Verse 2: Avery]', 'Third line'].join('\n')
+		);
+		caretAfter('Third');
+		send('paste', line);
+		expect(handle.getSnapshot().text).toBe(
+			[
+				'[Verse 1: Avery]',
+				'Second line',
+				'',
+				'[Verse 2: Avery & <i>Blair</i>]',
+				'First line (<i>Hey</i>)',
+				'Third line'
+			].join('\n')
+		);
 	});
 
 	it('applies a different performer to a whole section without renaming the previous voice', async () => {

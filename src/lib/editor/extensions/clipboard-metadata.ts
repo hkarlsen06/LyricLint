@@ -17,7 +17,9 @@ import {
 } from '../clipboard-metadata.js';
 import type { ClipboardLink, ClipboardMetadata } from '../clipboard-metadata.js';
 import { sectionBodyRange } from '../section-links.js';
+import { voicesInRange, type ArrivingVoice } from '#lib/performers/legend-cleanup.js';
 import { editorCallbacksField, parsedDocumentForState } from './editor-state.js';
+import { arrivingVoices } from './legend-cleanup.js';
 import { anchorLineEffect, lineAnchorsFor } from './line-anchors.js';
 import { pastedSectionMetadata, sectionLinksFor, setSectionLinkEffect } from './section-links.js';
 import { setSectionLinksEffect } from './section-links.js';
@@ -42,6 +44,22 @@ import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { editorContextField } from './editor-state.js';
 
 /**
+ * The legend voices of the styled passages in `[from, to)`: for each styled
+ * slot, the group that names it in the header of the section the range sits
+ * in. The header is not in the copy, so the copy carries them beside its text.
+ * A Musixmatch draft has no legend to read.
+ */
+function carriedVoices(state: EditorState, from: number, to: number): ArrivingVoice[] | undefined {
+	if (profileForState(state) === 'musixmatch') return undefined;
+	return voicesInRange(parsedDocumentForState(state), from, to);
+}
+
+/** The annotation a text paste hands its carried voices to legend cleanup with. */
+function voicesOf(metadata: ClipboardMetadata) {
+	return metadata.voices ? [arrivingVoices.of(metadata.voices)] : [];
+}
+
+/**
  * What a copy of `[from, to)` carries beside its text, or `undefined` for a
  * copy that is only text, which is most of them, and which is deliberately
  * left to CodeMirror's own handler so this extension cannot drift from the
@@ -60,6 +78,7 @@ function metadataForRange(
 	from: number,
 	to: number
 ): ClipboardMetadata | undefined {
+	const voices = carriedVoices(state, from, to);
 	const converted = conversionForState(state);
 	if (converted && !converted.recovery) {
 		const fragment = sliceDocument(converted.envelope.model, converted.projection, { from, to });
@@ -81,7 +100,10 @@ function metadataForRange(
 				performers: performers.map((performer) => ({
 					...performer,
 					aliases: [...performer.aliases]
-				}))
+				})),
+				// Read only where the fragment cannot be attached and the paste
+				// falls back to its text.
+				...(voices ? { voices } : {})
 			};
 		}
 		// A partial delimiter cannot carry somebody else's hidden metadata.
@@ -149,8 +171,8 @@ function metadataForRange(
 		links.push(carried);
 	}
 
-	if (anchors.length === 0 && links.length === 0) return undefined;
-	return { lines: lastLine - firstLine + 1, anchors, links };
+	if (anchors.length === 0 && links.length === 0 && !voices) return undefined;
+	return { lines: lastLine - firstLine + 1, anchors, links, ...(voices ? { voices } : {}) };
 }
 
 /**
@@ -178,13 +200,28 @@ function copiedSelectionIsOurs(view: EditorView): boolean {
  * one shape this claims (a single non-empty range) is byte for byte what the
  * built-in writes; every other selection shape, and every copy with nothing to
  * carry, is left to CodeMirror untouched.
+ *
+ * With nothing selected CodeMirror copies the caret's whole line. That copy is
+ * claimed only for the legend voices of the line's styled passages, and it
+ * carries nothing else: the plain flavor is the line, the cut takes the line
+ * and its break, and the paste lands it as a line, all as CodeMirror's own
+ * line copy does.
  */
 function claimCopy(event: ClipboardEvent, view: EditorView, cut: boolean): boolean {
 	const { state } = view;
 	if (!event.clipboardData || state.selection.ranges.length !== 1) return false;
-	const range = state.selection.main;
-	if (range.empty || !copiedSelectionIsOurs(view)) return false;
-	const metadata = metadataForRange(state, range.from, range.to);
+	const selected = state.selection.main;
+	if (!copiedSelectionIsOurs(view)) return false;
+	const line = state.doc.lineAt(selected.head);
+	const range = selected.empty ? line : selected;
+	if (range.from === range.to) return false;
+	let metadata: ClipboardMetadata | undefined;
+	if (selected.empty) {
+		const voices = carriedVoices(state, line.from, line.to);
+		if (voices) metadata = { lines: 1, anchors: [], links: [], voices, linewise: true };
+	} else {
+		metadata = metadataForRange(state, range.from, range.to);
+	}
 	if (!metadata) return false;
 
 	// The source rides only where the copy already carries something: it
@@ -208,7 +245,11 @@ function claimCopy(event: ClipboardEvent, view: EditorView, cut: boolean): boole
 	event.clipboardData.setData('text/html', clipboardHtml(text, carried));
 	if (cut && !state.readOnly) {
 		view.dispatch({
-			changes: { from: range.from, to: range.to, insert: '' },
+			changes: {
+				from: range.from,
+				to: selected.empty ? Math.min(state.doc.length, line.to + 1) : range.to,
+				insert: ''
+			},
 			scrollIntoView: true,
 			userEvent: 'delete.cut'
 		});
@@ -653,6 +694,20 @@ function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 	if (starts.length !== metadata.lines) return false;
 
 	const { from, to } = view.state.selection.main;
+	if (metadata.linewise && !metadata.conversion && from === to) {
+		// A line copied with nothing selected lands as a line of its own above
+		// the caret's, which keeps its place in the line it was on.
+		const insert = text + view.state.lineBreak;
+		event.preventDefault();
+		view.dispatch({
+			changes: { from: view.state.doc.lineAt(from).from, insert },
+			selection: { anchor: from + insert.length },
+			annotations: voicesOf(metadata),
+			scrollIntoView: true,
+			userEvent: 'input.paste'
+		});
+		return true;
+	}
 	if (metadata.conversion) {
 		const callbacks = view.state.field(editorCallbacksField, false);
 		const foreign = metadata.conversion.profile !== profileForState(view.state);
@@ -716,7 +771,7 @@ function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 			changes: { from, to, insert: text },
 			selection: { anchor: from + text.length },
 			effects: setClipboardReviewEffect.of(review),
-			annotations: pastedSectionMetadata.of(true),
+			annotations: [pastedSectionMetadata.of(true), ...voicesOf(metadata)],
 			scrollIntoView: true,
 			userEvent: 'input.paste'
 		});
@@ -733,12 +788,16 @@ function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 	const anchors = chronologicalAnchors(view.state, metadata, from, to).map((anchor) =>
 		anchorLineEffect.of({ pos: from + (starts[anchor.line] ?? 0), time: anchor.time })
 	);
+	// A copy that carried only voices says nothing about timings or links, so
+	// it does not stand in for the link recovery a replacement paste gets.
+	const onlyVoices =
+		metadata.anchors.length === 0 && metadata.links.length === 0 && !metadata.media;
 	event.preventDefault();
 	view.dispatch({
 		changes: { from, to, insert: text },
 		selection: { anchor: from + text.length },
 		effects: anchors,
-		annotations: pastedSectionMetadata.of(true),
+		annotations: [...(onlyVoices ? [] : [pastedSectionMetadata.of(true)]), ...voicesOf(metadata)],
 		scrollIntoView: true,
 		userEvent: 'input.paste'
 	});

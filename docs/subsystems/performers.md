@@ -283,22 +283,26 @@ format itself: `docs/performer-tagging.md`
   `legendRemovalRange` (from the end of the name part, so `[Couplet 1 : A]` leaves `[Couplet 1]`).
   Only letters and digits count as a plain voice in `usedStyleSlots`: the parentheses around
   `(<i>ad-lib</i>)` and an annotation's `](id)` are syntax. Pin: `legend-cleanup-edges.test.ts`.
-- A styled passage that is cut or copied takes its legend voice with it. `voicesInFlightField`
-  holds the last such passage (trimmed text, and for each styled slot in it the legend group
-  that named the slot in its section, from `voicesInRange`): a `delete.cut` transaction sets it
-  from the selection it removed, a copy reports it as an effect (`voicesInFlightCopy`, a DOM
-  observer, since a copy changes no text), and the next cut or copy replaces it whatever it
-  carries. The cut still prunes the name at once. When an `input.paste` transaction inserts
-  text containing that passage, `cleanupLegendSlots` (`arriving`) adds the group to every
+- A styled passage that is cut or copied takes its legend voice with it, in the copy itself.
+  The clipboard's `text/html` flavor (`clipboard-metadata.ts`) carries, for each styled slot in
+  the passage, the legend group that names the slot in its section (`voices`, from
+  `voicesInRange`); the editor keeps no memory of what was cut. The cut still prunes the name
+  at once. A paste hands the voices it read from the clipboard to the legend cleanup as the
+  `arrivingVoices` annotation, and `cleanupLegendSlots` (`arriving`) adds the group to every
   section whose body began to use the slot in that transaction and whose legend has no group
   for it, after the last kept group of a lower style, in the paste's own transaction, so one
-  undo takes back the paste and the name. It stands down for a section with no legend, a
-  legend that already has a group in that style, and a legend that already names the same
-  singer in another style (`Blair & <i>Blair</i>` would claim two voices); the Review finding
-  is the route there. The plain voice never travels: plain lyrics take the singer of the
-  section they land in. The memory is editor state and not clipboard payload, so it does not
-  cross to another draft or survive a reload. Pins: `legend-cleanup-edges.test.ts` (*a cut
-  passage brings its legend voice back…*).
+  undo takes back the paste and the name. Lyrics pasted from anywhere else carry no voices and
+  name nobody, whatever was cut before them and however much of it they repeat. A voice is
+  read from the clipboard only when it is one legend group of the style it claims
+  (`readVoice`), so a payload cannot write a bracket, a line break or a second group into a
+  header. The cleanup stands down for a section with no legend, a legend that already has a
+  group in that style, and a legend that already names the same singer in another style
+  (`Blair & <i>Blair</i>` would claim two voices); the Review finding is the route there. The
+  plain voice never travels: plain lyrics take the singer of the section they land in. With
+  nothing selected the cut or copy takes the caret's line and the voices of that line, and
+  lands as a line again. Pins: `legend-cleanup-edges.test.ts` (*a cut passage brings its
+  legend voice back…*), `clipboard-metadata.test.ts` (the payload), `EditorPane.svelte.test.ts`
+  (real `DataTransfer`s).
 - The rename session and receipt effects hold positions in the document the mirrored edits
   leave, and map through changes other filters append. They ride a `sequential` spec of their
   own after the edits (`appended`): on one spec with edits that grow the text, CodeMirror maps

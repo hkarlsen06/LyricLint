@@ -1,8 +1,10 @@
+import { parseLegend } from '../core/legend.js';
 import { validateLinkPassages } from '../core/link-record.js';
 import type { LinkPassageRecord, LinkPassageOccurrence } from '../core/types.js';
 import type { PerformerRecord } from '../core/types.js';
 import { parseConversionEnvelope, type ConversionEnvelope } from '../persistence/conversion.js';
 import { performerColorIds } from '../performers/color.js';
+import type { ArrivingVoice } from '../performers/legend-cleanup.js';
 
 /**
  * The second flavor a copy carries, and the arithmetic of reading it back.
@@ -112,6 +114,19 @@ export interface ClipboardMetadata {
 	 * for a fact the words do not state.
 	 */
 	media?: ClipboardMediaSource;
+	/**
+	 * The legend voices of the copy's styled passages: for each styled slot in
+	 * the copied lyrics, the legend group that named it in the section they
+	 * were copied from. The header is not in the copy, so without this a styled
+	 * ad-lib would land with its italics and without its singer. It rides in
+	 * the copy itself, so lyrics from anywhere else bring no singer with them.
+	 */
+	voices?: ArrivingVoice[];
+	/**
+	 * The copy was made with nothing selected and took the caret's whole line.
+	 * It pastes as a line of its own, as CodeMirror's line copy does.
+	 */
+	linewise?: true;
 }
 
 /** The attribute the whole flavor hangs on; nothing else writes or reads it. */
@@ -246,6 +261,35 @@ function readMedia(value: Json): ClipboardMediaSource | undefined {
 	return media;
 }
 
+/** A legend group is a name in a pair of tags; nothing the serializer writes comes near this. */
+const maximumVoiceLength = 300;
+
+/**
+ * A voice is written into a header as it stands, so it is read only when it is
+ * exactly one legend group of the style it claims, named as it says, by the
+ * legend parser's own reading. Anything else is dropped and the words still
+ * land.
+ */
+function readVoice(value: Json): ArrivingVoice | undefined {
+	if (!isRecord(value)) return undefined;
+	const { slot, raw, name } = value;
+	if (slot !== 2 && slot !== 3 && slot !== 4) return undefined;
+	if (typeof raw !== 'string' || typeof name !== 'string') return undefined;
+	if (!raw || raw.length > maximumVoiceLength || /[[\]\n\r]/u.test(raw)) return undefined;
+	const groups = parseLegend(raw);
+	const group = groups.length === 1 ? groups[0] : undefined;
+	if (
+		!group ||
+		!group.markupSupported ||
+		group.styleSlot !== slot ||
+		group.raw !== raw ||
+		group.rawNameText !== name ||
+		!name.trim()
+	)
+		return undefined;
+	return { slot, raw, name };
+}
+
 function readLink(value: Json, lines: number): ClipboardLink | undefined {
 	if (!isRecord(value)) return undefined;
 	if (!Array.isArray(value.lines)) return undefined;
@@ -307,6 +351,16 @@ export function metadataFromClipboardHtml(html: string): ClipboardMetadata | und
 		.map((link) => readLink(link, lines))
 		.filter((link): link is ClipboardLink => link !== undefined);
 	const media = readMedia(payload.media);
+	// One group per styled slot, and there are three styled slots.
+	const slots = new Set<number>();
+	const voices = (Array.isArray(payload.voices) ? payload.voices : [])
+		.slice(0, 3)
+		.map((voice) => readVoice(voice))
+		.filter((voice): voice is ArrivingVoice => {
+			if (!voice || slots.has(voice.slot)) return false;
+			slots.add(voice.slot);
+			return true;
+		});
 	let conversion: ConversionEnvelope | undefined;
 	let performers: PerformerRecord[] | undefined;
 	if (payload.v === 2) {
@@ -349,9 +403,12 @@ export function metadataFromClipboardHtml(html: string): ClipboardMetadata | und
 		}
 	} else if (payload.conversion !== undefined || payload.performers !== undefined) return undefined;
 
-	if (anchors.length === 0 && links.length === 0 && !media && !conversion) return undefined;
+	if (anchors.length === 0 && links.length === 0 && !media && !conversion && voices.length === 0)
+		return undefined;
 	const metadata: ClipboardMetadata = { lines, anchors, links };
 	if (media) metadata.media = media;
+	if (voices.length > 0) metadata.voices = voices;
+	if (payload.linewise === true && lines === 1) metadata.linewise = true;
 	if (conversion) {
 		metadata.conversion = conversion;
 		metadata.performers = performers;

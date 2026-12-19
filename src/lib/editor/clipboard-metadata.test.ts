@@ -188,6 +188,69 @@ describe('the clipboard flavor', () => {
 		});
 	});
 
+	it('carries the legend voices of a styled passage, alone or beside timings', () => {
+		const voices = [{ slot: 2 as const, raw: '<i>Blair</i>', name: 'Blair' }];
+		const only: ClipboardMetadata = { lines: 1, anchors: [], links: [], voices };
+		expect(metadataFromClipboardHtml(clipboardHtml(' (<i>Hey</i>)', only))).toEqual(only);
+
+		const linewise: ClipboardMetadata = { ...only, linewise: true };
+		expect(metadataFromClipboardHtml(clipboardHtml('Line (<i>Hey</i>)', linewise))).toEqual(
+			linewise
+		);
+
+		const timed: ClipboardMetadata = { ...metadata, voices };
+		expect(metadataFromClipboardHtml(clipboardHtml(fragment, timed))).toEqual(timed);
+	});
+
+	it('reads a voice only when it is one legend group of the style it claims', () => {
+		const read = (voices: unknown, extra: object = {}) =>
+			metadataFromClipboardHtml(
+				clipboardHtml('x', {
+					lines: 1,
+					anchors: [{ line: 0, time: 1 }],
+					links: [],
+					voices,
+					...extra
+				} as unknown as ClipboardMetadata)
+			);
+		const bold = { slot: 3, raw: '<b>Casey & Dana</b>', name: 'Casey & Dana' };
+
+		expect(read([bold])?.voices).toEqual([bold]);
+		for (const forged of [
+			// The plain voice never travels.
+			{ slot: 1, raw: 'Avery', name: 'Avery' },
+			// Not the style it claims, or not the name it claims.
+			{ slot: 2, raw: '<b>Casey</b>', name: 'Casey' },
+			{ slot: 3, raw: '<b>Casey</b>', name: 'Dana' },
+			// More than one group, or more than a group.
+			{ slot: 2, raw: '<i>Blair</i>, <b>Casey</b>', name: 'Blair' },
+			{ slot: 2, raw: '<i>Blair</i>]\n[Chorus', name: 'Blair' },
+			{ slot: 2, raw: '<i></i>', name: '' },
+			{ slot: 2, raw: `<i>${'a'.repeat(400)}</i>`, name: 'a'.repeat(400) },
+			'<i>Blair</i>'
+		]) {
+			expect(read([forged])?.voices).toBeUndefined();
+		}
+		// One group for each style, and a payload of nothing but unreadable
+		// voices is no metadata at all.
+		expect(
+			read([bold, { ...bold, name: 'Casey & Dana' }, { slot: 2, raw: '<i>B</i>', name: 'B' }])
+				?.voices
+		).toEqual([bold, { slot: 2, raw: '<i>B</i>', name: 'B' }]);
+		expect(
+			metadataFromClipboardHtml(
+				clipboardHtml('x', {
+					lines: 1,
+					anchors: [],
+					links: [],
+					voices: [{ slot: 1, raw: 'Avery', name: 'Avery' }]
+				} as unknown as ClipboardMetadata)
+			)
+		).toBeUndefined();
+		// A line copy is one line.
+		expect(read([bold], { lines: 2, linewise: true })?.linewise).toBeUndefined();
+	});
+
 	it('counts line starts the way the document splits lines', () => {
 		expect(lineStartOffsets('a\nbc\n\nd')).toEqual([0, 2, 5, 6]);
 		expect(lineStartOffsets('ends with break\n')).toEqual([0, 16]);
