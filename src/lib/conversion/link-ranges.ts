@@ -23,7 +23,7 @@ export function conversionSectionRanges(
 }
 
 /** Offset in `text` where the first stanza ends, when another stanza follows it. */
-function firstStanzaEnd(text: string): number | undefined {
+export function firstStanzaEnd(text: string): number | undefined {
 	let offset = 0;
 	let end: number | undefined;
 	let closed = false;
