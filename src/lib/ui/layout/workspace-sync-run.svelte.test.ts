@@ -17,6 +17,7 @@ const finished = [
 	{ line: 3, time: 20 },
 	{ line: 4, time: 30 }
 ];
+const syncChord = '{Control>}{Alt>}s{/Alt}{/Control}';
 
 /** The real editor in the real shell, with a song attached and every line timed. */
 async function timedSong() {
@@ -59,6 +60,41 @@ describe('a sync run in the workbench', () => {
 	});
 	afterEach(async () => {
 		await cleanup();
+	});
+
+	// The strip withholds its sync control while the retime question stands, so
+	// a second run cannot start over it. The chord is that control's own press,
+	// and entering a run replaces the held times: let through, it would answer
+	// the question as `Keep new timing` with nobody having pressed it.
+	test('does not start a run on the sync chord while the retime question stands', async () => {
+		const { controller, feedback, syncing } = await timedSong();
+		controller.editor.focus();
+		await userEvent.keyboard(syncChord);
+		await waitFor(() => expect(syncing()).toBe(true));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Tap each line' }));
+		await userEvent.keyboard(syncChord);
+		await waitFor(() => expect(syncing()).toBe(false));
+		const restore = await screen.findByRole('button', { name: 'Restore previous' });
+		// Somewhere other than the question, so the focus move below is the refusal's.
+		controller.editor.focus();
+
+		await userEvent.keyboard(syncChord);
+
+		expect(syncing()).toBe(false);
+		expect(screen.queryByRole('button', { name: 'Stop syncing' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Restore previous' })).toBe(restore);
+		const refusal = 'Choose Keep new timing or Restore previous before syncing again.';
+		expect(feedback.announcement).toBe(refusal);
+		expect(feedback.toasts.map((toast) => toast.message)).toContain(refusal);
+		const question = screen.getByRole('group', { name: 'Sync stopped early' });
+		await waitFor(() => expect(document.activeElement).toBe(question));
+
+		// The previous times were still held, so the answer is still the user's.
+		await fireEvent.click(restore);
+		expect(controller.editor.getLineAnchors?.()).toEqual(finished);
+		// Answered, and the chord starts a run again.
+		await userEvent.keyboard(syncChord);
+		await waitFor(() => expect(syncing()).toBe(true));
 	});
 
 	// Detaching is done from the audio dialog, which stays reachable mid-run.

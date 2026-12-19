@@ -114,7 +114,11 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   before an answer does not ask again.
   `MediaStrip` draws `Keep new timing` and `Restore previous` in the sync control's own slot
   until one is pressed: no toast, no timeout, and no sync control beside it, so a second run
-  cannot start over an open question.
+  cannot start over an open question. The sync chord holds to the same rule: while the
+  question stands it starts no run, moves focus to the question, and says on both channels
+  (`feedback.report`):
+  `Choose Keep new timing or Restore previous before syncing again.`
+  (`Workspace.svelte`'s `sync` callback, pinned in `workspace-sync-run.svelte.test.ts`.)
   `Restore previous` puts the held lines' times back as one history step
   (`restoreLineAnchorSet`) and leaves a line the run timed for the first time alone. Five
   things keep the new times without a press: reaching the last line of the song or of the

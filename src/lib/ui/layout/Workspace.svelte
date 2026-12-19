@@ -1520,9 +1520,26 @@
 			// wherever it is. It is the strip control's own press, so it asks what
 			// the strip asks before drawing that control: an editor that can enter
 			// the mode, and a source that is attached.
+			//
+			// **An open retime question is answered first.** The strip draws the
+			// question in the sync control's slot so that no second run starts
+			// over it, and the chord is that control's press. Entering a run
+			// settles the question as kept, so a run started here took
+			// `Restore previous` away with nothing said. So the chord is taken,
+			// says what it is waiting for on both channels, and puts focus on the
+			// question, where `Tab` reaches both answers.
 			sync: () => {
 				if (!editorHandle?.setLyricSync) return false;
 				if (!syncing && !player?.attached) return false;
+				if (!syncing && retime) {
+					controller.feedback.report(
+						'Choose Keep new timing or Restore previous before syncing again.'
+					);
+					workspaceElement
+						?.querySelector<HTMLElement>('.media-strip__retime')
+						?.focus({ preventScroll: true });
+					return true;
+				}
 				lyricSync.toggle();
 				return true;
 			},

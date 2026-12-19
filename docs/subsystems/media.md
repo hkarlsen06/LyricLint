@@ -63,7 +63,10 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   from every other focus alike; no sync binding claims it. `Ctrl+Alt+S` (`matchSyncChord`,
   physical `KeyS`, capture phase, AltGr refused, standing down under a modal, once per
   press) starts a run where the strip offers one and stops a run wherever it is, and the
-  sync control names it in its `title` and `aria-keyshortcuts`. Only the one-modifier
+  sync control names it in its `title` and `aria-keyshortcuts`. While the retime question
+  stands the strip offers no run, so the chord starts none: it is still taken, reports
+  `Choose Keep new timing or Restore previous before syncing again.` (`feedback.report`) and
+  focuses the question group (`line-anchors.md`). Only the one-modifier
   fallback is named on screen, in the shared tooltip.
 - `bindTransportShortcuts` is window-level, capture phase, physical-key matched
   (`event.code`), and prevents nothing it did not handle; the editor does not know these keys
