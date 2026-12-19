@@ -2133,6 +2133,107 @@ describe('sync mode', () => {
 		await vi.waitFor(() => expect(getComputedStyle(content).boxShadow).toBe('none'));
 	});
 
+	// The highlighted row changes meaning one press into a run: before the first
+	// tap it is the line about to be timed, and after every tap it is the line
+	// just timed. So the line the next tap will write is named on its own, in
+	// its own line-number cell, and the name moves exactly as the tap does:
+	// past the blank line and the header, onto the next lyric line.
+	it('marks the line the next tap will write, and moves the mark with each tap', async () => {
+		const longer = [...song.split('\n'), 'third line'].join('\n');
+		const { handle } = await mount({
+			text: longer,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		const marked = () =>
+			lineNumberElements()
+				.filter((element) => element.classList.contains('ll-sync-next'))
+				.map((element) => element.textContent);
+		expect(marked()).toEqual([]);
+
+		handle.setLyricSync?.(true);
+		handle.focus();
+
+		// Nothing tapped yet: the caret's line is the one about to be timed.
+		await vi.waitFor(() => expect(marked()).toEqual(['2']));
+
+		await userEvent.keyboard(' ');
+		// The caret stays on the line just timed; the mark goes to the next one.
+		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
+		await vi.waitFor(() => expect(marked()).toEqual(['5']));
+
+		await userEvent.keyboard(' ');
+		await vi.waitFor(() => expect(marked()).toEqual(['6']));
+
+		// Taking a tap back takes the mark back with it.
+		await userEvent.keyboard('{Backspace}');
+		await vi.waitFor(() => expect(marked()).toEqual(['5']));
+
+		handle.setLyricSync?.(false);
+		await vi.waitFor(() => expect(marked()).toEqual([]));
+	});
+
+	// The mark has to be a shape. The rail and the caret's number already carry
+	// the accent, so a line that differed from them in hue alone would be
+	// unmarked for anyone who cannot see the hue. Asserted on the computed
+	// style for the rail's own reason: a class with no rule behind it draws
+	// nothing, and nothing fails.
+	it('draws the next-line mark as a pointer that takes no width', async () => {
+		const { handle } = await mount({
+			text: song,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		const gutter = document.querySelector<HTMLElement>('.cm-lineNumbers');
+		if (!gutter) throw new Error('the editor drew no line numbers');
+		const widthBefore = gutter.getBoundingClientRect().width;
+
+		handle.setLyricSync?.(true);
+
+		await vi.waitFor(() => {
+			const cell = document.querySelector<HTMLElement>('.cm-lineNumbers .ll-sync-next');
+			if (!cell) throw new Error('no line is marked');
+			const pointer = getComputedStyle(cell, '::after');
+			expect(pointer.content).toBe('""');
+			// A triangle: a filled leading edge between two transparent ones.
+			expect(parseFloat(pointer.borderInlineStartWidth)).toBeGreaterThan(0);
+			expect(parseFloat(pointer.borderBlockStartWidth)).toBeGreaterThan(0);
+			expect(pointer.borderBlockStartColor).toBe('rgba(0, 0, 0, 0)');
+			expect(pointer.borderInlineStartColor).not.toBe('rgba(0, 0, 0, 0)');
+			// Inside the cell, against the edge the text starts at.
+			const box = cell.getBoundingClientRect();
+			expect(parseFloat(pointer.right)).toBeGreaterThanOrEqual(0);
+			expect(parseFloat(pointer.right)).toBeLessThan(box.width / 2);
+		});
+		// Entering the run moves nothing: the pointer is in the cell's own padding.
+		expect(gutter.getBoundingClientRect().width).toBe(widthBefore);
+	});
+
+	// A scoped run times the selection and nothing after it, so nothing after
+	// it is ever the line the next tap will write.
+	it('marks nothing past the end of a scoped run', async () => {
+		const longer = [...song.split('\n'), 'third line'].join('\n');
+		const from = longer.indexOf('first line');
+		const { handle, syncChanges } = await mount({
+			text: longer,
+			selection: { anchor: from, head: from + 'first line'.length },
+			mediaTime: () => 30
+		});
+		const marked = () =>
+			lineNumberElements()
+				.filter((element) => element.classList.contains('ll-sync-next'))
+				.map((element) => element.textContent);
+
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await vi.waitFor(() => expect(marked()).toEqual(['2']));
+
+		await userEvent.keyboard(' ');
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		await vi.waitFor(() => expect(marked()).toEqual([]));
+	});
+
 	// Space, Enter, Backspace and Up all belong to somebody else the rest of the
 	// time, and a mode that kept them afterwards would be a document that had
 	// quietly stopped working.

@@ -100,6 +100,15 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   class starts with `&`: naming `.cm-editor` asks for an editor inside the editor and matches
   nothing. `line-anchoring.svelte.test.ts` reads the computed style, since the class alone
   proves nothing.
+- A run marks the line the next tap will write. The caret's row is that line only until the
+  first tap and the line just timed after it, so `lyricSyncNextLine` reads the tap's own
+  choice (`stampableFrom`, armed or not, nothing past a scope's end) and `lineNumberMarkers`
+  classes that line's number cell `ll-sync-next`. The theme draws a triangle in the cell's
+  trailing padding, against the rail: a shape, so the state does not rest on the accent hue,
+  and no width, so entering a run moves no column. The strip's run slot carries the run's four
+  keys as text (`Space` tap, `Backspace` take back, `Esc` pause or play by tape state,
+  `Ctrl+Alt+S` stop), hidden on coarse pointers. Pinned in `line-anchoring.svelte.test.ts`
+  and `MediaStrip.svelte.test.ts`.
 - Switching lyric profiles ends a sync run in the profile transaction, including when both
   profiles show identical text. The callback carries the explicit `profile` exit reason so the
   shell preserves playback and playhead; the format announcement says that sync ended. Metadata

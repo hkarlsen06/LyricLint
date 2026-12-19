@@ -115,6 +115,8 @@
 	// press from anywhere. The chord is named on the control it operates, as
 	// every transport key is.
 	const syncChord = syncChordLabel();
+	// The key a Mac prints as an arrow and calls delete is Backspace everywhere else.
+	const takeBackKey = syncChord === '⌃⌥S' ? '⌫' : 'Backspace';
 	const syncTitle = $derived(
 		sync?.active
 			? 'Stop timing and go back to editing'
@@ -308,7 +310,7 @@
 	{#if player.attached && drawsCoverBand(player.sourceKind)}
 		<MediaArtwork {media} {announce} />
 	{/if}
-	<div class="media-strip__controls">
+	<div class="media-strip__controls" data-syncing={sync?.active ? 'true' : undefined}>
 		{#if player.attached}
 			<div class="media-strip__transport">
 				<MediaTransport {player} />
@@ -399,11 +401,11 @@
 				activity (you press play and tap along) and because this row only
 				exists once there is something to tap along to.
 
-				While a run is under way the slot beside it stops naming the file and
-				states the two keys instead. That is the one thing a modal state owes
-				the user: the document has quietly stopped taking typing, and a control
-				reading `Stop syncing` explains that only to someone who already knows
-				what syncing is.
+				While a run is under way the row stops naming the file and lists the
+				run's keys instead. That is the one thing a modal state owes the user:
+				the document has stopped taking typing, and a control reading
+				`Stop syncing` explains that only to someone who already knows what
+				syncing is.
 			-->
 					{#if seekable && !sync?.active && !retime}
 						<div class="media-strip__loop">
@@ -635,7 +637,6 @@
 							<CursorClickIcon aria-hidden="true" size={14} weight="bold" />
 							Tap
 						</button>
-						<span class="media-strip__hint">Esc pauses</span>
 					{/if}
 				</div>
 				{#if !sync?.active && !retime}
@@ -672,6 +673,34 @@
 			remembered source no less than an attached one.
 		-->
 			</div>
+			{#if sync?.active}
+				<!--
+		The run's keys, all four. A run
+		changes what `Space` and `Backspace` do, and the only place that was
+		written down was the shortcuts page. Each entry is true to the binding:
+		`Esc` plays and pauses here as everywhere, so it says which of the two
+		the next press does, and the way out is the chord the sync control
+		beside it names.
+
+		Text, not controls: every one of these has a control or a key already,
+		and the legend exists to be read. It is hidden where there is no
+		keyboard to press them on (the coarse-pointer blocks below).
+	-->
+				<span class="media-strip__hint" role="group" aria-label="Keys while syncing">
+					<span class="media-strip__key"><kbd>Space</kbd> tap</span>
+					<span class="media-strip__key"><kbd>{takeBackKey}</kbd> take back</span>
+					<span class="media-strip__key">
+						<kbd>Esc</kbd>
+						<!-- Both words hold the slot and one is drawn, so the entry after
+						     it does not move when the tape stops. -->
+						<span class="media-strip__key-swap">
+							<span aria-hidden={!player.playing} data-shown={player.playing}>pause</span>
+							<span aria-hidden={player.playing} data-shown={!player.playing}>play</span>
+						</span>
+					</span>
+					<span class="media-strip__key"><kbd>{syncChord}</kbd> stop</span>
+				</span>
+			{/if}
 		{:else if media.pendingName}
 			<!--
 			The draft remembers its audio but nothing may act on that without a
@@ -870,17 +899,87 @@
 	}
 
 	/* The skip past already-timed lines, drawn only while a run has somewhere to
-	   skip to. It sits before the tap so the tap keeps its place next to the hint
-	   (the coarse-pointer block below hides `Esc stops` off that adjacency), and it
-	   never takes the row's slack: the control found without looking is the tap,
-	   not this one. */
+	   skip to. It sits before the tap so the tap stays the last control in the
+	   row, and it never takes the row's slack: the control found without looking
+	   is the tap, not this one. */
 	.media-strip__skip {
 		flex: none;
 		white-space: nowrap;
 	}
 
+	/* The legend reads as one quiet line: the key in the row's own ink, what it
+	   does in the muted tier the strip already speaks in. No keycaps. Four
+	   boxes beside two bordered buttons would be six controls' worth of edges,
+	   and none of these can be pressed. */
 	.media-strip__hint {
+		display: flex;
+		flex: none;
+		gap: var(--space-3);
+		align-items: baseline;
 		white-space: nowrap;
+	}
+
+	/* **Where the legend does not fit beside the controls, it goes above them.**
+	   At rest this row is one line and scrolls sideways, because every control
+	   in it has no second place to appear. A run adds a line of text that is not
+	   a control, and on a laptop-width window with the panel open there is no
+	   room for it beside the scrubber. Scrolled off the end it would be the one
+	   thing a run has to say, unsaid.
+
+	   `wrap-reverse` stacks the overflow line above the first, so the controls
+	   keep their row and their place under the pointer that just pressed
+	   `Sync lyrics`, and the strip grows upward, into the editor's foot, by one
+	   line of text. The legend is the row's last child, after the details
+	   group, so it is the one item that can be left over. The scrubber takes
+	   the row's slack first, so the auto margin only acts once the legend has a
+	   line to itself, where it sets the legend over the run's own controls.
+
+	   Fine pointers above the width where the row already wraps on its own: a
+	   coarse pointer draws no legend, and the narrow block below has its own
+	   order. */
+	@media (pointer: fine) and (min-width: 40.0625rem) {
+		.media-strip__controls[data-syncing='true'] {
+			flex-wrap: wrap-reverse;
+			row-gap: var(--space-1);
+		}
+
+		.media-strip__controls[data-syncing='true'] .media-strip__hint {
+			margin-inline-start: auto;
+		}
+
+		/* A line of a wrapped row is as tall as its tallest item, where the
+		   single line was as tall as the row's `min-height`. The transport holds
+		   that height for its line, so no control shifts by the difference when
+		   the legend moves up. */
+		.media-strip__controls[data-syncing='true'] .media-strip__transport {
+			min-height: var(--control-height-lg);
+		}
+
+		/* The line breaks where the items' own widths stop fitting, so the
+		   scrubber is counted at its minimum: it still grows into whatever is
+		   left, and its own preferred width never pushes the legend up while
+		   there is room beside it. */
+		.media-strip__controls[data-syncing='true'] .media-strip__seek {
+			flex-basis: 6rem;
+		}
+	}
+
+	.media-strip__key kbd {
+		color: var(--color-text);
+		font-family: var(--font-ui);
+		font-weight: var(--font-weight-medium);
+	}
+
+	.media-strip__key-swap {
+		display: inline-grid;
+	}
+
+	.media-strip__key-swap > span {
+		grid-area: 1 / 1;
+	}
+
+	.media-strip__key-swap > span[data-shown='false'] {
+		visibility: hidden;
 	}
 
 	/* The question a stopped retime leaves, in the sync control's own slot: a
@@ -1282,14 +1381,14 @@
 	@media (pointer: coarse) {
 		/* The one control in the window that is pressed in rhythm, on the one pointer
 		   that cannot use the key it stands in for. It takes the row's slack so it can
-		   be found without looking away from the lyric, which is also why the hint
+		   be found without looking away from the lyric, which is also why the legend
 		   beside it goes: a target this wide has nothing to share the slot with, and
-		   `Esc` is not a key this device has. */
+		   none of the legend's keys is on this device. */
 		.media-strip__tap {
 			flex: 1 1 auto;
 		}
 
-		.media-strip__tap + .media-strip__hint {
+		.media-strip__hint {
 			display: none;
 		}
 	}

@@ -17,7 +17,8 @@
 	</li>
 	<li>
 		Press <Keys combo="Space" /> as each line starts, or press <strong>Tap</strong>. Section headers
-		and blank lines are skipped.
+		and blank lines are skipped. A small arrow beside a line number points at the line your next
+		tap will time. The highlighted line is the one you just timed.
 	</li>
 	<li>
 		Tapped too early or too late? <Keys combo="Backspace" /> takes the last tap back and backs the song
@@ -34,7 +35,9 @@
 	alt="An example track is synced to every lyric line with Space in an accelerated demonstration. Dragging the player's scrubber moves the yellow highlight through the lyrics. Clicking a line number jumps to that line and plays it. On-screen keypresses show Escape pausing and resuming two seconds earlier, then Shift+Escape and Option+Escape stepping between synced lines."
 />
 <p>
-	While a run is on, <Keys combo="Space" /> taps from anywhere except a text field, a button, or a link. The
+	While a run is on, the player lists its keys: Space to tap, Backspace to take a tap back, Escape to
+	pause or play, and <Keys combo="Ctrl-Alt-s" /> to stop. <Keys combo="Space" /> taps from anywhere
+	except a text field, a button, or a link. The
 	lyrics do not take typing during a run: a letter, a paste or a delete does nothing, and a message says
 	to stop syncing first. Press <strong>Stop syncing</strong>, fix the word, then press
 	<strong>Sync lyrics</strong> to pick up at the last timed line. Pausing holds the run: press play to

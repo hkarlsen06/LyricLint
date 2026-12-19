@@ -1416,13 +1416,13 @@
 				void media.reconnect();
 				return true;
 			},
-			// The sync chord starts a run where the strip would offer one and
-			// stops one wherever it is. It is the strip control's own press, so it
-			// asks the same things: an editor that can enter the mode, and a tape
-			// that loaded.
+			// The sync chord starts a run where the strip offers one and stops one
+			// wherever it is. It is the strip control's own press, so it asks what
+			// the strip asks before drawing that control: an editor that can enter
+			// the mode, and a source that is attached.
 			sync: () => {
 				if (!editorHandle?.setLyricSync) return false;
-				if (!syncing && (!player?.attached || player.error !== undefined)) return false;
+				if (!syncing && !player?.attached) return false;
 				lyricSync.toggle();
 				return true;
 			},

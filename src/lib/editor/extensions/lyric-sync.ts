@@ -2,9 +2,16 @@ import { profileForState } from './conversion-state.js';
 // Rules: docs/subsystems/line-anchors.md, read it before changing this file, and update it with any behavior change.
 import { profileProjection } from './conversion-effects.js';
 import { invertedEffects } from '@codemirror/commands';
-import { EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
+import {
+	EditorState,
+	Prec,
+	RangeSet,
+	StateEffect,
+	StateField,
+	Transaction
+} from '@codemirror/state';
 import type { Extension, Line, TransactionSpec } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, GutterMarker, keymap, lineNumberMarkers } from '@codemirror/view';
 import type { Section } from '#lib/core/types.js';
 import {
 	anchorLineEffect,
@@ -284,6 +291,41 @@ function stampableFrom(state: EditorState, number: number): Line | undefined {
 	}
 	return undefined;
 }
+
+/**
+ * The line the next tap will write, while a run is on.
+ *
+ * It is the one fact about a run the caret cannot state. The caret (and the
+ * row wash under it) sits on the line the next tap will time until the first
+ * tap, and on the line *just* timed after every tap from then on, because a
+ * tap is a claim about the line starting now and the advance is deferred. So
+ * the highlighted row changes meaning one press into the run, and the line
+ * about to be written carries no mark of its own unless this names it.
+ *
+ * Read exactly as the tap reads it (`lyricSyncTap`), so the mark and the press
+ * cannot disagree: an armed run writes the next stampable line below the
+ * caret, an un-armed one the caret's own line or the first stampable line
+ * below it. A scoped run names nothing past its own last line.
+ */
+export function lyricSyncNextLine(state: EditorState): Line | undefined {
+	const sync = state.field(lyricSyncField, false);
+	if (!sync?.active) return undefined;
+	const caret = state.doc.lineAt(state.selection.main.head);
+	const line = stampableFrom(state, sync.armed ? caret.number + 1 : caret.number);
+	if (!line) return undefined;
+	return sync.until !== undefined && line.from > sync.until ? undefined : line;
+}
+
+/**
+ * Marks the number of the line the next tap will write.
+ *
+ * `elementClass` and no `toDOM`, for `seekableLineMarker`'s reason: a marker
+ * that draws would replace the line number, and the number is how the line is
+ * found. The theme hangs a pointer off the cell instead.
+ */
+const syncNextMarker = new (class extends GutterMarker {
+	override elementClass = 'll-sync-next';
+})();
 
 /** The last stampable line at or before `number`, if the document has one. */
 function stampableBefore(state: EditorState, number: number): Line | undefined {
@@ -1061,7 +1103,15 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		}),
 		EditorView.editorAttributes.of((view) =>
 			lyricSyncActive(view.state) ? { class: 'll-syncing' } : null
-		)
+		),
+		// The line the next tap will write, marked in its own line-number cell.
+		// `lineNumberMarkers` and not `gutterLineClass`: the fact is about this one
+		// cell, and the latter would class the timestamp cell and the performer
+		// bar beside it too.
+		lineNumberMarkers.compute(['doc', 'selection', lyricSyncField], (state) => {
+			const next = lyricSyncNextLine(state);
+			return next ? RangeSet.of(syncNextMarker.range(next.from)) : RangeSet.empty;
+		})
 	];
 }
 
@@ -1222,5 +1272,37 @@ export const lyricSyncTheme = EditorView.baseTheme({
 	// matches nothing and draws nothing.
 	'&.ll-syncing .cm-content': {
 		boxShadow: 'inset 2px 0 0 0 var(--color-accent)'
+	},
+	// **The line the next tap will write gets a pointer, on the rail.**
+	//
+	// The caret's row is the line just timed, so without this the line about
+	// to be written is the one line in the run with no mark. The pointer is a
+	// shape, a triangle in the line number's own cell, hard against the rail
+	// and aimed at the words: the hue is the rail's, but the state is carried
+	// by the triangle being there at all, on one line and no other. The number
+	// goes to full ink and weight with it, as the caret's own number does.
+	//
+	// Drawn with borders, not a glyph: `▸` is not in the lyric or mono faces,
+	// and a fallback face would set its size and baseline for us.
+	//
+	// It sits in the cell's own trailing padding, so it takes no width and the
+	// column does not move when a run starts. `lh` is this cell's line box, so
+	// the pointer is level with the number on a line that wraps, not with the
+	// middle of the wrapped block.
+	'&.ll-syncing .cm-lineNumbers .ll-sync-next': {
+		position: 'relative',
+		color: 'var(--color-text)',
+		fontWeight: 'var(--font-weight-semibold)'
+	},
+	'&.ll-syncing .cm-lineNumbers .ll-sync-next::after': {
+		content: '""',
+		position: 'absolute',
+		top: 'calc(var(--space-0-5) + 0.5lh)',
+		insetInlineEnd: 'var(--space-0-5)',
+		transform: 'translateY(-50%)',
+		// Ten by seven: as tall as the number's own figures, so it reads at the
+		// distance the lyric is read from.
+		borderBlock: 'calc(var(--space-1) * 1.25) solid transparent',
+		borderInlineStart: 'calc(var(--space-1) * 1.75) solid var(--color-accent)'
 	}
 });

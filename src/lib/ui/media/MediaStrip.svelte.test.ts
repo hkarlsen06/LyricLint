@@ -608,10 +608,40 @@ describe('MediaStrip', () => {
 
 		expect(sync.active).toBe(true);
 		await expect.element(page.getByRole('button', { name: 'Stop syncing' })).toBeVisible();
-		// The hint names what the key does in a run, which is what it does
-		// everywhere: it pauses. Leaving is the control beside it.
-		await expect.element(page.getByText('Esc pauses')).toBeVisible();
+		// The run's keys, all four, where the file name was: a run changes what
+		// Space and Backspace do, and nothing else on screen says so. Escape is
+		// named for what it does here, which is what it does everywhere.
+		const legend = page.getByRole('group', { name: 'Keys while syncing' });
+		await expect.element(legend).toBeVisible();
+		const entries = () =>
+			[...legend.element().querySelectorAll<HTMLElement>('.media-strip__key')].map((entry) =>
+				[...entry.querySelectorAll<HTMLElement>('kbd, :scope > span > span[data-shown="true"]')]
+					.map((part) => part.textContent?.trim())
+					.concat(
+						[...entry.childNodes]
+							.filter((node) => node.nodeType === Node.TEXT_NODE)
+							.map((node) => node.textContent?.trim() ?? '')
+							.filter(Boolean)
+					)
+					.join(' ')
+			);
+		expect(entries()).toEqual([
+			'Space tap',
+			expect.stringMatching(/^(Backspace|⌫) take back$/u),
+			'Esc play',
+			expect.stringMatching(/^(Ctrl\+Alt\+S|⌃⌥S) stop$/u)
+		]);
 		expect(page.getByText('Esc stops').elements()).toHaveLength(0);
+
+		// The tape running, the same key pauses, and the entry after it has not
+		// moved: both words hold the slot and one is drawn.
+		const stopEntry = () =>
+			legend.element().querySelector('.media-strip__key:last-child')!.getBoundingClientRect().left;
+		const before = stopEntry();
+		player.play();
+		await expect.poll(() => entries()[2]).toBe('Esc pause');
+		expect(stopEntry()).toBe(before);
+		player.pause();
 		// The control names the chord that makes its press from anywhere.
 		const stop = page.getByRole('button', { name: 'Stop syncing' }).element();
 		expect(stop.getAttribute('aria-keyshortcuts')).toBe('Control+Alt+S');
@@ -622,6 +652,57 @@ describe('MediaStrip', () => {
 		// control: a phone has no `Space` to stand in for it.
 		await page.getByRole('button', { name: 'Tap each line' }).click();
 		expect(taps).toBe(1);
+	});
+
+	// At rest the row is one line and scrolls sideways. A run adds a line of
+	// text that is not a control, and beside the scrubber on a laptop-width
+	// window there is no room for it. Scrolled off the end it would be the one
+	// thing a run has to say, unsaid, so it goes above the controls instead,
+	// and the controls keep the row they were pressed on.
+	it('moves the legend above the controls when the row has no room for it', async () => {
+		const { audio, media, player } = store();
+		player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
+		audio.setDuration(125);
+		let active = $state(false);
+		const sync = {
+			get active() {
+				return active;
+			},
+			toggle: () => {
+				active = !active;
+			},
+			tap: () => {}
+		};
+
+		try {
+			await page.viewport(1280, 600);
+			await render(MediaStrip, { props: { media, sync } });
+			await fontsSettled();
+			const control = page.getByRole('button', { name: /sync/iu });
+			const row = document.querySelector<HTMLElement>('.media-strip__controls')!;
+
+			await control.click();
+			const legend = page.getByRole('group', { name: 'Keys while syncing' });
+			await expect.element(legend).toBeVisible();
+			const box = (locator: typeof legend) => locator.element().getBoundingClientRect();
+
+			// Room beside the controls: one line, as at rest.
+			expect(box(legend).top).toBeLessThan(box(control).bottom);
+			expect(box(legend).bottom).toBeGreaterThan(box(control).top);
+
+			await page.viewport(700, 600);
+			await expect.poll(() => box(legend).bottom).toBeLessThanOrEqual(box(control).top);
+			// Nothing scrolled off the end, and the legend is whole.
+			expect(row.scrollWidth).toBe(row.clientWidth);
+			expect(box(legend).left).toBeGreaterThanOrEqual(row.getBoundingClientRect().left);
+			expect(box(legend).right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+			// The play button is still level with the control it shares a row with.
+			const play = page.getByRole('button', { name: /^(Play|Pause)$/u });
+			const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+			expect(Math.abs(middle(box(play)) - middle(box(control)))).toBeLessThanOrEqual(1);
+		} finally {
+			await page.viewport(800, 600);
+		}
 	});
 
 	// A standing selection renames the press before it is made: the run it
