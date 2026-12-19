@@ -1379,6 +1379,208 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.activeDiagnosticKey).toBe('section-header-missing:26:30');
 	});
 
+	describe('a paste from the keyboard that replaces the lyrics', () => {
+		const warning: Diagnostic = { ...diagnostic, from: 19, to: 25 };
+		const worse: Diagnostic = { ...diagnostic, severity: 'error', from: 26, to: 30 };
+
+		function pasting(initial = '') {
+			const record = draft('draft-a', initial);
+			const { controller, editor } = setup({ initial: record });
+			const selections: unknown[] = [];
+			const revealed: unknown[] = [];
+			editor.setSelection = (selection) => selections.push(selection);
+			editor.revealRange = (range) => revealed.push(range);
+			// The first snapshot carries the replacement. Later ones are re-lints of
+			// the same lyrics.
+			const arrived = (diagnostics: Diagnostic[], revision = 1): EditorSnapshot => {
+				const next: EditorSnapshot = {
+					...snapshot(record, revision, sampleDraftText),
+					diagnostics
+				};
+				if (revision === 1)
+					next.documentChange = {
+						baseRevision: 0,
+						edits: [{ from: 0, to: initial.length, insert: sampleDraftText }]
+					};
+				return next;
+			};
+			return { controller, selections, revealed, arrived };
+		}
+
+		// `Ctrl+V` into an empty 'scribe is the toolbar's paste by another door.
+		// It left the open card on a line far above the one the lyrics showed.
+		test('shows the lyrics at the leading finding and leaves the caret where it landed', () => {
+			const { controller, selections, revealed, arrived } = pasting();
+
+			controller.onSnapshot(arrived([warning, worse]));
+
+			expect(revealed).toEqual([{ from: 26, to: 30 }]);
+			expect(controller.activeDiagnosticKey).toBe('section-header-missing:26:30');
+			// The reader may be typing: a caret moved to the finding would take the
+			// next key somewhere else.
+			expect(selections).toEqual([]);
+		});
+
+		// The first document of a session arrives before its checks have loaded.
+		test('waits for the findings when the pasted lyrics arrive before their checks', () => {
+			const { controller, revealed, arrived } = pasting();
+
+			controller.onSnapshot(arrived([]));
+			expect(revealed).toEqual([]);
+
+			controller.onSnapshot(arrived([warning, worse], 2));
+			expect(revealed).toEqual([{ from: 26, to: 30 }]);
+
+			// Paid once: a later re-lint of the same lyrics does not scroll again.
+			controller.onSnapshot(arrived([warning], 3));
+			expect(revealed).toHaveLength(1);
+		});
+
+		test('gives up the scroll when the reader types or moves the caret before the findings arrive', () => {
+			const typed = pasting();
+			typed.controller.onSnapshot(typed.arrived([]));
+			typed.controller.onSnapshot({
+				...typed.arrived([warning], 2),
+				text: `${sampleDraftText}!`
+			});
+			expect(typed.revealed).toEqual([]);
+
+			const moved = pasting();
+			moved.controller.onSnapshot(moved.arrived([]));
+			moved.controller.onSnapshot({
+				...moved.arrived([warning], 2),
+				selection: { anchor: 3, head: 3 }
+			});
+			expect(moved.revealed).toEqual([]);
+		});
+
+		test('replaces lyrics that were already there the same way', () => {
+			const { controller, revealed, arrived } = pasting('[Verse]\nold line');
+
+			controller.onSnapshot(arrived([warning]));
+
+			expect(revealed).toEqual([{ from: 19, to: 25 }]);
+		});
+	});
+
+	test('leaves the lyrics where they are after a paste into part of them', () => {
+		const text = '[Verse]\nfirst line';
+		const record = draft('draft-a', text);
+		const { controller, editor } = setup({ initial: record });
+		const selections: unknown[] = [];
+		const revealed: unknown[] = [];
+		editor.setSelection = (selection) => selections.push(selection);
+		editor.revealRange = (range) => revealed.push(range);
+		const added = '\nsecond line\nthird line';
+
+		controller.onSnapshot({
+			...snapshot(record, 1, text + added),
+			diagnostics: [{ ...diagnostic, from: 8, to: 13 }],
+			documentChange: {
+				baseRevision: 0,
+				edits: [{ from: text.length, to: text.length, insert: added }]
+			}
+		});
+
+		expect(selections).toEqual([]);
+		expect(revealed).toEqual([]);
+		expect(controller.activeDiagnosticKey).toBeUndefined();
+	});
+
+	describe('a fix whose place is out of view', () => {
+		const text = '[Verse]\nfirst line\nsecond line';
+		const finding: Diagnostic = {
+			...diagnostic,
+			ruleId: 'capitalization.line-start',
+			from: 19,
+			to: 20,
+			fixes: [
+				{
+					kind: 'safe',
+					label: 'Capitalize',
+					edit: { baseRevision: 1, edits: [{ from: 19, to: 20, insert: 'S' }] }
+				}
+			]
+		};
+		const other: Diagnostic = {
+			...finding,
+			from: 8,
+			to: 9,
+			fixes: [
+				{
+					kind: 'safe',
+					label: 'Capitalize',
+					edit: { baseRevision: 1, edits: [{ from: 8, to: 9, insert: 'F' }] }
+				}
+			]
+		};
+
+		function looking(visible: boolean) {
+			const record = draft('draft-a', text);
+			const { controller, editor } = setup({ initial: record });
+			const dispatched: unknown[] = [];
+			const revealed: unknown[] = [];
+			const asked: unknown[] = [];
+			editor.dispatchAtomic = (edit) => dispatched.push(edit);
+			editor.revealRange = (range) => revealed.push(range);
+			editor.isRangeVisible = (range) => {
+				asked.push(range);
+				return visible;
+			};
+			controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [other, finding] });
+			return { controller, dispatched, revealed, asked };
+		}
+
+		test('shows the place on the first press and writes on the next', () => {
+			const { controller, dispatched, revealed, asked } = looking(false);
+
+			controller.applyFix(finding, finding.fixes![0]!);
+			// Where the fix writes, which is where its diff is drawn.
+			expect(asked).toEqual([{ from: 19, to: 19 }]);
+			expect(revealed).toEqual([{ from: 19, to: 19 }]);
+			expect(dispatched).toEqual([]);
+			expect(controller.feedback.announcement).toBe(
+				'Line 3 is in view now. Press again to apply “Capitalize”.'
+			);
+			expect(controller.fixReceipt).toBeUndefined();
+
+			// The same press again writes, whatever the lyrics have scrolled to since.
+			controller.applyFix(finding, finding.fixes![0]!);
+			expect(dispatched).toEqual([finding.fixes![0]!.edit]);
+			expect(revealed).toHaveLength(1);
+		});
+
+		test('writes at once when the place is on screen', () => {
+			const { controller, dispatched, revealed } = looking(true);
+			controller.applyFix(finding, finding.fixes![0]!);
+			expect(revealed).toEqual([]);
+			expect(dispatched).toEqual([finding.fixes![0]!.edit]);
+		});
+
+		test('holds each fix for its own place, not for the last one shown', () => {
+			const { controller, dispatched, revealed } = looking(false);
+			controller.applyFix(finding, finding.fixes![0]!);
+			controller.applyFix(other, other.fixes![0]!);
+			expect(revealed).toEqual([
+				{ from: 19, to: 19 },
+				{ from: 8, to: 8 }
+			]);
+			expect(dispatched).toEqual([]);
+		});
+
+		test('never holds a popover’s fix or a batch', () => {
+			const popover = looking(false);
+			popover.controller.applyFix(finding, finding.fixes![0]!, 'lyrics');
+			expect(popover.revealed).toEqual([]);
+			expect(popover.dispatched).toHaveLength(1);
+
+			const batch = looking(false);
+			batch.controller.applyFixBatch(finding, finding.fixes![0]!);
+			expect(batch.revealed).toEqual([]);
+			expect(batch.dispatched).toHaveLength(1);
+		});
+	});
+
 	// The keyboard fallback replaces nothing, so it must not leave the hand-off
 	// armed for whatever edit the user makes next.
 	test('does not arm the hand-off when the clipboard could not be read', () => {

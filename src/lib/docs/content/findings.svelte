@@ -149,6 +149,11 @@
 </p>
 
 <p>
+	If the line a fix would change is not on screen, the first press scrolls the lyrics to it and
+	changes nothing. Press the button again to apply the fix you can now see.
+</p>
+
+<p>
 	A line then appears where you pressed: under the list in the <strong>Review</strong> tab, or under
 	the lyrics when the fix came from a popover. It says what was applied, names each line that
 	changed, and offers <strong>Undo</strong>. Press a line number to see that line in the lyrics. The

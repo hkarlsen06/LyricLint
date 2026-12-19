@@ -1069,6 +1069,12 @@ export interface EditorHandle {
 	 * action back compares it, so its Undo never takes back a later step instead.
 	 */
 	getUndoDepth?(): number;
+	/**
+	 * Whether the whole of `range` is drawn inside the part of the lyrics on
+	 * screen. A press that would change a line the reader cannot see shows the
+	 * line first, and asks through this.
+	 */
+	isRangeVisible?(range: TextRange): boolean;
 	/** Every section link, for the shell to write down. */
 	getSectionLinks?(): SectionLink[];
 	/** Replace every section link, for a draft being opened. */

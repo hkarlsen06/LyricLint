@@ -192,6 +192,21 @@ interface PanelView {
 	 * stays armed for the next keystroke.
 	 */
 	leadOnNextSnapshot(replace: () => void): void;
+	/**
+	 * A whole document arrived from inside the editor: `Ctrl+V` over everything,
+	 * or the undo or redo of a replacement. Review draws its list afresh and
+	 * opens its first row, and the lyrics are owed a scroll to that row's line.
+	 * The scroll never moves the caret, because the reader's hands are on the
+	 * keys. `arrived` is that document's snapshot. Another edit, or a caret the
+	 * reader moves, withdraws the request.
+	 */
+	armLeadReveal(arrived: EditorSnapshot): void;
+	/**
+	 * Pay the scroll `armLeadReveal` owes, once this snapshot has a finding to
+	 * show. The first document of a session arrives before its checks have
+	 * loaded, so the request waits through a snapshot that lists nothing.
+	 */
+	revealLead(): void;
 }
 
 export function createPanelView(deps: PanelViewDependencies): PanelView {
@@ -337,6 +352,9 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		bulkHeld = false;
 	}
 	let releaseOnNextSnapshot = false;
+	// See `armLeadReveal`: the document the lyrics are still to be shown for,
+	// and where its own arrival left the caret.
+	let leadReveal: { text: string; anchor: number; head: number } | undefined;
 	let drawnOrder: { release: number; remembered: readonly Decision[] } | undefined;
 	const reviewDecisions = $derived.by(() => {
 		const ranked = unignoredDecisions.filter((decision) =>
@@ -492,6 +510,39 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		return true;
 	}
 
+	// The fix whose place was just brought into view by its own press, so the
+	// next press on it writes. See `showsPlaceFirst`.
+	let revealedFix: string | undefined;
+
+	/**
+	 * A fix pressed while the line it changes is off screen shows that line and
+	 * writes nothing, so a change is never made unseen; the next press writes,
+	 * the way `Replace` behaves in the find bar. The place is where the fix
+	 * first writes, which is where its diff is drawn. Only the card's own fix is
+	 * held: a popover floats beside the line it changes, and a batch has its
+	 * lines listed and its receipt to answer for the places out of view.
+	 */
+	function showsPlaceFirst(diagnostic: Diagnostic, fix: DiagnosticFix): boolean {
+		const editor = deps.editor();
+		const current = deps.snapshot();
+		// A stale fix is refused by the dispatch, in its own words.
+		if (!editor.isRangeVisible || fix.edit.baseRevision !== current.revision) return false;
+		const at = fix.edit.edits.reduce((first, edit) => Math.min(first, edit.from), Infinity);
+		const from = Number.isFinite(at) ? at : diagnostic.from;
+		if (from > current.text.length) return false;
+		const key = `${current.revision}\0${diagnosticKey(diagnostic)}\0${fix.label}`;
+		const place = { from, to: from };
+		if (revealedFix === key || editor.isRangeVisible(place)) {
+			revealedFix = undefined;
+			return false;
+		}
+		revealedFix = key;
+		editor.revealRange(place);
+		const line = current.text.slice(0, from).split('\n').length;
+		feedback.announce(`Line ${line} is in view now. Press again to apply “${fix.label}”.`);
+		return true;
+	}
+
 	// The last fix, kept until the next edit. See `fixReceipt`.
 	let lastFix = $state.raw<FixReceipt>();
 	const single = (diagnostic: Diagnostic, fix: DiagnosticFix, from: FixOrigin) => ({
@@ -582,6 +633,13 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 				releaseOnNextSnapshot = false;
 				releaseOrder();
 			}
+			if (
+				leadReveal &&
+				(next.text !== leadReveal.text ||
+					next.selection.anchor !== leadReveal.anchor ||
+					next.selection.head !== leadReveal.head)
+			)
+				leadReveal = undefined;
 			const diagnostics = next.diagnostics;
 			if (
 				previous.text !== next.text ||
@@ -700,6 +758,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			feedback.announce('Undone. The lyrics read as they did before the fix.');
 		},
 		applyFix(diagnostic, fix, from = 'review') {
+			if (from === 'review' && showsPlaceFirst(diagnostic, fix)) return;
 			if (passageFrom !== undefined) passageFrom = diagnostic.from;
 			dispatchFixEdit(fix.edit, single(diagnostic, fix, from), diagnostic);
 		},
@@ -786,6 +845,26 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 					feedback.announce(`Restored “${ruleName(diagnostic.ruleId)}”.`);
 				}
 			});
+		},
+		armLeadReveal(arrived) {
+			releaseOnNextSnapshot = true;
+			aimedOccurrence = undefined;
+			passageFrom = undefined;
+			leadDecision = undefined;
+			leadReveal = {
+				text: arrived.text,
+				anchor: arrived.selection.anchor,
+				head: arrived.selection.head
+			};
+		},
+		revealLead() {
+			if (!leadReveal) return;
+			const lead = reviewDecisions[0]?.members[0];
+			if (!lead) return;
+			leadReveal = undefined;
+			activeDiagnosticKey = diagnosticKey(lead);
+			const range = occurrenceRange(lead);
+			deps.editor().revealRange({ from: range.from, to: range.to });
 		},
 		leadOnNextSnapshot(replace) {
 			const place = { aimedOccurrence, passageFrom, leadDecision };

@@ -105,9 +105,12 @@ test('guarded-save identity adoption preserves the mounted editor and native Und
 		(toast) => toast.message === 'Added Noor to the roster.'
 	);
 	if (!rosterUndo) throw new Error('Adding a performer must offer its Undo.');
+	// One key typed at the caret, which the draft left on its last line, so the
+	// lyrics scroll down to it and one Undo takes it back however slow the run.
+	// Replacing the whole song would show its first finding instead.
 	controller.editor.focus();
-	await userEvent.fill(editor, source + ' latest');
-	await waitFor(() => expect(controller.snapshot.text).toBe(source + ' latest'));
+	await userEvent.keyboard('s');
+	await waitFor(() => expect(controller.snapshot.text).toBe(source + 's'));
 	const selection = controller.snapshot.selection;
 	const conversion = controller.snapshot.conversion;
 	const scroller = editor.closest('.cm-editor')?.querySelector('.cm-scroller');
@@ -125,7 +128,7 @@ test('guarded-save identity adoption preserves the mounted editor and native Und
 	const copyId = controller.draftId;
 	const adoptedEditor = await screen.findByRole('textbox', { name: 'Lyrics editor' });
 	expect(copyId).not.toBe(initial.id);
-	expect(controller.snapshot.text).toBe(source + ' latest');
+	expect(controller.snapshot.text).toBe(source + 's');
 	expect(controller.snapshot.selection).toEqual(selection);
 	expect(controller.snapshot.conversion).toEqual(conversion);
 	expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
@@ -135,7 +138,7 @@ test('guarded-save identity adoption preserves the mounted editor and native Und
 	await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
 	await waitFor(() => expect(controller.snapshot.text).toBe(source));
 	await fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
-	await waitFor(() => expect(controller.snapshot.text).toBe(source + ' latest'));
+	await waitFor(() => expect(controller.snapshot.text).toBe(source + 's'));
 	controller.feedback.runToastAction(rosterUndo.id);
 	await waitFor(() =>
 		expect(controller.performers.some((performer) => performer.displayName === 'Noor')).toBe(false)
@@ -148,7 +151,7 @@ test('guarded-save identity adoption preserves the mounted editor and native Und
 	await waitFor(() =>
 		expect(controller.performers.some((performer) => performer.displayName === 'Noor')).toBe(false)
 	);
-	expect(controller.snapshot.text).toBe(source + ' latest');
+	expect(controller.snapshot.text).toBe(source + 's');
 	await autosave.flush();
 	expect((await repository.get(initial.id))?.text).toBe('[Chorus]\nOther tab');
 	expect((await repository.get(copyId))?.conversion).toEqual(conversion);

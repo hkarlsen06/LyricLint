@@ -47,6 +47,7 @@ import type { FixBatchScope } from '#lib/diagnostics/fix-batch.js';
 import type { FixOrigin, FixReceipt } from '#lib/diagnostics/fix-receipt.js';
 import type { RightPanelTab } from './panel-view.svelte.js';
 import { createPanelView } from './panel-view.svelte.js';
+import { replacedWholeDocument } from './whole-document.js';
 import type { RosterMergeSuggestion } from './roster-store.svelte.js';
 import { cloneRoster, createRosterStore } from './roster-store.svelte.js';
 import type { MediaRepository } from '#lib/persistence/media-repository.js';
@@ -1571,10 +1572,16 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			// Offsets and difference indexes belong to the text that was reviewed.
 			// A new text needs a fresh choice; selection and lint-only updates do not.
 			if (previous.text !== nextSnapshot.text) resetLinking();
+			// `Ctrl+V` over everything is the toolbar's paste by another door, and
+			// so is the undo of either: the list is drawn afresh, and the lyrics are
+			// shown at its leading finding. The caret stays where the paste left it,
+			// because the reader's hands are on the keys.
+			if (replacedWholeDocument(previous, nextSnapshot)) panel.armLeadReveal(nextSnapshot);
 			panel.adoptSnapshot(previous, nextSnapshot);
 			// A fix's own re-lint arrives here. Drop its active card before the
 			// panel leads with the next one.
 			panel.leadAfterFix();
+			panel.revealLead();
 			if (change.unchanged) return;
 			if (change.textDelta >= largePasteThreshold) roster.importFromSnapshot(nextSnapshot);
 			draft.scheduleSave();

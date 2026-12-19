@@ -5,7 +5,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 `src/lib/editor/extensions/fix-preview.ts`, `src/lib/core/fix-preview.ts`,
 `src/lib/rules/bulk-fix.ts`, `src/lib/diagnostics/fix-batch.ts`,
 `src/lib/diagnostics/fix-receipt.ts`, `src/lib/ui/linter/FixReceipt.svelte`,
-`src/lib/ui/state/panel-view.svelte.ts`,
+`src/lib/ui/state/panel-view.svelte.ts`, `src/lib/ui/state/whole-document.ts`,
 `src/lib/rules/harper-ids.ts`
 
 ## The rules
@@ -125,8 +125,9 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   the last drawn row, and among the absent rows at that point by rank from their last members
   (`keepOrder` in `decisions.ts`), so every native row stays above every Harper row. The order
   returns to rank (`orderDiagnostics`) only when the reader changes what the list shows: a
-  severity chip is toggled, the draft changes, the document is replaced wholesale (on the
-  snapshot after `leadOnNextSnapshot`), or Review is shown again after being hidden
+  severity chip is toggled, the draft changes, the document is replaced wholesale (by the
+  toolbar on the snapshot `leadOnNextSnapshot` arms, from the keyboard on the snapshot that
+  carries the replacement, `armLeadReveal`), or Review is shown again after being hidden
   (`releaseReviewOrder`, called by `LinterPanel.svelte`). Each of those moments drops the
   state. Pins: `decisions.test.ts` (*keepOrder*), `workbench.test.ts` (*the order Review
   draws*), `Workspace.svelte.test.ts` (*…while a keystroke is re-linted*),
@@ -184,7 +185,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   Hover and native text selection do not navigate. `e2e/mobile-workbench.spec.ts` pins taps,
   the selected occurrence, fixes, focus handoff, and the absence of floating diagnostics.
 - Only the reader's own press moves the editor to a finding: a row, a stepper, an underline
-  or badge tap, or the lead after a fix or an ignore. The list never navigates because the
+  or badge tap, the lead after a fix, an ignore or a replaced document, or a fix pressed for
+  a line that is off screen. The list never navigates because the
   row it shows changed. When the open row leaves because the reader typed it away, Review
   shows another row, but the editor's selection and focus stay where the reader is typing.
   Pins: `MobileWorkspace.svelte.test.ts` (*typing away an open phone finding…*, *opening
@@ -197,7 +199,9 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 
 - Show, don't ask: selecting a diagnostic previews its fix in the document as a diff; the card
   carries one control labelled with the fix itself (no `Apply`, no `Preview`, no `Cancel`).
-  Previewing never scrolls and never focuses the editor.
+  Previewing never scrolls and never focuses the editor: a diff drawn out of view stays there
+  until a press asks for it (*A fix pressed for a line that is off screen shows the line
+  first*).
 - The open card shows the lyric it decides. Between the meta line (or the place stepper) and
   the explanation, the desktop card draws the flagged line in the lyrics' face, with the fix
   the document is previewing as the same diff: the lead fix, or the alternate the reader
@@ -238,6 +242,34 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   document replacement arms the same advance through `leadOnNextSnapshot`, which
   `replaceDocument`'s `aroundReplace` hook hands the dispatch: it arms before the dispatch,
   disarms if the dispatch throws, and never runs on a paste that failed.
+- A whole document that arrives from the keyboard is shown at its leading finding, and the
+  caret stays. `Ctrl+V` over everything or into an empty 'scribe, and the undo or redo of a
+  replacement, are the toolbar's paste by another door: Review draws its list afresh and opens
+  its first row, and the lyrics scroll to that row's line (`revealRange`), so the open card
+  and its line are on screen together. Nothing is selected and the caret is not moved, because
+  the reader's hands are on the keys and the next one must land where the paste left them.
+  `replacedWholeDocument` in `whole-document.ts` reads the replacement from the snapshot's
+  `documentChange`: one edit that covers the whole previous text and inserts several lines.
+  The shell's own replacement arrives `atomic` and is left to `leadOnNextSnapshot`. A change
+  of profile rewrites every line of the same song and carries the reader's place across, so
+  it is no replacement and the lyrics stay where they are.
+  `armLeadReveal` records the text and the caret as they arrived, and `revealLead` pays the
+  scroll on the first snapshot of that text that lists a finding, which is a later one when
+  the session's checks are still loading. Another edit, or a caret the reader moves, withdraws
+  it. Pins: `whole-document.test.ts`, `workbench.test.ts` (*a paste from the keyboard that
+  replaces the lyrics*, *leaves the lyrics where they are after a paste into part of them*).
+- A fix pressed for a line that is off screen shows the line first. When the place the open
+  card's fix writes to is not drawn inside the lyrics on screen (`isRangeVisible` on the
+  editor handle, the test the find bar's `Replace` makes), the press scrolls the lyrics to
+  it, where the fix's diff is drawn, announces `Line 2 is in view now. Press again to apply
+  “Remove the period”.`, and writes nothing. The button keeps its place and its focus, and the
+  next press on it writes (`showsPlaceFirst` in the panel view). The place is where the fix
+  first writes. The reveal is a scroll: the caret and the selection stay. Only the card's own
+  fix is held. A popover floats beside the line it changes; `Fix all N`, `Apply to all N` and
+  the bulk fix change places that are out of view by nature, and answer for them with their
+  listed lines, their preview and the receipt. Pins: `workbench.test.ts` (*a fix whose place
+  is out of view*), `LinterPanel.svelte.test.ts` (*shows a fix’s line before writing it…*),
+  `range-visible.svelte.test.ts`.
 - Every fix leaves a receipt where it was pressed. A single fix, `Fix all N`, `Apply to all N`
   and `Fix N issues automatically` each record what they wrote (`lastFix` on the panel view):
   the words (`Applied “Use [Verse 1]”.`, `Applied “Replace with don't” to 4 places.`,
@@ -260,7 +292,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   it goes to the editor. The press is announced as before and the strip is not a live
   region. Phones: `responsive.md`. Pins: `fix-receipt.test.ts`, `workbench.test.ts` (*the
   receipt a fix leaves*), `FixReceipt.svelte.test.ts`,
-  `workspace-fix-receipt.svelte.test.ts`.
+  `workspace-fix-receipt.svelte.test.ts`, `e2e/mobile-workbench.spec.ts` (*phone review fixes
+  a finding beside its lyric passage…*).
 - The bulk command shows what it will do before it is pressed. While `Fix N issues
   automatically` is hovered or holds the keyboard's focus (`:focus-visible`), the lyrics draw
   every change of the batch as one preview (`previewBulkFix`, `mergeFixes` over the plan) and

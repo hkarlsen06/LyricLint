@@ -87,7 +87,9 @@
 <h2 id="paste">Paste from Genius</h2>
 <p>
 	Copy the lyrics from the Genius lyrics editor and paste them into an empty 'scribe with
-	<strong>Paste lyrics</strong> or <Keys combo="Mod-v" />. The text lands exactly as copied.
+	<strong>Paste lyrics</strong> or <Keys combo="Mod-v" />. The text lands exactly as copied. Either
+	way, the lyrics then show the first finding in <strong>Review</strong>, so the open finding and the
+	line it is about are on screen together.
 </p>
 <p>
 	Annotation markup such as <code>[fragment](12345)</code> belongs to the lyrics on Genius. LyricLint

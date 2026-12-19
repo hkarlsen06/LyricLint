@@ -416,6 +416,35 @@ describe('review continuity', () => {
 		expect(screen.getByRole('button', { name: "Replace with I'ma" })).toBeTruthy();
 	});
 
+	// After `Ctrl+V` or an undo the lyrics can stand far from the open card's
+	// line. Its fix used to land there unseen.
+	test('shows a fix’s line before writing it when that line is off screen', async () => {
+		const { controller, editor, calls } = createTestWorkbench({
+			text: 'Imma go on and stay\n'.repeat(5),
+			diagnostics: [spelling(40, 44, "I'ma")]
+		});
+		let visible = false;
+		editor.isRangeVisible = () => visible;
+		await render(LinterPanel, { controller });
+		const fix = screen.getByRole('button', { name: "Replace with I'ma" });
+		fix.focus();
+
+		await fireEvent.click(fix);
+		// The first press is a scroll to where the fix writes. Nothing is written,
+		// and the button is still there, focused, to be pressed again.
+		expect(calls.revealed).toEqual([{ from: 40, to: 40 }]);
+		expect(calls.dispatched).toEqual([]);
+		expect(controller.feedback.announcement).toBe(
+			"Line 3 is in view now. Press again to apply “Replace with I'ma”."
+		);
+		expect(fix).toHaveFocus();
+
+		visible = true;
+		await fireEvent.click(fix);
+		expect(calls.dispatched).toHaveLength(1);
+		expect(calls.revealed).toHaveLength(1);
+	});
+
 	test('retires the review preview while another tool is visible', async () => {
 		const { controller, editor } = createTestWorkbench({ diagnostics: [spelling(0, 4, "I'ma")] });
 		editor.previewAtomic = vi.fn();

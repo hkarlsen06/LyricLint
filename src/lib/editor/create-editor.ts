@@ -1379,6 +1379,18 @@ export function createLyricEditor(
 		getUndoDepth() {
 			return undoDepth(view.state);
 		},
+		isRangeVisible(range) {
+			assertRange(range, view.state.doc.length);
+			// `coordsAtPos` answers null for a position CodeMirror has not rendered.
+			const start = view.coordsAtPos(range.from, 1);
+			const end = view.coordsAtPos(range.to, -1);
+			if (!start || !end) return false;
+			const port = view.scrollDOM.getBoundingClientRect();
+			const top = Math.max(port.top, 0);
+			const bottom = Math.min(port.bottom, window.innerHeight);
+			// One pixel of grace for fractional line boxes.
+			return start.top >= top - 1 && end.bottom <= bottom + 1;
+		},
 		revealRange(range) {
 			assertRange(range, view.state.doc.length);
 			const upperThirdOffset = view.scrollDOM.clientHeight / 3;
