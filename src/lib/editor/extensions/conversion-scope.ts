@@ -24,6 +24,12 @@ export const conversionScopeField = StateField.define<string | undefined>({
 		return value;
 	}
 });
+/** What the mode says when it is switched, by its key or by the phone's scope bar. */
+export const CONVERSION_SECTION_ONLY_ON = 'Editing only this section. Changes here stay local.';
+export const CONVERSION_SECTION_ONLY_OFF = 'Matching linked passages will update together.';
+export const CONVERSION_SECTION_ONLY_REFUSED =
+	'Place the cursor in a linked section before changing its editing scope.';
+
 export function conversionSectionLocal(state: EditorState): string | undefined {
 	return state.field(conversionScopeField, false);
 }
