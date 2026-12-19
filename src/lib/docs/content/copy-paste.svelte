@@ -16,9 +16,16 @@
 	Preferences or under the format choice of a new 'scribe. Choosing Musixmatch turns it on and
 	choosing Genius turns it off, so switch it back on there to start a Genius 'scribe with them.
 	The dialog contains separate editable output. Copy and Download .txt use exactly that output; Edit lyrics
-	returns to the main draft. Output edits are remembered through closing, reload and switching drafts
-	until you edit the original lyrics or their formatting details. Changing a title or moving the caret
-	keeps your edited output.
+	returns to the main draft. Output edits are remembered through closing, reload and switching drafts,
+	and the toolbar's Export button carries a dot while a 'scribe keeps an edited export.
+</p>
+<p>
+	Editing the lyrics afterwards never discards an edited export. The next time you open Export, the
+	changes you made to the lyrics are brought into it line by line, your own export edits stay, and a
+	row above the output says which lines were updated, with <strong>Undo</strong>. A line you changed
+	in both places keeps your export wording, and the review beside the output shows what the draft
+	says now, with <strong>Use the draft's wording</strong>. <strong>Start over</strong> drops your
+	export edits and shows what the draft generates.
 </p>
 <p>
 	Beside the output, the dialog reviews it against the format you are exporting to, since the main

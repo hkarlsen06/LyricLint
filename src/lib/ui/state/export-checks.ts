@@ -54,6 +54,18 @@ export function applyFixes(text: string, fixes: readonly DiagnosticFix[]): strin
 	return next;
 }
 
+/** The offsets of a one-based line in plain text, without its line break. */
+export function rangeOfLine(text: string, line: number): TextRange {
+	let from = 0;
+	for (let index = 1; index < line; index++) {
+		const next = text.indexOf('\n', from);
+		if (next === -1) return { from: text.length, to: text.length };
+		from = next + 1;
+	}
+	const end = text.indexOf('\n', from);
+	return { from, to: end === -1 ? text.length : end };
+}
+
 /** One-based line of an offset in plain text. */
 export function lineOfOffset(text: string, offset: number): number {
 	let line = 1;
@@ -73,6 +85,8 @@ export interface OutputSegment {
 	open?: true;
 	/** The rest of the line the open finding sits on. */
 	line?: true;
+	/** A line that carries a change brought in from the draft. */
+	updated?: true;
 }
 
 /**
@@ -84,7 +98,8 @@ export interface OutputSegment {
 export function outputSegments(
 	text: string,
 	diagnostics: readonly Diagnostic[],
-	open?: TextRange
+	open?: TextRange,
+	updated: readonly TextRange[] = []
 ): OutputSegment[] {
 	const widen = (range: TextRange) => ({
 		from: Math.min(text.length, range.from),
@@ -99,7 +114,7 @@ export function outputSegments(
 		to: text.indexOf('\n', exact.from) === -1 ? text.length : text.indexOf('\n', exact.from)
 	};
 	const cuts = new Set([0, text.length]);
-	for (const range of [...marks, ...(exact && line ? [exact, line] : [])]) {
+	for (const range of [...marks, ...updated, ...(exact && line ? [exact, line] : [])]) {
 		cuts.add(range.from);
 		cuts.add(range.to);
 	}
@@ -118,12 +133,15 @@ export function outputSegments(
 				segment.severity = mark.severity;
 		if (exact && exact.from <= from && to <= exact.to) segment.open = true;
 		else if (line && line.from <= from && to <= line.to) segment.line = true;
+		if (updated.some((range) => range.from <= from && to <= range.to && from < to))
+			segment.updated = true;
 		const previous = segments.at(-1);
 		if (
 			previous &&
 			previous.severity === segment.severity &&
 			previous.open === segment.open &&
-			previous.line === segment.line
+			previous.line === segment.line &&
+			previous.updated === segment.updated
 		)
 			previous.text += segment.text;
 		else segments.push(segment);

@@ -307,7 +307,15 @@ describe('workbench draft safety', () => {
 			const saved = await repository.get(second.id);
 			expect(saved?.lineAnchors ?? []).toEqual(second.lineAnchors ?? []);
 			expect(saved?.sectionLinks ?? []).toEqual(second.sectionLinks ?? []);
-			expect(saved?.writing).toEqual(second.writing);
+			// Loading gave the older copy the output it was edited against.
+			expect(saved?.writing).toEqual({
+				...second.writing,
+				export: {
+					profile: 'musixmatch',
+					text: 'Independently edited output',
+					base: expect.any(String)
+				}
+			});
 			if (!saved) throw new Error('The incoming draft was not saved.');
 			const reloaded = setup({ initial: saved, repository, headless: true });
 			expect(reloaded.controller.getExport()).toBe('Independently edited output');
@@ -2622,13 +2630,14 @@ test('a transferred recovery cannot export an unrelated local original through t
 });
 
 describe('one main draft and independent output', () => {
-	test('keeps annotated source and selection exact, remembers output, and expires it irreversibly on original edits', async () => {
+	test('keeps annotated source and selection exact, and remembers edited output', async () => {
 		const text =
 			'[Verse]\nWith 2 old tickets and a folded map (Whatever)\nA [silver compass](123456) (nearby)';
 		const initial = draft('draft-a', text);
 		const { controller, repository } = setup({ initial });
 		const before = controller.snapshot;
-		expect(controller.getExport()).toContain('silver compass');
+		const generated = controller.getExport();
+		expect(generated).toContain('silver compass');
 		expect(controller.setExport('Independent output\n')).toBe(true);
 		expect(controller.snapshot).toBe(before);
 		expect(controller.getExport()).toBe('Independent output\n');
@@ -2641,19 +2650,83 @@ describe('one main draft and independent output', () => {
 		controller.onSnapshot({ ...before, revision: 1, selection: { anchor: 2, head: 2 } });
 		await controller.setTitle('Renamed');
 		expect(controller.getExport()).toBe('Independent output\n');
+		expect(controller.exportUpdate()).toBeUndefined();
 		await controller.flushAutosave();
 		const saved = await repository.get(initial.id);
-		expect(saved?.writing).toMatchObject({
+		// The output it was edited against is kept with it.
+		expect(saved?.writing).toEqual({
+			schema: 1,
 			phase: 'writing',
-			export: { text: 'Independent output\n' }
+			profile: 'genius',
+			export: { profile: 'musixmatch', text: 'Independent output\n', base: generated }
 		});
-		controller.onSnapshot({ ...controller.snapshot, revision: 2, text: `${text}\nChanged` });
-		expect(controller.getExport()).not.toBe('Independent output\n');
-		controller.onSnapshot({ ...controller.snapshot, revision: 3, text });
-		expect(controller.getExport()).not.toBe('Independent output\n');
-		controller.onSnapshot({ ...controller.snapshot, revision: 4, text: '' });
-		controller.switchProfile('musixmatch');
-		expect(controller.profile).toBe('genius');
+	});
+
+	test('an original edit keeps the edited output and brings its own change into it', async () => {
+		const text = '[Verse]\nWith 2 old tickets and a folded map\nA silver compass nearby';
+		const initial = draft('draft-a', text);
+		const { controller, repository } = setup({ initial });
+		const generated = controller.getExport()!;
+		const edited = generated.replace('folded map', 'folded MAP');
+		expect(edited).not.toBe(generated);
+		expect(controller.setExport(edited)).toBe(true);
+
+		controller.onSnapshot({ ...controller.snapshot, revision: 1, text: `${text}!` });
+		// Nothing is thrown away by the edit, and nothing changes until Export is opened.
+		expect(controller.getExport()).toBe(edited);
+		const update = controller.exportUpdate();
+		expect(update?.previous).toBe(edited);
+		expect(update?.merged?.text).toBe(edited.replace('nearby', 'nearby!'));
+		expect(update?.merged?.lines).toHaveLength(1);
+		expect(update?.merged?.conflicts).toEqual([]);
+
+		// Brought in, the output has answered for what the draft generates now.
+		expect(controller.setExport(update!.merged!.text, undefined, update!.merged!.accounted)).toBe(
+			true
+		);
+		expect(controller.exportUpdate()).toBeUndefined();
+		await controller.flushAutosave();
+		expect((await repository.get(initial.id))?.writing).toMatchObject({
+			export: { text: edited.replace('nearby', 'nearby!'), base: update!.generated }
+		});
+
+		// Typing again in the output keeps that base.
+		expect(controller.setExport(`${update!.merged!.text}\nMore`)).toBe(true);
+		expect(controller.exportUpdate()).toBeUndefined();
+
+		// Undo in the original is one more change the output can follow.
+		controller.onSnapshot({ ...controller.snapshot, revision: 2, text });
+		expect(controller.exportUpdate()?.merged?.text).toBe(`${edited}\nMore`);
+	});
+
+	test('a line edited on both sides keeps the output, and reports the draft wording', () => {
+		const text = '[Verse]\nCarry me home\nHold on tight';
+		const { controller } = setup({ initial: draft('draft-a', text) });
+		const generated = controller.getExport()!;
+		const edited = generated.replace('Carry me home', 'Carry me home (Yeah)');
+		controller.setExport(edited);
+		controller.onSnapshot({
+			...controller.snapshot,
+			revision: 1,
+			text: text.replace('Carry me home', 'Carry me home!')
+		});
+		const update = controller.exportUpdate();
+		expect(update?.merged?.text).toBe(edited);
+		expect(update?.merged?.conflicts).toMatchObject([
+			{ mine: ['Carry me home (Yeah)'], theirs: ['Carry me home!'] }
+		]);
+	});
+
+	test('an export saved before its base was kept gets one from its original on load', async () => {
+		const text = '[Verse]\nCarry me home\nHold on tight';
+		const older = {
+			...draft('older', text),
+			writing: withExportCopy(legacyWriting('genius'), 'Carry me HOME\nHold on tight')
+		};
+		const { controller } = setup({ initial: older });
+		expect(controller.exportUpdate()).toBeUndefined();
+		controller.onSnapshot({ ...controller.snapshot, revision: 1, text: `${text}!` });
+		expect(controller.exportUpdate()?.merged?.text).toBe('Carry me HOME\nHold on tight!');
 	});
 });
 
@@ -2788,7 +2861,8 @@ test('saved Musixmatch ownership and edited Genius output survive loading a Geni
 		text: changed.projectionText,
 		conversion: changed
 	});
-	expect(controller.getExport()).not.toBe('Edited independent Genius output');
+	// A changed original keeps the edited output; its own change waits for Export to open.
+	expect(controller.getExport()).toBe('Edited independent Genius output');
 });
 
 describe('Genius headers held as lyric lines by a Musixmatch draft', () => {

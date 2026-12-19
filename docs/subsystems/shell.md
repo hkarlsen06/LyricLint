@@ -11,7 +11,8 @@ Touches: `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/DocumentToolba
 `src/lib/ui/tools/` (SongPanel/PreferencesPanel: the Tools→Song+Preferences split), `src/lib/ui/layout/DocumentTitle.svelte`,
 `src/lib/editor/extensions/document-placeholder.ts`, `src/lib/ui/layout/workspace-entrance.ts`,
 `src/lib/ui/layout/DraftStart.svelte`, `src/lib/ui/layout/ExportDialog.svelte`,
-`src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`
+`src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`,
+`src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`
 
 ## Where each surface lives
 
@@ -68,11 +69,31 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   output at up to two fifths of the dialog and scrolls as one column.
   Output too large to persist stays editable and guards departure. Closing points to an
   explicit discard-and-close action; discarding retains the last successfully saved export.
-  Edited output persists per draft until a real original text, formatting, language, roster,
-  anchor or link change. Selection, title, ignored findings and playhead do not expire it.
-  Invalidation happens before constructing the complete saved snapshot; Undo cannot restore
-  an expired copy. Target generation uses pure `planProfileSwitch` without upgrading primary
-  storage. Historical live switching decisions below are superseded for the application UI;
+  Edited output persists per draft, and no edit to the original removes it. It is saved with
+  `base`, the generated output its edits have answered for (`ExportCopy` in
+  `persistence/writing.ts`); a copy saved before the base was kept gets one from its
+  original on load. Opening Export when the draft generates something else brings the
+  draft's changes into the kept output (`mergeExport` in `core/export-merge.ts`): a line only
+  the draft changed takes the draft's wording, a line only the output changed keeps the
+  output's, changes that only neighbour each other are separate answers, and one line
+  both changed is merged by character where the two changes keep clear of each other. A
+  line both changed otherwise keeps the output's wording and becomes a row at the head of
+  the review rail carrying the draft's wording, with `Use the draft's wording` and `Ignore`;
+  a pressed answer or an edit to that line answers it for good, and an unanswered one is
+  asked again on the next opening, because `base` holds it back. Lines the output removed
+  ask nothing. What opening did is one row of prose between the title bar and the output
+  (`Updated 2 lines from your Genius draft.`), with a jump per updated line, a wash and a
+  leading bar on those lines, and `Undo`, which puts the kept output back and declines the
+  update. The merged output is saved as the dialog opens, so Copy and Download use what
+  the field shows. The row stays for as long as the dialog is open so the output never
+  moves under the reader; its jumps and `Undo` last until the output is edited. Texts too
+  far apart to line up keep the edited output and say so. `Start over` in the action band,
+  drawn only while a kept output differs from what the draft generates, drops the edits
+  and shows the generated output, with `Undo` in the same row. The toolbar's Export button
+  keeps its name and carries a corner dot, out of flow so the toolbar holds its widths, with
+  `Edited copy kept` as its description and tooltip while a draft keeps an edited output.
+  Target generation is the pure `generateExport` (`conversion/export-output.ts`) without
+  upgrading primary storage. Historical live switching decisions below are superseded for the application UI;
   the pure conversion engine and editor history APIs remain internal.
 
 - Shared writing commands keep their positions when the format changes. The Genius-only unknown

@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
 	beginWriting,
-	expireExportCopy,
 	legacyWriting,
 	newWriting,
 	otherProfile,
@@ -14,7 +13,7 @@ import { CONVERSION_LIMITS } from '../conversion/model.js';
 const profiles: ProfileId[] = ['genius', 'musixmatch'];
 
 describe('one main draft with an independent export', () => {
-	test.each(profiles)('keeps %s ownership when an export is edited and expires', (profile) => {
+	test.each(profiles)('keeps %s ownership when an export is edited', (profile) => {
 		const initial = newWriting(profile);
 		const original = beginWriting(initial);
 		const edited = withExportCopy(original, 'A separately formatted export\n');
@@ -23,9 +22,29 @@ describe('one main draft with an independent export', () => {
 			text: 'A separately formatted export\n'
 		});
 		expect(original).toEqual({ schema: 1, phase: 'writing', profile });
-		expect(expireExportCopy(edited)).toEqual(original);
-		expect(expireExportCopy(edited).phase).toBe('writing');
 		expect(initial.phase).toBe('new');
+	});
+
+	test.each(profiles)('keeps the output a %s export was edited against', (profile) => {
+		const edited = withExportCopy(beginWriting(newWriting(profile)), 'Edited\n', 'Generated\n');
+		expect(edited.export).toEqual({
+			profile: otherProfile(profile),
+			text: 'Edited\n',
+			base: 'Generated\n'
+		});
+		expect(parseWriting(JSON.parse(JSON.stringify(edited)), profile)).toEqual(edited);
+		// A copy saved before the base was kept still reads.
+		const older = { profile: otherProfile(profile), text: 'Edited\n' };
+		expect(parseWriting({ ...edited, export: older }, profile)).toEqual({
+			...edited,
+			export: older
+		});
+		expect(() =>
+			parseWriting({ ...edited, export: { ...edited.export, base: 4 } }, profile)
+		).toThrow('The saved export does not match its main draft.');
+		expect(() =>
+			withExportCopy(edited, 'Edited\n', 'x'.repeat(CONVERSION_LIMITS.text + 1))
+		).toThrow('The edited export exceeds the supported text size.');
 	});
 
 	test.each(profiles)(

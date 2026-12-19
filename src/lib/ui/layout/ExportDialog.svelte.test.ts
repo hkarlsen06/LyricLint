@@ -181,3 +181,194 @@ describe('the export review', () => {
 				expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
 	});
 });
+
+describe('an edited export and a draft that changed afterwards', () => {
+	const generated = 'She said hold on.\nevery window I pass\n\nHold the line';
+	const opener = () => screen.getByRole('button', { name: /^Export to Musixmatch/u });
+	const notice = () => screen.getByRole('group', { name: 'Changes from your Genius draft' });
+
+	afterEach(async () => {
+		await cleanup();
+	});
+
+	/** Edit the output, go back to the lyrics, change them, and open Export again. */
+	async function editThenChange(edited: string, draft: string) {
+		const workbench = await openExport();
+		await userEvent.fill(workbench.output, edited);
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+		workbench.controller.onSnapshot({
+			...workbench.controller.snapshot,
+			revision: workbench.controller.snapshot.revision + 1,
+			text: draft
+		});
+		await userEvent.click(opener());
+		const output = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+			name: 'Musixmatch output'
+		});
+		return {
+			...workbench,
+			output,
+			review: screen.getByRole('region', { name: 'Musixmatch review' })
+		};
+	}
+
+	test('marks the toolbar button while an edited export is kept', async () => {
+		const { output } = await openExport();
+		expect(opener()).toHaveAccessibleName('Export to Musixmatch');
+
+		await userEvent.fill(output, `${generated} (Yeah)`);
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+
+		expect(opener()).toHaveAccessibleName('Export to Musixmatch');
+		expect(opener()).toHaveAccessibleDescription('Edited copy kept');
+		expect(opener().querySelector('.export-kept')).toBeVisible();
+	});
+
+	test('keeps the edits and brings the draft change in, with the line and the way back', async () => {
+		const edited = generated.replace('I pass', 'I pass (Yeah)');
+		const { controller, output } = await editThenChange(
+			edited,
+			lyrics.replace('Hold the line', 'Hold the line again')
+		);
+
+		const merged = edited.replace('Hold the line', 'Hold the line again');
+		expect(output).toHaveValue(merged);
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Updated 1 line from your Genius draft.'
+		);
+		// The dialog reads the sentence out as it opens.
+		expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+			'Updated 1 line from your Genius draft.'
+		);
+		expect(document.querySelector('.export-marks [data-updated]')?.textContent).toBe(
+			'Hold the line again'
+		);
+		// What the field shows is what is kept, so Copy and Download use it.
+		expect(controller.getExport()).toBe(merged);
+
+		await userEvent.click(within(notice()).getByRole('button', { name: 'Show updated line 4' }));
+		expect(document.querySelector('.export-marks [data-open]')?.textContent).toBe(
+			'Hold the line again'
+		);
+
+		await userEvent.click(within(notice()).getByRole('button', { name: 'Undo' }));
+		expect(output).toHaveValue(edited);
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Your edited export is back as you left it.'
+		);
+		expect(within(notice()).getByRole('status')).toHaveFocus();
+		expect(within(notice()).queryByRole('button')).toBeNull();
+		expect(controller.getExport()).toBe(edited);
+
+		// Taking it back declined it: the same change is not brought in again.
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+		await userEvent.click(opener());
+		expect(await screen.findByRole('textbox', { name: 'Musixmatch output' })).toHaveValue(edited);
+		expect(screen.queryByRole('group', { name: 'Changes from your Genius draft' })).toBeNull();
+	});
+
+	test('keeps the output in place when the row’s actions go', async () => {
+		const { output } = await editThenChange(
+			generated.replace('I pass', 'I pass (Yeah)'),
+			lyrics.replace('Hold the line', 'Hold the line again')
+		);
+		const top = output.getBoundingClientRect().top;
+		expect(within(notice()).getByRole('button', { name: 'Undo' })).toBeVisible();
+
+		await userEvent.type(output, '!');
+
+		// Line numbers and Undo are only true of the text they were written for.
+		expect(within(notice()).queryByRole('button')).toBeNull();
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Updated 1 line from your Genius draft.'
+		);
+		expect(output.getBoundingClientRect().top).toBe(top);
+	});
+
+	test('keeps a line edited on both sides and offers the draft’s wording in the review', async () => {
+		const edited = generated.replace('Hold the line', 'Hold the line (Yeah)');
+		const { controller, output, review } = await editThenChange(
+			edited,
+			lyrics.replace('Hold the line', 'Hold the line!')
+		);
+
+		expect(output).toHaveValue(edited);
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Your Genius draft changed since you edited this export. 1 line you had edited is kept as you wrote it, with the draft’s wording under Musixmatch review.'.replace(
+				'’',
+				"'"
+			)
+		);
+		const row = within(review).getByRole('button', {
+			name: 'Your Genius draft changed here too. It now reads: Hold the line!'
+		});
+		await userEvent.click(row);
+		// The destination's own findings may cut the wash into runs; together they are the line.
+		expect(
+			[...document.querySelectorAll('.export-marks [data-open]')]
+				.map((mark) => mark.textContent)
+				.join('')
+		).toBe('Hold the line (Yeah)');
+
+		await userEvent.click(within(review).getByRole('button', { name: "Use the draft's wording" }));
+
+		expect(output).toHaveValue(generated.replace('Hold the line', 'Hold the line!'));
+		expect(
+			within(review).queryByRole('button', { name: /Your Genius draft changed here too/u })
+		).toBeNull();
+		expect(controller.exportUpdate()).toBeUndefined();
+	});
+
+	test('asks about a line again until it is answered, and not after', async () => {
+		const edited = generated.replace('Hold the line', 'Hold the line (Yeah)');
+		const { controller } = await editThenChange(
+			edited,
+			lyrics.replace('Hold the line', 'Hold the line!')
+		);
+		// Each opening draws the dialog afresh.
+		const review = () => within(screen.getByRole('region', { name: 'Musixmatch review' }));
+		const asked = () =>
+			review().queryByRole('button', { name: /Your Genius draft changed here too/u });
+		expect(asked()).toBeVisible();
+
+		// Closed without an answer, the line is asked about again.
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+		await userEvent.click(opener());
+		await screen.findByRole('textbox', { name: 'Musixmatch output' });
+		expect(asked()).toBeVisible();
+
+		await userEvent.click(asked()!);
+		await userEvent.click(review().getByRole('button', { name: 'Ignore' }));
+		expect(asked()).toBeNull();
+		expect(controller.getExport()).toBe(edited);
+		expect(controller.exportUpdate()).toBeUndefined();
+
+		await userEvent.click(screen.getByRole('button', { name: 'Edit lyrics' }));
+		await userEvent.click(opener());
+		await screen.findByRole('textbox', { name: 'Musixmatch output' });
+		expect(asked()).toBeNull();
+		expect(screen.queryByRole('group', { name: 'Changes from your Genius draft' })).toBeNull();
+	});
+
+	test('starts over from the draft, with the way back', async () => {
+		const edited = generated.replace('I pass', 'I pass (Yeah)');
+		const { controller, output } = await openExport();
+		expect(screen.queryByRole('button', { name: 'Start over from your Genius draft' })).toBeNull();
+
+		await userEvent.fill(output, edited);
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Start over from your Genius draft' })
+		);
+
+		expect(output).toHaveValue(generated);
+		expect(within(notice()).getByRole('status')).toHaveTextContent(
+			'Started over from your Genius draft.'
+		);
+		expect(controller.writing).toEqual({ schema: 1, phase: 'writing', profile: 'genius' });
+
+		await userEvent.click(within(notice()).getByRole('button', { name: 'Undo' }));
+		expect(output).toHaveValue(edited);
+		expect(controller.getExport()).toBe(edited);
+		expect(controller.exportUpdate()).toBeUndefined();
+	});
+});

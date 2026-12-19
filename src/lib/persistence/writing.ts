@@ -9,14 +9,26 @@ export type DraftWriting =
 			schema: 1;
 			phase: 'writing';
 			profile: 'genius';
-			export?: { profile: 'musixmatch'; text: string };
+			export?: ExportCopy<'musixmatch'>;
 	  }
 	| {
 			schema: 1;
 			phase: 'writing';
 			profile: 'musixmatch';
-			export?: { profile: 'genius'; text: string };
+			export?: ExportCopy<'genius'>;
 	  };
+
+/**
+ * Output edited by hand in the export dialog. `base` is the generated output
+ * those edits have answered for: what the draft generated when they were made,
+ * moved forward as the draft's later changes are brought in or declined. A
+ * copy saved before the base was kept has none.
+ */
+export interface ExportCopy<Profile extends ProfileId = ProfileId> {
+	profile: Profile;
+	text: string;
+	base?: string;
+}
 
 export type AuthoredWriting = Extract<DraftWriting, { phase: 'writing' }>;
 export const CREATION_PROFILE_PREFERENCE = 'newDraftProfile';
@@ -29,14 +41,22 @@ export function newWriting(profile: ProfileId): DraftWriting {
 	return { schema: 1, phase: 'new', profile };
 }
 
-function authored(profile: ProfileId, text?: string): AuthoredWriting {
+function authored(profile: ProfileId, text?: string, base?: string): AuthoredWriting {
+	const copy = <Profile extends ProfileId>(target: Profile): ExportCopy<Profile> | undefined =>
+		text === undefined
+			? undefined
+			: base === undefined
+				? { profile: target, text }
+				: { profile: target, text, base };
 	if (profile === 'genius') {
 		const state: AuthoredWriting = { schema: 1, phase: 'writing', profile };
-		if (text !== undefined) state.export = { profile: 'musixmatch', text };
+		const output = copy('musixmatch');
+		if (output) state.export = output;
 		return state;
 	}
 	const state: AuthoredWriting = { schema: 1, phase: 'writing', profile };
-	if (text !== undefined) state.export = { profile: 'genius', text };
+	const output = copy('genius');
+	if (output) state.export = output;
 	return state;
 }
 
@@ -49,15 +69,23 @@ export function beginWriting(state: DraftWriting): AuthoredWriting {
 	return state.phase === 'writing' ? state : authored(state.profile);
 }
 
-/** A complete draft save owns the source and its cached export atomically. */
-export function withExportCopy(state: AuthoredWriting, text: string): AuthoredWriting {
-	if (text.length > CONVERSION_LIMITS.text)
+/**
+ * A complete draft save owns the source and its edited export atomically. An
+ * edit to the original never removes the export: the copy stays as written and
+ * `base` is what lets the draft's later changes be brought into it.
+ */
+export function withExportCopy(
+	state: AuthoredWriting,
+	text: string,
+	base?: string
+): AuthoredWriting {
+	if (text.length > CONVERSION_LIMITS.text || (base?.length ?? 0) > CONVERSION_LIMITS.text)
 		throw new ConversionStorageError('The edited export exceeds the supported text size.');
-	return authored(state.profile, text);
+	return authored(state.profile, text, base);
 }
 
-/** An original edit expires output; it never makes the original a new format choice again. */
-export function expireExportCopy(state: DraftWriting): DraftWriting {
+/** Starting an export over drops the edited copy. An original edit never does. */
+export function withoutExportCopy(state: DraftWriting): DraftWriting {
 	return state.phase === 'new' ? state : authored(state.profile);
 }
 
@@ -67,6 +95,7 @@ interface StoredWriting {
 	profile?: unknown;
 	export?: unknown;
 	text?: unknown;
+	base?: unknown;
 }
 
 function object(value: unknown): value is StoredWriting {
@@ -95,8 +124,9 @@ export function parseWriting(value: unknown, conversionProfile?: ProfileId): Dra
 	if (
 		!object(value.export) ||
 		value.export.profile !== otherProfile(value.profile) ||
-		typeof value.export.text !== 'string'
+		typeof value.export.text !== 'string' ||
+		(value.export.base !== undefined && typeof value.export.base !== 'string')
 	)
 		throw new ConversionStorageError('The saved export does not match its main draft.');
-	return withExportCopy(authored(value.profile), value.export.text);
+	return withExportCopy(authored(value.profile), value.export.text, value.export.base);
 }

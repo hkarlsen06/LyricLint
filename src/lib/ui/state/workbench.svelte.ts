@@ -2,7 +2,8 @@ import { createConversionEnvelope } from '#lib/persistence/conversion.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { importDocument } from '#lib/conversion/import.js';
 import { otherProfile, type DraftWriting } from '#lib/persistence/writing.js';
-import { planProfileSwitch } from '#lib/conversion/plan.js';
+import { generateExport } from '#lib/conversion/export-output.js';
+import { mergeExport, type ExportMerge } from '#lib/core/export-merge.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { extractCompletePerformers } from '#lib/performers/import.js';
 import type {
@@ -148,6 +149,19 @@ export interface LinkOutcome {
 	depth?: number;
 }
 
+/** What the draft changed since an edited export was last in step with it. */
+export interface ExportUpdate {
+	/** The edited output as it was kept, for taking the update back. */
+	previous: string;
+	/** What the draft generates now. */
+	generated: string;
+	/**
+	 * The draft's changes brought into the kept output. Absent when the two are
+	 * too far apart to line up, and the kept output then stands as it is.
+	 */
+	merged?: ExportMerge;
+}
+
 export interface WorkbenchController {
 	applyClipboardReview(): boolean;
 	dismissClipboardReview(): void;
@@ -187,13 +201,24 @@ export interface WorkbenchController {
 	readonly exportSession: number;
 	requestExport(): void;
 	readonly writing: DraftWriting;
+	/** What Export shows: the output edited by hand when one is kept, else the generated one. */
 	getExport(): string | undefined;
+	/**
+	 * The draft's changes since the kept output's edits were made, brought into
+	 * it. Undefined when nothing is kept or the draft generates what it did then.
+	 */
+	exportUpdate(): ExportUpdate | undefined;
+	/** What the draft generates now, whatever is kept. Undefined where generation refuses. */
+	generateExport(): string | undefined;
+	/** Drop the output edited by hand, so Export starts from the draft again. */
+	clearExport(session?: number): boolean;
 	/**
 	 * The Musixmatch structure tags of a Musixmatch export, in song order. Empty
 	 * for a Genius export, whose headers are already in its text.
 	 */
 	exportSections(): string[];
-	setExport(text: string, session?: number): boolean;
+	/** `base` is the generated output the edits have answered for; left out, the saved one stays. */
+	setExport(text: string, session?: number, base?: string): boolean;
 	copyExport(text: string): Promise<boolean>;
 	downloadExport(text: string): void;
 	readonly profileSession: number;
@@ -959,6 +984,30 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		return true;
 	}
 
+	/** The other format's output for the main draft as it stands; a refusal is reported when asked. */
+	function generatedExport(report: boolean): string | undefined {
+		const say = (message: string): undefined => {
+			if (!report) return;
+			feedback.announce(message);
+			feedback.addToast({ message });
+		};
+		if (editorSession.snapshot.conversionRecovery || editorSession.snapshot.originalRecovery)
+			return say(
+				'Resolve the retained document recovery before creating another format. Your main lyrics and original data are preserved.'
+			);
+		const generated = generateExport({
+			text: editorSession.snapshot.text,
+			conversion: editorSession.snapshot.conversion,
+			profile: controller.profile,
+			language: controller.language
+		});
+		return generated.ok ? generated.value : say(generated.refusal.message);
+	}
+	/** The output edited by hand in the export dialog, when one is kept. */
+	function savedExport() {
+		return draft.writing.phase === 'writing' ? draft.writing.export : undefined;
+	}
+
 	const controller: WorkbenchController = {
 		applyClipboardReview() {
 			const result = editorSession.editor.applyClipboardReview?.();
@@ -1130,39 +1179,29 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			return draft.writing;
 		},
 		getExport() {
-			if (editorSession.snapshot.conversionRecovery || editorSession.snapshot.originalRecovery) {
-				const message =
-					'Resolve the retained document recovery before creating another format. Your main lyrics and original data are preserved.';
-				feedback.announce(message);
-				feedback.addToast({ message });
-				return;
-			}
-			const record = draft.draftFromSnapshot();
-			if (record.writing?.phase === 'writing' && record.writing.export)
-				return record.writing.export.text;
-			const conversion = editorSession.snapshot.conversion;
-			const model = conversion
-				? { ok: true as const, value: conversion.model }
-				: importDocument({
-						text: editorSession.snapshot.text,
-						profile: controller.profile,
-						language: controller.language
-					});
-			if (!model.ok) {
-				feedback.announce(model.refusal.message);
-				feedback.addToast({ message: model.refusal.message });
-				return;
-			}
-			const plan = planProfileSwitch(model.value, {
-				from: controller.profile,
-				to: otherProfile(controller.profile)
-			});
-			if (!plan.ok) {
-				feedback.announce(plan.refusal.message);
-				feedback.addToast({ message: plan.refusal.message });
-				return;
-			}
-			return plan.value.projection.text;
+			const saved = savedExport();
+			const recovering =
+				editorSession.snapshot.conversionRecovery || editorSession.snapshot.originalRecovery;
+			// A kept output opens even where the draft would no longer generate one.
+			return saved && !recovering ? saved.text : generatedExport(true);
+		},
+		exportUpdate() {
+			const saved = savedExport();
+			if (!saved || saved.base === undefined) return;
+			const generated = generatedExport(false);
+			if (generated === undefined || generated === saved.base) return;
+			const update: ExportUpdate = { previous: saved.text, generated };
+			const merged = mergeExport(saved.base, saved.text, generated);
+			if (merged) update.merged = merged;
+			return update;
+		},
+		generateExport() {
+			return generatedExport(false);
+		},
+		clearExport(session = draftSession) {
+			if (session !== draftSession) return false;
+			draft.clearExport();
+			return true;
 		},
 		exportSections() {
 			if (controller.profile !== 'genius') return [];
@@ -1182,7 +1221,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 					return type === 'PreChorus' ? 'Pre-Chorus' : (type ?? 'Untagged');
 				});
 		},
-		setExport(text, session = draftSession) {
+		setExport(text, session = draftSession, base) {
 			if (session !== draftSession) {
 				const message =
 					'This output belongs to another draft. Copy or download it before reopening Export.';
@@ -1191,7 +1230,9 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				return false;
 			}
 			try {
-				draft.setExport(text);
+				// The first edit of an output is made against what the draft generates
+				// now; every later one keeps the base already saved with it.
+				draft.setExport(text, base ?? savedExport()?.base ?? generatedExport(false));
 				return true;
 			} catch (error) {
 				const message =

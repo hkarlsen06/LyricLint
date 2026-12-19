@@ -7,17 +7,20 @@
 	import WarningIcon from 'phosphor-svelte/lib/WarningIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { dismissOnOutside } from '#lib/interaction/dismiss.js';
+	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import { profileLabels } from '#lib/profiles/types.js';
 	import { otherProfile } from '#lib/persistence/writing.js';
 	import { parseDocument } from '#lib/core/parser.js';
-	import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
+	import type { Diagnostic, DiagnosticFix, TextRange } from '#lib/core/types.js';
+	import { accountConflict, locateConflict, type ExportConflict } from '#lib/core/export-merge.js';
 	import { diagnosticKey } from '#lib/diagnostics/order.js';
 	import {
 		applyFixes,
 		exportFindingKeys,
 		exportFindings,
 		lineOfOffset,
-		outputSegments
+		outputSegments,
+		rangeOfLine
 	} from '../state/export-checks.js';
 	import { buildRuleContext } from '../state/wiring.js';
 	import ExportChecks from './ExportChecks.svelte';
@@ -34,6 +37,9 @@
 		loadRules?: () => Promise<RulesEngine>;
 	} = $props();
 	const titleId = $props.id();
+	const noticeId = `${titleId}-update`;
+	const keptId = `${titleId}-kept`;
+	const keptLabel = 'Edited copy kept';
 	let dialog: HTMLDialogElement;
 	let opener: HTMLButtonElement;
 	let discard = $state.raw<HTMLButtonElement>();
@@ -44,6 +50,66 @@
 	let copied = $state(false);
 	let copyRequest = 0;
 	const target = $derived(otherProfile(controller.profile));
+	const main = $derived(profileLabels[controller.profile]);
+	/** An output edited by hand is kept with the draft, whatever the draft does next. */
+	const edited = $derived(controller.writing.phase === 'writing' && !!controller.writing.export);
+
+	/*
+	 * An edited output outlives edits to the draft. When the draft has changed
+	 * since, opening brings its changes into the kept output and this row says
+	 * what that did, with the way back. It stays for as long as the dialog is
+	 * open, so the output below never moves under the reader; its line jumps and
+	 * Undo last until the output is edited, since that is how long they stay true.
+	 */
+	interface UpdateNotice {
+		state: 'updated' | 'apart' | 'restored' | 'replaced';
+		/** One-based output lines that carry the draft's change. */
+		lines: number[];
+		removed: number;
+		/** Lines both sides changed, kept as written and listed in the review. */
+		held: number;
+		/** The output this notice describes; its jumps and Undo hold while the field shows it. */
+		text: string;
+		/** What Undo puts back. */
+		undo?: { text: string; base: string | undefined };
+	}
+	/** Raised by a line the draft changed after it was edited here. */
+	const CONFLICT_RULE = 'export.draft-changed';
+	const NOTICE_LINES = 4;
+	let notice = $state.raw<UpdateNotice>();
+	let noticeText = $state<HTMLParagraphElement>();
+	let shownLine = $state<number>();
+	/** What the draft generates now, read once per open. */
+	let generated = $state<string>();
+	/** The generated output the field's text has answered for. */
+	let accounted: string | undefined;
+	let held: { id: number; conflict: ExportConflict }[] = [];
+	const heldRows = new WeakMap<Diagnostic, number>();
+	const noticeLive = $derived(notice !== undefined && notice.text === output);
+	const startOver = $derived(edited && generated !== undefined && generated !== output);
+
+	function count(amount: number, noun: string): string {
+		return amount === 1 ? `1 ${noun}` : `${amount} ${noun}s`;
+	}
+	const sentence = $derived.by(() => {
+		if (!notice) return '';
+		if (notice.state === 'apart')
+			return `Your ${main} draft changed too much to update this export line by line. Your edited export is kept.`;
+		if (notice.state === 'restored') return 'Your edited export is back as you left it.';
+		if (notice.state === 'replaced') return `Started over from your ${main} draft.`;
+		const { lines, removed } = notice;
+		const lead =
+			lines.length > 0 && removed > 0
+				? `Updated ${count(lines.length, 'line')} and removed ${removed} from your ${main} draft.`
+				: lines.length > 0
+					? `Updated ${count(lines.length, 'line')} from your ${main} draft.`
+					: removed > 0
+						? `Removed ${count(removed, 'line')} your ${main} draft no longer has.`
+						: `Your ${main} draft changed since you edited this export.`;
+		return notice.held === 0
+			? lead
+			: `${lead} ${count(notice.held, 'line')} you had edited ${notice.held === 1 ? 'is' : 'are'} kept as you wrote ${notice.held === 1 ? 'it' : 'them'}, with the draft's wording under ${profileLabels[target]} review.`;
+	});
 
 	// The destination's own rules, run over the output as it stands. The main
 	// draft is reviewed in its own format, so without this the first reader to
@@ -57,6 +123,72 @@
 	let field = $state<HTMLTextAreaElement>();
 	let marks = $state<HTMLDivElement>();
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
+	/**
+	 * A line both sides changed, as a row in the review: the output keeps its own
+	 * wording and the row carries the draft's. A conflict whose lines were edited
+	 * since is answered by that edit.
+	 */
+	function heldFindings(text: string): Diagnostic[] {
+		const rows: Diagnostic[] = [];
+		let answered = false;
+		for (const entry of [...held]) {
+			const place = locateConflict(text, entry.conflict);
+			if (!place) {
+				answer(entry.id);
+				answered = true;
+				continue;
+			}
+			entry.conflict = { ...entry.conflict, line: place.line };
+			const { theirs } = entry.conflict;
+			// Dropping a line takes its line break with it.
+			const edit =
+				theirs.length > 0
+					? { from: place.from, to: place.to, insert: theirs.join('\n') }
+					: place.to < text.length
+						? { from: place.from, to: place.to + 1, insert: '' }
+						: { from: Math.max(0, place.from - 1), to: place.to, insert: '' };
+			const row: Diagnostic = {
+				ruleId: CONFLICT_RULE,
+				severity: 'manual-review',
+				message:
+					theirs.length > 0
+						? `Your ${main} draft changed here too. It now reads: ${theirs.join(' / ')}`
+						: `Your ${main} draft no longer has this.`,
+				explanation: 'You edited this in the export, so it is kept as you wrote it.',
+				sourceIds: [],
+				from: place.from,
+				to: place.to,
+				fixes: [
+					{
+						kind: 'preview',
+						label: theirs.length > 0 ? "Use the draft's wording" : 'Remove it here too',
+						edit: { baseRevision: 0, edits: [edit] }
+					}
+				]
+			};
+			heldRows.set(row, entry.id);
+			rows.push(row);
+		}
+		if (answered) keepBase();
+		return rows;
+	}
+	/** One conflict answered: the output has now answered for the draft's wording there. */
+	function answer(id: number): void {
+		const index = held.findIndex((entry) => entry.id === id);
+		if (index === -1 || accounted === undefined) return;
+		const result = accountConflict(
+			accounted,
+			held.map((entry) => entry.conflict),
+			held[index]!.conflict
+		);
+		const ids = held.filter((_entry, at) => at !== index).map((entry) => entry.id);
+		held = result.conflicts.map((conflict, at) => ({ id: ids[at]!, conflict }));
+		accounted = result.accounted;
+	}
+	function keepBase(): void {
+		if (accounted !== undefined && !error) controller.setExport(output, session, accounted);
+	}
+
 	const context = $derived(
 		buildRuleContext(
 			controller.language,
@@ -76,8 +208,20 @@
 	const automatic = $derived(engine ? engine.collectSafeFixes(shown).length : 0);
 	// A field shows the empty line after a final line break; a block does not
 	// until something follows it, so the layer always ends in one more.
+	const shownRange = $derived<TextRange | undefined>(
+		openFinding ??
+			(noticeLive && shownLine !== undefined ? rangeOfLine(output, shownLine) : undefined)
+	);
+	const updatedRanges = $derived(
+		noticeLive && notice ? notice.lines.map((line) => rangeOfLine(output, line)) : []
+	);
 	const segments = $derived([
-		...outputSegments(output, current ? shown : [], current ? openFinding : undefined),
+		...outputSegments(
+			output,
+			current ? shown : [],
+			current ? shownRange : undefined,
+			current ? updatedRanges : []
+		),
 		{ text: '\n' }
 	]);
 
@@ -99,16 +243,19 @@
 	}
 	function check(): void {
 		clearTimeout(checkTimer);
-		if (!engine) return;
 		// The open row follows its finding by identity; when the fix settled it,
 		// the row closes rather than opening whatever now sits at that offset.
 		const open = keyOf(openFinding);
-		const next = exportFindings(engine.runRules(parseDocument(output), context));
+		// The draft's rows come first and do not wait for the rules to load.
+		const next = [
+			...heldFindings(output),
+			...(engine ? exportFindings(engine.runRules(parseDocument(output), context)) : [])
+		];
 		const nextKeys = exportFindingKeys(next, output);
 		findings = next;
 		checkedText = output;
 		openFinding = open === undefined ? undefined : next[nextKeys.indexOf(open)];
-		checkStatus = 'ready';
+		if (engine) checkStatus = 'ready';
 	}
 	/**
 	 * The same finding and fix, read against the output as it stands now.
@@ -151,23 +298,54 @@
 	});
 	function show() {
 		copyRequest += 1;
-		const generated = controller.getExport();
-		if (generated === undefined) return;
+		const kept = controller.getExport();
+		if (kept === undefined) return;
 		session = controller.draftSession;
-		output = generated;
+		const update = controller.exportUpdate();
+		const merged = update?.merged;
+		output = merged ? merged.text : kept;
+		generated = update ? update.generated : controller.generateExport();
 		error = '';
 		copied = false;
 		left = new Set();
 		openFinding = undefined;
+		shownLine = undefined;
 		findings = [];
-		checkedText = generated;
+		checkedText = output;
+		held = (merged?.conflicts ?? []).map((conflict, id) => ({ id, conflict }));
+		accounted = merged?.accounted;
+		notice = undefined;
+		if (update && merged) {
+			const changed = merged.lines.length > 0 || merged.removed > 0;
+			if (changed || held.length > 0) {
+				notice = {
+					state: 'updated',
+					lines: merged.lines,
+					removed: merged.removed,
+					held: held.length,
+					text: merged.text
+				};
+				// Taking the update back declines it: the kept output then stands
+				// as answering for what the draft generates now.
+				if (changed) notice.undo = { text: update.previous, base: update.generated };
+			}
+			// Kept at once, so Copy and Download use what the field shows and the
+			// same changes are not brought in again.
+			persist(merged.text, merged.accounted);
+		} else if (update) {
+			notice = { state: 'apart', lines: [], removed: 0, held: 0, text: kept };
+			persist(kept, update.generated);
+		}
 		sections = controller.exportSections();
-		if (engine) check();
-		else requestRules();
+		check();
+		if (!engine) requestRules();
 		// Native dialog focus restoration must never target the lyric editor.
 		opener.focus();
 		open = true;
 		dialog.showModal();
+		// What the draft changed is the first thing to check, so it is in view.
+		const first = notice?.lines[0];
+		if (first !== undefined) showLine(first);
 	}
 	function close() {
 		copyRequest += 1;
@@ -179,13 +357,50 @@
 		open = false;
 		dialog.close();
 	}
-	function save(text: string) {
+	function persist(text: string, base?: string) {
 		copyRequest += 1;
 		output = text;
 		copied = false;
-		error = controller.setExport(output, session)
+		error = controller.setExport(output, session, base ?? accounted)
 			? ''
 			: 'This output could not be saved. Shorten it to save, or copy or download it here.';
+	}
+	function save(text: string) {
+		persist(text);
+	}
+	async function settleNotice(next: UpdateNotice): Promise<void> {
+		notice = next;
+		shownLine = undefined;
+		held = [];
+		check();
+		await tick();
+		// The control that was pressed has left the row; its sentence is what answers.
+		noticeText?.focus();
+	}
+	function undoNotice(): void {
+		const undo = notice?.undo;
+		if (!undo) return;
+		accounted = undo.base;
+		persist(undo.text, undo.base);
+		void settleNotice({ state: 'restored', lines: [], removed: 0, held: 0, text: undo.text });
+	}
+	/** Drop the edits and show what the draft generates, with the way back. */
+	function startFresh(): void {
+		const fresh = generated;
+		if (fresh === undefined) return;
+		const undo = { text: output, base: accounted };
+		if (!controller.clearExport(session)) return;
+		copyRequest += 1;
+		output = fresh;
+		copied = false;
+		error = '';
+		accounted = fresh;
+		void settleNotice({ state: 'replaced', lines: [], removed: 0, held: 0, text: fresh, undo });
+	}
+	function showLine(line: number): void {
+		openFinding = undefined;
+		shownLine = line;
+		void reveal();
 	}
 </script>
 
@@ -200,16 +415,21 @@
 <button
 	bind:this={opener}
 	type="button"
-	class="button button--quiet"
+	class="button button--quiet export-open"
 	aria-haspopup="dialog"
+	aria-describedby={edited ? keptId : undefined}
 	onclick={show}
+	{@attach describeControl(() => (edited ? { label: keptLabel } : undefined))}
 >
 	<ExportIcon aria-hidden="true" size={16} weight="bold" />
 	Export to {profileLabels[target]}
+	{#if edited}<span class="export-kept" aria-hidden="true"></span>{/if}
 </button>
+<span id={keptId} hidden>{keptLabel}</span>
 <dialog
 	bind:this={dialog}
 	aria-labelledby={titleId}
+	aria-describedby={notice ? noticeId : undefined}
 	oncancel={(event) => {
 		event.preventDefault();
 		close();
@@ -242,15 +462,42 @@
 					<XIcon aria-hidden="true" size={16} weight="bold" />
 				</button>
 			</div>
+			{#if notice}
+				<div class="export-update" role="group" aria-label={`Changes from your ${main} draft`}>
+					<p id={noticeId} bind:this={noticeText} tabindex="-1" role="status">{sentence}</p>
+					<div class="export-update__actions">
+						{#if noticeLive}
+							{#each notice.lines.slice(0, NOTICE_LINES) as line (line)}
+								<button
+									type="button"
+									class="button button--quiet export-update__line"
+									aria-label={`Show updated line ${line}`}
+									onclick={() => showLine(line)}>Line {line}</button
+								>
+							{/each}
+							{#if notice.lines.length > NOTICE_LINES}
+								<span class="export-update__more"
+									>and {notice.lines.length - NOTICE_LINES} more</span
+								>
+							{/if}
+							{#if notice.undo}
+								<button type="button" class="button button--quiet" onclick={undoNotice}>Undo</button
+								>
+							{/if}
+						{/if}
+					</div>
+				</div>
+			{/if}
 			<div class="export-body">
 				<!-- The flagged text is marked on a layer behind the field: same face,
 				     same box, same scroll, so each mark sits under its own words. -->
 				<div class="export-output">
 					<div bind:this={marks} class="export-marks" aria-hidden="true">
-						{#each segments as segment, index (index)}{#if segment.severity || segment.open || segment.line}<mark
+						{#each segments as segment, index (index)}{#if segment.severity || segment.open || segment.line || segment.updated}<mark
 									class={`export-mark--${segment.severity ?? 'place'}`}
 									data-open={segment.open}
-									data-line={segment.line}>{segment.text}</mark
+									data-line={segment.line}
+									data-updated={segment.updated}>{segment.text}</mark
 								>{:else}{segment.text}{/if}{/each}
 					</div>
 					<textarea
@@ -277,6 +524,7 @@
 					lineFor={(offset) => lineOfOffset(checkedText, offset)}
 					onOpen={(finding) => {
 						openFinding = finding;
+						shownLine = undefined;
 						void reveal();
 					}}
 					onApplyFix={(finding, fix) => {
@@ -289,6 +537,15 @@
 						replaceOutput(applyFixes(output, engine.collectSafeFixes(shown)));
 					}}
 					onIgnore={(finding) => {
+						const conflict = heldRows.get(finding);
+						if (conflict !== undefined) {
+							// Keeping your own line is an answer, so it is not asked again.
+							if (openFinding === finding) openFinding = undefined;
+							answer(conflict);
+							keepBase();
+							check();
+							return;
+						}
 						const key = keyOf(finding);
 						if (key === undefined) return;
 						left = new Set([...left, key]);
@@ -315,6 +572,14 @@
 				<button type="button" class="button button--quiet export-edit" onclick={close}
 					>Edit lyrics</button
 				>
+				{#if startOver}
+					<button
+						type="button"
+						class="button button--quiet export-start-over"
+						aria-label={`Start over from your ${main} draft`}
+						onclick={startFresh}>Start over</button
+					>
+				{/if}
 				<button
 					type="button"
 					class="button export-download"
@@ -362,10 +627,13 @@
 		background: var(--color-backdrop);
 	}
 	.export-surface {
-		display: grid;
+		display: flex;
 		height: 100%;
-		grid-template-rows: auto minmax(10rem, 1fr) auto auto;
+		flex-direction: column;
 		overflow: auto;
+	}
+	.export-surface > * {
+		flex: none;
 	}
 	.export-header {
 		display: flex;
@@ -397,12 +665,61 @@
 		flex: none;
 		margin-block-start: calc(-1 * var(--space-1));
 	}
+	/* The mark that an edited output is kept for this draft: a shape in the
+	   button's corner, out of flow so the toolbar holds its widths, with the
+	   words for it in the description and the tooltip. */
+	.export-open {
+		position: relative;
+	}
+	.export-kept {
+		position: absolute;
+		inset-block-start: var(--space-1);
+		inset-inline-end: var(--space-1);
+		width: var(--space-1-5);
+		height: var(--space-1-5);
+		border-radius: var(--radius-round);
+		background: currentColor;
+	}
+	/* What opening brought in from the draft, as prose on the dialog's own
+	   surface. The actions keep their row once they have gone, so the output
+	   below holds its place. */
+	.export-update {
+		display: flex;
+		padding: 0 var(--space-4) var(--space-3) var(--space-5);
+		gap: var(--space-1) var(--space-3);
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.export-update p {
+		max-width: var(--measure-prose);
+		font-size: var(--font-size-sm);
+	}
+	.export-update__actions {
+		display: flex;
+		min-height: var(--control-height-md);
+		gap: var(--space-1);
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.export-update__line {
+		font-variant-numeric: tabular-nums;
+		text-decoration: underline;
+		text-underline-offset: var(--space-0-5);
+	}
+	.export-update__more {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+	}
 	/* The output and what the destination's rules say about it, side by side:
 	   the document keeps the width, the review is a rail on chrome. The
 	   hairlines above and below are the pane's edges. */
+	.export-surface > .export-body {
+		min-height: 10rem;
+		flex: 1 1 0;
+	}
 	.export-body {
 		display: grid;
-		min-height: 0;
 		grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
 		border-block: var(--border-width) solid var(--color-border);
 	}
@@ -480,6 +797,14 @@
 		background: var(--color-fill-subtle);
 		box-shadow: 0 0 0 var(--space-0-5) var(--color-fill-subtle);
 	}
+	/* A line the draft's change was brought into: the wash, and a bar at its
+	   start so the place does not rest on color. */
+	.export-marks mark[data-updated] {
+		background: var(--color-fill-subtle);
+		box-shadow:
+			calc(-1 * var(--space-2)) 0 0 0 var(--color-surface),
+			calc(-1 * var(--space-2) - var(--space-0-5)) 0 0 0 var(--color-accent);
+	}
 	.export-marks mark[data-open] {
 		border-radius: var(--radius-xs);
 		background: var(--color-accent-soft);
@@ -511,6 +836,14 @@
 		margin-inline-end: auto;
 		margin-inline-start: calc(-1 * var(--control-padding-inline));
 	}
+	/* Starting over belongs with the way back to the lyrics, apart from the two
+	   outputs at the trailing end. */
+	.export-edit:has(+ .export-start-over) {
+		margin-inline-end: 0;
+	}
+	.export-start-over {
+		margin-inline-end: auto;
+	}
 	.export-actions .button {
 		white-space: nowrap;
 	}
@@ -523,6 +856,9 @@
 	@media (pointer: coarse) {
 		.button,
 		.icon-button {
+			min-height: var(--control-height-touch);
+		}
+		.export-update__actions {
 			min-height: var(--control-height-touch);
 		}
 		.icon-button {
@@ -544,6 +880,7 @@
 	}
 	@media (max-width: 30rem) {
 		.export-header,
+		.export-update,
 		.export-actions {
 			padding-inline: var(--space-4) var(--space-3);
 		}

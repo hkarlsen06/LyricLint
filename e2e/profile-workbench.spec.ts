@@ -207,8 +207,13 @@ test('preserves exact source, edited annotations, history and saved mode through
 			})
 		)
 		.toBe(17);
+	// An edit to the lyrics keeps the edited copy; only `Start over` regenerates it.
+	await exportOutput(page, 'Genius', 'Independent Genius copy');
 	await editor.press('Control+z');
-	await exportOutput(page, 'Genius', source);
+	await page.getByRole('button', { name: 'Export to Genius', exact: true }).click();
+	await page.getByRole('button', { name: /^Start over/u }).click();
+	await expect(page.getByRole('textbox', { name: 'Genius output' })).toHaveValue(source);
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await editor.focus();
 	await editor.press('End');
 	await editor.press('Control+Shift+ArrowLeft');

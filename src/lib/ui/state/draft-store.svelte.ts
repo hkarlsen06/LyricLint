@@ -1,13 +1,14 @@
 import {
 	beginWriting,
-	expireExportCopy,
 	legacyWriting,
 	newWriting,
 	withExportCopy,
+	withoutExportCopy,
 	CREATION_PROFILE_PREFERENCE,
 	type DraftWriting
 } from '#lib/persistence/writing.js';
 import type { ProfileId } from '#lib/profiles/types.js';
+import { generateExport } from '#lib/conversion/export-output.js';
 import { normalizeGeniusUrl } from '#lib/core/genius-url.js';
 import {
 	copyCompareBaseline,
@@ -137,7 +138,13 @@ interface DraftStoreDependencies {
 interface DraftStore {
 	readonly writing: DraftWriting;
 	chooseProfile(profile: ProfileId): void;
-	setExport(text: string): void;
+	/**
+	 * Keep output edited in the export dialog. `base` is the generated output
+	 * these edits have answered for; left out, the saved one stays.
+	 */
+	setExport(text: string, base?: string): void;
+	/** Drop the edited output, so Export shows what the draft generates again. */
+	clearExport(): void;
 	readonly draftId: string;
 	readonly title: string;
 	readonly geniusUrl: string | undefined;
@@ -176,9 +183,48 @@ interface DraftStore {
 	deleteAllDrafts(): Promise<boolean>;
 }
 
+/**
+ * An export saved before its base was kept gets one on load. Such a copy was
+ * only ever on disk in step with its original, because an original edit used
+ * to remove it, so what that original generates is what its edits were made
+ * against. Where generation refuses, the copy stays without one and is shown
+ * as it was saved.
+ */
+function withExportBase(
+	writing: DraftWriting,
+	source: Pick<
+		DraftRecord,
+		'text' | 'conversion' | 'language' | 'conversionRecovery' | 'originalRecovery'
+	>
+): DraftWriting {
+	if (writing.phase !== 'writing' || !writing.export || writing.export.base !== undefined)
+		return writing;
+	if (source.conversionRecovery || source.originalRecovery) return writing;
+	const generated = generateExport({
+		text: source.text,
+		conversion: source.conversion,
+		profile: writing.profile,
+		language: source.language
+	});
+	if (!generated.ok) return writing;
+	try {
+		return withExportCopy(writing, writing.export.text, generated.value);
+	} catch {
+		return writing;
+	}
+}
+
 export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
+	const initialWriting =
+		deps.initialDraft.writing ?? legacyWriting(deps.initialDraft.conversion?.profile);
 	let writing = $state<DraftWriting>(
-		deps.initialDraft.writing ?? legacyWriting(deps.initialDraft.conversion?.profile)
+		initialWriting.phase === 'writing' && initialWriting.export
+			? withExportBase(initialWriting, {
+					...deps.initialDraft,
+					text: deps.bindings.snapshot.text,
+					conversion: deps.bindings.snapshot.conversion
+				})
+			: initialWriting
 	);
 	let creationProfile: ProfileId = 'genius';
 	let choseProfile = false;
@@ -188,33 +234,6 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 			if (!choseProfile && (value === 'genius' || value === 'musixmatch')) creationProfile = value;
 		})
 		.catch(() => {});
-	let exportBasis: string | undefined;
-	let basisInputs: unknown[] = [];
-	function sourceBasis(current = bindings.snapshot): string {
-		const inputs = [
-			current.text,
-			current.conversion,
-			current.conversionRecovery,
-			current.originalRecovery,
-			language,
-			bindings.performers,
-			current.conversion ? undefined : bindings.lineAnchors,
-			current.conversion ? undefined : bindings.sectionLinks
-		];
-		if (exportBasis !== undefined && inputs.every((value, index) => value === basisInputs[index]))
-			return exportBasis;
-		basisInputs = inputs;
-		return JSON.stringify([
-			current.text,
-			current.conversion,
-			current.conversionRecovery,
-			current.originalRecovery,
-			language,
-			bindings.performers.map(({ id, displayName, aliases }) => ({ id, displayName, aliases })),
-			current.conversion ? [] : bindings.lineAnchors,
-			current.conversion ? [] : bindings.sectionLinks
-		]);
-	}
 	let draftId = $state(deps.initialDraft.id);
 	let title = $state(deps.initialDraft.title);
 	let geniusUrl = $state(deps.initialDraft.geniusUrl);
@@ -269,14 +288,6 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 				bindings.originalRecovery !== undefined)
 		)
 			writing = beginWriting(writing);
-		if (writing.phase === 'writing' && writing.export) {
-			const currentBasis = sourceBasis(currentSnapshot);
-			if (exportBasis !== undefined && currentBasis !== exportBasis) {
-				writing = expireExportCopy(writing);
-				exportBasis = undefined;
-				basisInputs = [];
-			} else exportBasis = currentBasis;
-		}
 		const record: DraftRecord = {
 			writing,
 			id: draftId,
@@ -437,13 +448,13 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		createdAt = nextDraft.createdAt;
 		originalText = nextDraft.originalText;
 		compareBaseline = nextDraft.compareBaseline;
-		writing = nextDraft.writing ?? legacyWriting(nextDraft.conversion?.profile);
-		exportBasis = undefined;
-		basisInputs = [];
+		writing = withExportBase(
+			nextDraft.writing ?? legacyWriting(nextDraft.conversion?.profile),
+			nextDraft
+		);
 		storageGeneration = nextDraft.storageGeneration;
 		storageWriteId = nextDraft.storageWriteId;
 		bindings.onDraftLoaded(nextDraft);
-		if (writing.phase === 'writing' && writing.export) exportBasis = sourceBasis();
 	}
 
 	function emptyTransientDraft(): DraftRecord {
@@ -490,20 +501,6 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		};
 	}
 
-	if (deps.initialDraft.writing?.phase === 'writing' && deps.initialDraft.writing.export) {
-		const initial = deps.initialDraft;
-		const current = deps.bindings.snapshot;
-		exportBasis = JSON.stringify([
-			current.text,
-			current.conversion,
-			current.conversionRecovery,
-			current.originalRecovery,
-			initial.language,
-			initial.performers.map(({ id, displayName, aliases }) => ({ id, displayName, aliases })),
-			current.conversion ? [] : (initial.lineAnchors ?? []),
-			current.conversion ? [] : (initial.sectionLinks ?? [])
-		]);
-	}
 	const store: DraftStore = {
 		get writing() {
 			return writing;
@@ -517,12 +514,15 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 				.setPreference(CREATION_PROFILE_PREFERENCE, profile)
 				.catch(() => reportFailure('The new draft format could not be remembered.'));
 		},
-		setExport(text) {
+		setExport(text, base) {
 			draftFromSnapshot();
-			writing = withExportCopy(beginWriting(writing), text);
-			exportBasis = undefined;
-			basisInputs = [];
-			exportBasis = sourceBasis();
+			const current = beginWriting(writing);
+			writing = withExportCopy(current, text, base ?? current.export?.base);
+			scheduleSave(true);
+		},
+		clearExport() {
+			if (writing.phase !== 'writing' || !writing.export) return;
+			writing = withoutExportCopy(writing);
 			scheduleSave(true);
 		},
 		get draftId() {

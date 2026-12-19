@@ -17,11 +17,10 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
 - The populated toolbar names the main format, copies its exact text, and offers Export to
   the other format. The native export dialog edits independent plain output, never editor
   history, source metadata or selection. Copy and Download use the exact edited output.
-  Edited output persists per draft until a real original text, formatting, language, roster,
-  anchor or link change. Selection, title, ignored findings and playhead do not expire it.
-  Invalidation happens before constructing the complete saved snapshot; Undo cannot restore
-  an expired copy. Target generation uses pure `planProfileSwitch` without upgrading primary
-  storage. Live switching is superseded for the application UI;
+  Edited output persists per draft, and no edit to the original removes it. It is saved with
+  `base`, the generated output its edits have answered for (`ExportCopy` in
+  `persistence/writing.ts`). Target generation is the pure `generateExport`
+  (`conversion/export-output.ts`) without upgrading primary storage. Live switching is superseded for the application UI;
   the pure conversion engine and editor history APIs remain internal.
 - A plain draft's explicit main profile remains authoritative when rich initialization is
   refused by a conversion limit. Musixmatch bracket and tag text stays literal in the editable
