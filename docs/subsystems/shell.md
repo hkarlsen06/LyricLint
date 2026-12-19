@@ -454,12 +454,13 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   Reopening the bar on a selection its search already matches keeps the search and the
   replacement; any other single-line selection of up to 100 characters starts a new search.
   `Replace all` is one transaction, so one undo restores every match.
+  An empty `Replace with` field offers neither command, and Enter in it changes nothing.
   A replace in a performer's name in a header changes that match only, and is not the typed
   rename that mirrors into the other headers; [performers](performers.md) says when the
   roster record follows it.
   Pins: `find-matches.test.ts`, `search-replace.svelte.test.ts` (*searches for whole words…*,
   *counts the matches inside other words in…*, *writes each replacement…*, *reads capitals as
-  a shout…*, *reopens on the search…*).
+  a shout…*, *changes nothing for Enter…*, *reopens on the search…*).
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

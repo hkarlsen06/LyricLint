@@ -177,6 +177,26 @@ describe('find and replace', () => {
 		expect(page.getByRole('button', { name: 'Replace all 1' }).elements()).toHaveLength(0);
 	});
 
+	// `Replace` is not drawn beside an empty replacement, and Enter in the field
+	// used to run it all the same: the current match was deleted.
+	it('changes nothing for Enter in an empty Replace with field', async () => {
+		const handle = await mount();
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('echo');
+		await expect.poll(() => document.querySelector('.ll-find__status')?.textContent).toBe('1 of 3');
+
+		const replace = page.getByRole('textbox', { name: 'Replace with' });
+		await replace.click();
+		await userEvent.keyboard('{Enter}');
+		expect(handle.getSnapshot().text).toBe('Echo one\nEcho two\nEcho three');
+		expect(document.querySelector('.ll-find__status')?.textContent).toBe('1 of 3');
+
+		// With a replacement to write, Enter is the `Replace` it sits beside.
+		await replace.fill('Song');
+		await userEvent.keyboard('{Enter}');
+		expect(handle.getSnapshot().text).toBe('Song one\nEcho two\nEcho three');
+	});
+
 	// `Replace all` hides itself once nothing matches, and a hidden control drops
 	// its focus onto the page, where Escape no longer closes the bar.
 	it('hands focus to Find when a replace command removes itself', async () => {

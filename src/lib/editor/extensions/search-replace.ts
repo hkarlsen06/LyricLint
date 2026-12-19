@@ -526,9 +526,12 @@ class FindPanel implements Panel {
 	 * The diff is drawn on the current match, so `Replace` acts on that one.
 	 *
 	 * A match that is not on screen is shown first: the press that changes a line
-	 * is always made with that line and its diff in view.
+	 * is always made with that line and its diff in view. An empty replacement
+	 * draws no diff and no command, so Enter in the empty field does nothing:
+	 * deleting a word is not something this bar offers.
 	 */
 	private replaceCurrent(): void {
+		if (!this.view.state.field(findField).replace) return;
 		const { match, index } = currentMatch(this.view.state);
 		if (!match) return;
 		if (!this.inView(match)) {
