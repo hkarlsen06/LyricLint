@@ -407,3 +407,49 @@ describe('the scope on the line below a linked section', () => {
 		expect(apart.doc().match(/\nN/gu)).toHaveLength(1);
 	});
 });
+
+describe('the marks on lines undo has put back', () => {
+	const choruses = headersOf(/^\[Chorus \d\]/gmu);
+	const end = THREE.indexOf('Hold on') + 'Hold on'.length;
+
+	it('go each time the edit is undone, and return each time it is redone', () => {
+		const { caret, type, undo, redo, marked, summary, doc } = draft(THREE, choruses);
+		caret(end);
+		type('X');
+		const lines = marked();
+		expect(lines).toHaveLength(2);
+
+		undo();
+		expect(doc()).toBe(THREE);
+		expect(marked()).toEqual([]);
+		redo();
+		expect(marked()).toEqual(lines);
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+
+		// The second time round the lines are the mirror's again, and then nobody's.
+		undo();
+		expect(doc()).toBe(THREE);
+		expect(marked()).toEqual([]);
+		expect(summary()).toBeUndefined();
+		redo();
+		expect(marked()).toEqual(lines);
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+	});
+
+	it('go with a composed edit, whose commit joins the keys before it', () => {
+		const { caret, compose, undo, redo, marked, doc } = draft(THREE, choruses);
+		caret(end);
+		compose('ab');
+		expect(doc().match(/Hold onab/gu)).toHaveLength(3);
+		const lines = marked();
+		expect(lines).toHaveLength(2);
+
+		undo();
+		expect(doc()).toBe(THREE);
+		expect(marked()).toEqual([]);
+		redo();
+		expect(marked()).toEqual(lines);
+		undo();
+		expect(marked()).toEqual([]);
+	});
+});

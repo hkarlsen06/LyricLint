@@ -331,22 +331,28 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 });
 
 /**
- * Undo takes the receipt back with the edit, and redo returns both. A step
- * that changes the links and no lyric ends the receipt, and undoing that step
- * returns it.
+ * Undo takes the receipt and the marks back with the edit, and redo returns
+ * them. A step that changes the links and no lyric ends the receipt, and
+ * undoing that step returns it.
+ *
+ * A step that puts them back (an undo, a redo, `Keep only here`) is recorded
+ * like the edit it reverses: history runs each step both ways any number of
+ * times, and every pass has to leave what stood before it. So is any edit made
+ * while lines are marked, since undoing it returns those lines as marked.
  */
 const linkedEditHistory = invertedEffects.of((transaction) => {
 	const before = transaction.startState.field(linkedEditField, false);
 	if (!before) return [];
+	const restores = transaction.effects.some((effect) => effect.is(restoreLinkedEditsEffect));
 	if (!transaction.docChanged) {
-		// Undoing such a step puts the receipt back, so redoing it has to take it away again.
-		const restores = transaction.effects.some((effect) => effect.is(restoreLinkedEditsEffect));
 		return restores || before.receipt?.source.ends?.(transaction)
 			? [restoreLinkedEditsEffect.of(before)]
 			: [];
 	}
 	const mirrored = transaction.effects.some((effect) => effect.is(linkedEditEffect));
-	return before.receipt || mirrored ? [restoreLinkedEditsEffect.of(before)] : [];
+	return before.receipt || before.marks.size || mirrored || restores
+		? [restoreLinkedEditsEffect.of(before)]
+		: [];
 });
 
 export interface LinkedEditSummary {

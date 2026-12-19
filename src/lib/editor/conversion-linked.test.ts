@@ -238,3 +238,28 @@ describe('a Musixmatch receipt and a later change to the links', () => {
 		expect(summary()).toMatchObject({ message: 'Kept only in Chorus 1', kept: true });
 	});
 });
+
+describe('the Musixmatch marks on lines undo has put back', () => {
+	it('go each time the edit is undone, and return each time it is redone', () => {
+		const { caret, type, startOf, undo, redo, marked, summary, doc } = draft(SONG);
+		const before = doc();
+		caret(startOf(1) + 'Hold'.length);
+		type('s');
+		const lines = marked();
+		expect(lines).toHaveLength(2);
+
+		undo();
+		expect(doc()).toBe(before);
+		expect(marked()).toEqual([]);
+		redo();
+		expect(marked()).toEqual(lines);
+
+		undo();
+		expect(doc()).toBe(before);
+		expect(marked()).toEqual([]);
+		expect(summary()).toBeUndefined();
+		redo();
+		expect(marked()).toEqual(lines);
+		expect(summary()?.message).toBe('Also changed Chorus 2 and Chorus 3');
+	});
+});

@@ -407,7 +407,12 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 - **Lines a linked edit changed in other sections are marked in the gutter**, in both formats:
   a dot before the line number, and the number in semibold (`ll-linked-change` on the line-number cell, so the
   gutter gains no column). The marks outlast the receipt and later edits, follow undo and redo,
-  and leave with `Keep only here`. They clear at a save point. Here that is the lyrics being
+  and leave with `Keep only here`. History puts back the marks that stood before each step it
+  passes, in either direction and however often: `linkedEditHistory` records them for a mirrored
+  edit, for any edit made while lines are marked, and for every step that itself restores them
+  (an undo, a redo, `Keep only here`), and the effect keeps its marks through the changes an
+  IME commit joins to it. A line undo has put back as it was is therefore never left marked.
+  `linked-edit.test.ts` and `conversion-linked.test.ts` pin that. They clear at a save point. Here that is the lyrics being
   copied or exported (`settleLinkedEdits`, which the controller calls after `copy` and
   `exportText`) or the draft closing. Autosave is not one.
 - **A link is reviewed over the lyrics, in one dialog, from every entry.** The header's link
