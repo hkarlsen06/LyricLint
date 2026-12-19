@@ -135,7 +135,7 @@ export function sharedStretchMarks(
 	return marks;
 }
 
-/** The lyrics one section owns. */
+/** What one section owns: its lyrics, and in a Genius draft the header line above them. */
 export interface OwnedSpan extends TextRange {
 	/** Text added at `to` belongs to the section that starts there. */
 	open?: true;
@@ -195,7 +195,7 @@ export interface LinkedSections {
  * start of a Genius header, or a position in a Musixmatch section's lyrics.
  */
 export interface LinkedSource {
-	/** The lyrics the section at `key` owns: an edit inside them is its own. */
+	/** What the section at `key` owns: a change inside it is the section's own. */
 	span(state: EditorState, key: number): OwnedSpan | undefined;
 	sections(state: EditorState): LinkedSections;
 	/** A run that starts from this state's links. Nothing where no run can start. */

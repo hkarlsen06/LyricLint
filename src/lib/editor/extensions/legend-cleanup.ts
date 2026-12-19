@@ -9,6 +9,7 @@ import {
 	type ArrivingVoice
 } from '#lib/performers/legend-cleanup.js';
 import { editorComposingField, parsedDocumentForState } from './editor-state.js';
+import { keepOnlyHereAnnotation } from './section-links.js';
 
 /**
  * The legend voices a paste brought with it: for each styled slot in the
@@ -33,8 +34,11 @@ export const arrivingVoices = Annotation.define<readonly ArrivingVoice[]>();
  * document edit: one snapshot is emitted, one history event is recorded, and
  * one undo therefore restores the exact previous text. Undo/redo transactions
  * are exempt so history replay always reproduces stored states byte for byte,
- * and IME composition is never interrupted. The domain function is a fixpoint
- * (it returns no edits for an already-clean legend), so this cannot loop.
+ * and IME composition is never interrupted. `Keep only here` is exempt too: it
+ * puts the other copies back as they read before a linked edit, header and
+ * all, and changes nothing in the section that keeps the edit. The domain
+ * function is a fixpoint (it returns no edits for an already-clean legend), so
+ * this cannot loop.
  */
 export function legendCleanupFilter(): Extension {
 	return EditorState.transactionFilter.of((transaction) => {
@@ -51,6 +55,9 @@ export function legendCleanupFilter(): Extension {
 		}
 		const userEvent = transaction.annotation(Transaction.userEvent);
 		if (userEvent === 'undo' || userEvent === 'redo') {
+			return transaction;
+		}
+		if (transaction.annotation(keepOnlyHereAnnotation)) {
 			return transaction;
 		}
 		// Each section's slots before the edit, keyed by where its header lands

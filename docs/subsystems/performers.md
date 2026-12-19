@@ -291,7 +291,9 @@ format itself: `docs/performer-tagging.md`
 - `legendCleanupFilter` drops a legend group only when the transaction stopped its slot's use
   (`cleanupLegendSlots`' `usedBefore`, sections matched by mapped header position). A legend
   typed ahead of its lyrics, or an unused slot the user kept, is never pruned by an unrelated
-  keystroke; `performer.unused-legend-slot` still offers the whole-document cleanup. Kept groups
+  keystroke; `performer.unused-legend-slot` still offers the whole-document cleanup. Undo, redo,
+  IME composition and `Keep only here` are exempt: the last puts the other linked sections back
+  as they read before an edit, legend included (`docs/subsystems/section-links.md`). Kept groups
   rejoin through `joinLegendGroups`, and a whole-legend removal goes through
   `legendRemovalRange` (from the end of the name part, so `[Couplet 1 : A]` leaves `[Couplet 1]`).
   Only letters and digits count as a plain voice in `usedStyleSlots`: the parentheses around

@@ -42,11 +42,16 @@ import {
 
 /**
  * A Genius draft's sections, as the receipt reads them: a section is addressed
- * by the start of its header and owns the lyrics down to the next one. The
- * Musixmatch reading is `conversionLinkedSource`.
+ * by the start of its header and owns that header's line and the lyrics down
+ * to the next one. The legend a header loses or gains with an edit to its
+ * lyrics is therefore that section's own change. The Musixmatch reading is
+ * `conversionLinkedSource`.
  */
 const sectionLinkSource: LinkedSource = {
-	span: (state, key) => ownedSpan(state, key),
+	span(state, key) {
+		const owned = ownedSpan(state, key);
+		return owned && { from: owned.from, to: owned.to };
+	},
 	sections(state) {
 		const parsed = parsedDocumentForState(state);
 		const names = linkingSectionNames(parsed);
@@ -67,11 +72,23 @@ const sectionLinkSource: LinkedSource = {
 		// The passages before the run and its net change are all `keep` reads.
 		const run: LinkedRun = {
 			after: () => run,
-			keep: ({ key, edits, changes, before, after }) => [
-				replacePassageStateEffect.of(
-					localizedPassages(passages, key, edits, changes, before.toString(), after.toString())
-				)
-			]
+			keep({ key, edits, changes, before, after }) {
+				const owned = ownedSpan(state, key);
+				if (!owned) return undefined;
+				return [
+					replacePassageStateEffect.of(
+						localizedPassages(
+							passages,
+							key,
+							owned.lyrics,
+							edits,
+							changes,
+							before.toString(),
+							after.toString()
+						)
+					)
+				];
+			}
 		};
 		return run;
 	},
@@ -136,10 +153,11 @@ const touchedLine = new TouchedLine();
  * Put the receipt and the marks back as they stood, in the coordinates of the
  * document the effect lands in. History carries it so the receipt follows undo
  * and redo, and `Keep only here` installs its own outcome with it. Mapped
- * through a real change it is dropped: a receipt describes one document.
+ * through a real change the marks follow their lines and the receipt is left
+ * behind: a receipt describes one document.
  */
 const restoreLinkedEditsEffect = StateEffect.define<LinkedEdits>({
-	map: (value, changes) => (changes.empty ? value : undefined)
+	map: (value, changes) => (changes.empty ? value : { marks: value.marks.map(changes) })
 });
 
 /** A save point: the lyrics were copied or exported, and the marks have done their job. */

@@ -350,9 +350,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   for an edit made inside one linked Musixmatch section), so typing, deleting, a replaced
   selection, a paste and an IME commit are all covered. An edit spread over several Musixmatch
   sections, such as replace all, was typed in none of them: it mirrors and leaves no receipt.
-  The record's changes outside the typing section's own lyrics are what the receipt says:
+  The record's changes outside the typing section are what the receipt says:
   `Also changed Chorus 2 and Chorus 3`, a `Line N` jump per section reached (the view scrolls and the caret stays), `Keep only here` and
-  `Undo`. A run that leaves the other copies as they were (a letter typed and deleted) has no
+  `Undo`. A Genius section owns its header line as well as its lyrics (`ownedSpan`), so the
+  legend name cleanup takes from the typing section's header in the same edit is that section's
+  own change: the receipt never names the section being typed in, and its header gets no mark. A run that leaves the other copies as they were (a letter typed and deleted) has no
   receipt. It is drawn and announced once per run, never per key, and its controls never take
   focus. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
   and then its key hint to fit there. With no room, or with that line out of view, it is a row
@@ -364,8 +366,12 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   `keepLinkedEditHere` reverts the other sections' changes to the run's base text, checks that
   the result equals the typing section's own changes applied to that base, and installs the link
   state those edits would have left under `Edit this section only` (`LinkedRun.keep`; in a
-  Genius draft `localizedPassages`: `mapPassageState`, then `detachPassageRange` per edit). The mirror passes the transaction
-  untouched (`keepOnlyHereAnnotation`). It is one undo step, and the receipt then reads
+  Genius draft `localizedPassages`: `mapPassageState`, then `detachPassageRange` per edit to the lyrics). The mirror and
+  legend cleanup both pass the transaction untouched (`keepOnlyHereAnnotation`), so every other
+  section reads exactly as before the run, header and legend included, and the typing section
+  keeps its edit and the header that edit left it. The effects that install the outcome map
+  through a change a later filter adds: the passages follow it (`replacePassageStateEffect`),
+  and so do the marks, though the receipt is then left behind. It is one undo step, and the receipt then reads
   `Kept only in Chorus 1` with `Undo`. With nothing to keep, or with the lyrics changed under
   it, it refuses out loud. The chord is its own because `Mod-Shift-L` arms a mode for the keys
   to come and never rewrites lyrics.

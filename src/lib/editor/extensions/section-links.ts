@@ -111,11 +111,27 @@ export const setSectionLinkEffect = StateEffect.define<{
 const transferPassageEffect = StateEffect.define<readonly PassageMember[]>();
 const reconnectPassageEffect = StateEffect.define<readonly PassageMember[]>();
 const detachPassageEffect = StateEffect.define<PassageMember>();
+/** Passages carried into the document a change leaves. The `run` stays behind with its coordinates. */
+function mapPassages(value: PassageState, changes: ChangeDesc): PassageState {
+	const mapped = (member: PassageMember): PassageMember => ({
+		header: changes.mapPos(member.header, 1),
+		from: changes.mapPos(member.from, -1),
+		to: changes.mapPos(member.to, 1)
+	});
+	return {
+		passages: value.passages.map((passage) => ({ members: passage.members.map(mapped) })),
+		detached: value.detached.map(mapped)
+	};
+}
+
 /**
  * Complete replacement in the resulting document's coordinates (a composition
- * commit, and `Keep only here`).
+ * commit, and `Keep only here`). A filter that runs later may add a change of
+ * its own to the same transaction, and the passages follow it.
  */
-export const replacePassageStateEffect = StateEffect.define<PassageState>();
+export const replacePassageStateEffect = StateEffect.define<PassageState>({
+	map: (value, changes) => (changes.empty ? value : mapPassages(value, changes))
+});
 
 /**
  * An edit the mirror carried into other copies: the section it was made in and
@@ -192,20 +208,7 @@ const restoreSectionLinksEffect = StateEffect.define<{
 			to: changes.mapPos(hole.to, 1)
 		})),
 		// No `run`: it was read in coordinates this mapping leaves behind.
-		passages: {
-			passages: value.passages.passages.map((passage) => ({
-				members: passage.members.map((member) => ({
-					header: changes.mapPos(member.header, 1),
-					from: changes.mapPos(member.from, -1),
-					to: changes.mapPos(member.to, 1)
-				}))
-			})),
-			detached: value.passages.detached.map((member) => ({
-				header: changes.mapPos(member.header, 1),
-				from: changes.mapPos(member.from, -1),
-				to: changes.mapPos(member.to, 1)
-			}))
-		}
+		passages: mapPassages(value.passages, changes)
 	})
 });
 
@@ -2185,11 +2188,14 @@ export const sectionLinkDecorations = EditorView.decorations.compute(
  * `Keep only here`, as link state: the passages `base` would hold had `edits`
  * been made with `Edit this section only` on. `edits` and `changes` describe the
  * typing copy's own net change against `base`, and the answer is in the
- * coordinates of the document they produce.
+ * coordinates of the document they produce. `lyrics` is where that copy's
+ * lyrics start: a change to the header above them (its legend, cleaned up with
+ * the edit) is the copy's own and is no passage.
  */
 export function localizedPassages(
 	base: PassageState,
 	header: number,
+	lyrics: number,
 	edits: readonly TextEdit[],
 	changes: ChangeSet,
 	before: string,
@@ -2197,16 +2203,24 @@ export function localizedPassages(
 ): PassageState {
 	let next = mapPassageState(base, changes, edits, before, after);
 	for (const edit of edits) {
+		if (edit.to < lyrics) continue;
 		next = detachPassageRange(next, {
 			header: changes.mapPos(header, 1),
-			from: changes.mapPos(edit.from, -1),
+			from: changes.mapPos(Math.max(edit.from, lyrics), -1),
 			to: changes.mapPos(edit.to, 1)
 		});
 	}
 	return { passages: next.passages, detached: next.detached };
 }
 
-/** The lyrics one header owns: from its line's end to the next header, wherever that is. */
-export function ownedSpan(state: EditorState, header: number): TextRange | undefined {
-	return passageBounds(parsedDocumentForState(state), header);
+/**
+ * What one header owns: its own line and the lyrics below it, down to the next
+ * header, wherever that is. `lyrics` is where the lyrics start.
+ */
+export function ownedSpan(
+	state: EditorState,
+	header: number
+): (TextRange & { lyrics: number }) | undefined {
+	const lyrics = passageBounds(parsedDocumentForState(state), header);
+	return lyrics && { from: header, to: lyrics.to, lyrics: lyrics.from };
 }
