@@ -9,7 +9,8 @@ Touches: `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/DocumentToolba
 `src/lib/ui/primitives/select/`, `src/lib/conversion/stanzas.ts`,
 `src/lib/editor/overlays/SectionTagPicker.svelte`,
 `src/lib/ui/tools/` (SongPanel/PreferencesPanel: the Tools→Song+Preferences split), `src/lib/ui/layout/DocumentTitle.svelte`,
-`src/lib/editor/extensions/document-placeholder.ts`, `src/lib/ui/layout/workspace-entrance.ts`,
+`src/lib/editor/extensions/document-placeholder.ts`, `src/lib/editor/extensions/tray-clearance.ts`,
+`src/lib/ui/layout/workspace-entrance.ts`,
 `src/lib/ui/layout/DraftStart.svelte`, `src/lib/ui/layout/ExportDialog.svelte`,
 `src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`,
 `src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`,
@@ -395,7 +396,13 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   Desktop glyphs are the marks they insert; tooltips carry the name (and the keystroke where one exists). Up to four editing/source glyphs
   precede the icon-only expand/restore control at the right edge. The audio note
   stays in that row as the source changes. `Workspace.svelte.test.ts` measures its width
-  and right edge.
+  and right edge. The tray floats level with the document's first line, which is nearly
+  always a section header and so is where the editor writes beside the text (the linked
+  scope, the rename receipt and its answers). That line ends where the tray begins
+  (`extensions/tray-clearance.ts`, from the measured `--editor-actions-width`), so what does
+  not fit wraps under the header instead of running under the tray. Only the first line
+  gives the room: a padding that followed the scroll would rewrap lyrics as they pass.
+  `EditorPane.svelte.test.ts` (*ends the first line where the floating action tray begins*).
 - Find and replace reserves space for the measured action tray, including Selection language.
   Each group wraps within the available width. In narrow desktop windows the controls use
   the full width below the tray. CodeMirror panels use `--layer-editor-panel`.

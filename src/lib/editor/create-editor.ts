@@ -51,6 +51,7 @@ import {
 	headerRenameReceiptDecorations,
 	headerRenameReceiptTheme
 } from './extensions/header-rename-receipt.js';
+import { trayClearance } from './extensions/tray-clearance.js';
 import {
 	legendCleanupFilter,
 	voicesInFlightCopy,
@@ -988,6 +989,7 @@ export function createLyricEditor(
 		lineAnchorTheme,
 		sectionLinkTheme,
 		headerRenameReceiptTheme,
+		trayClearance,
 		lyricSync(syncOptions),
 		lyricSyncTheme,
 		// The find keys are the bar's own. CodeMirror's search keymap is kept for

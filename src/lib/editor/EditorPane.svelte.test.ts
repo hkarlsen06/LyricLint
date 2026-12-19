@@ -668,6 +668,37 @@ describe('EditorPane', () => {
 		expect(document.querySelector('.ll-rename-receipt')).toBeNull();
 	});
 
+	it('ends the first line where the floating action tray begins', async () => {
+		// The shell measures the tray and hands its width down (`Workspace.svelte`).
+		const root = document.documentElement;
+		root.style.setProperty('--editor-actions-width', '168px');
+		try {
+			const { handle } = await mountEditor({
+				text: ['[Verse 1: Avery]', 'Avery opens the song', '', '[Chorus: Avery]', 'Again'].join(
+					'\n'
+				),
+				displayContext: context({ performers: performers() })
+			});
+			handle.setSelection({ anchor: 15, head: 15 });
+			handle.focus();
+			await userEvent.keyboard('n');
+
+			const receipt = document.querySelector<HTMLElement>('.cm-line .ll-rename-receipt')!;
+			const [first, second] = [...document.querySelectorAll<HTMLElement>('.cm-line')];
+			expect(receipt.closest('.cm-line')).toBe(first);
+			const room = parseFloat(getComputedStyle(first).paddingInlineEnd);
+			// The tray's width and its inset on either side.
+			expect(room).toBeGreaterThan(168);
+			expect(receipt.getBoundingClientRect().right).toBeLessThanOrEqual(
+				first.getBoundingClientRect().right - room + 0.5
+			);
+			// A line the tray does not float beside keeps its whole measure.
+			expect(parseFloat(getComputedStyle(second).paddingInlineEnd)).toBeLessThan(room);
+		} finally {
+			root.style.removeProperty('--editor-actions-width');
+		}
+	});
+
 	it('keeps the rename receipt until the next edit and answers Only this header', async () => {
 		const text = [
 			'[Verse 1: Avery]',
