@@ -1,5 +1,5 @@
 import { SearchCursor } from '@codemirror/search';
-import type { Text } from '@codemirror/state';
+import { findClusterBreak, type Text } from '@codemirror/state';
 
 export interface MatchRange {
 	from: number;
@@ -129,6 +129,18 @@ function standsAlone(doc: Text, match: MatchRange): boolean {
 }
 
 /**
+ * Whether `pos` falls between two characters as a reader sees them, and not
+ * inside one: an emoji and its skin tone, the people of a joined family and
+ * the two halves of a flag are each one character.
+ */
+function isClusterBreak(doc: Text, pos: number): boolean {
+	const line = doc.lineAt(pos);
+	const at = pos - line.from;
+	if (at === 0 || at === line.length) return true;
+	return findClusterBreak(line.text, findClusterBreak(line.text, at, false)) === at;
+}
+
+/**
  * Every place the search text occurs, as the find bar counts them.
  *
  * A search that starts or ends on a letter or a digit is a search for a word,
@@ -138,7 +150,7 @@ function standsAlone(doc: Text, match: MatchRange): boolean {
  * accented or non-Latin neighbour is a letter like any other.
  *
  * A range that would cut a character in two is never a match: the base letter
- * under a combining accent, or half of a ligature.
+ * under a combining accent, half of a ligature, or part of an emoji.
  */
 export function scanFind(doc: Text, search: string, includeInside = false): FindScan {
 	if (!search) return NO_MATCHES;
@@ -151,6 +163,7 @@ export function scanFind(doc: Text, search: string, includeInside = false): Find
 		const { from, to, precise } = step.value;
 		if (!precise || from === to) continue;
 		if (MARK.test(firstChar(doc.sliceString(to, Math.min(doc.length, to + 2))))) continue;
+		if (!isClusterBreak(doc, from) || !isClusterBreak(doc, to)) continue;
 		const range = { from, to };
 		if (standsAlone(doc, range)) {
 			matches.push(range);

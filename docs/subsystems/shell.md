@@ -433,8 +433,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   side is an English ending (`'s`, `'ll`, `'re`, `'ve`, `'d`, `'m`) or one or two elided letters
   (`l'amour`, `qu'il`), which leave the word beside them standing. Scripts written without
   spaces (Han, kana, Thai, Lao, Khmer, Myanmar, Tibetan) have no word edge to test. A range
-  that would cut a character in two (a base letter under a combining mark, half a ligature) is
-  never a match.
+  that would cut a character in two (a base letter under a combining mark, half a ligature,
+  an emoji without its skin tone, one person of a joined family, half a flag) is never a
+  match: both of its ends are grapheme cluster breaks.
   A search typed in lower case matches either case and writes each replacement in its match's
   capitals (`replacementFor`, which reads the match with the rest of its line). `Hold` becomes
   `Wait`, and a one-letter capital passes on an initial capital only. A match capitalised word

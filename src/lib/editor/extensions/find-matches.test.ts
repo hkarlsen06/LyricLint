@@ -86,6 +86,25 @@ describe('scanFind', () => {
 		expect(found('cafe\u0301', 'café').words).toEqual(['cafe\u0301']);
 	});
 
+	it('never cuts an emoji in two', () => {
+		const thumb = '\u{1f44d}';
+		const toned = `${thumb}\u{1f3fd}`;
+		const man = '\u{1f468}';
+		const family = `${man}\u200d\u{1f469}\u200d\u{1f467}`;
+		const norway = '\u{1f1f3}\u{1f1f4}';
+		const sweden = '\u{1f1f8}\u{1f1ea}';
+		// A skin tone, a joined family and a flag are each one character.
+		expect(found(`${toned} ${thumb}`, thumb)).toMatchObject({ at: [5], inside: 0 });
+		expect(found(`${family} ${man}`, man)).toMatchObject({ at: [9], inside: 0 });
+		expect(found(`${family} ${man}`, '\u{1f469}').words).toEqual([]);
+		expect(found(`${norway}${sweden}`, '\u{1f1f4}\u{1f1f8}').words).toEqual([]);
+		// The whole character is found, alone or in a run of them.
+		expect(found(`${toned}${toned}`, toned)).toMatchObject({ at: [0, 4] });
+		expect(found(`${thumb}${thumb} ${family}`, thumb)).toMatchObject({ at: [0, 2] });
+		expect(found(`${family} ${man}`, family)).toMatchObject({ at: [0] });
+		expect(found(`${norway}${sweden}`, sweden)).toMatchObject({ at: [4] });
+	});
+
 	it('finds nothing for an empty search', () => {
 		expect(found('anything', '')).toEqual({ words: [], at: [], inside: 0 });
 	});
