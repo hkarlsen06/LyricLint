@@ -10,7 +10,8 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 `src/lib/ui/linking/`, `src/lib/rules/catalog/section-unlinked-repeat.ts`,
 `src/lib/performers/transform.ts`, `src/lib/persistence/copy.ts`,
 `src/lib/conversion/links.ts`, `src/lib/conversion/link-ranges.ts`,
-`src/lib/conversion/link-discovery.ts`
+`src/lib/conversion/link-discovery.ts`, `src/lib/editor/extensions/conversion-sections.ts`,
+`src/lib/editor/extensions/conversion-scope.ts`
 
 ## The rules
 
@@ -74,6 +75,21 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   `Tag sections in Song` opens the tab where tags are set. With no link and no set to offer the
   panel says what a link needs in the words the Song tab uses (stanza, tag, section), with that
   button whenever there is a stanza to tag and no control that would do nothing.
+- **A Musixmatch section's rule carries its link controls** (`conversion-sections.ts`). After
+  the tag, a linked section's rule shows the `Link` glyph (`Manage linking`, opening that
+  section's review), the mode toggle (`Pen`, named `Edit this section only`, with
+  `aria-pressed`) and the word `Linked`. An unlinked section that `discoverLink` finds a copy
+  for shows `Link repeats`, which opens the same review; a section with nothing to link shows
+  no control. Editing one section alone changes both glyphs (`LinkBreak`, `PencilLine`), the
+  word (`Editing this section only`) and the weight of the rule, so no state rests on colour.
+  The controls are shared-silhouette buttons: the row is as tall with them as without, Enter
+  and Space press them (`pressed`), a coarse pointer gets the shared 44px floor, and the widget
+  patches itself in place (`updateDOM`) so a pressed toggle keeps the focus. Where the measure
+  is too narrow for all of it the sentence is cut short first and the name wraps next; the
+  controls keep their size, so changing the mode never changes the row's height. `Mod-Shift-L`
+  asks `conversionSectionAt` for the section whose own stanza holds the caret and refuses in
+  an untagged stanza; an edit addressed to a range asks for the owning section instead.
+  `conversion-sections.svelte.test.ts` covers the controls.
 - **In Musixmatch a link reaches a tagged section's own stanza** (`conversionLinkRanges`).
   Where an untagged stanza follows inside the section, the range ends on the last line of the
   tagged one, read from the projection the writer tags. Those lines are never compared, aligned,

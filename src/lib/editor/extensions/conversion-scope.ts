@@ -1,6 +1,7 @@
 import { StateEffect, StateField, Transaction } from '@codemirror/state';
 import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { firstStanzaEnd } from '#lib/conversion/link-ranges.js';
 import type { TextRange } from '#lib/core/types.js';
 import { setConversionStateEffect } from './conversion-effects.js';
 import { conversionForState } from './conversion-state.js';
@@ -26,8 +27,20 @@ export const conversionScopeField = StateField.define<string | undefined>({
 export function conversionSectionLocal(state: EditorState): string | undefined {
 	return state.field(conversionScopeField, false);
 }
-/** A real selected passage must fit one retained section, including coincident boundaries. */
-export function conversionSectionAt(state: EditorState, range: TextRange): string | undefined {
+/**
+ * A real selected passage must fit one retained section, including coincident boundaries.
+ *
+ * `linked` asks what linking asks: the section's own stanza. A caret in an
+ * untagged stanza under a tag is in no section, so `Edit this section only`
+ * cannot be switched on for the chorus above from a verse nothing links.
+ * `owned` asks what the section owns up to the next tag, for an edit that is
+ * addressed to a range and only needs a section to stay inside.
+ */
+export function conversionSectionAt(
+	state: EditorState,
+	range: TextRange,
+	reach: 'linked' | 'owned' = 'linked'
+): string | undefined {
 	const conversion = conversionForState(state);
 	if (
 		!conversion ||
@@ -42,7 +55,13 @@ export function conversionSectionAt(state: EditorState, range: TextRange): strin
 		return undefined;
 	const sections = conversion.projection.sections;
 	const index = sections.findLastIndex((section) => section.at <= range.from);
-	if (index < 0 || range.to > (sections[index + 1]?.at ?? state.doc.length)) return undefined;
+	const end = sections[index + 1]?.at ?? state.doc.length;
+	if (index < 0 || range.to > end) return undefined;
+	if (reach === 'linked') {
+		const at = sections[index]!.at;
+		const stanza = firstStanzaEnd(state.doc.sliceString(at, end));
+		if (stanza !== undefined && range.to > at + stanza) return undefined;
+	}
 	return sections[index]!.id;
 }
 export function cancelConversionSectionLocal(view: EditorView): boolean {

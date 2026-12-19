@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { cdp, page } from 'vitest/browser';
 import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { conversionSectionAt } from './extensions/conversion-scope.js';
 
 const editors: LyricEditorInstance[] = [];
 afterEach(async () => {
@@ -20,6 +21,7 @@ function mount(text: string, width: number, switchToMusixmatch = true) {
 	document.body.append(host);
 	const request = vi.fn();
 	const requestLink = vi.fn();
+	const announce = vi.fn();
 	const editor = createLyricEditor(host, {
 		initialText: text,
 		sectionGhosts: false,
@@ -29,14 +31,14 @@ function mount(text: string, width: number, switchToMusixmatch = true) {
 			onAssignRequest: vi.fn(),
 			onSectionHeaderRequest: vi.fn(),
 			onDiagnosticActivate: vi.fn(),
-			onAnnouncement: vi.fn(),
+			onAnnouncement: announce,
 			onSectionDetailRequest: request,
 			onSectionLinkRequest: requestLink
 		}
 	});
 	editors.push(editor);
 	if (switchToMusixmatch) editor.handle.switchProfile!('musixmatch');
-	return { ...editor, request, requestLink, host };
+	return { ...editor, request, requestLink, announce, host };
 }
 
 describe('retained section boundaries', () => {
@@ -187,10 +189,13 @@ describe('retained section boundaries', () => {
 		).toEqual({ ok: true });
 		const model = handle.getSnapshot().conversion!.model;
 		expect(handle.toggleConversionSectionLocal!(sections[0]!)).toBe(true);
-		const button = view.dom.querySelector<HTMLButtonElement>('[data-local-editing]')!;
-		expect(button.textContent).toContain('Editing only here');
+		const row = view.dom.querySelector<HTMLElement>('[data-local-editing]')!;
+		expect(row.querySelector('.ll-conversion-link__status')!.textContent).toBe(
+			'Editing this section only'
+		);
+		const button = row.querySelector<HTMLButtonElement>('.ll-conversion-section')!;
 		expect(button.getAttribute('aria-label')).toContain('editing only here');
-		expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
+		expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(
 			view.dom.getBoundingClientRect().right + 1
 		);
 		expect(handle.getSnapshot().conversion!.model).toBe(model);
@@ -205,6 +210,46 @@ describe('retained section boundaries', () => {
 		).toEqual({ ok: true });
 		expect(view.dom.querySelector('[data-local-editing]')).toBeNull();
 		expect(handle.getSnapshot().text).toBe('Moon rises\n\nMoon rises');
+	});
+
+	it('edits one section only from its own stanza, and refuses in the untagged stanza under it', () => {
+		const { handle, view, announce } = mount(
+			'[Chorus]\nHold on tight\n\nRadio is playing\n\n[Chorus]\nHold on tight',
+			800
+		);
+		const sections = handle.getSnapshot().conversion!.model.sections.map((section) => section.id);
+		expect(
+			handle.dispatchConversionAction!(
+				{ kind: 'linkSections', sectionIds: sections },
+				handle.getSnapshot().revision
+			)
+		).toEqual({ ok: true });
+		const caret = (word: string) => {
+			const at = view.state.doc.toString().indexOf(word) + 2;
+			return { from: at, to: at };
+		};
+		// The verse is owned by the chorus above it and is in no link.
+		expect(conversionSectionAt(view.state, caret('Radio'))).toBeUndefined();
+		expect(conversionSectionAt(view.state, caret('Radio'), 'owned')).toBe(sections[0]);
+		expect(conversionSectionAt(view.state, caret('Hold'))).toBe(sections[0]);
+		const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+		const chord = {
+			key: 'L',
+			code: 'KeyL',
+			keyCode: 76,
+			shiftKey: true,
+			metaKey: mac,
+			ctrlKey: !mac
+		};
+		view.dispatch({ selection: { anchor: caret('Radio').from } });
+		fireEvent.keyDown(view.contentDOM, chord);
+		expect(view.dom.querySelector('[data-local-editing]')).toBeNull();
+		expect(announce).toHaveBeenLastCalledWith(
+			'Place the cursor in a linked section before changing its editing scope.'
+		);
+		view.dispatch({ selection: { anchor: caret('Hold').from } });
+		fireEvent.keyDown(view.contentDOM, chord);
+		expect(view.dom.querySelector('[data-local-editing]')).not.toBeNull();
 	});
 
 	it('applies an assistant only-here operation to one Musixmatch member and resumes mirroring untouched words', () => {
@@ -293,4 +338,198 @@ describe('retained section boundaries', () => {
 			expect(handle.getSnapshot().text).toBe(`[${label}]\nMoon rises\n[Chorus]\nStars fall`);
 		}
 	);
+});
+
+describe('link controls on a section rule', () => {
+	const SONG = [
+		'[Chorus]\nHold on tight\nCarry me home',
+		'[Verse]\nRadio is playing',
+		'[Chorus]\nHold on tight\nCarry me home again',
+		'[Bridge]\nNothing left to say'
+	].join('\n\n');
+	const rowOf = (view: { dom: HTMLElement }, id: string) =>
+		view.dom.querySelector<HTMLElement>(`[data-section-id="${id}"]`)!.parentElement!;
+	const frame = () =>
+		new Promise<void>((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+		);
+	function linked(width = 800) {
+		const mounted = mount(SONG, width);
+		const ids = mounted.handle
+			.getSnapshot()
+			.conversion!.model.sections.map((section) => section.id);
+		const [first, verse, second, bridge] = ids as [string, string, string, string];
+		const link = () =>
+			mounted.handle.dispatchConversionAction!(
+				{ kind: 'linkSections', sectionIds: [first, second] },
+				mounted.handle.getSnapshot().revision
+			);
+		return { ...mounted, first, verse, second, bridge, link };
+	}
+
+	it('offers a link on a section with a copy, and nothing where there is none', () => {
+		const { view, first, verse, second, bridge } = linked();
+		for (const id of [first, second]) {
+			const row = rowOf(view, id);
+			expect(row.dataset.link).toBe('available');
+			const setup = row.querySelector<HTMLButtonElement>('.ll-conversion-link__setup')!;
+			expect(setup.textContent).toBe('Link repeats');
+			expect(setup.getAttribute('aria-label')).toMatch(/^Link repeats of Chorus [12]$/u);
+		}
+		for (const id of [verse, bridge]) {
+			const row = rowOf(view, id);
+			expect(row.dataset.link).toBeUndefined();
+			expect(row.querySelector('.ll-conversion-link')!.childElementCount).toBe(0);
+		}
+		// The name keeps its one line beside the controls and without them.
+		for (const id of [first, verse]) {
+			const name = document.createRange();
+			name.selectNodeContents(view.dom.querySelector(`[data-section-id="${id}"]`)!);
+			expect(name.getClientRects()).toHaveLength(1);
+		}
+	});
+
+	it('asks for the section’s own review from the pointer and from the keyboard', () => {
+		const { view, requestLink, second } = linked();
+		const setup = rowOf(view, second).querySelector<HTMLButtonElement>(
+			'.ll-conversion-link__setup'
+		)!;
+		setup.click();
+		expect(requestLink).toHaveBeenCalledTimes(1);
+		expect(requestLink.mock.calls[0]![0]).toMatchObject({ sectionId: second, prefer: 'above' });
+		const before = view.state.doc.toString();
+		setup.focus();
+		fireEvent.keyDown(setup, { key: 'Enter' });
+		expect(requestLink).toHaveBeenCalledTimes(2);
+		// The key was the control's, not a line break in the lyrics under it.
+		expect(view.state.doc.toString()).toBe(before);
+	});
+
+	it('tells a linked rule from an unlinked one by a glyph and a word, and keeps the row its size', async () => {
+		const { view, link, first, verse, requestLink } = linked();
+		await frame();
+		const height = rowOf(view, first).getBoundingClientRect().height;
+		const lyricTop = view.coordsAtPos(view.state.doc.line(1).from)!.top;
+		expect(link()).toEqual({ ok: true });
+		await frame();
+		const row = rowOf(view, first);
+		expect(row.dataset.link).toBe('linked');
+		expect(row.querySelector('.ll-conversion-link__status')!.textContent).toBe('Linked');
+		const manage = row.querySelector<HTMLButtonElement>('.ll-conversion-link__open')!;
+		expect(manage.getAttribute('aria-label')).toBe('Manage linking for Chorus 1, linked');
+		expect(manage.querySelector('svg')).not.toBeNull();
+		expect(row.getBoundingClientRect().height).toBe(height);
+		expect(view.coordsAtPos(view.state.doc.line(1).from)!.top).toBe(lyricTop);
+		expect(rowOf(view, verse).dataset.link).toBeUndefined();
+		manage.click();
+		expect(requestLink.mock.calls.at(-1)![0]).toMatchObject({ sectionId: first });
+	});
+
+	it('edits one section alone from its rule, keeps the focus there and says so in words', async () => {
+		const { view, handle, link, first, second } = linked();
+		link();
+		await frame();
+		const row = rowOf(view, first);
+		const height = row.getBoundingClientRect().height;
+		const mode = row.querySelector<HTMLButtonElement>('.ll-conversion-link__mode')!;
+		expect(mode.getAttribute('aria-label')).toBe('Edit this section only');
+		expect(mode.getAttribute('aria-pressed')).toBe('false');
+		mode.focus();
+		fireEvent.keyDown(mode, { key: ' ' });
+		await frame();
+		expect(handle.isConversionSectionLocal!(first)).toBe(true);
+		expect(document.activeElement).toBe(mode);
+		expect(mode.isConnected).toBe(true);
+		expect(mode.getAttribute('aria-pressed')).toBe('true');
+		expect(row.dataset.localEditing).toBe('true');
+		expect(row.querySelector('.ll-conversion-link__status')!.textContent).toBe(
+			'Editing this section only'
+		);
+		expect(row.querySelector('.ll-conversion-link__open')!.getAttribute('aria-label')).toBe(
+			'Manage linking for Chorus 1, editing this section only'
+		);
+		// The pressed state draws another glyph, not the same one in another colour.
+		const shown = [...mode.querySelectorAll('svg')].filter(
+			(icon) => getComputedStyle(icon).display !== 'none'
+		);
+		expect(shown).toHaveLength(1);
+		expect(shown[0]!.classList.contains('ll-local-icon')).toBe(true);
+		expect(row.getBoundingClientRect().height).toBe(height);
+		expect(rowOf(view, second).dataset.localEditing).toBeUndefined();
+		mode.click();
+		expect(handle.isConversionSectionLocal!(first)).toBe(false);
+		expect(row.dataset.localEditing).toBeUndefined();
+	});
+
+	it('gives every link control a finger-sized target on a coarse pointer', async () => {
+		await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+		const { view, link, first, second } = linked();
+		await frame();
+		const sized = (control: Element) => {
+			const box = control.getBoundingClientRect();
+			expect(box.width).toBeGreaterThanOrEqual(44);
+			expect(box.height).toBeGreaterThanOrEqual(44);
+		};
+		sized(rowOf(view, second).querySelector('.ll-conversion-link__setup')!);
+		link();
+		await frame();
+		const row = rowOf(view, first);
+		sized(row.querySelector('.ll-conversion-link__open')!);
+		sized(row.querySelector('.ll-conversion-link__mode')!);
+		expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(
+			view.dom.getBoundingClientRect().right + 1
+		);
+	});
+
+	it('keeps the name on its line and the row its height at phone width when the mode changes', async () => {
+		await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+		const { view, link, first } = linked(280);
+		link();
+		await frame();
+		const row = rowOf(view, first);
+		const height = row.getBoundingClientRect().height;
+		const oneLine = () => {
+			const name = document.createRange();
+			name.selectNodeContents(row.querySelector('.ll-conversion-section')!);
+			expect(name.getClientRects()).toHaveLength(1);
+		};
+		oneLine();
+		row.querySelector<HTMLButtonElement>('.ll-conversion-link__mode')!.click();
+		await frame();
+		expect(row.dataset.localEditing).toBe('true');
+		// The longer sentence gives way; the name and the controls do not.
+		oneLine();
+		expect(row.getBoundingClientRect().height).toBe(height);
+		const edge = view.dom.getBoundingClientRect().right + 1;
+		for (const control of row.querySelectorAll('button')) {
+			const box = control.getBoundingClientRect();
+			expect(box.right).toBeLessThanOrEqual(edge);
+			expect(box.width).toBeGreaterThanOrEqual(44);
+		}
+		expect(
+			row.querySelector('.ll-conversion-link__status')!.getBoundingClientRect().right
+		).toBeLessThanOrEqual(edge);
+	});
+
+	it('draws no link control where the host takes no link request', () => {
+		const host = document.createElement('div');
+		document.body.append(host);
+		const editor = createLyricEditor(host, {
+			initialText: SONG,
+			sectionGhosts: false,
+			context: { language: 'en', performers: [], ruleSetVersion: 'test' },
+			callbacks: {
+				onSnapshot: vi.fn(),
+				onAssignRequest: vi.fn(),
+				onSectionHeaderRequest: vi.fn(),
+				onDiagnosticActivate: vi.fn(),
+				onAnnouncement: vi.fn(),
+				onSectionDetailRequest: vi.fn()
+			}
+		});
+		editors.push(editor);
+		editor.handle.switchProfile!('musixmatch');
+		expect(editor.view.dom.querySelectorAll('.ll-conversion-section')).toHaveLength(4);
+		expect(editor.view.dom.querySelector('[data-section-link]')).toBeNull();
+	});
 });

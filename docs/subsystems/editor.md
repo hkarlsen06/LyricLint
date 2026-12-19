@@ -65,8 +65,9 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
 - Displaced section boundaries stay retained metadata with a range-free placement finding. Genius
   withholds their generated headings and Musixmatch withholds their widgets until explicit placement
   at an eligible lyric line start. Literal partial headers remain exact shared text.
-- Musixmatch section boundaries are editor widgets backed by stable retained IDs. Their controls
-  open Song details; they never become copied text. Voice decorations update in the same editor
+- Musixmatch section boundaries are editor widgets backed by stable retained IDs. The tag
+  opens Song details, and a section that is linked or has a copy also carries its link controls
+  on the same rule (`section-links.md`); none of it becomes copied text. Voice decorations update in the same editor
   transaction as the projection so a native caret cannot jump during asynchronous shell updates.
   Retained Genius headings use the mono face and character wrapping at lyric row height. A draft's
   format is fixed once it has text, so a heading row does not reserve the height of the Musixmatch

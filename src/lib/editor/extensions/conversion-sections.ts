@@ -1,6 +1,15 @@
+// Rules: docs/subsystems/section-links.md (the link controls on a section's rule).
+import { discoverLink, linkStanzas } from '#lib/conversion/link-discovery.js';
 import { canRenderSection, canRetainSectionHeader } from '#lib/conversion/section-placement.js';
+import { releaseControlHint, showControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
+import LinkIcon from 'phosphor-svelte/lib/LinkIcon';
+import LinkBreakIcon from 'phosphor-svelte/lib/LinkBreakIcon';
+import PenIcon from 'phosphor-svelte/lib/PenIcon';
+import PencilLineIcon from 'phosphor-svelte/lib/PencilLineIcon';
+import { mount, unmount } from 'svelte';
+import type { SectionLinkOrigin } from '../contracts.js';
 import { conversionForState } from './conversion-state.js';
 import {
 	editorCallbacksField,
@@ -8,16 +17,51 @@ import {
 	parsedDocumentForState
 } from './editor-state.js';
 import { pressed } from './widget-press.js';
-import { conversionSectionLocal } from './conversion-scope.js';
+import { conversionSectionLocal, toggleConversionSectionLocal } from './conversion-scope.js';
 
 interface BoundarySection {
 	id: string;
 	label: string;
+	/** `Chorus 2`: what the link controls call the section. */
+	name: string;
 	empty: boolean;
 	local: boolean;
+	/** In a link, or unlinked with a copy it could be linked to. */
+	link?: 'linked' | 'available';
 }
 
-/** Section controls are decorations. They never become lyrics or clipboard text. */
+interface RowState {
+	section: BoundarySection;
+	tag: HTMLButtonElement;
+	controls: HTMLElement;
+	/** The controls drawn in `controls`, with what it takes to take them down. */
+	drawn?: { link: BoundarySection['link']; release: () => void };
+}
+
+const rows = new WeakMap<HTMLElement, RowState[]>();
+
+function hinted(control: HTMLElement, label: () => string): () => void {
+	const show = () => showControlHint(control, { label: label() });
+	const release = () => releaseControlHint(control);
+	control.addEventListener('pointerenter', show);
+	control.addEventListener('pointerleave', release);
+	control.addEventListener('focus', show);
+	control.addEventListener('blur', release);
+	control.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') release();
+	});
+	return release;
+}
+
+/**
+ * Section controls are decorations. They never become lyrics or clipboard text.
+ *
+ * A rule carries its section's tag and, where the section is linked or has a
+ * copy it could be linked to, the link controls a Genius header carries. A
+ * linked rule is told from an unlinked one by a glyph and the word `Linked`,
+ * and a section that is being edited alone by a second glyph, a heavier rule
+ * and a sentence, so neither state rests on colour.
+ */
 class SectionBoundaryWidget extends WidgetType {
 	constructor(readonly sections: readonly BoundarySection[]) {
 		super();
@@ -29,43 +73,200 @@ class SectionBoundaryWidget extends WidgetType {
 				(section, index) =>
 					section.id === other.sections[index]?.id &&
 					section.label === other.sections[index]?.label &&
+					section.name === other.sections[index]?.name &&
 					section.empty === other.sections[index]?.empty &&
-					section.local === other.sections[index]?.local
+					section.local === other.sections[index]?.local &&
+					section.link === other.sections[index]?.link
 			)
 		);
 	}
-	toDOM(view: EditorView): HTMLElement {
-		const row = document.createElement('div');
-		row.className = 'll-conversion-sections';
-		row.contentEditable = 'false';
-		for (const section of this.sections) {
-			const item = document.createElement('div');
-			item.className = 'll-conversion-section-row';
-			const button = document.createElement('button');
-			button.type = 'button';
-			button.className = 'button button--quiet ll-conversion-section';
-			button.dataset.sectionId = section.id;
-			button.textContent = `${section.label}${section.empty ? ' · Empty section' : ''}${section.local ? ' · Editing only here' : ''}`;
-			if (section.local) button.dataset.localEditing = 'true';
-			button.setAttribute(
-				'aria-label',
-				`Edit ${section.label}${section.empty ? ', empty section' : ''} details${section.local ? ', editing only here' : ''}`
+
+	private openLinking(view: EditorView, state: RowState, control: HTMLElement): void {
+		releaseControlHint(control);
+		const at = view.posAtDOM(state.tag);
+		const origin: SectionLinkOrigin = {
+			takesFocus: true,
+			returnFocus: () => {
+				if (!control.isConnected) return false;
+				control.focus();
+				return true;
+			}
+		};
+		view.state
+			.field(editorCallbacksField, false)
+			?.onSectionLinkRequest?.(
+				{ range: { from: at, to: at }, prefer: 'above', sectionId: state.section.id },
+				origin
 			);
-			button.setAttribute('aria-haspopup', 'false');
+	}
+
+	private drawControls(view: EditorView, state: RowState): void {
+		const { controls } = state;
+		state.drawn?.release();
+		controls.replaceChildren();
+		state.drawn = undefined;
+		const link = state.section.link;
+		if (!link) return;
+		if (link === 'available') {
+			const open = document.createElement('button');
+			open.type = 'button';
+			open.className = 'button button--quiet ll-conversion-link__setup';
+			open.dataset.sectionLink = state.section.id;
+			open.textContent = 'Link repeats';
+			open.addEventListener('mousedown', (event) => event.preventDefault());
+			const run = () => this.openLinking(view, state, open);
+			open.addEventListener('click', run);
+			pressed(open, run);
+			controls.append(open);
+			state.drawn = { link, release: () => {} };
+			return;
+		}
+		const open = document.createElement('button');
+		open.type = 'button';
+		open.className = 'icon-button button--quiet ll-conversion-link__open';
+		open.dataset.sectionLink = state.section.id;
+		const mode = document.createElement('button');
+		mode.type = 'button';
+		mode.className = 'icon-button button--quiet ll-conversion-link__mode';
+		mode.setAttribute('aria-label', 'Edit this section only');
+		const icons = [
+			mount(LinkIcon, {
+				target: open,
+				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
+			}),
+			mount(LinkBreakIcon, {
+				target: open,
+				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
+			}),
+			mount(PenIcon, {
+				target: mode,
+				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
+			}),
+			mount(PencilLineIcon, {
+				target: mode,
+				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
+			})
+		];
+		const status = document.createElement('span');
+		status.className = 'll-conversion-link__status';
+		status.setAttribute('aria-hidden', 'true');
+		const releaseOpen = hinted(open, () => 'Manage linking');
+		const releaseMode = hinted(mode, () =>
+			state.section.local ? 'Resume linked editing' : 'Edit this section only'
+		);
+		for (const control of [open, mode])
+			control.addEventListener('mousedown', (event) => event.preventDefault());
+		const manage = () => this.openLinking(view, state, open);
+		open.addEventListener('click', manage);
+		pressed(open, manage);
+		const toggle = () => {
+			releaseControlHint(mode);
+			toggleConversionSectionLocal(view, state.section.id);
+		};
+		mode.addEventListener('click', toggle);
+		pressed(mode, toggle);
+		controls.append(open, mode, status);
+		state.drawn = {
+			link,
+			release: () => {
+				releaseOpen();
+				releaseMode();
+				for (const icon of icons) void unmount(icon);
+			}
+		};
+	}
+
+	/** Brings one row's words and states up to its section, redrawing controls only when their kind changes. */
+	private render(view: EditorView, row: HTMLElement, state: RowState): void {
+		const { section, tag, controls } = state;
+		tag.textContent = `${section.label}${section.empty ? ' · Empty section' : ''}`;
+		tag.setAttribute(
+			'aria-label',
+			`Edit ${section.label}${section.empty ? ', empty section' : ''} details${section.local ? ', editing only here' : ''}`
+		);
+		if (state.drawn?.link !== section.link) this.drawControls(view, state);
+		if (section.link) row.dataset.link = section.link;
+		else delete row.dataset.link;
+		if (section.local) row.dataset.localEditing = 'true';
+		else delete row.dataset.localEditing;
+		if (section.link === 'available') {
+			controls
+				.querySelector('.ll-conversion-link__setup')!
+				.setAttribute('aria-label', `Link repeats of ${section.name}`);
+		}
+		if (section.link !== 'linked') return;
+		controls
+			.querySelector('.ll-conversion-link__open')!
+			.setAttribute(
+				'aria-label',
+				`Manage linking for ${section.name}, ${section.local ? 'editing this section only' : 'linked'}`
+			);
+		controls
+			.querySelector('.ll-conversion-link__mode')!
+			.setAttribute('aria-pressed', String(section.local));
+		controls.querySelector('.ll-conversion-link__status')!.textContent = section.local
+			? 'Editing this section only'
+			: 'Linked';
+	}
+
+	toDOM(view: EditorView): HTMLElement {
+		const block = document.createElement('div');
+		block.className = 'll-conversion-sections';
+		block.contentEditable = 'false';
+		const states: RowState[] = [];
+		for (const section of this.sections) {
+			const row = document.createElement('div');
+			row.className = 'll-conversion-section-row';
+			const tag = document.createElement('button');
+			tag.type = 'button';
+			tag.className = 'button button--quiet ll-conversion-section';
+			tag.dataset.sectionId = section.id;
+			tag.setAttribute('aria-haspopup', 'false');
+			const controls = document.createElement('span');
+			controls.className = 'll-conversion-link';
+			const state: RowState = { section, tag, controls };
 			const open = () =>
-				view.state.field(editorCallbacksField, false)?.onSectionDetailRequest?.(section.id);
-			button.addEventListener('mousedown', (event) => event.preventDefault());
-			button.addEventListener('click', (event) => {
+				view.state.field(editorCallbacksField, false)?.onSectionDetailRequest?.(state.section.id);
+			tag.addEventListener('mousedown', (event) => event.preventDefault());
+			tag.addEventListener('click', (event) => {
 				event.preventDefault();
 				event.stopPropagation();
 				open();
 			});
-			pressed(button, open);
-			item.append(button);
-			row.append(item);
+			pressed(tag, open);
+			row.append(tag, controls);
+			block.append(row);
+			states.push(state);
+			this.render(view, row, state);
 		}
-		return row;
+		rows.set(block, states);
+		return block;
 	}
+
+	/**
+	 * Patches the rule in place while it stands for the same sections, so a
+	 * control that was just pressed (the mode toggle above all) keeps the focus.
+	 */
+	updateDOM(block: HTMLElement, view: EditorView): boolean {
+		const states = rows.get(block);
+		if (
+			!states ||
+			states.length !== this.sections.length ||
+			states.some((state, index) => state.section.id !== this.sections[index]!.id)
+		)
+			return false;
+		states.forEach((state, index) => {
+			state.section = this.sections[index]!;
+			this.render(view, state.tag.parentElement!, state);
+		});
+		return true;
+	}
+
+	destroy(block: HTMLElement): void {
+		for (const state of rows.get(block) ?? []) state.drawn?.release();
+		rows.delete(block);
+	}
+
 	ignoreEvent(): boolean {
 		return true;
 	}
@@ -102,16 +303,33 @@ function boundaries(state: EditorState): DecorationSet {
 			true
 		);
 	}
+	// The link controls need somewhere to send their request.
+	const linking = state.field(editorCallbacksField, false)?.onSectionLinkRequest
+		? linkStanzas(conversion.envelope.model, conversion.projection)
+		: [];
+	const stanzaOf = new Map(linking.map((stanza) => [stanza.sectionId, stanza]));
 	const groups = new Map<number, BoundarySection[]>();
 	for (const section of conversion.projection.sections) {
 		const record = conversion.envelope.model.sections.find((entry) => entry.id === section.id);
 		if (record && !canRenderSection(conversion.envelope.model, record)) continue;
+		const label = section.type ?? section.name ?? 'Section';
+		const stanza = stanzaOf.get(section.id);
 		const group = groups.get(section.at) ?? [];
 		group.push({
 			id: section.id,
-			label: section.type ?? section.name ?? 'Section',
+			label,
+			name: stanza?.name ?? label,
 			empty: record?.explicitEmpty ?? false,
-			local: conversionSectionLocal(state) === section.id
+			local: conversionSectionLocal(state) === section.id,
+			// The control is drawn only where its review has something to offer:
+			// the same discovery the review and the Linking panel read.
+			link: !stanza
+				? undefined
+				: stanza.group !== undefined
+					? 'linked'
+					: (discoverLink(linking, { id: stanza.id })?.found.length ?? 0) > 1
+						? 'available'
+						: undefined
 		});
 		groups.set(section.at, group);
 	}
@@ -159,12 +377,19 @@ export const conversionSectionBoundaries: Extension = [
 			userSelect: 'none'
 		},
 		// A section break reads as structure: its name, then a hairline rule
-		// running to the measure. The rule sits under the label, whose own
-		// surface hides the stretch of it the name stands on.
-		'.ll-conversion-section-row': { display: 'grid' },
+		// running to the measure. The rule sits under the label and the link
+		// controls, whose own surface hides the stretch of it they stand on.
+		// Where the measure is too narrow for all of it, the sentence after the
+		// controls gives way first, then the name wraps; the controls keep their
+		// size, so a change of mode never changes the row's height.
+		'.ll-conversion-section-row': {
+			display: 'grid',
+			gridTemplateColumns: 'minmax(0, auto) minmax(0, auto) minmax(0, 1fr)',
+			alignItems: 'center'
+		},
 		'.ll-conversion-section-row::after': {
 			content: '""',
-			gridArea: '1 / 1',
+			gridArea: '1 / 1 / 2 / -1',
 			alignSelf: 'center',
 			height: 'var(--border-width)',
 			marginInlineEnd: 'max(var(--space-1), calc(100% - var(--measure-editor)))',
@@ -179,7 +404,9 @@ export const conversionSectionBoundaries: Extension = [
 			// The label's text starts on the lyric column, and the quiet tier's
 			// hover fill reaches back into the gutter instead.
 			marginInlineStart: 'calc(var(--space-1) - var(--control-padding-inline))',
-			maxWidth: '100%',
+			// No percentage ceiling: the column is as wide as the name less this
+			// negative margin, and a ceiling measured on it would wrap every name.
+			minWidth: '0',
 			position: 'relative',
 			zIndex: '1',
 			paddingInlineEnd: 'var(--space-2)',
@@ -196,6 +423,67 @@ export const conversionSectionBoundaries: Extension = [
 		'.ll-conversion-section:hover': {
 			background: 'var(--color-fill-subtle)',
 			color: 'var(--color-text)'
+		},
+		// The link controls follow the tag on the same rule. Each is a control of
+		// the shared silhouette, so the row is as tall with them as without and
+		// a coarse pointer gets the shared touch floor.
+		'.ll-conversion-link': {
+			gridArea: '1 / 2',
+			position: 'relative',
+			zIndex: '1',
+			display: 'inline-flex',
+			alignItems: 'center',
+			minWidth: '0',
+			color: 'var(--color-text-muted)',
+			fontFamily: 'var(--font-ui)',
+			fontSize: 'var(--font-size-xs)'
+		},
+		'.ll-conversion-link:not(:empty)': {
+			paddingInlineEnd: 'var(--space-2)',
+			background: 'var(--color-surface)'
+		},
+		'.ll-conversion-link__setup': {
+			color: 'var(--color-text-muted)',
+			fontSize: 'var(--font-size-xs)',
+			fontWeight: 'var(--font-weight-regular)',
+			textDecoration: 'underline',
+			textUnderlineOffset: 'var(--space-0-5)',
+			whiteSpace: 'nowrap'
+		},
+		'.ll-conversion-link__open, .ll-conversion-link__mode': {
+			color: 'var(--color-text-muted)',
+			fontSize: 'var(--font-size-md)'
+		},
+		'.ll-conversion-link__setup:hover, .ll-conversion-link__open:hover, .ll-conversion-link__mode:hover':
+			{ color: 'var(--color-text)' },
+		'.ll-conversion-link svg': {
+			inlineSize: 'var(--space-4)',
+			blockSize: 'var(--space-4)'
+		},
+		'.ll-conversion-section-row:not([data-local-editing]) .ll-local-icon, .ll-conversion-section-row[data-local-editing] .ll-shared-icon':
+			{ display: 'none' },
+		'.ll-conversion-link > button': { flex: 'none' },
+		'.ll-conversion-link__status': {
+			minWidth: '0',
+			paddingInlineStart: 'var(--space-1)',
+			overflow: 'hidden',
+			textOverflow: 'ellipsis',
+			whiteSpace: 'nowrap',
+			pointerEvents: 'none'
+		},
+		// Editing one section alone: the glyphs change, the sentence says so and
+		// the rule itself is drawn heavier, in the colour the Genius header's
+		// rail has.
+		'.ll-conversion-section-row[data-local-editing]::after': {
+			height: 'var(--space-0-5)',
+			background: 'var(--color-danger)'
+		},
+		'.ll-conversion-section-row[data-local-editing] .ll-conversion-link__mode': {
+			color: 'var(--color-text)'
+		},
+		'.ll-conversion-section-row[data-local-editing] .ll-conversion-link__status': {
+			color: 'var(--color-danger)',
+			fontWeight: 'var(--font-weight-semibold)'
 		}
 	})
 ];

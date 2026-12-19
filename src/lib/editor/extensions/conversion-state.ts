@@ -516,7 +516,7 @@ export function conversionState(
 			const onlyHere = transaction.annotation(applyOnlyHereAnnotation);
 			let onlySectionId = conversionSectionLocal(transaction.startState);
 			if (onlyHere && previous.envelope.profile === 'musixmatch') {
-				onlySectionId = conversionSectionAt(transaction.startState, onlyHere);
+				onlySectionId = conversionSectionAt(transaction.startState, onlyHere, 'owned');
 				if (
 					!onlySectionId ||
 					edits.some((edit) => edit.from < onlyHere.from || onlyHere.to < edit.to)
