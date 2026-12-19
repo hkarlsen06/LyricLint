@@ -189,16 +189,17 @@
 <p>Every header that names them changes in one step you can undo.</p>
 
 <p>
-	You can also rename someone by editing their name inside any header. The other headers and the
-	roster follow as you type, and a note beside the header says how many headers changed. The note
-	stays until your next edit somewhere else. Press <strong>Undo</strong> on it to take the rename
-	back everywhere, or <strong>Only this header</strong> to keep the new name in this header and put
-	the old one back in the others.
+	You can also rename someone by editing their name inside any header. The roster and every other
+	header that names them follow as you type. When other headers changed, a note beside the header
+	says how many. The note stays until your next edit somewhere else. Press <strong>Undo</strong> on
+	it to take the rename back everywhere, or <strong>Only this header</strong> to keep the new name in
+	this header and put the old one back in the others.
 </p>
 
 <p>
 	If the name you type already belongs to another performer, nobody is renamed. That header now
-	names the other performer, and every other header stays as it was.
+	names the other performer, and every other header stays as it was. The performer you typed over
+	stays in the roster, even when no header names them any more.
 </p>
 
 <h2 id="gutter">See who sings each line</h2>
