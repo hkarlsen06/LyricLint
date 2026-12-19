@@ -41,7 +41,7 @@
 	lyrics do not take typing during a run: a letter, a paste or a delete does nothing, and a message says
 	to stop syncing first. Press <strong>Stop syncing</strong>, fix the word, then press
 	<strong>Sync lyrics</strong> to pick up at the last timed line. Pausing holds the run: press play to
-	keep tapping.
+	keep tapping. Detaching the audio ends the run and keeps the times you tapped.
 </p>
 <p>
 	Fast lines are easier at a slower speed. Pick 0.75× or 0.5× before you start. The times still

@@ -357,6 +357,29 @@ const lyricSyncField = StateField.define<LyricSyncState>({
 				next = { ...next, filled: [...next.filled, effect.value] };
 			} else if (effect.is(settleRetimeEffect) || effect.is(clearAllLineAnchorsEffect)) {
 				next = { ...next, startedFrom: undefined, settles: next.settles + 1 };
+			} else if (next.active && effect.is(setPlayheadEffect) && effect.value === undefined) {
+				// **A run ends with its audio.** A run is one pass over the lyric
+				// against one pass of the tape. Detached mid-run (the audio dialog
+				// stays in reach from the action bar), the strip that carries
+				// `Stop syncing` is no longer drawn and the transport keys, the sync
+				// chord among them, are unbound, so the run had no way out on
+				// screen while the lyric went on refusing every key with a
+				// sentence naming a control that was not there.
+				//
+				// Read here, in the transaction that says the audio went, and not
+				// added by an extender: an extender's addition re-maps the
+				// transaction's effects, and one whose value is `undefined` is
+				// dropped as deleted, which is this very effect. The time column
+				// would never have heard that the audio had gone.
+				//
+				// A clean stop, for `leaveWithoutAudio`'s reason.
+				next = {
+					active: false,
+					armed: false,
+					filled: [],
+					startedFrom: undefined,
+					settles: next.settles + 1
+				};
 			}
 		}
 		// The notice is about one section and stands while the caret is in it.
@@ -782,6 +805,31 @@ function end(
 	return true;
 }
 
+/**
+ * How a run leaves when its audio goes: off, with the times it started from
+ * let go.
+ *
+ * **A clean stop, and not the retime question.** The question is drawn in the
+ * player, in the sync control's own slot, and the player leaves the screen
+ * with the audio. Raised here it would be asked out loud with nowhere on
+ * screen to answer it. So the new times stay, as they do when a draft is
+ * left, and undo still takes each tap back.
+ */
+const leaveWithoutAudio = [setLyricSyncEffect.of(false), settleRetimeEffect.of(null)];
+
+const audioGoneMessage = 'Sync stopped: the audio was detached.';
+
+/**
+ * Whether this transaction is the shell saying nothing is attached: it pushes
+ * no playhead (`setMediaPlayhead(undefined)`), which is also how the time
+ * column learns to leave.
+ */
+function audioGone(transaction: Transaction): boolean {
+	return transaction.effects.some(
+		(effect) => effect.is(setPlayheadEffect) && effect.value === undefined
+	);
+}
+
 /** The retime question as it is read out, once, when it appears. */
 function retimeQuestion(retime: LyricSyncRetime): string {
 	return `${retime.changed} ${retime.changed === 1 ? 'line has a new time' : 'lines have new times'}. Keep the new timing or restore the previous timing in the player.`;
@@ -817,7 +865,12 @@ export function lyricSyncTap(options: LyricSyncOptions) {
 
 		const reading = options.playback();
 		if (reading === undefined || !Number.isFinite(reading.time)) {
-			return end(view, options, 'Sync stopped: the audio was detached.');
+			// The same exit the shell's own word that the audio is gone makes
+			// (`leaveWithoutAudio`), for a tap that finds out first.
+			view.dispatch({ effects: leaveWithoutAudio });
+			options.announce(audioGoneMessage);
+			options.notify(audioGoneMessage);
+			return true;
 		}
 
 		// **A tap against a paused tape is refused, and the run holds.** The
@@ -1449,6 +1502,10 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 					const message = 'Sync stopped: the document changed.';
 					options.announce(message);
 					options.notify(message);
+				} else if (update.transactions.some(audioGone)) {
+					// The other exit nobody asked for by name.
+					options.announce(audioGoneMessage);
+					options.notify(audioGoneMessage);
 				}
 				return;
 			}

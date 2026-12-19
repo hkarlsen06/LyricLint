@@ -1789,6 +1789,52 @@ describe('sync mode', () => {
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
 	});
 
+	// A run is one pass against the audio. With the audio gone the strip that
+	// carries `Stop syncing` is gone too, and so are the transport keys, so a
+	// run left on had no way out on screen while the lyric refused every key.
+	// The shell says the audio is gone by pushing no playhead, and that ends it.
+	it('ends the run when the audio is detached, and takes typing again', async () => {
+		const { handle, syncChanges, announcements, notices } = await mount({
+			text: song,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => 30
+		});
+		await withColumn(handle, 0);
+		handle.setLyricSync?.(true);
+		handle.focus();
+		await userEvent.keyboard(' ');
+
+		handle.setMediaPlayhead?.(undefined);
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(announcements.at(-1)).toBe('Sync stopped: the audio was detached.');
+		expect(notices).toEqual(['Sync stopped: the audio was detached.']);
+		expect(document.querySelector('.cm-editor')?.classList.contains('ll-syncing')).toBe(false);
+		// The run's work survives it, and the lyric is an editor again.
+		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2]);
+		await userEvent.keyboard('x');
+		expect(handle.getSnapshot().text).toBe(song.replace('first line', 'xfirst line'));
+	});
+
+	// A tap finding no audio is the same exit, said the same way.
+	it('ends the run the same way when a tap finds no audio', async () => {
+		let attached = true;
+		const { handle, syncChanges, announcements, notices } = await mount({
+			text: song,
+			selection: { anchor: 0, head: 0 },
+			mediaTime: () => (attached ? 30 : undefined)
+		});
+		handle.setLyricSync?.(true);
+		attached = false;
+
+		handle.tapLyricSync?.();
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(announcements.at(-1)).toBe('Sync stopped: the audio was detached.');
+		expect(notices).toEqual(['Sync stopped: the audio was detached.']);
+		expect(handle.getLineAnchors?.()).toEqual([]);
+	});
+
 	// Without a way back, one fumbled tap means restarting the run: every later
 	// press lands on the wrong line. Backspace undoes the last tap: it clears the
 	// line it leaves rather than merely stepping off it, so that line is genuinely
@@ -3396,6 +3442,27 @@ describe('a retime that is stopped early', () => {
 		expect(handle.getLineAnchors?.()).toEqual(
 			finished.map(({ line, time }) => ({ line: line + 3, time }))
 		);
+	});
+
+	// The question is drawn in the player, and the player leaves with the
+	// audio. A run its audio ended therefore stops clean: the new times stay,
+	// nothing is asked that cannot be answered, and undo still takes each tap
+	// back.
+	it('asks nothing when the audio is detached mid-retime', async () => {
+		const { handle, retimes, syncChanges, announcements, tap } = await retiming();
+		tap(101);
+		tap(102);
+
+		handle.setMediaPlayhead?.(undefined);
+
+		expect(syncChanges.at(-1)?.active).toBe(false);
+		expect(retimes).toEqual([]);
+		expect(announcements.at(-1)).toBe('Sync stopped: the audio was detached.');
+		expect(handle.answerLyricSyncRetime?.(false)).toBe(false);
+		expect(handle.getLineAnchors?.()[1]?.time).toBeCloseTo(102 - tapOffsetSeconds, 5);
+		handle.undo?.();
+		handle.undo?.();
+		expect(handle.getLineAnchors?.()).toEqual(finished);
 	});
 
 	// The held times are carried through an edit by mapping, and an edit can

@@ -91,6 +91,18 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   text back) still ends the run in its own transaction, via a `transactionExtender`, and says
   `Sync stopped: the document changed.` on both channels. The shell draws every sync notice
   for `NOTICE_TOAST_DURATION`. Pinned in `line-anchoring.svelte.test.ts`.
+- A run ends with its audio. The strip that carries `Stop syncing` is drawn only while a
+  source is attached and the sync chord is bound only then, so a run that outlived its audio
+  would refuse every edit with no way out on screen. When the shell pushes no playhead
+  (`setMediaPlayhead(undefined)`: the source was detached or lost) the sync field leaves the
+  run in that transaction, and a tap that finds no reading leaves the same way
+  (`leaveWithoutAudio`). It is a clean stop: the times the run wrote stay and no retime
+  question is raised, because the question is drawn in the strip, which leaves the screen
+  with the audio. Undo still takes each tap back. `Sync stopped: the audio was detached.` is
+  said on both channels. The field reads the effect itself, and no `transactionExtender` may
+  add to that transaction: an extender's addition re-maps the transaction's effects and
+  drops one whose value is `undefined`, which the playhead leaving is. Pinned in
+  `line-anchoring.svelte.test.ts` and `workspace-sync-run.svelte.test.ts`.
 - A run stopped before its last line that replaced or cleared a time standing at entry leaves
   a question, and the answer is the user's. The sync field holds the entry set
   (`startedFrom`, carried through edits like the live set), `lyricSyncRetime` counts the held
@@ -102,12 +114,13 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   before an answer does not ask again.
   `MediaStrip` draws `Keep new timing` and `Restore previous` in the sync control's own slot
   until one is pressed: no toast, no timeout, and no sync control beside it, so a second run
-  cannot start over an open question. `Restore previous` puts the held lines' times back as
-  one history step (`restoreLineAnchorSet`) and leaves a line the run timed for the first
-  time alone. Four things keep the new times without a press: reaching the last line of the
-  song or of the selection, a run started through the handle, leaving the draft or switching
-  lyric format, and `Delete line timings`. Undo that leaves no held line different drops the
-  question. A run that only timed untimed lines asks nothing. Pinned in
+  cannot start over an open question.
+  `Restore previous` puts the held lines' times back as one history step
+  (`restoreLineAnchorSet`) and leaves a line the run timed for the first time alone. Five
+  things keep the new times without a press: reaching the last line of the song or of the
+  selection, a run started through the handle, leaving the draft or switching lyric format,
+  the audio leaving mid-run, and `Delete line timings`. Undo that leaves no held line
+  different drops the question. A run that only timed untimed lines asks nothing. Pinned in
   `line-anchoring.svelte.test.ts` and `MediaStrip.svelte.test.ts`.
 - A run draws an accent rail down the text's leading edge (`lyricSyncTheme`), keyed on the
   `ll-syncing` class that `editorAttributes` sets on the editor root. A theme rule for a root
