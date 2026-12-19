@@ -757,12 +757,15 @@
 					harperCoveredKey = key;
 					const merged = mergeHarperDiagnostics(nativeDiagnostics, harperDiagnostics);
 					lastDiagnostics = merged;
-					controller.onSnapshot({
-						...current,
-						diagnostics: filterForEditorState(current, merged, controller.sectionLinks, {
-							settled: documentSettled
-						})
-					});
+					controller.onSnapshot(
+						withFindings(
+							current,
+							filterForEditorState(current, merged, controller.sectionLinks, {
+								settled: documentSettled
+							}),
+							false
+						)
+					);
 				})
 				.catch((error: unknown) => {
 					if (request !== harperRequest || harperUnavailable) return;
@@ -782,12 +785,15 @@
 					// in the document indefinitely.
 					lastDiagnostics = nativeDiagnostics;
 					const current = controller.snapshot;
-					controller.onSnapshot({
-						...current,
-						diagnostics: filterForEditorState(current, nativeDiagnostics, controller.sectionLinks, {
-							settled: documentSettled
-						})
-					});
+					controller.onSnapshot(
+						withFindings(
+							current,
+							filterForEditorState(current, nativeDiagnostics, controller.sectionLinks, {
+								settled: documentSettled
+							}),
+							false
+						)
+					);
 				});
 		}, harperDelay);
 	}
@@ -811,6 +817,22 @@
 		}, languageDetectorDelay);
 	}
 
+	/**
+	 * The snapshot with its findings folded in, marked while a check has yet to
+	 * answer for its text. A snapshot republished from the controller carries
+	 * the mark of its last publish, so it is set or cleared here every time.
+	 */
+	function withFindings(
+		snapshot: EditorSnapshot,
+		diagnostics: EditorSnapshot['diagnostics'],
+		pending: boolean
+	): EditorSnapshot {
+		const next: EditorSnapshot = { ...snapshot, diagnostics };
+		if (pending) next.checksPending = true;
+		else delete next.checksPending;
+		return next;
+	}
+
 	// The controller owns recovered links before the real editor is attached.
 	// Reading the bindable handle directly here briefly sees its unrestored state.
 	function enrichSnapshot(snapshot: EditorSnapshot): EditorSnapshot {
@@ -820,7 +842,7 @@
 			controller.snapshot.originalRecovery
 		) {
 			invalidateHarper();
-			return { ...snapshot, diagnostics: [] };
+			return withFindings(snapshot, [], false);
 		}
 		noteDocumentChange(snapshot);
 		// Keep publishing text, selection and revisions while the first catalog
@@ -828,7 +850,12 @@
 		if (!nativeRules) {
 			lastLintKey = lintKey(snapshot);
 			if (snapshot.text.length > 0) requestNativeRules();
-			return { ...snapshot, diagnostics: [] };
+			// A catalog that failed to load is not coming: only a retry asks again.
+			return withFindings(
+				snapshot,
+				[],
+				snapshot.text.length > 0 && nativeRulesStatus === 'pending'
+			);
 		}
 		if (!snapshot.composing) {
 			const key = lintKey(snapshot);
@@ -847,12 +874,13 @@
 				if (!harperPending && harperCoveredKey !== harperCoverage(key)) {
 					scheduleHarper(snapshot, lastNativeDiagnostics);
 				}
-				return {
-					...snapshot,
-					diagnostics: filterForEditorState(snapshot, lastDiagnostics, controller.sectionLinks, {
+				return withFindings(
+					snapshot,
+					filterForEditorState(snapshot, lastDiagnostics, controller.sectionLinks, {
 						settled: documentSettled
-					})
-				};
+					}),
+					harperPending
+				);
 			}
 			const policy = projectionPolicyContext(snapshot);
 			const context = buildRuleContext(
@@ -896,12 +924,13 @@
 		} else {
 			invalidateHarper();
 		}
-		return {
-			...snapshot,
-			diagnostics: filterForEditorState(snapshot, lastDiagnostics, controller.sectionLinks, {
+		return withFindings(
+			snapshot,
+			filterForEditorState(snapshot, lastDiagnostics, controller.sectionLinks, {
 				settled: documentSettled
-			})
-		};
+			}),
+			harperPending
+		);
 	}
 
 	function publishSnapshot(snapshot: EditorSnapshot): void {

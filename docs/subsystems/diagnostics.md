@@ -259,9 +259,16 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   it is no replacement and the lyrics stay where they are.
   `armLeadReveal` records the text and the caret as they arrived, and `revealLead` pays the
   scroll on the first snapshot of that text that lists a finding, which is a later one when
-  the session's checks are still loading. Another edit, or a caret the reader moves, withdraws
-  it. Pins: `whole-document.test.ts`, `workbench.test.ts` (*a paste from the keyboard that
-  replaces the lyrics*, *leaves the lyrics where they are after a paste into part of them*).
+  the session's checks are still loading. The request lasts only as long as an answer is
+  owed: the shell marks a snapshot `checksPending` while the rule catalog is loading or
+  grammar is still reading (`withFindings` in `Workspace.svelte`), and a snapshot that lists
+  nothing and carries no mark withdraws it. A song that pastes clean therefore stays where
+  the reader left it when a language or a performer they change later raises its first
+  finding. Another edit, or a caret the reader moves, withdraws it too. Pins:
+  `whole-document.test.ts`, `workbench.test.ts` (*a paste from the keyboard that replaces the
+  lyrics*, *leaves the lyrics where they are after a paste into part of them*),
+  `Workspace.svelte.test.ts` (*marks a snapshot while a check has yet to answer for its
+  text*).
 - A fix pressed for a line that is off screen shows the line first. When the place the open
   card's fix writes to is not drawn inside the lyrics on screen (`isRangeVisible` on the
   editor handle, the test the find bar's `Replace` makes), the press scrolls the lyrics to

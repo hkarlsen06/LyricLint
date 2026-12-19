@@ -198,14 +198,17 @@ interface PanelView {
 	 * or the undo or redo of a replacement. Review draws its list afresh and
 	 * opens its first row, and the lyrics are owed a scroll to that row's line.
 	 * The scroll never moves the caret, because the reader's hands are on the
-	 * keys. `arrived` is that document's snapshot. Another edit, or a caret the
-	 * reader moves, withdraws the request.
+	 * keys. `arrived` is that document's snapshot. Another edit, a caret the
+	 * reader moves, or checks that answer with nothing to show withdraw the
+	 * request.
 	 */
 	armLeadReveal(arrived: EditorSnapshot): void;
 	/**
 	 * Pay the scroll `armLeadReveal` owes, once this snapshot has a finding to
 	 * show. The first document of a session arrives before its checks have
-	 * loaded, so the request waits through a snapshot that lists nothing.
+	 * loaded, and grammar answers after the catalog, so the request waits
+	 * through a snapshot that lists nothing while `checksPending` is set. Once
+	 * every check has answered with nothing to show, the request is withdrawn.
 	 */
 	revealLead(): void;
 }
@@ -877,7 +880,13 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		revealLead() {
 			if (!leadReveal) return;
 			const lead = reviewDecisions[0]?.members[0];
-			if (!lead) return;
+			if (!lead) {
+				// Every check has answered for this text and none found a place to
+				// show. A finding raised later, by a language or a performer changed
+				// once the reader has a place of their own, must not move the lyrics.
+				if (!deps.snapshot().checksPending) leadReveal = undefined;
+				return;
+			}
 			leadReveal = undefined;
 			activeDiagnosticKey = diagnosticKey(lead);
 			const range = occurrenceRange(lead);

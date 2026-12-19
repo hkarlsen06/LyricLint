@@ -1421,24 +1421,46 @@ describe('workbench diagnostic navigation', () => {
 			expect(selections).toEqual([]);
 		});
 
-		// The first document of a session arrives before its checks have loaded.
-		test('waits for the findings when the pasted lyrics arrive before their checks', () => {
+		// The first document of a session arrives before its checks have loaded,
+		// and grammar answers a moment after the catalog. Both say so.
+		test('waits for the findings while a check has yet to answer for the pasted lyrics', () => {
 			const { controller, revealed, arrived } = pasting();
 
-			controller.onSnapshot(arrived([]));
+			controller.onSnapshot({ ...arrived([]), checksPending: true });
+			expect(revealed).toEqual([]);
+			controller.onSnapshot({ ...arrived([], 2), checksPending: true });
 			expect(revealed).toEqual([]);
 
-			controller.onSnapshot(arrived([warning, worse], 2));
+			controller.onSnapshot(arrived([warning, worse], 3));
 			expect(revealed).toEqual([{ from: 26, to: 30 }]);
 
 			// Paid once: a later re-lint of the same lyrics does not scroll again.
-			controller.onSnapshot(arrived([warning], 3));
+			controller.onSnapshot(arrived([warning], 4));
 			expect(revealed).toHaveLength(1);
+		});
+
+		// A clean song has no leading finding to show. The request used to wait
+		// for one, so a language changed minutes later, with the reader's place
+		// long since their own, moved the lyrics to whatever it raised.
+		test('gives up the scroll once the checks have answered and found nothing', () => {
+			const { controller, revealed, arrived } = pasting();
+
+			controller.onSnapshot(arrived([]));
+			controller.onSnapshot(arrived([warning, worse], 2));
+			expect(revealed).toEqual([]);
+			expect(controller.activeDiagnosticKey).toBeUndefined();
+
+			// The same when the last check to answer was a late one.
+			const late = pasting();
+			late.controller.onSnapshot({ ...late.arrived([]), checksPending: true });
+			late.controller.onSnapshot(late.arrived([], 2));
+			late.controller.onSnapshot(late.arrived([warning], 3));
+			expect(late.revealed).toEqual([]);
 		});
 
 		test('gives up the scroll when the reader types or moves the caret before the findings arrive', () => {
 			const typed = pasting();
-			typed.controller.onSnapshot(typed.arrived([]));
+			typed.controller.onSnapshot({ ...typed.arrived([]), checksPending: true });
 			typed.controller.onSnapshot({
 				...typed.arrived([warning], 2),
 				text: `${sampleDraftText}!`
@@ -1446,7 +1468,7 @@ describe('workbench diagnostic navigation', () => {
 			expect(typed.revealed).toEqual([]);
 
 			const moved = pasting();
-			moved.controller.onSnapshot(moved.arrived([]));
+			moved.controller.onSnapshot({ ...moved.arrived([]), checksPending: true });
 			moved.controller.onSnapshot({
 				...moved.arrived([warning], 2),
 				selection: { anchor: 3, head: 3 }

@@ -590,6 +590,27 @@ describe('Workspace and toolbar', () => {
 		expect(screen.getByText('Use is here.')).toBeTruthy();
 	});
 
+	// Rules: docs/subsystems/diagnostics.md (*A whole document that arrives from the keyboard is
+	// shown at its leading finding, and the caret stays*).
+	test('marks a snapshot while a check has yet to answer for its text', async () => {
+		let answer: (findings: Diagnostic[]) => void = () => {};
+		const harperProvider: HarperDiagnosticProvider = {
+			lint: vi.fn(() => new Promise<Diagnostic[]>((resolve) => (answer = resolve))),
+			dispose: vi.fn(async () => {})
+		};
+		const { controller } = createTestWorkbench({ text: '[Verse]\nA clean line' });
+		await renderWorkspace(controller, harperProvider);
+
+		// The catalog has answered and found nothing; grammar is still reading.
+		await waitFor(() => expect(harperProvider.lint).toHaveBeenCalledOnce());
+		expect(controller.snapshot.diagnostics).toEqual([]);
+		expect(controller.snapshot.checksPending).toBe(true);
+
+		answer([]);
+		await waitFor(() => expect(controller.snapshot.checksPending).toBeUndefined());
+		expect(controller.snapshot.diagnostics).toEqual([]);
+	});
+
 	test('keeps unaffected Harper findings in place while a keystroke is re-linted', async () => {
 		const text = '[Verse]\nThis sentnce stays\nWalking home';
 		let callCount = 0;

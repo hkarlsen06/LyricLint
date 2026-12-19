@@ -919,6 +919,13 @@ export interface EditorSnapshot {
 	selection: SerializedSelection;
 	parsed: ParsedDocument;
 	diagnostics: Diagnostic[];
+	/**
+	 * A check has yet to answer for this text: the rule catalog is still
+	 * loading, or grammar is still being read. The shell sets it where it folds
+	 * the findings in. Absent, `diagnostics` is every answer this text will get
+	 * until something asks again, an empty list included. Never persisted.
+	 */
+	checksPending?: true;
 	composing: boolean;
 	canUndo: boolean;
 	canRedo: boolean;
