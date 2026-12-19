@@ -300,6 +300,36 @@ test('Ctrl-Alt-O lands on the search once there are enough saved drafts to have 
 	await waitFor(() => expect(document.activeElement?.id).toBe('draft-search'));
 });
 
+// A held key repeats, and each repeat used to start another draft and remount
+// the editor, or pull the keyboard back off the list it had just been given.
+test('a held draft chord asks once and keeps its repeats from the page', async () => {
+	await page.viewport(1440, 800);
+	const { controller } = createTestWorkbench({
+		text: '[Verse]\nThe words',
+		drafts: [savedDraft(1), savedDraft(2)]
+	});
+	await controller.refreshDrafts();
+	await render(DocumentToolbar, { controller });
+	const created = vi.fn(async () => {});
+	controller.createDraft = created;
+	const trigger = await screen.findByRole('button', { name: "Open saved 'scribes" });
+	screen.getByRole('button', { name: 'Compare' }).focus();
+
+	expect(chord('n').defaultPrevented).toBe(true);
+	expect(chord('n', { repeat: true }).defaultPrevented).toBe(true);
+	expect(chord('n', { repeat: true }).defaultPrevented).toBe(true);
+	expect(created).toHaveBeenCalledTimes(1);
+
+	expect(chord('o').defaultPrevented).toBe(true);
+	await waitFor(() =>
+		expect(document.activeElement?.classList.contains('list-row__action')).toBe(true)
+	);
+	const row = document.activeElement;
+	expect(chord('o', { repeat: true }).defaultPrevented).toBe(true);
+	expect(document.activeElement).toBe(row);
+	expect(trigger.getAttribute('aria-expanded')).toBe('true');
+});
+
 test('the draft chords stand down for an open modal', async () => {
 	const { controller } = await mount(1440);
 	const created = vi.fn(async () => {});

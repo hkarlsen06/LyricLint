@@ -346,7 +346,8 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   list (`matchDraftKey`, bound by `DocumentToolbar.svelte` in the capture phase); the plus
   and Open name their chord in the tooltip box and in `aria-keyshortcuts`. Opened by its
   chord the list takes the keyboard, on its search once there is one and else on its first
-  row; opened by a press it leaves focus on Open. All four chords are matched by physical
+  row; opened by a press it leaves focus on Open. A held chord asks once: its repeats
+  (`event.repeat`) are still claimed, so they never reach the lyrics, and do nothing. All four chords are matched by physical
   key, exclude Shift and Meta, and are never read while AltGr is held. Pins:
   `lyrics-return.svelte.test.ts`, `lyrics-return-key.test.ts`, `draft-keys.test.ts`,
   `DocumentToolbar.svelte.test.ts`, `shortcuts.test.ts` (*the workbench chords*).

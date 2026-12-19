@@ -87,6 +87,9 @@
 		)
 			return;
 		event.preventDefault();
+		// A held chord repeats. Each repeat is still the chord, so it is kept
+		// from the lyrics, and it asks nothing more: one press is one draft.
+		if (event.repeat) return;
 		if (action === 'new') void controller.createDraft();
 		else draftMenu?.openFromKeyboard();
 	}
