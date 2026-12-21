@@ -26,7 +26,9 @@ for (const width of [1280, 360, 390]) {
 		test.use({
 			viewport: { width, height: width === 360 ? 580 : 800 },
 			hasTouch: width < 500,
-			isMobile: width < 500
+			isMobile: width < 500,
+			// A phone project's 3x density at desktop width draws nine times the pixels of any real case.
+			deviceScaleFactor: ({ deviceScaleFactor }, use) => use(width < 500 ? deviceScaleFactor : 1)
 		});
 		for (const primary of ['Genius', 'Musixmatch'] as const) {
 			const prepared = test.extend<{ preparedExport: PreparedExport }>({

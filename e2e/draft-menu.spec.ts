@@ -107,6 +107,8 @@ for (const width of [1280, 360, 390]) {
 			viewport: { width, height: 900 },
 			hasTouch: touch,
 			isMobile: touch,
+			// A phone project's 3x density at desktop width draws nine times the pixels of any real case.
+			deviceScaleFactor: ({ deviceScaleFactor }, use) => use(touch ? deviceScaleFactor : 1),
 			reducedMotion: 'reduce'
 		});
 		test('opens the copy for editing and keeps named confirmations in place', async ({
