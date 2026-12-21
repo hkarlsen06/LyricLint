@@ -54,9 +54,11 @@ describe('Workspace native checker startup', () => {
 		expect(screen.queryByText('Checking lyrics…')).toBeNull();
 	});
 
-	it('retains sample spelling, contraction, pronoun and real worker grammar in a saved Musixmatch primary', async () => {
-		const { sampleDraftText } = await import('#lib/ui/sample-draft.js');
-		const { controller } = createTestWorkbench({ conversion: conversionFixture(sampleDraftText) });
+	it('retains spelling, contraction, pronoun and real worker grammar in a saved Musixmatch primary', async () => {
+		const { mixedFindingsText } = await import('#lib/rules/lint-fixture.js');
+		const { controller } = createTestWorkbench({
+			conversion: conversionFixture(mixedFindingsText)
+		});
 		await render(Workspace, { controller, editorComponent: EditorPane });
 		await waitFor(() => expect(controller.editor.switchProfile).toBeTypeOf('function'));
 
@@ -81,7 +83,7 @@ describe('Workspace native checker startup', () => {
 			(finding) => finding.ruleId === 'grammar.harper'
 		);
 		expect(grammar).toMatchObject({ sourceIds: ['T-HARPER'] });
-		if (!grammar) throw new Error('Expected the sample agreement finding');
+		if (!grammar) throw new Error('Expected the agreement finding');
 		expect(controller.snapshot.text.slice(grammar.from, grammar.to)).toBe('has');
 	});
 

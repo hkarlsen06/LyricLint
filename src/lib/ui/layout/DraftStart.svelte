@@ -69,21 +69,6 @@
 			<p class="draft-start__hint draft-start__begin-hint">
 				Or start typing. Everything saves on this device.
 			</p>
-			<!-- The sample is offered only where it can load (`canLoadSample`), which
-		     follows the chosen format. Where it cannot, an invisible strut with
-		     the button's own box holds its row, so switching format never moves
-		     the controls above it. -->
-			{#if controller.canLoadSample}
-				<button
-					type="button"
-					class="button button--quiet draft-start__action"
-					onclick={() => controller.loadSample()}
-				>
-					Load a sample 'scribe
-				</button>
-			{:else}
-				<span class="button button--quiet draft-start__strut" aria-hidden="true">&nbsp;</span>
-			{/if}
 		</div>
 	</div>
 {/if}
@@ -163,10 +148,6 @@
 		pointer-events: auto;
 	}
 
-	.draft-start__strut {
-		visibility: hidden;
-	}
-
 	@media (max-width: 46rem) {
 		.draft-start {
 			width: calc(100% - 2 * var(--space-3));
@@ -187,8 +168,7 @@
 		.draft-start__question {
 			margin-bottom: var(--space-3);
 		}
-		.draft-start__begin-hint,
-		.draft-start__begin-hint ~ .button {
+		.draft-start__begin-hint {
 			display: none;
 		}
 	}
@@ -196,8 +176,7 @@
 	/* With the keyboard up the sheet is a few lines tall and the user is about
 	   to type, so the tray keeps the format and the paste and drops the rest.
 	   Media queries cannot see the keyboard; `trackKeyboardInset` can. */
-	:global(:root[data-keyboard-inset]) .draft-start__hint,
-	:global(:root[data-keyboard-inset]) .draft-start__begin-hint ~ .button {
+	:global(:root[data-keyboard-inset]) .draft-start__hint {
 		display: none;
 	}
 </style>

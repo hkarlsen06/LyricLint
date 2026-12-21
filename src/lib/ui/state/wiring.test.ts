@@ -110,7 +110,7 @@ describe('UI wiring', () => {
 	});
 
 	// What separates a song being written from one that arrived whole. Opening a
-	// draft, pasting, loading the sample and applying a bulk fix all deliver a
+	// draft, pasting and applying a bulk fix all deliver a
 	// finished document in one change, and its shape findings are right at once.
 	test('tells typing from text arriving whole', () => {
 		expect(isTypingChange('', 'a')).toBe(true);
@@ -119,7 +119,7 @@ describe('UI wiring', () => {
 		// A deletion is typing too, because backspacing through a word must not publish a
 		// shape finding on every character on the way out.
 		expect(isTypingChange('Hold on', 'Hold o')).toBe(true);
-		// A paste, a draft opening, the sample.
+		// A paste, a draft opening.
 		expect(isTypingChange('', '[Verse 1]\nA plain lyric line here')).toBe(false);
 		expect(isTypingChange('[Verse 1]\nA plain lyric line here', '')).toBe(false);
 		// A snapshot that changed nothing is not a change at all; a selection move

@@ -233,7 +233,7 @@ export function buildRuleContext(
  *
  * This is what holds a `document`-tier finding back, and it has to separate two
  * things a snapshot cannot tell apart on its own. Opening a draft, pasting a
- * transcription, loading the sample and applying a bulk fix all deliver a
+ * transcription, and applying a bulk fix all deliver a
  * finished document in one change: the shape findings are right immediately and
  * waiting on them would read as the linter being slow. Typing delivers it a
  * character at a time, and the shape is wrong the whole way down.

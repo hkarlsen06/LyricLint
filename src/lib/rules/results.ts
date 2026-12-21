@@ -88,7 +88,7 @@ function coversRange(native: Diagnostic, harper: Diagnostic): boolean {
 
 /**
  * Native, reviewed LyricLint rules win whenever Harper points at a range they
- * already cover. This keeps the sample's apostrophe and pronoun findings from
+ * already cover. This keeps apostrophe and pronoun findings from
  * appearing twice and retains the more specific provenance and explanation.
  */
 export function mergeHarperDiagnostics(

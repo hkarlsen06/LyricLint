@@ -29,7 +29,6 @@ describe('the start tray holds every way to begin an empty document', () => {
 		await render(DraftStart, { controller });
 
 		expect(screen.queryByRole('button', { name: 'Paste lyrics' })).toBeNull();
-		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
 		expect(screen.queryByRole('group', { name: 'Where will these lyrics go?' })).toBeNull();
 	});
 
@@ -63,30 +62,6 @@ describe('the start tray holds every way to begin an empty document', () => {
 		expect(screen.getByTestId('live-region').textContent).toContain('paste shortcut');
 	});
 
-	test('replaces the empty document with the sample transcription in one edit', async () => {
-		const { controller, calls } = createTestWorkbench({ text: '' });
-		await render(DraftStart, { controller });
-
-		await fireEvent.click(screen.getByRole('button', { name: "Load a sample 'scribe" }));
-
-		expect(calls.dispatched).toHaveLength(1);
-		expect(calls.dispatched[0]!.edits[0]!.insert).toContain('[Verse 1]');
-	});
-
-	// English lyrics under another selection would open with a mismatch warning
-	// about a document the user never wrote, so the offer is withdrawn rather
-	// than made and then apologized for.
-	test('withholds the sample when the selected language is not the sample’s', async () => {
-		const { controller } = createTestWorkbench({ text: '' });
-		controller.setLanguage('no');
-		await render(DraftStart, { controller });
-
-		await waitFor(() =>
-			expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull()
-		);
-		expect(screen.getByRole('button', { name: 'Paste lyrics' })).toBeTruthy();
-	});
-
 	// The question is put once. An answer takes it away and leaves one line that
 	// says what was decided, and nothing under it moves.
 	test('puts the format question away once it is answered', async () => {
@@ -105,8 +80,6 @@ describe('the start tray holds every way to begin an empty document', () => {
 		expect(controller.profile).toBe('musixmatch');
 		expect(controller.lyricsArrivals).toBe(arrivals + 1);
 		expect(await repository.getPreference('newDraftProfile')).toBe('musixmatch');
-		// The sample is a Genius transcription, so it is withdrawn; its row stays.
-		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
 		expect(top()).toBe(before);
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Switch to Genius' }));

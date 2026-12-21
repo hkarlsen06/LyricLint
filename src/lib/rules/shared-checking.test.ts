@@ -3,7 +3,7 @@ import { importDocument, parseProjection, renderProfile } from '#lib/conversion/
 import { parseDocument } from '#lib/core/parser.js';
 import type { RuleContext } from '#lib/core/types.js';
 import { profileSourceRegistry } from '#lib/profiles/sources.js';
-import { sampleDraftText } from '#lib/ui/sample-draft.js';
+import { mixedFindingsText } from './lint-fixture.js';
 import { runRules } from './engine.js';
 
 const context: RuleContext = {
@@ -16,8 +16,8 @@ const context: RuleContext = {
 };
 
 describe('shared transcription checks in Musixmatch', () => {
-	it('keeps the sample contraction, ordinary spelling and pronoun findings after switching', () => {
-		const imported = importDocument({ text: sampleDraftText, profile: 'genius', language: 'en' });
+	it('keeps the contraction, ordinary spelling and pronoun findings after switching', () => {
+		const imported = importDocument({ text: mixedFindingsText, profile: 'genius', language: 'en' });
 		if (!imported.ok) throw new Error(imported.refusal.message);
 		const projected = renderProfile(imported.value, 'musixmatch');
 		if (!projected.ok) throw new Error(projected.refusal.message);

@@ -30,13 +30,11 @@ import type {
 } from '#lib/core/types.js';
 import { conversionReviewAction, type ConversionReviewKind } from '#lib/conversion/review.js';
 import { SvelteDate, SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { resolveLanguageTag } from '#lib/languages/registry.js';
 import { isLanguageTag } from '#lib/languages/language-tag.js';
 import { randomId } from '#lib/core/random-id.js';
 import type { TimedLyricsFormat } from '#lib/core/timed-lyrics.js';
 import { formatTimedLyrics, timedLyricsExtensions } from '#lib/core/timed-lyrics.js';
 import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
-import { sampleDraftLanguage, sampleDraftText } from '../sample-draft.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
 import type { FeedbackState, ToastMessage } from './feedback.svelte.js';
@@ -247,26 +245,20 @@ export interface WorkbenchController {
 	 * than each deciding what "empty" means.
 	 */
 	readonly isEmpty: boolean;
-	/**
-	 * Whether the bundled sample is worth offering: there is nothing to lose and
-	 * its language is the one selected, so loading it cannot open with a
-	 * mismatch warning about lyrics the user never wrote.
-	 */
-	readonly canLoadSample: boolean;
 	readonly draftId: string;
 	/** Changes on document load, while guarded-save identity adoption keeps the editor session. */
 	readonly draftSession: number;
 	/**
 	 * Rises each time an action ends with the keyboard owed to the lyrics: a
 	 * draft arriving (the page's own load, New, Open, a duplicate, an import, a
-	 * hand-off) and a paste or the sample filling the empty one. Each of those
+	 * hand-off) and a paste filling the empty one. Each of those
 	 * removes or leaves behind the control that started it, so without an answer
 	 * focus falls to the page and the next keystroke goes nowhere.
 	 *
 	 * The count is all the controller knows. Whether to answer is the
 	 * workspace's call, because it turns on the pointer: `settleArrival`.
-	 * Deleting the open draft and choosing a format load a session without
-	 * raising it, because the press that did so is still on its row or its card.
+	 * Deleting the open draft and switching format load a session without
+	 * raising it, because the press that did so is still on its row or its button.
 	 */
 	readonly lyricsArrivals: number;
 	/**
@@ -463,8 +455,6 @@ export interface WorkbenchController {
 	copyCanonical(): Promise<boolean>;
 	pasteLyrics(): Promise<void>;
 	insertUnknownMarker(): void;
-	/** Replace an empty document with the bundled sample transcription. */
-	loadSample(): void;
 	insertSection(): void;
 	readonly searchOpen: boolean;
 	toggleSearch(): void;
@@ -1410,14 +1400,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		get isEmpty() {
 			return editorSession.snapshot.text.trim().length === 0;
 		},
-		get canLoadSample() {
-			return (
-				editorSession.snapshot.text.trim().length === 0 &&
-				controller.profile === 'genius' &&
-				!editorSession.snapshot.conversion?.model.sections.length &&
-				resolveLanguageTag(controller.language) === sampleDraftLanguage
-			);
-		},
 		get draftId() {
 			return draft.draftId;
 		},
@@ -1815,13 +1797,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		},
 		insertUnknownMarker() {
 			if (controller.profile === 'genius') editorSession.insertUnknownMarker();
-		},
-		loadSample() {
-			editorSession.replaceDocument(
-				sampleDraftText,
-				"Sample transcription loaded. Undo replaces it with an empty 'scribe."
-			);
-			noteArrival();
 		},
 		insertSection() {
 			editorSession.insertSection();

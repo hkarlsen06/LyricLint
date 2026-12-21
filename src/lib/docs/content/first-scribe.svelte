@@ -27,11 +27,6 @@
 	set up.
 </p>
 <p>
-	To look around before you have lyrics of your own, press <strong>Load a sample 'scribe</strong>
-	under it. The sample is a Genius transcription in English, so it is offered while the format is
-	Genius and the language is English.
-</p>
-<p>
 	The toolbar shows the lyric language. If the lyrics are in another language, a finding offers to
 	switch it for you, since section headers and several checks depend on it.
 </p>

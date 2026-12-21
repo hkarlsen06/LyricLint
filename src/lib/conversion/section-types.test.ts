@@ -3,7 +3,7 @@ import { importDocument } from './import.js';
 import { renderProfile } from './projection.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { recognizedSectionHeaders, sectionType } from './section-types.js';
-import { sampleDraftText } from '#lib/ui/sample-draft.js';
+import { mixedFindingsText } from '#lib/rules/lint-fixture.js';
 
 function imported(text: string, language = 'en') {
 	const result = importDocument({ text, language, profile: 'genius' });
@@ -30,8 +30,8 @@ describe('section types from authored headings', () => {
 		expect(sectionType(document.sections[0]!, language)).toBe(expected);
 	});
 
-	it('supplies the sample tags without changing stored metadata or either lyric view', () => {
-		const document = imported(sampleDraftText);
+	it('supplies the section tags without changing stored metadata or either lyric view', () => {
+		const document = imported(mixedFindingsText);
 		const before = structuredClone(document);
 		const projection = renderProfile(document, 'musixmatch');
 		if (!projection.ok) throw Error(projection.refusal.message);
@@ -42,7 +42,7 @@ describe('section types from authored headings', () => {
 		]);
 		expect(renderProfile(document, 'genius')).toMatchObject({
 			ok: true,
-			value: { text: sampleDraftText }
+			value: { text: mixedFindingsText }
 		});
 		expect(document).toEqual(before);
 	});

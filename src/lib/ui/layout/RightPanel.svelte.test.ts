@@ -825,7 +825,6 @@ describe('RightPanel', () => {
 
 		expect(screen.getByText('Ready for your lyrics')).toBeTruthy();
 		expect(screen.getByText('Suggestions will appear here as you write.')).toBeTruthy();
-		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
 		expect(screen.queryByText('No issues found')).toBeNull();
 	});
 
@@ -906,7 +905,6 @@ describe('RightPanel', () => {
 		controller.toggleSeverity('warning');
 
 		await waitFor(() => expect(screen.getByText('Hidden by filters')).toBeTruthy());
-		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
 		expect(screen.queryByText("Recent 'scribes")).toBeNull();
 	});
 

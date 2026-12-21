@@ -37,7 +37,7 @@ import type { MediaRepository } from '#lib/persistence/media-repository.js';
 import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 import { createMediaPlayer } from './media-player.svelte.js';
 import { StubAudio } from './media-test-audio.js';
-import { sampleDraftText } from '../sample-draft.js';
+import { mixedFindingsText } from '#lib/rules/lint-fixture.js';
 import { unknownVoiceAcceptanceKey } from '#lib/diagnostics/ignore.js';
 import { createWorkbenchController, MAX_HANDOFFS_PER_PAGE } from './workbench.svelte.js';
 import { encodeHandoff } from '#lib/core/handoff.js';
@@ -1360,21 +1360,24 @@ describe('workbench diagnostic navigation', () => {
 	// Arriving with a whole document is the same situation as applying a fix: the
 	// panel leads with a finding, and nothing in the editor would say where that
 	// one sits unless the wash travels to it.
-	test('hands the workbench to the leading finding after the sample is loaded', () => {
+	test('hands the workbench to the leading finding after a pressed paste', async () => {
 		const record = draft('draft-a', '');
-		const { controller, editor } = setup({ initial: record });
+		const { controller, editor } = setup({
+			initial: record,
+			readClipboard: () => Promise.resolve(mixedFindingsText)
+		});
 		const selections: unknown[] = [];
 		editor.setSelection = (selection) => selections.push(selection);
 		const warning: Diagnostic = { ...diagnostic, from: 19, to: 25 };
 		const worse: Diagnostic = { ...diagnostic, severity: 'error', from: 26, to: 30 };
 		editor.dispatchAtomic = () => {
 			controller.onSnapshot({
-				...snapshot(record, 1, sampleDraftText),
+				...snapshot(record, 1, mixedFindingsText),
 				diagnostics: [warning, worse]
 			});
 		};
 
-		controller.loadSample();
+		await controller.pasteLyrics();
 
 		expect(selections).toEqual([{ anchor: 26, head: 30 }]);
 		expect(controller.activeDiagnosticKey).toBe('section-header-missing:26:30');
@@ -1395,13 +1398,13 @@ describe('workbench diagnostic navigation', () => {
 			// the same lyrics.
 			const arrived = (diagnostics: Diagnostic[], revision = 1): EditorSnapshot => {
 				const next: EditorSnapshot = {
-					...snapshot(record, revision, sampleDraftText),
+					...snapshot(record, revision, mixedFindingsText),
 					diagnostics
 				};
 				if (revision === 1)
 					next.documentChange = {
 						baseRevision: 0,
-						edits: [{ from: 0, to: initial.length, insert: sampleDraftText }]
+						edits: [{ from: 0, to: initial.length, insert: mixedFindingsText }]
 					};
 				return next;
 			};
@@ -1464,7 +1467,7 @@ describe('workbench diagnostic navigation', () => {
 			typed.controller.onSnapshot({ ...typed.arrived([]), checksPending: true });
 			typed.controller.onSnapshot({
 				...typed.arrived([warning], 2),
-				text: `${sampleDraftText}!`
+				text: `${mixedFindingsText}!`
 			});
 			expect(typed.revealed).toEqual([]);
 
@@ -1854,7 +1857,11 @@ describe('workbench diagnostic navigation', () => {
 		/** Draws X above Y, then moves X below Y the way answering its first place would. */
 		function heldOutOfRank() {
 			const record = draft('draft-a', text);
-			const workbench = setup({ initial: record, drafts: [record, second] });
+			const workbench = setup({
+				initial: record,
+				drafts: [record, second],
+				readClipboard: () => Promise.resolve('[Verse]\nA pasted line')
+			});
 			const { controller } = workbench;
 			controller.onSnapshot({
 				...snapshot(record, 1),
@@ -1869,7 +1876,7 @@ describe('workbench diagnostic navigation', () => {
 			return { ...workbench, record };
 		}
 
-		test('returns to rank order once the document is replaced wholesale', () => {
+		test('returns to rank order once the document is replaced wholesale', async () => {
 			const { controller, editor, record } = heldOutOfRank();
 			editor.dispatchAtomic = () =>
 				controller.onSnapshot({
@@ -1877,14 +1884,14 @@ describe('workbench diagnostic navigation', () => {
 					diagnostics: [marker('X', 30), marker('Y', 20)]
 				});
 
-			controller.loadSample();
+			await controller.pasteLyrics();
 
 			expect(messages(controller)).toEqual(['Y', 'X']);
 		});
 
 		// A stale replacement throws from the dispatch. Left armed, the release and
 		// the lead would fire on whatever the reader typed next.
-		test('arms nothing when the replacement throws', () => {
+		test('arms nothing when the replacement throws', async () => {
 			const { controller, editor, record } = heldOutOfRank();
 			const selections: unknown[] = [];
 			editor.setSelection = (selection) => selections.push(selection);
@@ -1892,7 +1899,7 @@ describe('workbench diagnostic navigation', () => {
 				throw new Error('stale');
 			};
 
-			expect(() => controller.loadSample()).toThrow('stale');
+			await expect(controller.pasteLyrics()).rejects.toThrow('stale');
 			controller.onSnapshot({
 				...snapshot(record, 3),
 				diagnostics: [marker('X', 31), marker('Y', 20)]
@@ -3835,7 +3842,7 @@ describe('the keyboard is owed to the lyrics on arrival', () => {
 		expect(controller.lyricsArrivals).toBe(2);
 	});
 
-	test('counts a paste and the sample filling the empty draft, and no refused paste', async () => {
+	test('counts a paste filling the empty draft, and no refused paste', async () => {
 		const empty = draft('draft-a', '');
 		const refused = setup({ initial: empty });
 		await refused.controller.pasteLyrics();
@@ -3851,15 +3858,11 @@ describe('the keyboard is owed to the lyrics on arrival', () => {
 		});
 		await pasted.controller.pasteLyrics();
 		expect(pasted.controller.lyricsArrivals).toBe(2);
-
-		const sampled = setup({ initial: empty });
-		sampled.controller.loadSample();
-		expect(sampled.controller.lyricsArrivals).toBe(2);
 	});
 
-	// The press is still on its row, its card or its confirm, and that control
+	// The press is still on its row, its switch or its confirm, and that control
 	// keeps the focus through the load it causes.
-	test('leaves the count alone for a delete and a format card', async () => {
+	test('leaves the count alone for a delete and the format switch', async () => {
 		const first = draft('draft-a');
 		const second = draft('draft-b');
 		const { controller } = setup({ initial: first, drafts: [first, second] });

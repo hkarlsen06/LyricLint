@@ -7,7 +7,7 @@ import type { EditorSnapshot } from '#lib/core/types.js';
  * one from inside the editor: `Ctrl+V` over everything or into an empty
  * 'scribe, or the undo or redo of a replacement.
  *
- * The shell's own replacement (the toolbar's paste, the sample) arms its lead
+ * The shell's own replacement (the start tray's paste) arms its lead
  * around its dispatch and arrives `atomic`, so it is not answered twice here.
  * The edit is read rather than the key that made it, because the reader is in
  * the same place either way: a document they have not read, a caret on its

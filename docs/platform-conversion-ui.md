@@ -22,12 +22,11 @@ researched clause and its remaining scope.
 
 ## 1. Format selection
 
-Superseded for placement: each draft now has one fixed format, chosen only while it is new.
-That choice is two described cards in the document sheet (`DraftStart.svelte`, see
-`docs/subsystems/shell.md`), and a written draft shows its format as a static tag (beside the
-title on desktop, on the command row on phones). The button semantics below (names, check,
-`aria-pressed`, the pending-switch cancel) still describe those cards. The live switching
-and sketches in this section are historical.
+Superseded: each draft now has one fixed format, settled only while it is new, by a question
+asked once per workspace and a one-line switch after that (`DraftStart.svelte`, see
+`docs/subsystems/shell.md`). A written draft shows its format as a static tag (beside the
+title on desktop, on the command row on phones). The buttons, live switching and sketches in
+this section are historical.
 
 The format group in `DocumentToolbar.svelte` always exposes ordinary **Genius** and
 **Musixmatch** buttons. The committed choice has a check and `aria-pressed="true"`;
@@ -42,9 +41,9 @@ through the existing controller. Unsupported languages retain the accessible
 language-independent conversion explanation. Focus remains on the activated button: choosing
 a format loads a fresh editor, and that load is not an arrival.
 
-The tray's other two ways in are arrivals. `Paste lyrics` and the sample remove their own
-tray, so on a fine pointer the lyrics take the keyboard at a caret beside the leading
-finding the panel selects, never over that selection. On a coarse pointer neither moves
+`Paste lyrics` is an arrival. It removes its own tray, so on a fine pointer the lyrics take
+the keyboard at a caret beside the leading finding the panel selects, never over that
+selection. On a coarse pointer it moves no
 focus, so no keyboard opens for a press that asked for no typing. The rule and its pins
 are in `docs/subsystems/shell.md`.
 

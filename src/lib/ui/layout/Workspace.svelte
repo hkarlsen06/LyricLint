@@ -283,7 +283,7 @@
 	}
 
 	// The keyboard follows an arrival into the lyrics: the page's own load, a
-	// draft opening, a paste or the sample filling the empty one. Each of those
+	// draft opening, or a paste filling the empty one. Each of those
 	// removes the control that was pressed or leaves it behind, so focus fell to
 	// the page and the next keystroke went nowhere.
 	//
@@ -649,7 +649,7 @@
 		if (settleTimer !== undefined) clearTimeout(settleTimer);
 		settleTimer = undefined;
 		if (!typing) {
-			// Text that arrived whole (a draft opened, a paste, the sample, a fix)
+			// Text that arrived whole (a draft opened, a paste, a fix)
 			// is a finished document, so its shape findings are right now.
 			documentSettled = true;
 			return;

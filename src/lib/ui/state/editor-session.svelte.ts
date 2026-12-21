@@ -36,8 +36,6 @@ interface EditorSession {
 	redo(): void;
 	/** Resolves true when the markup reached the clipboard. */
 	copyCanonical(): Promise<boolean>;
-	/** Replace the whole document in one undoable edit. */
-	replaceDocument(text: string, announcement: string): void;
 	/**
 	 * Drop the clipboard into an empty document, or hand over to keyboard paste.
 	 * Resolves true when the document was replaced.
@@ -65,9 +63,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 	let loadSession = 0;
 	let lastEditorRevision: number | undefined;
 
-	// Declared out here rather than as a sibling method: the controller hands
-	// these out as bare function references, so a `this.` call between them
-	// would arrive unbound.
+	/** Replace the whole document in one undoable edit. */
 	function replaceDocument(text: string, announcement: string): void {
 		const current = snapshot;
 		const dispatch = () =>
@@ -171,7 +167,6 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				return false;
 			}
 		},
-		replaceDocument,
 		async pasteLyrics() {
 			const session = loadSession;
 			const source = snapshot.text;

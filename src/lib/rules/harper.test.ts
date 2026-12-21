@@ -821,24 +821,28 @@ describe('Harper diagnostic merging', () => {
 		expect(mergeHarperDiagnostics(native, harper)).toEqual(native);
 	});
 
-	// The sample transcription leaves exactly one mistake for Harper, `I has`,
-	// so the loaded sample cites every origin the meta line can draw, Harper's
-	// GitHub provenance included. The rest of what Harper notices there (`dont`,
-	// `Definately`, the lowercase `i`) is claimed by native rules, which win
-	// their shared ranges in this merge. Real WASM, beside the other real-WASM
-	// pins: a Harper upgrade that starts or stops claiming the sample's lines
-	// has to fail here rather than quietly change the introduction.
+	// The mixed-findings lyrics leave exactly one mistake for Harper, `I has`.
+	// The rest of what Harper notices there (`dont`, `Definately`, the lowercase
+	// `i`) is claimed by native rules, which win their shared ranges in this
+	// merge. Real WASM, beside the other real-WASM pins, so a Harper upgrade
+	// that starts or stops claiming those lines fails here.
 	it.each(['genius', 'musixmatch'] as const)(
-		'keeps exactly one Harper finding on the %s sample transcription',
+		'keeps exactly one Harper finding on the %s mixed-findings lyrics',
 		async (profile) => {
-			const [{ sampleDraftLanguage, sampleDraftText }, { loadStatisticalLanguageDetector }] =
-				await Promise.all([import('#lib/ui/sample-draft.js'), import('#lib/languages/detect.js')]);
+			const [{ mixedFindingsText }, { loadStatisticalLanguageDetector }] = await Promise.all([
+				import('./lint-fixture.js'),
+				import('#lib/languages/detect.js')
+			]);
 			const { currentRuleSet, runRules, sourceRegistry } = await import('./index.js');
 			await loadStatisticalLanguageDetector();
 
 			const { importDocument, renderProfile, parseProjection } =
 				await import('#lib/conversion/index.js');
-			const imported = importDocument({ text: sampleDraftText, profile: 'genius', language: 'en' });
+			const imported = importDocument({
+				text: mixedFindingsText,
+				profile: 'genius',
+				language: 'en'
+			});
 			if (!imported.ok) throw new Error(imported.refusal.message);
 			const projected = renderProfile(imported.value, profile);
 			if (!projected.ok) throw new Error(projected.refusal.message);
@@ -846,7 +850,7 @@ describe('Harper diagnostic merging', () => {
 			const document = parseProjection(imported.value, projected.value);
 			const native = runRules(document, {
 				profile,
-				language: sampleDraftLanguage,
+				language: 'en',
 				performers: [],
 				sources: sourceRegistry,
 				ruleSetVersion: currentRuleSet.version,
@@ -863,7 +867,7 @@ describe('Harper diagnostic merging', () => {
 					text,
 					document,
 					profile,
-					language: sampleDraftLanguage,
+					language: 'en',
 					performers: [],
 					revision: 0
 				});

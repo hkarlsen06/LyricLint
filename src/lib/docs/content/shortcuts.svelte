@@ -40,7 +40,7 @@
 <p>
 	These work from anywhere in the workbench: a panel, the toolbar, a text field. On a computer the
 	lyrics also take the keyboard by themselves when a 'scribe opens and after
-	<strong>Paste lyrics</strong> or the sample, so you can type at once. A phone leaves the keyboard
+	<strong>Paste lyrics</strong>, so you can type at once. A phone leaves the keyboard
 	down until you tap the lyrics.
 </p>
 <p>

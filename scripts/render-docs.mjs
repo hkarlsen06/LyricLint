@@ -35,10 +35,9 @@ const FPS = 30;
 const SCALE = 2;
 const HOLD_STEP = 3;
 
-// The workbench's own sample, read from its source so this script cannot drift
-// from what `Load a sample 'scribe` loads. Its findings are chosen for range.
-const sampleText = (await readFile('src/lib/ui/sample-draft.ts', 'utf8')).match(
-	/sampleDraftText = `([^`]*)`/
+// The lint fixture's lyrics, whose findings are chosen for range.
+const fixtureText = (await readFile('src/lib/rules/lint-fixture.ts', 'utf8')).match(
+	/mixedFindingsText = `([^`]*)`/
 )[1];
 
 /** Two identical choruses with one mishearing in each, for the mirror to fix. */
@@ -107,7 +106,7 @@ I keep it folded in the door where the cold gets in`;
 const savedScribes = [
 	['Coffee Ring Map', linkedTranscription],
 	['Leave the Radio On', performersTranscription],
-	['Porch Light', sampleText],
+	['Porch Light', fixtureText],
 	['Hold the Line', headerlessTranscription]
 ];
 
@@ -339,7 +338,7 @@ const scenes = {
 	'first-scribe': {
 		viewport: { width: 1100, height: 720 },
 		async run(page) {
-			await page.evaluate((text) => navigator.clipboard.writeText(text), sampleText);
+			await page.evaluate((text) => navigator.clipboard.writeText(text), fixtureText);
 			const rest = { x: 520, y: 560 };
 			const film = await createFilm(page, { x: 0, y: 0, width: 1100, height: 720 }, rest);
 			await film.hold(30);
@@ -533,7 +532,7 @@ const scenes = {
 		// Narrower than the default, so the lyric column is not mostly bare editor.
 		viewport: { width: 1100, height: 900 },
 		async run(page, editor) {
-			await replaceDocument(page, editor, sampleText);
+			await replaceDocument(page, editor, fixtureText);
 			const navigate = page.getByRole('button', { name: /^Go to “Definately”/ });
 			await navigate.click();
 			await page.waitForTimeout(600);
@@ -651,7 +650,7 @@ const scenes = {
 		viewport: { width: 390, height: 844 },
 		mobile: true,
 		async run(page, editor) {
-			await replaceDocument(page, editor, sampleText);
+			await replaceDocument(page, editor, fixtureText);
 			await page.keyboard.press('Control+Home');
 			await blur(page);
 			await page.waitForTimeout(400);

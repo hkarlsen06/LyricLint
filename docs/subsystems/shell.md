@@ -202,17 +202,14 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - Every later new draft starts in the last chosen format and states it in one line, `Writing
   for Genius`, beside a quiet `Switch to Musixmatch`. The switch keeps its focus. Do not bring
   back cards that stay up after a choice: the user reported that they never felt decided. Under
-  the format the tray holds the ways to begin:
-  `Paste lyrics` on the contrast tier, one line saying typing works too, and a quiet
-  `Load a sample 'scribe` where `canLoadSample` allows it. The sample's row keeps its height
-  when the sample is withdrawn, and the tray grows upward from the foot, so neither the answer
-  nor the switch moves them. The ways to begin
+  the format the tray holds `Paste lyrics` on the contrast tier and one line saying typing
+  works too. It grows upward from the foot, so neither the answer nor the switch moves them. They
   stay for as long as the document is empty (`controller.isEmpty`), so a cleared draft shows
   them without the format. With the
   keyboard up (`data-keyboard-inset`) the tray keeps only the format and the paste. It stays
   clear of where a press starts writing, in the sheet's
   lower half, by shedding rows as the sheet gets shorter (the question's hint at 32rem, the
-  typing hint and sample action at 27rem). Those tiers
+  typing hint at 27rem). Those tiers
   query the sheet's height, not the window's, through a size container on the tray's own
   full-sheet frame, because stacked panels halve the sheet; on the editor region the
   containment would capture the editor's fixed popovers. A floating YouTube player takes the
@@ -327,7 +324,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - The keyboard follows an arrival into the lyrics. The controller counts each action that
   ends with the keyboard owed to them (`lyricsArrivals`): the page's own load, a draft
   arriving by New, Open (the open draft's own row included), a duplicate, an import or a
-  hand-off, the answer to the format question, and `Paste lyrics` or the sample filling the empty draft. `Workspace.svelte`
+  hand-off, the answer to the format question, and `Paste lyrics` filling the empty draft. `Workspace.svelte`
   answers each once the editor for the session has reported ready (`settleArrival`). On a
   fine pointer the lyrics take focus at the draft's caret, and at a caret only: a range
   that came back with the draft, or that the panel put over its leading finding after a
@@ -490,8 +487,8 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   shortcut…*), `feedback.test.ts` (*reports a refusal…*).
 - The empty document is one message split across surfaces: ghost transcription in the editor,
   the start tray at the sheet's foot (the format while the draft is new, then
-  `Paste lyrics` and the sample; refusals toast *and* announce via `report`), a toolbar with no
-  contrast action, a waiting panel that offers nothing, and no counts anywhere. `controller.isEmpty` / `canLoadSample` are the single answers;
+  `Paste lyrics`; refusals toast *and* announce via `report`), a toolbar with no
+  contrast action, a waiting panel that offers nothing, and no counts anywhere. `controller.isEmpty` is the single answer;
   `.right-panel__pane` must keep `[hidden]` out of its `display` rule
   (`RightPanel.svelte.test.ts` asserts exactly one pane draws).
 - Keep Song and Preferences sections focused on their own decisions. Song does not repeat

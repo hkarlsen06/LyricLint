@@ -3,7 +3,7 @@ import { parseDocument } from '#lib/core/parser.js';
 import type { Diagnostic } from '#lib/core/types.js';
 import { runRules } from '#lib/rules/engine.js';
 import { ruleContext } from '#lib/rules/rule-test-utils.js';
-import { sampleDraftText } from '#lib/ui/sample-draft.js';
+import { mixedFindingsText } from '#lib/rules/lint-fixture.js';
 import { cityLightsPasted } from './decision-test-utils.js';
 import {
 	countDecisions,
@@ -105,7 +105,7 @@ describe('groupDecisions', () => {
 	});
 
 	it('keeps the opening and closing curly quote as two decisions', () => {
-		const decisions = decisionsOf(sampleDraftText);
+		const decisions = decisionsOf(mixedFindingsText);
 		expect(decisions).toHaveLength(6);
 		const quotes = decisions.filter(
 			(decision) => decision.members[0]!.ruleId === 'quotes.typewriter'

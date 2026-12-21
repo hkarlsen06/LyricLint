@@ -47,9 +47,7 @@ async function expectTypingLands(page: Page): Promise<void> {
 test.describe('a desktop pointer', () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 
-	test('the keyboard follows a load, a paste, New and the sample into the lyrics', async ({
-		page
-	}) => {
+	test('the keyboard follows a load, a paste and New into the lyrics', async ({ page }) => {
 		await page.goto('/workbench/');
 		await settled(page);
 		await expect(lyrics(page)).toBeFocused();
@@ -66,8 +64,6 @@ test.describe('a desktop pointer', () => {
 		await settled(page);
 		await expect(lyrics(page)).toBeFocused();
 
-		await page.getByRole('button', { name: "Load a sample 'scribe", exact: true }).click();
-		await expect.poll(async () => (await text(page))?.length).toBeGreaterThan(50);
 		await expectTypingLands(page);
 	});
 
@@ -237,10 +233,6 @@ test.describe('a phone', () => {
 		await page.getByRole('button', { name: "New 'scribe", exact: true }).tap();
 		await expect.poll(() => text(page)).toBe('');
 		await settled(page);
-		await expect(lyrics(page)).not.toBeFocused();
-
-		await page.getByRole('button', { name: "Load a sample 'scribe", exact: true }).tap();
-		await expect.poll(async () => (await text(page))?.length).toBeGreaterThan(50);
 		await expect(lyrics(page)).not.toBeFocused();
 
 		await openMenu(page).tap();
