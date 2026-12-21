@@ -107,7 +107,7 @@ describe('release corpus compatibility', () => {
 				const request: { model: string; system: { text: string }[] } = JSON.parse(
 					String(init?.body)
 				);
-				expect(request.model).toBe('claude-opus-5-5');
+				expect(request.model).toBe('claude-opus-5-6');
 				const selected = [previous, candidate].find((entry) =>
 					request.system[0]!.text.includes(entry.contentHash)
 				);

@@ -120,8 +120,8 @@ Norwegian command and a German control with the original prompt. The provider
 therefore moved to `gpt-5.6-sol` at medium reasoning, with matching
 spend-accounting rates.
 
-The provider has since moved from OpenAI to the newest Claude Sonnet (today
-Claude Sonnet 5.5, `claude-sonnet-5-5`) with adaptive thinking at `medium`
+The provider later moved from OpenAI to Claude Sonnet 5.5
+(`claude-sonnet-5-5`) with adaptive thinking at `medium`
 effort, and spend accounting moved with it: $2 input, $10 output, $0.20 cache
 read, and $4 one-hour cache write per million tokens. The Sol and Luna findings
 describe the OpenAI period. The tool-note language requirement and the replay
@@ -138,7 +138,7 @@ to re-check language and replay after one.
 From 28 October to 13 November 2026 the provider was OpenAI's `gpt-6.1-terra` on
 the Responses API. That ended when the OpenAI account ran out of credits: every
 answer failed as `provider_error` while `/health` stayed green, because health
-never calls the model. The service returned to Claude Opus 5.5, now at `high`
+never calls the model. The service returned to Claude Opus 5.5 at `high`
 effort, on `@anthropic-ai/sdk` 1.x (API version `2026-10-21`). Two things from
 the Terra period stayed because they are not provider-specific: the sectioned
 system prompt (including the rule that the assistant cannot hear the recording)
@@ -146,6 +146,16 @@ and the exact replay check, under which a replayed `tool_use` must match its
 declared call one to one, by id, name and schema-normalised arguments. SDK 1.x
 sends the API key as `Authorization: Bearer`; the client sends it as `X-Api-Key`
 instead, the header the Gateway's Anthropic route carried before Terra.
+
+The Worker now pins Claude Opus 5.6 (`claude-opus-5-6`) at `high` effort.
+The token prices, output limit and timeout carry over from Opus 5.5. The
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)
+requires standard 30-day retention or an eligible zero data retention arrangement.
+Check the Anthropic workspace used by the Gateway before rollout.
+
+The Worker reads the final text block on `end_turn` and accepts only completed
+tool calls on `tool_use`. A `schema_enforcement_failed` stop discards the whole
+response, including any earlier calls, and counts the reported usage.
 
 ## Answers are short, and the prompt is what makes them so
 
@@ -193,9 +203,12 @@ provider is called with the tools still declared, `tool_choice: {type: "none"}`,
 and `FINAL_ROUND_INSTRUCTION` appended after the cache breakpoint, so the only
 thing the model can do is answer with what it has and say what is still
 outstanding. The tools used to be withheld on that call instead. They must stay
-declared now: Claude Opus 5.5 binds thinking blocks to an unchanged system
-prompt and tools list, so removing the tools mid-turn would invalidate the
-thinking from the earlier rounds. `toolsAvailable` on the request keeps its
+declared because Claude checks the system prompt, tools and preceding messages
+against each signed thinking block. History pruning stays anchored to the
+visitor's question through the final round and any repair. When the browser
+replays an earlier granted read, it supplies the current text and section links.
+After an edit, `thinking-binding-controls-2026-08-01` lets the API drop only the
+thinking blocks whose preceding context changed. `toolsAvailable` keeps its
 own separate meaning throughout: it is what a `draft-work` answer is validated
 against, and a turn that used tools is still a turn that used them.
 The prompt states the ceiling as well, because a model that knows what a round

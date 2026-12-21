@@ -365,16 +365,16 @@ function isSettledMessage(
 }
 
 /**
- * Keep only complete recent exchanges within the history window. The final
- * user message (the question) is always kept and does not count against the
- * window. Returns the messages actually sent, oldest first.
+ * Keep only complete recent exchanges within the history window. Once tools
+ * have run, the question immediately before the first call anchors the window.
+ * Appending a budget or repair instruction must leave the history preceding
+ * each signed thinking block unchanged.
  */
 export function pruneHistory(messages: AnswerRequest['messages']): AnswerRequest['messages'] {
-	let finalUserIndex = messages.length - 1;
-	while (finalUserIndex >= 0 && messages[finalUserIndex]!.role !== 'user') finalUserIndex -= 1;
-	const question = messages[finalUserIndex]!;
-	const history = messages.slice(0, finalUserIndex);
-	const liveSuffix = messages.slice(finalUserIndex + 1);
+	const firstCall = messages.findIndex((message) => 'toolCalls' in message);
+	const questionIndex = firstCall === -1 ? messages.length - 1 : firstCall - 1;
+	const history = messages.slice(0, questionIndex);
+	const liveSuffix = messages.slice(questionIndex);
 	const kept: AnswerRequest['messages'] = [];
 	let budget = REQUEST_RULES.historyWindowChars;
 	// Walk exchanges backwards; an exchange is an adjacent (user, assistant) pair.
@@ -395,7 +395,7 @@ export function pruneHistory(messages: AnswerRequest['messages']): AnswerRequest
 		budget -= cost;
 		kept.unshift(...exchange);
 	}
-	return [...kept, question, ...liveSuffix];
+	return [...kept, ...liveSuffix];
 }
 
 /**

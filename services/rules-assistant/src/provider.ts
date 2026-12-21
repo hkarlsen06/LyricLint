@@ -1,7 +1,7 @@
 /**
  * The one call that leaves Cloudflare: Anthropic's Messages API through the AI
- * Gateway, with the official SDK, on Claude Opus 5.5. Text deltas are
- * exposed while the SDK still accumulates the final message used by the parser.
+ * Gateway, with the official SDK. Text deltas are exposed while the SDK
+ * accumulates the final message used by the parser.
  * Draft tools execute in the browser and return through a later stateless request.
  */
 import Anthropic from '@anthropic-ai/sdk';
@@ -450,14 +450,19 @@ export function parseProviderResponse(message: Anthropic.Message): ProviderResul
 		throw new ApiError('provider_error', 'The model declined to answer this.');
 	}
 	if (message.stop_reason !== 'end_turn' && message.stop_reason !== 'tool_use') {
-		// `max_tokens` is a truncation, not an outage; the distinction only exists in this log.
+		// Even an HTTP 200 can end in schema_enforcement_failed with apparently
+		// complete tool calls before the failed one. Discard the whole response.
 		console.error('assistant_response_not_completed', { stopReason: message.stop_reason });
 		throw new ApiError('provider_error', 'The model did not finish an answer.');
 	}
 	const toolUses = message.content.filter(
 		(block): block is Anthropic.ToolUseBlock => block.type === 'tool_use'
 	);
-	if (toolUses.length > 0) {
+	const hasToolCalls = toolUses.length > 0;
+	if (hasToolCalls !== (message.stop_reason === 'tool_use')) {
+		throw new ApiError('invalid_answer', 'The assistant returned an inconsistent tool response.');
+	}
+	if (hasToolCalls) {
 		const calls = toolUses.map(parseToolCall);
 		if (new Set(calls.map((call) => call.callId)).size !== calls.length) {
 			throw new ApiError('invalid_answer', 'The assistant returned duplicate tool call ids.');
@@ -468,9 +473,8 @@ export function parseProviderResponse(message: Anthropic.Message): ProviderResul
 		}
 		return { kind: 'tool_calls', calls, providerItems, usage: messageUsage(message) };
 	}
-	const text = message.content
-		.flatMap((block) => (block.type === 'text' ? [block.text] : []))
-		.join('');
+	// Opus 5.6 can leave unfinished JSON in earlier text blocks.
+	const text = message.content.filter((block) => block.type === 'text').at(-1)?.text;
 	if (!text) {
 		throw new ApiError('provider_error', 'The model did not finish an answer.');
 	}
@@ -503,24 +507,48 @@ export function createAnthropicProvider(
 	});
 	return async (messages, safetyIdentifier, signal, tools = 'none', onOutputTextDelta, onUsage) => {
 		let message: Anthropic.Message;
+		const openTools = new Set<number>();
 		try {
+			const request = providerRequest(messages, safetyIdentifier, tools, selectedCorpus);
+			// The browser rebuilds granted reads from the current 'scribe. An edit
+			// can invalidate thinking produced after an earlier read. Let Anthropic
+			// discard only those stale blocks, without storing old drafts for replay.
+			const replaysRead = messages.some(
+				(message, index) =>
+					index < messages.length - 1 &&
+					message.role === 'tool' &&
+					message.results.some(
+						(result) => result.name === 'read_scribe' && result.result.status === 'granted'
+					)
+			);
+			if (replaysRead) {
+				const thinking = {
+					type: 'adaptive',
+					block_binding: { prefix_mismatch_behavior: 'drop_block' }
+				} satisfies Anthropic.Beta.BetaThinkingConfigAdaptive;
+				request.thinking = thinking;
+			}
 			const stream = client.messages.stream(
+				{ model: MODEL.id, ...request },
 				{
-					model: MODEL.id,
-					...providerRequest(messages, safetyIdentifier, tools, selectedCorpus)
-				},
-				{ signal }
+					signal,
+					headers: replaysRead
+						? { 'anthropic-beta': 'thinking-binding-controls-2026-08-01' }
+						: undefined
+				}
 			);
 			if (onOutputTextDelta) stream.on('text', (delta) => onOutputTextDelta(delta));
-			if (onUsage) {
+			stream.on('streamEvent', (event, snapshot) => {
+				if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+					openTools.add(event.index);
+				}
+				if (event.type === 'content_block_stop') openTools.delete(event.index);
 				// message_start carries the input side and message_delta the output so far,
 				// so a call that fails midway still reports what it spent.
-				stream.on('streamEvent', (event, snapshot) => {
-					if (event.type === 'message_start' || event.type === 'message_delta') {
-						onUsage(messageUsage(snapshot));
-					}
-				});
-			}
+				if (event.type === 'message_start' || event.type === 'message_delta') {
+					onUsage?.(messageUsage(snapshot));
+				}
+			});
 			// The helper accumulates the stream back into the same Message shape the
 			// parsing, tool extraction, and spend accounting consume.
 			message = await stream.finalMessage();
@@ -534,6 +562,9 @@ export function createAnthropicProvider(
 			if (signal.aborted)
 				throw new ApiError('provider_error', 'The model took too long to answer.');
 			throw new ApiError('provider_error', 'The model is unavailable right now.');
+		}
+		if (message.stop_reason === 'tool_use' && openTools.size > 0) {
+			throw new ApiError('invalid_answer', 'The assistant returned an unfinished tool call.');
 		}
 		return parseProviderResponse(message);
 	};

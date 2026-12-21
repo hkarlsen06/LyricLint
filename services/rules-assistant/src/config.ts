@@ -73,10 +73,9 @@ export const SESSION_RULES = {
 export const MODEL = {
 	/** Pinned rather than followed: a model change moves the effort, prices and
 	 * timeout below with it, so it is a deliberate deploy. */
-	id: 'claude-opus-5-5',
-	/** Adaptive thinking effort; Opus 5.5 cannot turn thinking off, so this is the
-	 * whole control. Higher efforts spend more tokens and put longer silences
-	 * before the first streamed token. */
+	id: 'claude-opus-5-6',
+	/** Adaptive thinking is always on. Higher effort spends more tokens and
+	 * can delay the first streamed token. */
 	effort: 'high',
 	/** Thinking counts toward this as well as the answer. */
 	maxOutputTokens: 16_384,

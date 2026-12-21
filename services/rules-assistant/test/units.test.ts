@@ -16,8 +16,14 @@ import {
 import { corpus } from '../src/corpus';
 import { ApiError } from '../src/errors';
 import { signSession, turnstileVerifier, verifySession } from '../src/identity';
-import { CACHE_BREAKPOINT, developerPrompt, pruneHistory } from '../src/prompt';
 import {
+	CACHE_BREAKPOINT,
+	developerPrompt,
+	FINAL_ROUND_INSTRUCTION,
+	pruneHistory
+} from '../src/prompt';
+import {
+	createAnthropicProvider,
 	DRAFT_TOOLS,
 	estimateSpendUsd,
 	gatewayHeaders,
@@ -167,8 +173,12 @@ describe('reference validation', () => {
 	});
 });
 
-function toolRound(index: number): WireMessageV2[] {
+function toolRound(index: number, draftText?: string): WireMessageV2[] {
 	const callId = `call-${index}`;
+	const result =
+		draftText === undefined
+			? { status: 'denied' as const }
+			: { status: 'granted' as const, draftText };
 	return [
 		{
 			role: 'assistant',
@@ -177,7 +187,7 @@ function toolRound(index: number): WireMessageV2[] {
 		},
 		{
 			role: 'tool',
-			results: [{ callId, name: 'read_scribe', result: { status: 'denied' } }]
+			results: [{ callId, name: 'read_scribe', result }]
 		}
 	];
 }
@@ -593,6 +603,28 @@ describe('history pruning', () => {
 		expect(pruned[0]).toEqual({ role: 'user', content: 'live question' });
 		expect(pruned.slice(1)).toEqual(messages.slice(3));
 	});
+
+	it('preserves the full context of signed tool rounds through budget and repair instructions', () => {
+		const messages: WireMessageV2[] = [
+			message('user', 100),
+			message('assistant', REQUEST_RULES.historyWindowChars - 100),
+			message('user', 40),
+			...toolRound(1)
+		];
+		const initial = providerRequest(messages, 'll-test', 'offered');
+		const final = providerRequest(
+			[...messages, { role: 'user', content: FINAL_ROUND_INSTRUCTION }],
+			'll-test',
+			'spent'
+		);
+		expect(final.messages.slice(0, -1)).toEqual(initial.messages);
+		const repair = providerRequest(
+			[...messages, message('assistant', 500), message('user', 80)],
+			'll-test',
+			'offered'
+		);
+		expect(repair.messages.slice(0, -2)).toEqual(initial.messages);
+	});
 });
 
 describe('provider spend accounting', () => {
@@ -929,6 +961,58 @@ describe('prompt assembly', () => {
 			'cf-aig-collect-log': 'false'
 		});
 	});
+
+	it('drops mismatched thinking only when replaying a shared draft', async () => {
+		const events = [
+			{
+				type: 'message_start',
+				message: { role: 'assistant', content: [], usage: { input_tokens: 10, output_tokens: 1 } }
+			},
+			{ type: 'content_block_start', index: 0, content_block: providerItem },
+			// read_scribe's empty input is valid even when the block never closed.
+			{ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 8 } },
+			{ type: 'message_stop' }
+		];
+		const body = events
+			.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+			.join('');
+		const fetchProvider = vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(
+				async () => new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+			);
+		try {
+			const provider = createAnthropicProvider(
+				'https://gateway.invalid/anthropic',
+				'key',
+				'token',
+				corpus
+			);
+			const messages: WireMessageV2[] = [
+				{ role: 'user', content: 'Review my draft' },
+				...toolRound(1, 'Edited')
+			];
+			for (const replay of [false, true]) {
+				if (replay) messages.push(...toolRound(2));
+				await expect(
+					provider(messages, 'll-test', new AbortController().signal, 'offered')
+				).rejects.toThrow('unfinished tool call');
+				const init = fetchProvider.mock.calls.at(-1)![1]!;
+				const headers = new Headers(init.headers);
+				const request = JSON.parse(String(init.body));
+				expect(headers.get('anthropic-beta')).toBe(
+					replay ? 'thinking-binding-controls-2026-08-01' : null
+				);
+				expect(request.thinking).toEqual(
+					replay
+						? { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } }
+						: { type: 'adaptive' }
+				);
+			}
+		} finally {
+			fetchProvider.mockRestore();
+		}
+	});
 });
 
 describe('provider response extraction', () => {
@@ -939,7 +1023,7 @@ describe('provider response extraction', () => {
 	// response-only fields, and arguments the zod schemas refuse.
 	function response(content: unknown[], stopReason = 'tool_use'): Anthropic.Message {
 		return {
-			model: 'claude-opus-5-5',
+			model: MODEL.id,
 			stop_reason: stopReason,
 			stop_details: null,
 			usage: {
@@ -979,11 +1063,12 @@ describe('provider response extraction', () => {
 		]);
 	});
 
-	it('reads the answer by block type, after any thinking', () => {
+	it('reads only the final text block after thinking and unfinished JSON', () => {
 		const answer = { scope: 'general', blocks: [] };
 		const parsed = parseProviderResponse(
 			response(
 				[
+					{ type: 'text', text: '{"scope":', citations: null },
 					{ type: 'thinking', thinking: '', signature: 'opaque' },
 					{ type: 'text', text: JSON.stringify(answer), citations: null }
 				],
@@ -991,6 +1076,22 @@ describe('provider response extraction', () => {
 			)
 		);
 		expect(parsed).toMatchObject({ kind: 'answer', raw: answer });
+	});
+
+	it('discards even complete tool calls when the response fails schema enforcement', () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(() =>
+			parseProviderResponse(response([providerItem], 'schema_enforcement_failed'))
+		).toThrowError(expect.objectContaining({ code: 'provider_error' }));
+	});
+
+	it('requires a matching stop reason for both answers and tools', () => {
+		expect(() => parseProviderResponse(response([providerItem], 'end_turn'))).toThrowError(
+			expect.objectContaining({ code: 'invalid_answer' })
+		);
+		expect(() =>
+			parseProviderResponse(response([{ type: 'text', text: '{}' }], 'tool_use'))
+		).toThrowError(expect.objectContaining({ code: 'invalid_answer' }));
 	});
 
 	it.each(['refusal', 'max_tokens'])('treats a %s stop as a provider error', (stopReason) => {
