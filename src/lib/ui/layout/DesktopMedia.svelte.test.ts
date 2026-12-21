@@ -221,8 +221,6 @@ it.each(['asking', 'settled'])(
 		]) {
 			await page.viewport(width, height);
 			await expect.poll(problems, { message: `${width}x${height}` }).toEqual([]);
-			if (import.meta.env.VITE_TRAY_SHOTS)
-				await page.screenshot({ path: `${import.meta.env.VITE_TRAY_SHOTS}/${state}-${width}.png` });
 		}
 	}
 );
