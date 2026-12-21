@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { assertAssistantReleaseReady } from './check-assistant-release.mjs';
+import { RELEASE_GATES } from './ci-jobs.mjs';
 
 const ready = {
 	revision: 'current-main',
 	mainRevision: 'current-main',
 	dirty: false,
-	jobs: ['checks', 'assistant', 'e2e'].map((name) => ({ name, conclusion: 'success' }))
+	jobs: RELEASE_GATES.map((name) => ({ name, conclusion: 'success' }))
 };
 
 test('allows a checked main revision even while Pages deployment is blocked', () => {
@@ -19,7 +20,7 @@ test('allows a checked main revision even while Pages deployment is blocked', ()
 });
 
 for (const conclusion of ['failure', 'cancelled', 'skipped', '']) {
-	for (const name of ['checks', 'assistant', 'e2e']) {
+	for (const name of RELEASE_GATES) {
 		test(`blocks the Worker when ${name} is ${conclusion || 'unfinished'}`, () => {
 			assert.throws(
 				() =>

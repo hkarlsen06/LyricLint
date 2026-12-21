@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { RELEASE_GATES } from './ci-jobs.mjs';
 import { assertCiPublisher } from './deploy-production.mjs';
 import { requestProductionDeploy } from './request-production-deploy.mjs';
 import {
@@ -111,7 +112,12 @@ test('retains the actual published corpus even when the candidate reuses its ver
 	assert.ok(unchanged.includes('compatibleCorpora: readonly AssistantCorpus[] = []'));
 });
 
-function operations({ failure, current = [true, true, true], changedLive = false } = {}) {
+function operations({
+	failure,
+	current = [true, true, true],
+	changedLive = false,
+	gates = true
+} = {}) {
 	const calls = [];
 	let reads = 0;
 	const step = async (name) => {
@@ -129,6 +135,10 @@ function operations({ failure, current = [true, true, true], changedLive = false
 			assert.deepEqual(live, previous.release);
 			await step('prepare-and-test');
 		},
+		async waitForGates() {
+			await step('wait-for-gates');
+			return gates;
+		},
 		deployWorker: () => step('deploy-worker'),
 		async verifyWorker(live) {
 			assert.deepEqual(live, previous.release);
@@ -145,6 +155,7 @@ function operations({ failure, current = [true, true, true], changedLive = false
 const releaseOrder = [
 	'read-live',
 	'prepare-and-test',
+	'wait-for-gates',
 	'read-live',
 	'deploy-worker',
 	'verify-worker',
@@ -161,6 +172,7 @@ test('prepares and tests compatibility before either publisher, verifies it befo
 for (const failure of [
 	'read-live',
 	'prepare-and-test',
+	'wait-for-gates',
 	'deploy-worker',
 	'verify-worker',
 	'deploy-pages',
@@ -246,9 +258,9 @@ test('a superseding main revision cannot publish the older website', async () =>
 		[[false], []],
 		[
 			[true, false],
-			['read-live', 'prepare-and-test']
+			['read-live', 'prepare-and-test', 'wait-for-gates']
 		],
-		[[true, true, false], releaseOrder.slice(0, 5)]
+		[[true, true, false], releaseOrder.slice(0, 6)]
 	]) {
 		const ops = operations({ current });
 		assert.equal(await deployProduction(candidate.release, ops), false);
@@ -259,6 +271,12 @@ test('a superseding main revision cannot publish the older website', async () =>
 test('refuses to publish if production changed outside the lock while tests ran', async () => {
 	const ops = operations({ changedLive: true });
 	await assert.rejects(deployProduction(candidate.release, ops), /live website changed/);
+	assert.deepEqual(ops.calls, releaseOrder.slice(0, 4));
+});
+
+test('a run superseded while its gates are still running publishes nothing', async () => {
+	const ops = operations({ gates: false });
+	assert.equal(await deployProduction(candidate.release, ops), false);
 	assert.deepEqual(ops.calls, releaseOrder.slice(0, 3));
 });
 
@@ -279,7 +297,7 @@ const ready = {
 	dirty: false,
 	runId: 123,
 	jobs: [
-		...['checks', 'assistant', 'e2e'].map((name) => ({ name, conclusion: 'success' })),
+		...RELEASE_GATES.map((name) => ({ name, conclusion: 'success' })),
 		{ name: 'deploy', databaseId: 456, status: 'completed' }
 	]
 };

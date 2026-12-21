@@ -1,11 +1,17 @@
 import { execFileSync } from 'node:child_process';
+import { RELEASE_GATES } from './ci-jobs.mjs';
 
-export function assertAssistantReleaseReady({ revision, mainRevision, dirty, jobs }) {
+export function assertCurrentMain({ revision, mainRevision, dirty }) {
 	if (dirty) throw new Error('Commit or stash tracked changes before deploying the assistant.');
 	if (revision !== mainRevision) {
 		throw new Error('Deploy the assistant from the current GitHub main revision.');
 	}
-	for (const name of ['checks', 'assistant', 'e2e']) {
+}
+
+export function assertAssistantReleaseReady(state) {
+	assertCurrentMain(state);
+	const { revision, jobs } = state;
+	for (const name of RELEASE_GATES) {
 		if (!jobs.some((job) => job.name === name && job.conclusion === 'success')) {
 			throw new Error(`Assistant deployment requires a successful ${name} CI job for ${revision}.`);
 		}

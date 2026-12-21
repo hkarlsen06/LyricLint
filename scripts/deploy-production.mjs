@@ -2,10 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { checkAssistantDeployment } from './check-assistant-deployment.mjs';
-import {
-	assertAssistantReleaseReady,
-	readAssistantReleaseState
-} from './check-assistant-release.mjs';
+import { assertCurrentMain, readAssistantReleaseState } from './check-assistant-release.mjs';
+import { RELEASE_GATES, waitForJobs } from './ci-jobs.mjs';
 import {
 	assertReleaseCorpus,
 	corpusArtifactPath,
@@ -54,7 +52,11 @@ if (import.meta.main) {
 		execFileSync(command, args, { cwd: root, encoding: 'utf8' }).trim();
 	const run = (command, args, cwd = root) => execFileSync(command, args, { cwd, stdio: 'inherit' });
 	const state = readAssistantReleaseState(capture);
-	assertAssistantReleaseReady(state);
+	if (!state.dirty && state.mainRevision !== state.revision) {
+		console.log('A newer main revision supersedes this publication.');
+		process.exit(0);
+	}
+	assertCurrentMain(state);
 	if (
 		state.revision !== process.env.GITHUB_SHA ||
 		String(state.runId) !== process.env.GITHUB_RUN_ID
@@ -79,10 +81,19 @@ if (import.meta.main) {
 		})
 	);
 	const answersUrl = candidate.answersUrl;
+	const isCurrentRevision = async () =>
+		capture('gh', ['api', 'repos/{owner}/{repo}/git/ref/heads/main', '--jq', '.object.sha']) ===
+		state.revision;
 	const published = await deployProduction(candidate, {
-		isCurrentRevision: async () =>
-			capture('gh', ['api', 'repos/{owner}/{repo}/git/ref/heads/main', '--jq', '.object.sha']) ===
-			state.revision,
+		isCurrentRevision,
+		// This job starts with the gates instead of after them. A superseded run
+		// stops waiting, which frees the publication lock for the newer one.
+		waitForGates: () => {
+			let checks = 0;
+			return waitForJobs(RELEASE_GATES, {
+				shouldStop: async () => ++checks % 5 === 0 && !(await isCurrentRevision())
+			});
+		},
 		readLiveRelease: () => readSiteRelease(siteUrl),
 		async prepareAndTestWorker(live) {
 			// A shallow checkout may not contain the published revision. Fetch only

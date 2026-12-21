@@ -93,7 +93,7 @@ export function fetchReleaseMetadata(url, fetchMetadata = fetch) {
 
 export async function waitForPublication(
 	check,
-	{ attempts = 12, wait = () => new Promise((resolve) => setTimeout(resolve, 5_000)) } = {}
+	{ attempts = 60, wait = () => new Promise((resolve) => setTimeout(resolve, 1_000)) } = {}
 ) {
 	for (let attempt = 0; attempt < attempts; attempt++) {
 		try {
@@ -221,6 +221,8 @@ export async function deployProduction(candidate, operations) {
 		return true;
 	}
 	await operations.prepareAndTestWorker(live);
+	// Everything above only prepares. Nothing reaches Cloudflare before every gate passes.
+	if (!(await operations.waitForGates())) return false;
 	if (!(await operations.isCurrentRevision())) return false;
 	if (!sameRelease(await operations.readLiveRelease(), live)) {
 		throw new Error(

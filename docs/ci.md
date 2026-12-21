@@ -1,20 +1,51 @@
 # CI and deployment
 
-`.github/workflows/ci.yml` keeps the three required checks (`checks`, `assistant`,
-`e2e`) and only publishes the production deploy after all three succeed. PRs retain
-all checks, but a new commit cancels the superseded run. Production pushes have
-unique workflow concurrency groups, so PR cancellation cannot interrupt a
-production gate. The deploy job retains its separate serialized production
-concurrency group and checks that its revision is still the tip of `main` before
-deploying, so a slower, superseded run cannot publish an older artifact afterward. A red
+`.github/workflows/ci.yml` runs every gate at once and publishes only after all of them succeed.
+The time from push to live site is the slowest gate plus the publication itself.
+
+| Job | What it covers |
+| --- | --- |
+| `build` | The one site build, shared with E2E and the deploy |
+| `checks` | Type checks, `perf:test`, oxlint, Prettier |
+| `lint` | ESLint |
+| `assistant` | Release-script tests, then the Worker's type check and tests |
+| `unit 1/3` to `3/3` | The whole Vitest suite, sharded by file |
+| `e2e chromium 1/6` to `6/6` | The `chromium` Playwright project |
+| `e2e webkit 1/6` to `6/6` | The `mobile-webkit` Playwright project |
+| `deploy` | Production pushes only |
+
+A new PR commit cancels the superseded run. Production pushes have unique workflow concurrency
+groups, so PR cancellation cannot interrupt a production gate. The deploy job retains its separate
+serialized production concurrency group and checks that its revision is still the tip of `main`
+before deploying, so a slower, superseded run cannot publish an older artifact afterward. A red
 `deploy` reading "Only the latest CI run for this checked-out main revision may publish" is that
 guard stopping a duplicate or superseded run; check that the newer run for the same SHA deployed.
 
+## Jobs wait for each other, not for `needs:`
+
+`needs:` starts a job only after its dependency finishes, and then adds a runner start and setup,
+which cost 20 to 35 seconds each time. Instead, the E2E and deploy jobs start with everything else,
+set themselves up, and poll the run's jobs through `scripts/ci-jobs.mjs`.
+
+- E2E and `deploy` wait for `build`, then download its artifact.
+- `deploy` also prepares and tests the Worker bundle. It then waits for every job in
+  `RELEASE_GATES` before anything reaches Cloudflare. A gate that ends as anything but success
+  fails the deploy at once. A superseded run stops waiting and releases the publication lock.
+- `RELEASE_GATES` is what makes a job a gate. `scripts/ci-jobs.test.mjs` compares it with the
+  workflow, so a job that is added, renamed or resharded without updating the list fails `assistant`.
+
+GitHub's Free plan runs 20 jobs at once, and a production push uses all 20. Adding a job or shard
+makes another one queue, so merge or remove one first.
+
+To retry, use "Re-run failed jobs" or `bun run assistant:deploy`. Do not re-run `build` alone: that
+replaces the artifact without testing it again.
+
 ## Build once, test, then deploy
 
-The E2E job runs `bun run build` explicitly. `PLAYWRIGHT_PREBUILT=1` tells
-Playwright to start a fresh, strict-port preview server for that build; it does
-not reuse an existing server, even outside CI. The ordinary local Playwright
+The `build` job runs `bun run build` and uploads one `site.tzst`. It holds `.svelte-kit/output`,
+which `vite preview` serves to Playwright, and `build/`, which `deploy` publishes.
+`PLAYWRIGHT_PREBUILT=1` tells Playwright to start a fresh, strict-port preview server for that build;
+it does not reuse an existing server, even outside CI. The ordinary local Playwright
 command still builds automatically. `PORT` remains the explicit opt-in for an
 externally managed server.
 
@@ -37,11 +68,10 @@ PR builds set `PUBLIC_ASSISTANT_ANSWERS_URL` to the stub
 points and failed the assistant E2E case on every PR while `main` passed. The
 stub is never reached: the E2E case aborts its `/v1/answers` request.
 
-Only a successful production E2E job uploads `build/`, named for `github.sha`.
-The deploy job downloads that artifact from the same workflow run after all three
-checks succeed and uploads it with a pinned Wrangler version. It never rebuilds the site.
+The deploy job downloads that artifact from the same workflow run and uploads it with a pinned
+Wrangler version after every gate succeeds. It never rebuilds the site.
 Uploads replace the same named artifact on a job rerun; rerunning only deployment
-can still download the artifact from the earlier successful E2E attempt.
+can still download the artifact from the earlier successful build.
 The Cloudflare Pages project is `lyriclint`, with branch `main`; its automatic
 production builds remain disabled. The old deploy hook is no longer used.
 
@@ -74,7 +104,7 @@ therefore fails the Worker upload before the current service is replaced.
 
 To provision or rotate that key through CI, supply the temporary encrypted
 GitHub Actions secret `ASSISTANT_ANTHROPIC_API_KEY`. The deploy job prepares the key
-with `wrangler versions secret put` before the coordinated publisher runs.
+with `wrangler versions secret put` after every gate succeeds and before the coordinated publisher runs.
 Preparing the secret creates a version without sending production traffic to it.
 The publisher inherits the key into the compatible Worker release. Remove the
 temporary GitHub secret after successful publication; Cloudflare retains the
@@ -83,7 +113,7 @@ Worker secret, so later releases need no GitHub copy of the provider key.
 ## Publish the assistant and site together
 
 The serialized `deploy` job is the normal publisher for both the Worker and Pages.
-It runs only after `checks`, `assistant`, and `e2e` succeed, using this sequence:
+It uses this sequence:
 
 1. Read the live site's `/assistant-release.json`, which identifies its `revision`,
    `ruleSetVersion`, `corpusHash`, `clientCorpusHash: true` capability, and the
@@ -96,7 +126,8 @@ It runs only after `checks`, `assistant`, and `e2e` succeed, using this sequence
    site's corpus, deduplicating an unchanged pair. The previous Git commit is not
    a substitute: failed or superseded releases might never have reached Pages.
 3. Run Worker type checking and tests against this final prepared bundle before
-   deploying it. Any preparation or validation failure leaves production untouched.
+   deploying it, then wait for every release gate. Any preparation, validation or gate failure
+   leaves production untouched.
 4. Deploy the Worker and verify `/health` supports both exact version/hash pairs.
    Missing support, malformed health metadata, or a failed request blocks Pages.
 5. Publish the exact Pages artifact that passed E2E, then verify its live release
@@ -105,7 +136,7 @@ It runs only after `checks`, `assistant`, and `e2e` succeed, using this sequence
 If the exact candidate is already live, a retry verifies health and release
 metadata only. It does not redeploy the Worker or prune its retained corpus.
 Both health and release probes use unique query strings, explicit `no-cache`
-request headers, and `no-store` responses. Bounded retries allow Worker and Pages
+request headers, and `no-store` responses. Retries every second for up to a minute allow Worker and Pages
 publication to propagate while retaining the exact compatibility checks.
 
 The first release has one explicit bootstrap exception for the verified live site
@@ -170,35 +201,30 @@ release or unsupported corpus exits nonzero.
 The `checks` job and the complete local `bun run test` chain both include it. These checks validate
 measurement failures and output equivalence without imposing timing thresholds on shared CI runners.
 
-## Lint result caching
+## Caches
 
-CI runs the same three linters as `bun run lint`: Prettier, oxlint, and ESLint.
-Prettier and ESLint cache successful results using file contents, since a fresh
-checkout changes modification times even when the file has not changed. Oxlint
-continues to run over the complete configured input on every run.
+CI has no dependency or lint cache. Restoring the Bun package cache took 8 to 18 seconds, and a
+clean `bun install` takes 2 to 6. The lint cache never hit, because its key hashed files generated
+during the run. ESLint has its own job instead, so an uncached run is not on the critical path and
+`svelte/no-unused-props`, which reads types from other files, always sees current ones.
 
-The cache lives under the already ignored `node_modules/.cache/ci-lint`. Its key
-includes the lockfile, package manifest, lint configuration, ignore files,
-TypeScript configurations, and Vite configuration. A SHA suffix saves results for
-each revision; the restore prefix only accepts results with the same dependency
-and configuration fingerprint. Do not add a broader restore prefix: Prettier does
-not include plugin versions or implementations in its own cache key. If a new
-local lint plugin or configuration input is introduced, add its path to both key
-expressions. `bun run lint` stays uncached locally and remains an independent full
-validation command.
+## Browsers
 
-The `checks` browser suite needs Chromium. E2E uses both Chromium and mobile
-WebKit. CI installs only Chromium's headless shell with `--only-shell`; local
-`bun run test:browsers` retains the full browser for headed debugging. Browser
-coverage and behavioral assertions remain intact, including real boot-animation
-observations and the offline/cache-admission scenarios.
+Chromium jobs install only the headless shell. The runner image already has its system libraries,
+so they skip `--with-deps` and its `apt-get update`. Local `bun run test:browsers` retains the full
+browser for headed debugging.
 
-Before installing Chromium's system dependencies, `checks` disables the runner's
-Google Chrome apt source, recognizing both `.list` and `.sources` formats by URL.
-Playwright downloads its own Chromium and needs no packages from that repository.
-An inconsistent Google package index otherwise makes `apt-get update` fail with
-`Hash Sum mismatch` before tests start, as happened on run `34383336325` and its
-retry. Ubuntu sources and package signature/hash verification remain enabled.
+WebKit jobs install Ubuntu packages, which takes about 25 seconds while the site builds. They first
+remove the runner's Google Chrome apt source, because an inconsistent Google package index
+otherwise makes `apt-get update` fail with `Hash Sum mismatch` before tests start, as happened on
+run `34383336325` and its retry. Ubuntu sources and package verification remain enabled. The
+official Playwright image took longer to pull (33 seconds), and its tag has to follow every
+Playwright upgrade; when it lagged, every run downloaded the browsers again.
+
+WebKit shards use one worker. WebKit renders in software across every core: on the same tests, four
+workers finished no sooner than one, took over three times as long per test, and pushed slow cases
+past their 30-second timeout. Chromium shards use four. Desktop-width cases in the WebKit project
+render at 1x density, because the project's iPhone density draws a 1280px page at 3840px.
 
 CI traces the first E2E retry rather than recording and discarding every green
 first attempt. The two-retry policy is unchanged. This loses the original failing
@@ -206,21 +232,12 @@ attempt's trace when a flake disappears on retry; the first retry is still trace
 even if it passes. Local runs retain their original-failure traces because they
 normally have no retries.
 
-The E2E job uses the versioned official Playwright image, which includes Chromium,
-WebKit, and their OS dependencies. Refresh its tag alongside Playwright upgrades.
-It does not include `unzip`, so the job installs it before `setup-bun` extracts
-the Bun release archive.
-If a package update needs browser revisions absent from the image, the job falls
-back to the complete headless-shell/WebKit installation, including OS dependencies.
-The `checks` job keeps the ordinary runner: its Chromium-only installation is
-already comparable to the measured image startup cost.
-
-E2E uses all available CI CPUs. Editing/persistence/linking functional cases use
+Editing/persistence/linking functional cases use
 the application's real reduced-motion preference, while normal startup, animation,
 CSP, and desktop/mobile integration scenarios retain normal motion. Service
 workers remain enabled for every case. Fixture text gets its own undo interval
 through a Date-only clock adjustment; browser timers and rendering stay real.
-Retry traces are uploaded when trace files exist, including recovered flakes;
+Each shard uploads its retry traces when trace files exist, including recovered flakes;
 clean first-attempt runs do not upload an empty debugging artifact.
 
 ## Dependency updates and build work

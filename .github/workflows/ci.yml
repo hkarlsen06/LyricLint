@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  # Jobs that start early read each other's progress; see scripts/ci-jobs.mjs.
+  actions: read
 
 defaults:
   run:
@@ -17,98 +19,18 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Every job starts at once. One that needs another's result sets up its runner
+# first and then waits for it, so no runner start or setup sits between two jobs.
+# A new or renamed job must also be listed in RELEASE_GATES (scripts/ci-jobs.mjs).
 jobs:
-  checks:
-    name: checks
+  build:
+    name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - name: Cache Bun packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
       - run: bun install --frozen-lockfile
-      - run: bun run check
-      - run: bun run perf:test
-      # Content hashes survive checkout timestamp changes. The restore prefix is
-      # bounded by dependencies/configuration: Prettier does not invalidate its
-      # own cache when a plugin changes. See docs/ci.md.
-      - name: Cache lint results
-        uses: actions/cache@v6
-        with:
-          path: node_modules/.cache/ci-lint
-          key: ${{ runner.os }}-lint-v1-${{ hashFiles('bun.lock', 'package.json', 'eslint.config.js', 'prettier.config.js', '.prettierignore', '.gitignore', '**/tsconfig.json', 'vite.config.ts') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-lint-v1-${{ hashFiles('bun.lock', 'package.json', 'eslint.config.js', 'prettier.config.js', '.prettierignore', '.gitignore', '**/tsconfig.json', 'vite.config.ts') }}-
-      - name: Lint
-        run: |
-          bunx prettier --check . --cache --cache-strategy content --cache-location node_modules/.cache/ci-lint/prettier
-          bunx oxlint
-          bunx eslint . --cache --cache-strategy content --cache-location node_modules/.cache/ci-lint/eslint
-      - name: Disable the unused system Chrome repository
-        # Playwright downloads its own Chromium. A stale Google apt index must
-        # not block installation of its Ubuntu system libraries; see docs/ci.md.
-        run: |
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            [ -f "$source" ] || continue
-            if grep -q 'https\?://dl\.google\.com/linux/chrome' "$source"; then
-              sudo mv "$source" "$source.disabled"
-            fi
-          done
-      - run: bunx playwright install --with-deps --only-shell chromium
-      - run: bun run test:unit -- --run
-
-  assistant:
-    name: assistant
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-      - name: Cache Bun packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-assistant-${{ hashFiles('services/rules-assistant/bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-assistant-
-      - run: bun run assistant:test
-
-  e2e:
-    name: e2e
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
-      options: --init --ipc=host
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Bun setup prerequisites
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends unzip
-      - uses: oven-sh/setup-bun@v2
-      - name: Cache Bun packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-      - run: bun install --frozen-lockfile
-      # The image already contains both browsers and their OS dependencies.
-      # A dependency update can change browser revisions before the image tag
-      # is refreshed; install only when those revisions are absent.
-      - name: Check the preinstalled browsers
-        run: |
-          if ! bun -e 'import { existsSync } from "node:fs"; import { chromium, webkit } from "playwright"; process.exit([chromium, webkit].every(browser => existsSync(browser.executablePath())) ? 0 : 1)'; then
-            bunx playwright install --with-deps --only-shell chromium webkit
-          fi
       - name: Build the site
         env:
           RELEASE_REVISION: ${{ github.sha }}
@@ -130,60 +52,140 @@ jobs:
             done
           fi
           bun run build
-      - run: bunx playwright test
+      # vite preview serves .svelte-kit/output; the deploy job publishes build/.
+      - run: tar --zstd -cf site.tzst build .svelte-kit/output
+      - name: Share the built site
+        uses: actions/upload-artifact@v7
+        with:
+          path: site.tzst
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 3
+
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run perf:test
+      - run: bunx oxlint
+      - run: bunx prettier --check .
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx eslint . --concurrency 2
+
+  assistant:
+    name: assistant
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun run assistant:test
+
+  unit:
+    name: unit ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # The runner image already has Chromium's system libraries.
+      - run: bunx playwright install --only-shell chromium
+      - run: bun run test:unit -- --run --shard=${{ matrix.shard }}
+
+  e2e:
+    name: e2e ${{ matrix.browser }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        shard: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install Chromium
+        if: matrix.browser == 'chromium'
+        run: bunx playwright install --only-shell chromium
+      - name: Install WebKit and its system libraries
+        if: matrix.browser == 'webkit'
+        # A stale Google apt index must not block Ubuntu packages; see docs/ci.md.
+        run: |
+          for source in /etc/apt/sources.list.d/*; do
+            if grep -qsE 'https?://dl\.google\.com/linux/chrome' "$source"; then sudo rm "$source"; fi
+          done
+          bunx playwright install webkit &
+          download=$!
+          bunx playwright install-deps webkit
+          wait "$download"
+      - name: Wait for the built site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-jobs.mjs build
+      - uses: actions/download-artifact@v8
+        with:
+          name: site.tzst
+          skip-decompress: true
+      - run: tar --zstd -xf site.tzst
+      # WebKit renders in software across every core, so a second worker only
+      # slows both tests down until they time out; see docs/ci.md.
+      - run: >-
+          bunx playwright test
+          --project=${{ matrix.browser == 'webkit' && 'mobile-webkit' || 'chromium' }}
+          --shard=${{ matrix.shard }}
+          --workers=${{ matrix.browser == 'webkit' && 1 || 4 }}
         env:
           PLAYWRIGHT_PREBUILT: '1'
           RELEASE_REVISION: ${{ github.sha }}
+      - name: Name this shard's traces
+        if: ${{ !cancelled() }}
+        id: shard
+        env:
+          SHARD: ${{ matrix.browser }}-${{ matrix.shard }}
+        run: echo "name=${SHARD/\//-of-}" >> "$GITHUB_OUTPUT"
       - name: Save E2E retry traces
         if: ${{ !cancelled() && hashFiles('test-results/**/trace.zip') != '' }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-traces-${{ github.sha }}
+          name: e2e-traces-${{ steps.shard.outputs.name }}
           path: test-results/
           overwrite: true
           retention-days: 7
-      - name: Save the tested production site
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7
-        with:
-          name: production-site-${{ github.sha }}
-          path: build/
-          overwrite: true
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 3
 
   # Publish a compatible Worker and the exact site artifact that passed E2E.
   # Pages' automatic production builds remain disabled; PR previews stay on Pages.
+  # There is no `needs:`: the publisher prepares beside the gates, then waits for
+  # every one of them in scripts/deploy-production.mjs before it publishes.
   deploy:
     name: deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, assistant, e2e]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 30
     concurrency:
       group: production-deploy
       cancel-in-progress: false
     steps:
-      - name: Check the production revision
-        id: revision
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          current_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [ "$current_sha" = "$COMMIT_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "A newer main revision supersedes this deployment."
-          fi
-      - uses: oven-sh/setup-bun@v2
-        if: steps.revision.outputs.current == 'true'
       - name: Check deployment configuration
-        if: steps.revision.outputs.current == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -193,30 +195,33 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
-        if: steps.revision.outputs.current == 'true'
-      - uses: actions/download-artifact@v8
-        if: steps.revision.outputs.current == 'true'
-        with:
-          name: production-site-${{ github.sha }}
-          path: build/
+      - uses: oven-sh/setup-bun@v2
       - name: Install the checked Worker dependencies
-        if: steps.revision.outputs.current == 'true'
         working-directory: services/rules-assistant
         run: bun install --frozen-lockfile
-      - name: Prepare a supplied assistant provider key
-        if: steps.revision.outputs.current == 'true'
-        working-directory: services/rules-assistant
+      - name: Wait for the built site
         env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-jobs.mjs build
+      - uses: actions/download-artifact@v8
+        with:
+          name: site.tzst
+          skip-decompress: true
+      - run: tar --zstd -xf site.tzst build
+      - name: Prepare a supplied assistant provider key
+        env:
+          GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           ASSISTANT_ANTHROPIC_API_KEY: ${{ secrets.ASSISTANT_ANTHROPIC_API_KEY }}
         run: |
           if [ -n "$ASSISTANT_ANTHROPIC_API_KEY" ]; then
+            bun scripts/ci-jobs.mjs # Every gate: this step writes to Cloudflare.
+            cd services/rules-assistant
             printf '%s' "$ASSISTANT_ANTHROPIC_API_KEY" |
               bun x --no-install wrangler versions secret put ANTHROPIC_API_KEY --name lyriclint-rules-assistant
           fi
       - name: Publish the compatible assistant and tested site
-        if: steps.revision.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
