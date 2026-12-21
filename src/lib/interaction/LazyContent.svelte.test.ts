@@ -30,7 +30,7 @@ test('keeps pending text visually hidden by default and shows failures with Retr
 	expect(alert.textContent).toContain('Could not load Song');
 	expect(alert.getBoundingClientRect().height).toBeGreaterThan(1);
 	await fireEvent.click(screen.getByRole('button', { name: 'Retry loading Song' }));
-	expect(await screen.findByText('Export .txt')).toBeTruthy();
+	expect(await screen.findByRole('heading', { name: 'Song details' })).toBeTruthy();
 	expect(load).toHaveBeenCalledTimes(2);
 	expect(screen.queryByRole('status')).toBeNull();
 	expect(screen.queryByRole('alert')).toBeNull();
@@ -47,6 +47,6 @@ test('a dismissed pending load cannot mount controls when its module arrives lat
 	await view.unmount();
 	pending.resolve(await import('#lib/ui/tools/SongPanel.svelte'));
 	await new Promise<void>((resolve) => setTimeout(resolve, 0));
-	expect(screen.queryByText('Export .txt')).toBeNull();
+	expect(screen.queryByRole('heading', { name: 'Song details' })).toBeNull();
 	expect(screen.queryByRole('status')).toBeNull();
 });

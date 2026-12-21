@@ -163,7 +163,10 @@ export async function preparePlayerScene(page, editor, { timed = true } = {}) {
 	await editor.fill(playerTranscription);
 	await page.getByRole('button', { name: 'Add audio source', exact: true }).click();
 	const search = page.getByRole('searchbox', { name: 'Apple Music search' });
-	if (!(await search.count())) {
+	try {
+		// The dialog's body loads on first open.
+		await search.waitFor({ timeout: 10_000 });
+	} catch {
 		throw new Error(
 			'Player capture needs an unexpired PUBLIC_APPLE_MUSIC_TOKEN in the server build. Use an isolated capture build with a fixture token; no Apple account is needed.'
 		);
@@ -172,7 +175,8 @@ export async function preparePlayerScene(page, editor, { timed = true } = {}) {
 	await search.press('Enter');
 	await page.getByRole('dialog', { name: 'Add audio source' }).waitFor({ state: 'hidden' });
 	await page.getByRole('tab', { name: 'Song', exact: true }).click();
-	await page.getByRole('heading', { name: 'Song metadata' }).waitFor();
+	await page.getByRole('heading', { name: 'Song details' }).waitFor();
+	if (timed) await page.getByText('Time one line by hand', { exact: true }).click();
 	// Let the pasted document's deferred lint results settle before editing
 	// derived timing fields, as the other capture scenes do before their gestures.
 	await page.waitForTimeout(2500);
@@ -181,7 +185,7 @@ export async function preparePlayerScene(page, editor, { timed = true } = {}) {
 			.locator('.cm-line')
 			.nth(line - 1)
 			.click();
-		await page.getByRole('heading', { name: `Timing line ${line}`, exact: true }).waitFor();
+		await page.getByRole('heading', { name: `Line ${line}`, exact: true }).waitFor();
 		await page.getByRole('spinbutton', { name: 'Time in seconds' }).fill(String(seconds));
 		await page.waitForFunction(
 			(value) => document.querySelector('#current-line-time')?.value === String(value),

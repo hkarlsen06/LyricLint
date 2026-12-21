@@ -263,7 +263,6 @@ test.describe('touch controls', () => {
 		await expect(
 			page.getByRole('button', { name: 'Verse section options, line 1', exact: true })
 		).toBeFocused();
-		await expect(page.locator('.song-panel__advanced')).not.toHaveAttribute('open', '');
 		await expect(page.getByRole('combobox', { name: 'Choose a section' })).toHaveCount(0);
 		await page
 			.getByRole('navigation', { name: 'Workbench views' })
@@ -282,9 +281,8 @@ test.describe('touch controls', () => {
 			})
 			.tap();
 		await page.getByRole('tab', { name: 'Song', exact: true }).tap();
-		await page.getByText('Clear this transcription', { exact: true }).click();
 		const clear = page.getByRole('button', {
-			name: 'Clear lyrics and retained details…',
+			name: 'Clear this transcription…',
 			exact: true
 		});
 		await clear.scrollIntoViewIfNeeded();
@@ -374,8 +372,8 @@ for (const phone of [false, true]) {
 			await expect(task.getByRole('heading', { name: 'Replace repeat placeholder' })).toBeFocused();
 			await expect(task.getByRole('button', { name: 'Back to Review' })).toBeInViewport();
 			for (const name of [
-				'Document settings',
-				'Retained details',
+				'Song details',
+				'Annotations and wording',
 				'Wording and retained annotations',
 				'Selected passage',
 				'Decisions that need listening'

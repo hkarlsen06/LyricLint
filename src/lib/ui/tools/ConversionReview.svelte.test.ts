@@ -347,13 +347,13 @@ for (const [rule, title, sourceControl] of [
 			sourceControl
 		);
 		for (const name of [
-			'Language and content type',
-			'Retained details',
+			'Song details',
+			'Annotations and wording',
 			'Selected passage',
 			'Wording and retained annotations',
 			'Saved decisions',
 			'Decisions that need listening',
-			'Export .txt'
+			'Export'
 		])
 			expect(panel.queryByText(name, { exact: true })).toBeNull();
 		const heading = panel.getByRole('heading', { name: title }).getBoundingClientRect();

@@ -240,7 +240,7 @@
 			</p>
 			{#if untagged.repeats.length === 0 && untagged.clusters.length === 0}
 				<div class="linking-group__footer">
-					<button type="button" class="button" onclick={() => controller.setActiveTab('song')}
+					<button type="button" class="button" onclick={() => controller.openSections()}
 						>Tag sections in Song</button
 					>
 				</div>
@@ -307,7 +307,7 @@
 						'button',
 						untagged.repeats.some((repeat) => repeat.twin.type) && 'button--quiet button--flush'
 					]}
-					onclick={() => controller.setActiveTab('song')}>Tag sections in Song</button
+					onclick={() => controller.openSections()}>Tag sections in Song</button
 				>
 			</div>
 		</section>

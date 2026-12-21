@@ -183,6 +183,11 @@ export interface WorkbenchController {
 		{ readonly range: TextRange; readonly intent: 'view' | 'edit' } | undefined;
 	openSectionDetails(sectionId: string, origin?: 'editor' | 'review'): void;
 	dismissSectionDetails(): void;
+	/** Set while something outside Song has asked for its Sections list and it has not drawn yet. */
+	readonly sectionsRequested: boolean;
+	/** Open Song at its Sections list, where every stanza carries its tag. */
+	openSections(): void;
+	sectionsShown(): void;
 	showConversionPassage(range: TextRange, intent?: 'view' | 'edit'): void;
 	applyConversionAction(
 		action: import('#lib/conversion/decisions.js').ConversionAction,
@@ -573,6 +578,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	}
 	let conversionScopeRevision = $state(0);
 	let requestedSection = $state<WorkbenchController['requestedSection']>();
+	let sectionsRequested = $state(false);
 	let requestedConversionReview = $state<ConversionReviewRequest>();
 	let conversionPassageRequest = $state<WorkbenchController['conversionPassageRequest']>();
 	let linkReview = $state<LinkReviewRequest>();
@@ -1193,6 +1199,17 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		},
 		dismissSectionDetails() {
 			requestedSection = undefined;
+		},
+		get sectionsRequested() {
+			return sectionsRequested;
+		},
+		openSections() {
+			requestedSection = undefined;
+			sectionsRequested = true;
+			panel.setActiveTab('song');
+		},
+		sectionsShown() {
+			sectionsRequested = false;
 		},
 		showConversionPassage(range, intent = 'view') {
 			editorSession.editor.setSelection({ anchor: range.from, head: range.to });

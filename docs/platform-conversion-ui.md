@@ -105,7 +105,7 @@ falling back to the Review tab after the last decision is resolved.
 | Merge into previous or next section | Keep both bodies in the chosen destination, retaining its label, type and identity; refuse incompatible voice styles |
 | Remove boundary | Remove an unvoiced boundary and keep the lyrics |
 | Delete section and lyrics | Inline confirmation in the existing action slot; delete this section/body/attachments as one undo event |
-| Passage language | Direct in Song, above advanced tools. Search the shared language inventory or deliberately enter a custom code for the captured selection. Show the document default separately from the override and content kind. Retained overrides keep Use document language. Changes to draft, profile, revision, lyrics or selection while open refuse with an announcement until reopened. |
+| Passage language | In the editor's actions tray for a selection, and in the phone's Document menu. Song lists the passages already set. Search the shared language inventory or deliberately enter a custom code for the captured selection. Show the document default separately from the override and content kind. Retained overrides keep Use document language. Changes to draft, profile, revision, lyrics or selection while open refuse with an announcement until reopened. |
 
 The earlier disclosure-only passage-language control and raw-code-only field are superseded. Wording and annotation controls remain deliberate. Cancelling the native language dialog changes no lyrics and returns focus to its trigger.
 The picker reports the effective language of the complete selected lyric range, including
@@ -156,8 +156,7 @@ matching Genius heading (PreChorus uses `Pre-Chorus`) on the stanza's first line
 the caret where it was. No untyped generated placeholder or durable provenance flag is needed. The label
 can subsequently be changed explicitly through More section options; type and Genius label
 remain independent. This does not infer language-specific equivalents or resolve ambiguous
-policy mappings. Language and content type stay collapsed beside the document exports;
-Retained details stay collapsed in the metadata tools.
+policy mappings. Kept annotations and wording stay collapsed under Song's Format differences.
 
 Listening diagnostics open only their requested quantity or instrumental task in Review.
 Song exposes saved decisions in a separate collapsed disclosure. Lyric findings precede retained-detail Review. Retained details
@@ -240,9 +239,9 @@ For example, confirming an instrumental interval cannot settle the Japanese blan
 The English prohibition on unknown-word placeholders likewise does not justify deleting `[?]`
 or guessing a word. Keep the uncertainty visible and explain what still needs transcription.
 
-Where policy needs original/translation/romanization status, expose **Content type** in Song's
-document details, with an explicit **Not specified** state for legacy drafts. Review can reveal
-that same control with a contextual explanation. Never infer the answer from the script or
+Once a rule needs original/translation/romanization status, expose **Content type** beside that
+decision, with an explicit **Not specified** state for legacy drafts. No rule reads it today, so
+no control is drawn; the model keeps the field. Never infer the answer from the script or
 section headers. A change reruns affected checks while preserving the text; it does not perform
 translation or transliteration.
 
@@ -257,7 +256,7 @@ global checklist of unverifiable requirements.
 The language picker also contains languages beyond the reviewed ones. A language counts as
 reviewed for the draft's main format: any reviewed header pack for Genius, Musixmatch's own policy
 families for Musixmatch (`hasReviewedLanguageRules`, the families the rule engine runs separate
-passes for). Mark the other choices `Language-independent only`. The picker and Song's document and passage controls show the
+passes for). Mark the other choices `Language-independent only`. The picker shows the
 current language's checking scope. Review keeps `language-independent checks and conversion only`
 visible for every unreviewed document or passage language, including a no-findings state.
 Its Checking coverage disclosure names the reviewed languages in use and explains that grammar

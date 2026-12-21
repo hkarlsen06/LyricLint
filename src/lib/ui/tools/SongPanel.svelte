@@ -5,26 +5,18 @@
 	import youtubeIcon from '#lib/assets/youtube-icon.svg';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import type { TimedLyricsFormat } from '#lib/core/timed-lyrics.js';
-	import type { ContentKind } from '#lib/conversion/model.js';
 	import { DEFAULT_DRAFT_TITLE } from '#lib/persistence/draft-repository.js';
 	import { copyText } from '../clipboard.js';
 	import ArtworkActions from '../media/ArtworkActions.svelte';
-	import SongFacts, { hasSongFacts } from '../media/SongFacts.svelte';
+	import SongFacts from '../media/SongFacts.svelte';
 	import { pendingMediaActionLabel } from '../media/pending-media-label.js';
 	import { youtubeSearchTerm } from '../state/media-youtube.js';
-	import PassageLanguage from './PassageLanguage.svelte';
+	import PassageLanguages from './PassageLanguages.svelte';
 	import ConversionDetails from './ConversionDetails.svelte';
+	import FormatDetails from './FormatDetails.svelte';
 	import SectionOutline from './SectionOutline.svelte';
 	import { Select } from '../primitives/select/index.js';
 	import ClipboardReview from './ClipboardReview.svelte';
-	import LanguagePicker from '../layout/LanguagePicker.svelte';
-
-	const contentKinds = [
-		{ value: 'unknown', label: 'Not specified' },
-		{ value: 'original', label: 'Original lyrics' },
-		{ value: 'translation', label: 'Translation' },
-		{ value: 'romanization', label: 'Romanization' }
-	] satisfies readonly { value: ContentKind; label: string }[];
 
 	const timedLyricsFormats = [
 		{ value: 'lrc', label: 'LRC' },
@@ -34,40 +26,43 @@
 
 	let { controller, active = true }: { controller: WorkbenchController; active?: boolean } =
 		$props();
-	let confirmClearAnchors = $state(false);
-	let confirmClearDocument = $state(false);
-	let clearButton = $state<HTMLButtonElement>();
-	let timedLyricsFormat = $state<TimedLyricsFormat>('lrc');
-	let advancedOpen = $state(false);
-	let advancedSummary = $state<HTMLElement>();
-	let handledSectionRequest: WorkbenchController['requestedSection'];
-	let handledToolsDraft: string | undefined;
-	$effect(() => {
-		const request = controller.requestedSection;
-		const draft = controller.draftId;
-		if (request === handledSectionRequest && draft === handledToolsDraft) return;
-		handledSectionRequest = request;
-		handledToolsDraft = draft;
-		advancedOpen = false;
-	});
 	let panel = $state<HTMLElement>();
-	// Back from a section's options lands on the row that opened them, or on
-	// Advanced tools when that section is gone.
+	let timedLyricsFormat = $state<TimedLyricsFormat>('lrc');
+
+	// One deletion is ever pending here, so arming one puts the other away.
+	let confirming = $state<'timings' | 'lyrics'>();
+	let confirmTrigger = $state<HTMLButtonElement>();
+	function cancelConfirm() {
+		confirming = undefined;
+		confirmTrigger?.focus();
+	}
+
+	/** Focus the Sections heading, or the tab's first one when no list draws. */
+	function focusSections() {
+		(
+			panel?.querySelector<HTMLElement>('#section-outline-title') ??
+			panel?.querySelector<HTMLElement>('#song-details-title')
+		)?.focus();
+	}
+	// Back from a section's options lands on the row that opened them, or on the
+	// list when that section is gone.
 	async function closeSectionDetails() {
 		const id = controller.requestedSection?.id;
 		controller.dismissSectionDetails();
 		await tick();
-		(
-			(id &&
-				panel?.querySelector<HTMLElement>(
-					`.section-outline [data-section-id="${CSS.escape(id)}"]`
-				)) ||
-			advancedSummary
-		)?.focus();
+		const row =
+			id &&
+			panel?.querySelector<HTMLElement>(`.section-outline [data-section-id="${CSS.escape(id)}"]`);
+		if (row) row.focus();
+		else focusSections();
 	}
-	const settingsEnabled = $derived(
-		!controller.snapshot.conversionRecovery && !controller.snapshot.originalRecovery
-	);
+	// Review and Linking send the writer here to tag, past the song's details.
+	$effect(() => {
+		if (!active || !controller.sectionsRequested) return;
+		controller.sectionsShown();
+		void tick().then(focusSections);
+	});
+
 	let lastTiming: WorkbenchController['currentLineTiming'];
 	const timing = $derived.by(() => {
 		if (active) lastTiming = controller.currentLineTiming;
@@ -89,73 +84,53 @@
 		timeBasis = { draftId, timing: current };
 		exactTime = current?.time === undefined ? undefined : Math.round(current.time * 100) / 100;
 	});
+	const timedLines = $derived(
+		`${controller.lineAnchorCount} timed ${controller.lineAnchorCount === 1 ? 'line' : 'lines'}`
+	);
+	// The times need something to be times in: a source, or times already kept.
+	const timeable = $derived(
+		controller.lineAnchorCount > 0 ||
+			!!controller.media?.player.attached ||
+			!!controller.media?.pendingName ||
+			!!controller.media?.videoId
+	);
 
-	let geniusUrl = $derived.by(() => {
-		void controller.draftId;
-		return controller.geniusUrl ?? '';
-	});
 	const geniusPage = $derived(normalizeGeniusUrl(controller.geniusUrl));
+	let geniusEditing = $state(false);
+	let geniusField = $state('');
+	let geniusError = $state('');
+	let geniusToggle = $state<HTMLButtonElement>();
+	// An unsaved link and an armed deletion belong to the draft they began on.
+	$effect(() => {
+		void controller.draftId;
+		geniusEditing = false;
+		confirming = undefined;
+	});
+	function toggleGeniusEditor() {
+		geniusEditing = !geniusEditing;
+		geniusField = controller.geniusUrl ?? '';
+		geniusError = '';
+	}
+	function saveGeniusPage(event: SubmitEvent) {
+		event.preventDefault();
+		if (geniusField.trim() && !normalizeGeniusUrl(geniusField)) {
+			geniusError = 'Enter a Genius page link, such as https://genius.com/Artist-song-lyrics.';
+			return;
+		}
+		if (!controller.setGeniusUrl(geniusField)) return;
+		geniusEditing = false;
+		geniusToggle?.focus();
+	}
+	function focusField(field: HTMLInputElement) {
+		field.focus();
+	}
 
 	const artwork = $derived(controller.media?.player.artwork);
-	const details = $derived(controller.media?.player.songDetails);
 	/**
-	 * Whether any of the facts *this list draws* are known: the list's own
-	 * predicate, so the section gate and the list cannot disagree. Artist and
-	 * title are not asked for here, because the toolbar and the cover band both
-	 * already say them.
+	 * Clearing and exporting are offered only where there is something to clear
+	 * or write out.
 	 */
-	const listedFacts = $derived(hasSongFacts(details));
-	function count(value: number, noun: string): string | undefined {
-		return value > 0 ? `${value} ${noun}${value === 1 ? '' : 's'}` : undefined;
-	}
-	let lastDocumentStats = { lines: 0, stanzas: 0, performers: 0 };
-	const documentStats = $derived.by(() => {
-		if (!active) return lastDocumentStats;
-		const parsed = controller.snapshot.parsed;
-		const lyricLines = parsed.sections.flatMap((section) => section.lines);
-		const lines = lyricLines.length;
-		lastDocumentStats = {
-			lines,
-			stanzas: controller.snapshot.conversion
-				? controller.snapshot.conversion.model.content
-						.trim()
-						.split(/\n[^\S\n]*\n/u)
-						.filter((stanza) => stanza.trim()).length
-				: lyricLines.reduce(
-						(total, line, index) =>
-							total +
-							(index === 0 ||
-							/\n[^\S\n]*\n/u.test(
-								controller.snapshot.text.slice(lyricLines[index - 1]!.to, line.from)
-							)
-								? 1
-								: 0),
-						0
-					),
-			performers: controller.performers.length
-		};
-		return lastDocumentStats;
-	});
-	/**
-	 * The document in one run of facts, for the section about the files it turns
-	 * into. A count worth stating is one that could have been otherwise, so each
-	 * waits until it has something to report; an empty draft states nothing at
-	 * all. Local on purpose: the codebase has no shared pluralizer, and these
-	 * are panel chrome in English rather than lyric text.
-	 */
-	const documentCounts = $derived(
-		[
-			count(documentStats.lines, 'line'),
-			count(documentStats.stanzas, 'stanza'),
-			count(documentStats.performers, 'performer')
-		].filter((label) => label !== undefined)
-	);
-	/**
-	 * Clearing is offered only where there is something to clear. An empty draft
-	 * with no retained sections states nothing and offers nothing, the same
-	 * rule the counts and the timed-lyrics section follow.
-	 */
-	const clearable = $derived(
+	const hasContent = $derived(
 		controller.snapshot.text.trim().length > 0 ||
 			(controller.snapshot.conversion?.model.sections.length ?? 0) > 0
 	);
@@ -186,22 +161,59 @@
 	}
 </script>
 
-<!--
-	The song half of what was one catch-all tab. Everything here is about the
-	transcription in front of the user rather than the application around it: what
-	the attached song is, and the files this draft turns into. The workspace and
-	the app's own settings moved to the Preferences tab, which is what let this one
-	be named for the one thing it is.
+<!-- A deletion that arms in its own slot: the trigger becomes the confirmation,
+     Cancel arrives beside it, and the consequence is stated underneath. -->
+{#snippet deletion(
+	kind: 'timings' | 'lyrics',
+	label: string,
+	confirmLabel: string,
+	consequence: string,
+	carryOut: () => boolean | void
+)}
+	{@const pending = confirming === kind}
+	<div
+		class="song-deletion"
+		{@attach dismissOnOutside(() => {
+			if (confirming === kind) confirming = undefined;
+		})}
+	>
+		<div class="tool-actions tool-actions--flush">
+			<button
+				type="button"
+				class="button {pending ? 'button--danger' : 'button--quiet danger-text'}"
+				onclick={(event) => {
+					confirmTrigger = event.currentTarget;
+					if (!pending) confirming = kind;
+					else if (carryOut() !== false) confirming = undefined;
+				}}>{pending ? confirmLabel : label}</button
+			>
+			{#if pending}
+				<button type="button" class="button button--quiet" onclick={cancelConfirm}>Cancel</button>
+			{/if}
+		</div>
+		<p aria-live="polite">{pending ? consequence : ''}</p>
+	</div>
+{/snippet}
 
-	The two rules the old panel earned still hold: a section is a heading over at
-	most two things, and a section's actions fit on one row.
+{#snippet exportRow(name: string, description: string)}
+	<div>
+		<strong>{name}</strong>
+		<span>{description}</span>
+	</div>
+{/snippet}
+
+<!--
+	Everything about this song that is not the lyrics themselves, in the order it
+	is asked for: what the song is, how it is built, when its lines are sung, and
+	the files it turns into. Each section answers one of those and draws only
+	while it has an answer. The document's language and the language of a
+	selection are set where the lyrics are, so Song offers neither.
 -->
 <svelte:window
 	onkeydown={(event) => {
-		if (event.key === 'Escape' && confirmClearDocument) {
+		if (event.key === 'Escape' && confirming) {
 			event.preventDefault();
-			confirmClearDocument = false;
-			clearButton?.focus();
+			cancelConfirm();
 		}
 	}}
 />
@@ -240,182 +252,84 @@
 			<ConversionDetails {controller} onclose={closeSectionDetails} />
 		{/key}
 	{:else}
-		<SectionOutline {controller} {active} />
-		<section>
-			<h2>Document</h2>
-			{#if documentCounts.length > 0}
-				<!-- The draft in one run of facts, over the files it turns into: what
-			     would be exported, in the order it would be counted. -->
-				<p>{documentCounts.join(' · ')}</p>
-			{/if}
-			<div class="tool-actions">
-				<button type="button" class="button" onclick={() => controller.exportDraft()}>
-					Export .txt
-				</button>
-				<button type="button" class="button" onclick={() => controller.exportScribe()}>
-					Export Scribe
-				</button>
-			</div>
-			<p>
-				.txt: {controller.profile === 'musixmatch' ? 'Musixmatch' : 'Genius'} lyrics. Scribe: both formats
-				and all editable details.
-			</p>
-			<details class="disclosure">
-				<summary>Language and content type</summary>
-				<div class="document-settings">
-					<LanguagePicker
-						language={controller.language}
-						profile={controller.profile}
-						recentLanguages={controller.recentLanguages}
-						label="Document language"
-						expandedLabel
-						showCoverage
-						disabled={!settingsEnabled}
-						onchoose={(tag) => controller.setLanguage(tag)}
-					/>
-					<Select
-						label="Content type"
-						disabled={!settingsEnabled}
-						value={controller.snapshot.conversion?.model.contentKind ?? 'unknown'}
-						options={contentKinds}
-						onchange={(contentKind) =>
-							controller.applyConversionAction({ kind: 'setContentKind', contentKind })}
-					/>
-				</div>
-			</details>
-			<!--
-			The document-scoped delete lives in the section about the document it
-			clears, disclosed separately from the exports. The toolbar carries only
-			the commands used on every visit. Quiet until pressed, confirm in
-			place, in the same shape as the line-timings delete below.
-		-->
-			{#if clearable}
-				<details
-					class="disclosure song-panel__delete"
-					{@attach dismissOnOutside(() => (confirmClearDocument = false))}
-					ontoggle={(event) => {
-						if (!event.currentTarget.open) confirmClearDocument = false;
-					}}
-				>
-					<summary>Clear this transcription</summary>
-					<div class="clear-decision">
-						<button
-							bind:this={clearButton}
-							type="button"
-							class="button {confirmClearDocument ? 'button--danger' : 'button--quiet'}"
-							onclick={() => {
-								if (!confirmClearDocument) {
-									confirmClearDocument = true;
-									controller.feedback.announce(
-										'Confirm clearing the lyrics and every retained detail.'
-									);
-									return;
-								}
-								if (controller.applyConversionAction({ kind: 'clearDocument' }))
-									confirmClearDocument = false;
-							}}
-							>{confirmClearDocument
-								? 'Delete lyrics and details'
-								: 'Clear lyrics and retained details…'}</button
-						>
-						{#if confirmClearDocument}<button
-								type="button"
-								class="button button--quiet"
-								onclick={() => {
-									confirmClearDocument = false;
-									clearButton?.focus();
-								}}>Cancel</button
-							>{/if}
-						<p class:sr-only={!confirmClearDocument} aria-live="polite">
-							{#if confirmClearDocument}Delete the lyrics and every retained detail on this
-								transcription? Exports already made are untouched.{/if}
-						</p>
+		<section class="song-details">
+			<h2 id="song-details-title" tabindex="-1">Song details</h2>
+			<!-- Facts to copy and links to follow, for the song page being filled in
+			     elsewhere. Artist and title are not repeated: the toolbar and the
+			     cover band both say them. -->
+			<SongFacts details={controller.media?.player.songDetails} feedback={controller.feedback}>
+				{#if videoUrl || searchName}
+					<div>
+						<dt>Video</dt>
+						<dd>
+							{#if videoUrl}
+								<button type="button" class="song-link" onclick={() => copyVideoUrl(videoUrl)}
+									>Copy YouTube link</button
+								>
+							{:else if searchName}
+								<a
+									class="song-link"
+									href={`https://www.youtube.com/results?search_query=${encodeURIComponent(searchName)}`}
+									target="_blank"
+									rel="noopener noreferrer"
+									><img src={youtubeIcon} width="20" height="15" alt="" />Search YouTube</a
+								>
+							{/if}
+						</dd>
 					</div>
-				</details>
-			{/if}
-		</section>
-
-		{#if controller.lineAnchorCount > 0}
-			<section>
-				<h2>Timed lyrics</h2>
-				<div class="tool-actions">
-					<Select
-						label="Timed lyrics format"
-						labelHidden
-						compact
-						value={timedLyricsFormat}
-						options={timedLyricsFormats}
-						onchange={(format) => (timedLyricsFormat = format)}
-					/>
-					<button
-						type="button"
-						class="button"
-						onclick={() => controller.exportTimedLyrics(timedLyricsFormat)}
-					>
-						Export timings
-					</button>
-				</div>
-				<p>
-					{controller.lineAnchorCount} timed {controller.lineAnchorCount === 1 ? 'line' : 'lines'},
-					in time order, without the markup a player cannot read.
-				</p>
-				<div aria-live="polite">
-					{#if confirmClearAnchors}
-						<p class="danger-text">
-							Delete {controller.lineAnchorCount} line {controller.lineAnchorCount === 1
-								? 'timing'
-								: 'timings'} on this transcription? The lyrics are untouched.
-						</p>
-						<div class="tool-actions">
-							<button
-								type="button"
-								class="button button--danger"
-								onclick={() => {
-									controller.clearLineAnchors();
-									confirmClearAnchors = false;
-								}}>Delete line timings</button
-							>
-							<button
-								type="button"
-								class="button button--quiet"
-								onclick={() => (confirmClearAnchors = false)}>Cancel</button
-							>
-						</div>
-					{:else}
-						<div class="tool-actions tool-actions--flush">
-							<button
-								type="button"
-								class="button button--quiet danger-text"
-								onclick={() => (confirmClearAnchors = true)}>Delete line timings…</button
-							>
-						</div>
-					{/if}
-				</div>
-			</section>
-		{/if}
-
-		<PassageLanguage {controller} />
-
-		<!--
-		What the attached song is, in the forms somebody filling in a song page
-		elsewhere has to paste: its facts, its cover and its link.
-
-		Routine file output comes first, regardless of attached metadata. Each fact
-		draws only where it exists. Attaching
-		itself lives in the workbench through the tray's note button. Nothing else here
-		contacts anyone: the facts and the cover's address arrived on the read that
-		named the song, and the link is derived from the id the draft already stores.
-	-->
-		{#if artwork || videoUrl || listedFacts || searchName}
-			<section>
-				<!-- No sentence under the heading. `Song metadata` over a column of
-			     labelled facts and self-describing commands is already the whole
-			     of what a paragraph there would have said. -->
-				<h2>Song metadata</h2>
-				{#if details && listedFacts}
-					<SongFacts {details} feedback={controller.feedback} />
 				{/if}
-				<div class="tool-actions" class:song-metadata-actions--after-facts={details && listedFacts}>
+				<div>
+					<dt>Genius page</dt>
+					<dd class="song-details__genius">
+						{#if geniusPage}
+							<!-- eslint-disable svelte/no-navigation-without-resolve -- normalizeGeniusUrl validates this external page link. -->
+							<a class="song-link" href={geniusPage} target="_blank" rel="noopener noreferrer"
+								>Open Genius page</a
+							>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						{/if}
+						<button
+							bind:this={geniusToggle}
+							type="button"
+							class="song-link"
+							aria-expanded={geniusEditing}
+							aria-label={geniusEditing
+								? 'Cancel Genius page link'
+								: geniusPage
+									? 'Change Genius page link'
+									: 'Add link to Genius page'}
+							onclick={toggleGeniusEditor}
+							>{geniusEditing ? 'Cancel' : geniusPage ? 'Change' : 'Add link'}</button
+						>
+					</dd>
+				</div>
+			</SongFacts>
+			{#if geniusEditing}
+				<form class="genius-page-form" novalidate onsubmit={saveGeniusPage}>
+					<label class="sr-only" for="genius-page-url">Genius page link</label>
+					<input
+						id="genius-page-url"
+						type="url"
+						placeholder="https://genius.com/…"
+						bind:value={geniusField}
+						aria-invalid={geniusError ? 'true' : undefined}
+						aria-describedby="genius-page-error"
+						oninput={() => (geniusError = '')}
+						onkeydown={(event) => {
+							if (event.key !== 'Escape') return;
+							event.preventDefault();
+							event.stopPropagation();
+							geniusEditing = false;
+							geniusToggle?.focus();
+						}}
+						{@attach focusField}
+					/>
+					<button type="submit" class="button">Save</button>
+					<p id="genius-page-error" class="danger-text" role="status">{geniusError}</p>
+				</form>
+			{/if}
+			{#if controller.media?.pendingName || artwork}
+				<div class="tool-actions song-details__actions">
 					{#if controller.media?.pendingName}
 						<button
 							type="button"
@@ -426,22 +340,6 @@
 							{pendingMediaActionLabel(controller.media.pendingSource)}
 						</button>
 					{/if}
-					{#if searchName && !videoUrl}
-						<a
-							class="button"
-							href={`https://www.youtube.com/results?search_query=${encodeURIComponent(searchName)}`}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<img class="youtube-logo" src={youtubeIcon} width="20" height="15" alt="" />
-							Search YouTube
-						</a>
-					{/if}
-					{#if videoUrl}
-						<button type="button" class="button" onclick={() => copyVideoUrl(videoUrl)}>
-							Copy YouTube link
-						</button>
-					{/if}
 					{#if artwork}
 						<ArtworkActions
 							{artwork}
@@ -450,56 +348,38 @@
 						/>
 					{/if}
 				</div>
-			</section>
-		{/if}
+			{/if}
+		</section>
 
-		<details class="disclosure song-panel__advanced" bind:open={advancedOpen}>
-			<summary bind:this={advancedSummary}>Advanced tools</summary>
-			<div class="song-panel__advanced-content">
-				<section>
-					<h2>Genius page</h2>
-					<div class="genius-page-row">
-						{#key controller.draftId}
-							<label class="sr-only" for="genius-page-url">Genius page link</label>
-							<input
-								id="genius-page-url"
-								class="genius-page-input"
-								type="url"
-								placeholder="https://genius.com/Artist-song-lyrics"
-								bind:value={geniusUrl}
-								oninput={(event) => event.currentTarget.setCustomValidity('')}
-								onchange={(event) => {
-									const accepted = controller.setGeniusUrl(geniusUrl);
-									event.currentTarget.setCustomValidity(
-										accepted ? '' : 'Enter a valid Genius page link.'
-									);
-									if (!accepted) event.currentTarget.reportValidity();
-								}}
-							/>
-						{/key}
-					</div>
-				</section>
-				{#key controller.draftId}<ConversionDetails
-						{controller}
-						onclose={closeSectionDetails}
-					/>{/key}
+		<SectionOutline {controller} {active} />
 
-				<!-- The caret line remains the single accessible timing editor. File output is above. -->
-				{#if timing}
-					<section>
-						<h2>Timing line {timing.line}</h2>
-						<p>{timing.text}</p>
+		{#if timeable}
+			<section>
+				<h2>Timing</h2>
+				<p>
+					{controller.lineAnchorCount > 0
+						? `${timedLines}.`
+						: 'No timed lines yet. Sync lyrics in the player times them as the song plays.'}
+				</p>
+				<!-- The editor's time column is out of a screen reader's reach, so this
+				     is the one accessible way to time a single line. -->
+				<details class="disclosure">
+					<summary>Time one line by hand</summary>
+					{#if timing}
 						<form
-							class="line-timing-form"
+							class="line-timing"
 							onsubmit={(event) => {
 								event.preventDefault();
 								if (exactTime !== undefined) controller.setCurrentLineTime(exactTime);
 							}}
 						>
+							<div>
+								<h3>Line {timing.line}</h3>
+								<p class="line-timing__lyric">{timing.text}</p>
+							</div>
 							<label for="current-line-time">Time in seconds</label>
-							<div class="tool-actions">
+							<div class="line-timing__row">
 								<input
-									class="line-timing-input"
 									id="current-line-time"
 									type="number"
 									min="0"
@@ -512,72 +392,136 @@
 									>Set time</button
 								>
 							</div>
+							<div class="tool-actions">
+								{#if timing.time !== undefined}
+									<button
+										type="button"
+										class="button"
+										disabled={timing.time === 0}
+										onclick={() => controller.setCurrentLineTime(Math.max(0, timing.time! - 0.25))}
+										>Earlier 0.25s</button
+									>
+									<button
+										type="button"
+										class="button"
+										onclick={() => controller.setCurrentLineTime(timing.time! + 0.25)}
+										>Later 0.25s</button
+									>
+								{/if}
+								{#if controller.media?.player.attached}
+									<button
+										type="button"
+										class="button"
+										onclick={() =>
+											controller.setCurrentLineTime(controller.media!.player.liveTime())}
+										>Use playback time</button
+									>
+								{/if}
+								{#if timing.time !== undefined}
+									<button
+										type="button"
+										class="button button--quiet"
+										onclick={() => controller.setCurrentLineTime(undefined)}>Clear line time</button
+									>
+								{/if}
+							</div>
 						</form>
-						<div class="tool-actions">
-							{#if timing.time !== undefined}
-								<button
-									type="button"
-									class="button"
-									disabled={timing.time === 0}
-									onclick={() => controller.setCurrentLineTime(Math.max(0, timing.time! - 0.25))}
-									>Earlier 0.25s</button
-								>
-								<button
-									type="button"
-									class="button"
-									onclick={() => controller.setCurrentLineTime(timing.time! + 0.25)}
-									>Later 0.25s</button
-								>
-								<button
-									type="button"
-									class="button button--quiet"
-									onclick={() => controller.setCurrentLineTime(undefined)}>Clear line time</button
-								>
-							{/if}
-							{#if controller.media?.player.attached}
-								<button
-									type="button"
-									class="button button--quiet"
-									onclick={() => controller.setCurrentLineTime(controller.media!.player.liveTime())}
-									>Use playback time</button
-								>
-							{/if}
-						</div>
-					</section>
+					{:else}
+						<p class="line-timing__none">Put the cursor on a lyric line to set its time here.</p>
+					{/if}
+				</details>
+				{#if controller.lineAnchorCount > 0}
+					{@render deletion(
+						'timings',
+						'Delete line timings…',
+						'Delete line timings',
+						`Deletes ${timedLines}. The lyrics stay as they are.`,
+						() => controller.clearLineAnchors()
+					)}
 				{/if}
-			</div>
-		</details>
-		{#if geniusPage}<div class="tool-actions">
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- normalizeGeniusUrl validates this external page link. -->
-				<a
-					class="button button--quiet"
-					href={geniusPage}
-					target="_blank"
-					rel="noopener noreferrer"
-					aria-label="Open Genius page">Genius page</a
-				>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			</div>{/if}
+			</section>
+		{/if}
+
+		{#if hasContent}
+			<section>
+				<h2>Export</h2>
+				<ul class="export-list">
+					<li>
+						{@render exportRow(
+							'Lyrics',
+							`Plain text, ${controller.profile === 'musixmatch' ? 'Musixmatch' : 'Genius'} format`
+						)}
+						<button
+							type="button"
+							class="button"
+							aria-label="Export .txt"
+							onclick={() => controller.exportDraft()}>Export</button
+						>
+					</li>
+					{#if controller.lineAnchorCount > 0}
+						<li>
+							{@render exportRow('Timed lyrics', 'For a music player')}
+							<div class="export-list__timed">
+								<Select
+									label="Timed lyrics format"
+									labelHidden
+									compact
+									value={timedLyricsFormat}
+									options={timedLyricsFormats}
+									onchange={(format) => (timedLyricsFormat = format)}
+								/>
+								<button
+									type="button"
+									class="button"
+									aria-label="Export timings"
+									onclick={() => controller.exportTimedLyrics(timedLyricsFormat)}>Export</button
+								>
+							</div>
+						</li>
+					{/if}
+					<li>
+						{@render exportRow("The whole 'scribe", 'Everything, to reopen in LyricLint')}
+						<button
+							type="button"
+							class="button"
+							aria-label="Export Scribe"
+							onclick={() => controller.exportScribe()}>Export</button
+						>
+					</li>
+				</ul>
+			</section>
+		{/if}
+
+		<PassageLanguages {controller} />
+		{#key controller.draftId}<FormatDetails {controller} />{/key}
+
+		{#if hasContent}
+			{@render deletion(
+				'lyrics',
+				'Clear this transcription…',
+				'Delete lyrics and details',
+				'Deletes the lyrics and everything kept with them: section tags, voices and languages. Files already exported are untouched.',
+				() => controller.applyConversionAction({ kind: 'clearDocument' })
+			)}
+		{/if}
 	{/if}
 </div>
 
 <style>
 	.song-panel {
+		display: grid;
 		min-width: 0;
 		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7);
 		align-content: start;
 	}
-
-	.song-panel__advanced > summary {
-		min-height: var(--control-height-touch);
-		align-content: center;
-		cursor: pointer;
-		font-weight: var(--font-weight-semibold);
+	.song-panel > :global(section) {
+		min-width: 0;
+		margin: 0;
 	}
-	.song-panel__advanced-content {
-		display: grid;
-		gap: var(--space-6);
-		margin-top: var(--space-3);
+	/* Focus lands on a heading to say where a jump arrived, not to offer it. */
+	.song-panel :global(h2[tabindex='-1']:focus) {
+		outline: none;
 	}
 	@media (pointer: coarse) {
 		.song-panel :global(summary) {
@@ -585,76 +529,143 @@
 			align-content: center;
 		}
 	}
-
-	.clear-decision {
-		display: grid;
-		gap: var(--space-2);
-		padding-top: var(--space-2);
-	}
-
-	.song-panel {
-		display: grid;
-		gap: var(--space-6);
-	}
-	.song-panel > :global(section),
-	.song-panel__advanced-content > :global(section) {
-		margin: 0;
-		min-width: 0;
-	}
-	.song-panel__delete {
-		margin-top: var(--space-4);
-	}
-	.song-panel__delete summary {
-		min-height: var(--control-height-touch);
-		align-content: center;
-		cursor: pointer;
-		color: var(--color-text-muted);
-	}
-	.document-settings {
-		display: grid;
-		gap: var(--space-3);
-		margin-top: var(--space-2);
-	}
 	.song-panel :global(input:not([type='checkbox'])),
 	.song-panel :global(textarea) {
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
 		border-radius: var(--radius-control);
 		font-size: var(--font-size-editor);
-		box-sizing: border-box;
-		max-width: 100%;
 	}
 
-	.song-metadata-actions--after-facts {
-		/* The list's final value and the first bordered action are different kinds of
-		 * content. A full stack gap keeps the button from reading as part of that last
-		 * row, especially when a long value wraps onto a second line. This is an
-		 * explicit class because SongFacts's visually hidden live region sits between
-		 * the list and this row, so an adjacent-sibling selector cannot reach it. */
+	.song-details :global(.metadata-list) {
+		align-items: baseline;
+	}
+	/* A command that is one row's whole value, so it is set as that value: the
+	   underline marks what a fact beside it only shows under the pointer. */
+	.song-link {
+		display: inline-flex;
+		padding: 0;
+		border: 0;
+		gap: var(--space-2);
+		align-items: baseline;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-border-strong);
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+	.song-link:hover {
+		text-decoration-color: currentColor;
+	}
+	.song-link img {
+		flex: none;
+		align-self: center;
+	}
+	.song-details__genius {
+		gap: var(--space-1) var(--space-4);
+	}
+	.song-details__actions {
 		margin-top: var(--space-4);
 	}
+	.genius-page-form {
+		display: grid;
+		margin-top: var(--space-3);
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-2);
+	}
+	.genius-page-form p {
+		margin: 0;
+		grid-column: 1 / -1;
+		font-size: var(--font-size-sm);
+	}
+	.genius-page-form p:empty {
+		display: none;
+	}
+	@media (pointer: coarse) {
+		/* A finger's height for the row's command, with the list's own rhythm
+		   given back around it. */
+		.song-link {
+			padding-block: calc((var(--control-height-touch) - 1lh) / 2);
+			margin-block: calc(-1 * var(--space-2));
+		}
+	}
 
-	.youtube-logo {
+	.line-timing {
+		display: grid;
+		padding-block: var(--space-2) var(--space-1);
+		gap: var(--space-2);
+	}
+	.line-timing h3 {
+		margin: 0;
+		font-size: var(--font-size-sm);
+	}
+	.line-timing__lyric {
+		margin: var(--space-0-5) 0 var(--space-1);
+		color: var(--color-text-muted);
+		font-family: var(--font-lyrics);
+		overflow-wrap: anywhere;
+	}
+	.line-timing__none {
+		margin-block: var(--space-2);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+	}
+	.line-timing__row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-2);
+	}
+
+	/* One row per file: what it is, and the press that saves it. The presses
+	   share the trailing edge, so the column of names reads straight down. */
+	.export-list {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		gap: var(--space-4);
+		list-style: none;
+	}
+	.export-list li {
+		display: flex;
+		gap: var(--space-3);
+		align-items: center;
+		justify-content: space-between;
+	}
+	.export-list li > div:first-child {
+		display: grid;
+		min-width: 0;
+	}
+	.export-list strong {
+		font-weight: var(--font-weight-medium);
+	}
+	.export-list span {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-body);
+	}
+	.export-list .button {
 		flex: none;
 	}
-
-	.genius-page-input {
-		width: 100%;
-		min-width: 0;
-		font-size: var(--font-size-editor);
-	}
-
-	.genius-page-row {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+	.export-list__timed {
+		display: flex;
+		flex: none;
 		gap: var(--space-2);
 		align-items: center;
 	}
-	.line-timing-form + .tool-actions {
+
+	.disclosure + .song-deletion {
 		margin-top: var(--space-2);
 	}
-
-	.line-timing-input {
-		flex: 1 1 0;
-		min-width: 0;
-		max-width: 100%;
+	.song-deletion > p {
+		margin-block: var(--space-2) 0;
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-body);
+	}
+	.song-deletion > p:empty {
+		margin: 0;
 	}
 </style>

@@ -7,6 +7,7 @@ import { userEvent } from 'vitest/browser';
 import { createLyricEditor } from '#lib/editor/create-editor.js';
 import { createTestWorkbench } from '../test-utils.js';
 import PassageLanguage from './PassageLanguage.svelte';
+import PassageLanguages from './PassageLanguages.svelte';
 
 const source = 'Héllo 🌙\nOther words';
 const disposers: (() => void)[] = [];
@@ -14,7 +15,7 @@ afterEach(async () => {
 	await cleanup();
 	for (const dispose of disposers.splice(0)) dispose();
 });
-async function setup(text = source, controlsOnly = false, conversion?: ConversionEnvelope) {
+async function setup(text = source, conversion?: ConversionEnvelope) {
 	const { controller } = createTestWorkbench({ text, conversion });
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -37,13 +38,11 @@ async function setup(text = source, controlsOnly = false, conversion?: Conversio
 	controller.setEditorHandle(editor.handle);
 	controller.onSnapshot(editor.handle.getSnapshot());
 	editor.handle.setSelection({ anchor: 0, head: Math.min(8, text.length) });
-	await render(PassageLanguage, { controller, controlsOnly });
+	await render(PassageLanguage, { controller });
 	return { controller, editor };
 }
 async function open() {
-	await fireEvent.click(
-		screen.getByRole('button', { name: /^(Selected passage|Selection) language:/ })
-	);
+	await fireEvent.click(screen.getByRole('button', { name: /^Selection language:/ }));
 	await waitFor(() => expect(screen.getByRole('searchbox')).toBeTruthy());
 }
 test('search assigns exact captured codepoints, separate from default; history and clear preserve text', async () => {
@@ -61,7 +60,11 @@ test('search assigns exact captured codepoints, separate from default; history a
 	editor.handle.redo();
 	expect(controller.snapshot.text).toBe(source);
 	expect(controller.snapshot.conversion?.model.languageRanges[0]?.language).toBe('fr');
+	// Song lists the passage it was set on, and is where it is taken off again.
+	await render(PassageLanguages, { controller });
+	expect(screen.getByRole('heading', { name: 'French' })).toBeVisible();
 	await fireEvent.click(screen.getByRole('button', { name: 'Use document language' }));
+	expect(screen.queryByRole('heading', { name: 'Passages in another language' })).toBeNull();
 	expect(controller.snapshot.conversion?.model.languageRanges ?? []).toEqual([]);
 	expect(controller.snapshot.text).toBe(source);
 });
@@ -69,7 +72,6 @@ test('search assigns exact captured codepoints, separate from default; history a
 test('keeps the selected language separate from hidden wording through history', async () => {
 	const { controller, editor } = await setup(
 		'[Verse]\nMoon Star Sun',
-		false,
 		conversionFixture('[Verse]\nMoon Star Sun', 'genius', [
 			{
 				profile: 'musixmatch',
@@ -86,13 +88,13 @@ test('keeps the selected language separate from hidden wording through history',
 	if (!before) throw new Error('The hidden wording model is missing.');
 	const hiddenLanguage = controller.snapshot.conversion?.model.languageRanges[0];
 	await waitFor(() =>
-		expect(screen.getByRole('button', { name: 'Selected passage language: English' })).toBeTruthy()
+		expect(screen.getByRole('button', { name: 'Selection language: English' })).toBeTruthy()
 	);
 	await open();
 	await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'French' } });
 	await fireEvent.click(screen.getByRole('button', { name: 'French' }));
 	await waitFor(() =>
-		expect(screen.getByRole('button', { name: 'Selected passage language: French' })).toBeTruthy()
+		expect(screen.getByRole('button', { name: 'Selection language: French' })).toBeTruthy()
 	);
 	expect(
 		controller.snapshot.conversion?.model.languageRanges.find((range) => range.language === 'de')
@@ -125,7 +127,7 @@ test('custom tags keep boundary validation and native Escape restores trigger wi
 	await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	await waitFor(() =>
 		expect(document.activeElement).toBe(
-			screen.getByRole('button', { name: /^Selected passage language:/ })
+			screen.getByRole('button', { name: /^Selection language:/ })
 		)
 	);
 	expect(controller.snapshot.text).toBe(source);
@@ -216,7 +218,7 @@ for (const profile of ['genius', 'musixmatch'] as const) {
 			label: 'English'
 		}
 	])(`reports the whole ${profile} selection for $name`, async ({ assignments, label }) => {
-		const { controller, editor } = await setup(source, false, conversionFixture(source, profile));
+		const { controller, editor } = await setup(source, conversionFixture(source, profile));
 		for (const { from, to, language } of assignments) {
 			expect(
 				controller.applyConversionAction({
@@ -229,18 +231,11 @@ for (const profile of ['genius', 'musixmatch'] as const) {
 		editor.handle.setSelection({ anchor: 0, head: source.length });
 		const before = JSON.stringify(controller.snapshot.conversion?.model);
 		await waitFor(() =>
-			expect(
-				screen.getByRole('button', { name: `Selected passage language: ${label}` })
-			).toBeTruthy()
+			expect(screen.getByRole('button', { name: `Selection language: ${label}` })).toBeTruthy()
 		);
-		if (assignments.some((assignment) => assignment.language === 'zz-Latn-custom')) {
-			expect(
-				screen.getByText('zz-Latn-custom: language-independent checks and conversion only.')
-			).toBeVisible();
-			expect(screen.getByText('Reviewed language-specific rules for French.')).toBeVisible();
-		}
 		await open();
 		if (assignments.some((assignment) => assignment.language === 'zz-Latn-custom')) {
+			expect(screen.getByText('Reviewed language-specific rules for French.')).toBeVisible();
 			expect(
 				within(screen.getByRole('dialog')).getByText(
 					'zz-Latn-custom: language-independent checks and conversion only.'
@@ -264,7 +259,6 @@ for (const text of ['Un beau jour', '[Verse]\nUn [beau](12345) jour']) {
 		const from = text.indexOf('beau');
 		const { controller, editor } = await setup(
 			text,
-			false,
 			conversionFixture(text, 'musixmatch', [
 				{
 					profile: 'genius',
@@ -285,13 +279,9 @@ for (const text of ['Un beau jour', '[Verse]\nUn [beau](12345) jour']) {
 		editor.handle.setSelection({ anchor: 4, head: 6 });
 		const before = JSON.stringify(controller.snapshot.conversion?.model);
 		await waitFor(() =>
-			expect(
-				screen.getByRole('button', { name: `Selected passage language: ${label}` })
-			).toBeTruthy()
+			expect(screen.getByRole('button', { name: `Selection language: ${label}` })).toBeTruthy()
 		);
-		expect(
-			screen.getByRole('button', { name: `Selected passage language: ${label}` })
-		).toBeDisabled();
+		expect(screen.getByRole('button', { name: `Selection language: ${label}` })).toBeDisabled();
 		expect(JSON.stringify(controller.snapshot.conversion?.model)).toBe(before);
 
 		expect(controller.getExport()).toBe(text);
@@ -322,10 +312,9 @@ test.each([
 });
 
 test('writing control keeps its slot, scope, coverage and stale refusal without Song controls', async () => {
-	const { controller, editor } = await setup(source, true);
+	const { controller, editor } = await setup();
 	const trigger = screen.getByRole('button', { name: 'Selection language: English' });
 	expect(trigger.textContent).toContain('Selection language');
-	expect(screen.queryByRole('heading', { name: 'Passage language' })).toBeNull();
 	expect(screen.queryByRole('button', { name: 'Show passage' })).toBeNull();
 	const before = trigger.getBoundingClientRect().toJSON();
 	await open();
@@ -345,7 +334,7 @@ test('writing control keeps its slot, scope, coverage and stale refusal without 
 });
 
 test('newly typed Genius lyrics can open writing language before a rich envelope exists', async () => {
-	const { controller, editor } = await setup('', true);
+	const { controller, editor } = await setup('');
 	editor.handle.focus();
 	await userEvent.keyboard('Héllo');
 	editor.handle.setSelection({ anchor: 0, head: 5 });
@@ -358,7 +347,7 @@ test('newly typed Genius lyrics can open writing language before a rich envelope
 });
 
 test('writing language includes its visible label in the accessible control name', async () => {
-	await setup(source, true);
+	await setup();
 	const trigger = screen.getByText('Selection language').closest('button');
 	expect(trigger).toHaveAccessibleName('Selection language: English');
 });

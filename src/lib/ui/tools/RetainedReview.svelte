@@ -130,7 +130,7 @@
 								// Untagged stanzas have no section to open: Song lists every
 								// stanza with its tag.
 								if (finding.sectionId) controller.openSectionDetails(finding.sectionId, 'review');
-								else controller.setActiveTab('song');
+								else controller.openSections();
 							}}>{finding.sectionId ? 'Review in Song' : 'Tag sections in Song'}</button
 						>
 					{/if}

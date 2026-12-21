@@ -339,6 +339,7 @@ test.each([360, 390])(
 		for (const name of ['Export .txt', 'Export Scribe', 'Export timings']) {
 			const buttons = await screen.findAllByRole('button', { name });
 			expect(buttons).toHaveLength(1);
+			buttons[0]!.scrollIntoView({ block: 'nearest' });
 			const rect = buttons[0]!.getBoundingClientRect();
 			expect(rect.top).toBeGreaterThanOrEqual(pane.top);
 			expect(rect.bottom).toBeLessThanOrEqual(pane.bottom);
@@ -349,33 +350,13 @@ test.each([360, 390])(
 			'href',
 			controller.geniusUrl
 		);
-		expect(screen.getByRole('textbox', { name: 'Genius page link' })).not.toBeVisible();
-		for (const label of ['Language and content type', 'Advanced tools'])
-			expect(
-				screen.getByText(label, { exact: true }).getBoundingClientRect().height
-			).toBeGreaterThanOrEqual(44);
+		for (const control of [
+			screen.getByRole('link', { name: 'Open Genius page' }),
+			screen.getByRole('button', { name: 'Change Genius page link' }),
+			screen.getByText('Time one line by hand', { exact: true })
+		])
+			expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-	}
-);
-
-test.each([360, 390])(
-	'keeps passage language within the ordinary Song section rhythm at %ipx',
-	async (width) => {
-		await page.viewport(width, 844);
-		await mount('[Verse: Mira]\nHéllo 🌙\nOther words stay exact');
-		await fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
-		await fireEvent.click(await screen.findByRole('tab', { name: 'Song' }));
-		await fireEvent.click(await screen.findByText('Language and content type', { exact: true }));
-		const passage = document.querySelector('.passage-language');
-		if (
-			!(passage instanceof HTMLElement) ||
-			!(passage.previousElementSibling instanceof HTMLElement)
-		)
-			throw new Error('The adjacent Song sections are missing.');
-		expect(
-			passage.getBoundingClientRect().top -
-				passage.previousElementSibling.getBoundingClientRect().bottom
-		).toBeLessThanOrEqual(44);
 	}
 );
 
@@ -391,7 +372,7 @@ test('Song fields keep touch targets outside the workspace ancestor', async () =
 	const view = await render(SongPanel, { controller });
 	view.container.style.height = '550px';
 	view.container.style.overflowY = 'auto';
-	await fireEvent.click(screen.getByText('Advanced tools', { exact: true }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Add link to Genius page' }));
 	const reference = screen.getByRole('textbox', { name: 'Genius page link' });
 	expect(reference).toBeVisible();
 	expect(reference.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

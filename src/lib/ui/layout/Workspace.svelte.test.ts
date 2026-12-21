@@ -1276,7 +1276,7 @@ describe('Workspace and toolbar', () => {
 		// The tray holds the only way in; the Song tab names no second one.
 		await fireEvent.click(screen.getByRole('tab', { name: 'Song' }));
 		const songPane = screen.getByRole('tabpanel', { name: 'Song' });
-		await within(songPane).findByText('Export .txt');
+		await within(songPane).findByRole('heading', { name: 'Song details' });
 		expect(within(songPane).queryByRole('button', { name: /audio source/iu })).toBeNull();
 		expect(
 			within(screen.getByRole('group', { name: 'Document actions' })).getByRole('button', {

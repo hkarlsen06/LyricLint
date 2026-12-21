@@ -15,12 +15,10 @@
 		recentLanguages: recent = [],
 		onchoose,
 		onopen = () => {},
-		expandedLabel = false,
 		label = 'Lyric language',
 		dialogLabel,
 		disabled = false,
 		custom = false,
-		showCoverage = false,
 		scopeLanguages,
 		message = '',
 		context = '',
@@ -33,12 +31,10 @@
 		recentLanguages?: readonly string[];
 		onchoose: (tag: string) => boolean | void;
 		onopen?: () => void;
-		expandedLabel?: boolean;
 		label?: string;
 		dialogLabel?: string;
 		disabled?: boolean;
 		custom?: boolean;
-		showCoverage?: boolean;
 		scopeLanguages?: readonly string[];
 		message?: string;
 		context?: string;
@@ -208,15 +204,9 @@
 >
 	<GlobeIcon aria-hidden="true" size={16} weight="bold" />
 	<span class="language-trigger__label" aria-hidden="true"
-		>{triggerLabel ??
-			(language === undefined
-				? selectedLabel
-				: expandedLabel
-					? `${label}: ${selectedLabel}`
-					: language)}</span
+		>{triggerLabel ?? (language === undefined ? selectedLabel : language)}</span
 	>
 </button>
-{#if showCoverage}{@render coverage()}{/if}
 
 <dialog
 	bind:this={dialog}

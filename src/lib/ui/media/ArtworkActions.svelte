@@ -62,7 +62,12 @@
 		{:else}
 			<CopyIcon aria-hidden="true" size={14} weight="bold" />
 		{/if}
-		{copied ? 'Image URL copied' : 'Copy image URL'}
+		<!-- Both labels hold one slot, so the confirmation cannot push the button
+		     beside it onto another row. -->
+		<span class="artwork-actions__label">
+			<span class:is-hidden={copied} aria-hidden={copied}>Copy image URL</span>
+			<span class:is-hidden={!copied} aria-hidden={!copied}>URL copied</span>
+		</span>
 	</button>
 	<!-- The label stays put and a loading mark joins it: a control whose text
 	     changes under the press reflows the row it was pressed in. -->
@@ -84,5 +89,16 @@
 		max-width: 100%;
 		flex-wrap: wrap;
 		gap: var(--space-2);
+	}
+
+	.artwork-actions__label {
+		display: grid;
+		justify-items: start;
+	}
+	.artwork-actions__label > span {
+		grid-area: 1 / 1;
+	}
+	.artwork-actions__label > .is-hidden {
+		visibility: hidden;
 	}
 </style>

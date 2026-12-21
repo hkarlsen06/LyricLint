@@ -124,7 +124,7 @@
 	<p>The lyrics travel inside the link to the new tab and reach no server.</p>
 	<p>
 		To put the corrected lyrics back, press <strong>Copy lyrics</strong>, follow
-		<strong>Open Genius page</strong> in the Song panel, and paste them into the lyrics box.
+		<strong>Open Genius page</strong> in the Song tab, and paste them into the lyrics box.
 	</p>
 </div>
 

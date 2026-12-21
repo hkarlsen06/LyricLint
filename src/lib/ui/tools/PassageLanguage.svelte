@@ -1,20 +1,17 @@
 <script lang="ts">
 	import {
 		selectedContentRanges,
-		projectOffset,
 		renderProfile,
 		resolveDecision,
 		importDocument
 	} from '#lib/conversion/index.js';
-	import { languageName } from '#lib/languages/options.js';
 	import LanguagePicker from '../layout/LanguagePicker.svelte';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 
 	let {
 		controller,
-		controlsOnly = false,
 		contextual = false
-	}: { controller: WorkbenchController; controlsOnly?: boolean; contextual?: boolean } = $props();
+	}: { controller: WorkbenchController; contextual?: boolean } = $props();
 	const selection = $derived(controller.snapshot.selection);
 	const range = $derived({
 		from: Math.min(selection.anchor, selection.head),
@@ -39,7 +36,6 @@
 	const enabled = $derived(
 		!controller.snapshot.conversionRecovery && !controller.snapshot.originalRecovery
 	);
-	const model = $derived(controller.snapshot.conversion?.model);
 	const selectionLanguages = $derived.by(() => {
 		const conversion = controller.snapshot.conversion;
 		if (!conversion || range.from === range.to) return [controller.language];
@@ -93,17 +89,6 @@
 		);
 	});
 	const language = $derived(selectionLanguages.length === 1 ? selectionLanguages[0] : undefined);
-	function show(from: number, to: number) {
-		const conversion = controller.snapshot.conversion;
-		if (!conversion) return;
-		const projection = renderProfile(conversion.model, conversion.profile);
-		if (!projection.ok) return;
-		controller.showConversionPassage({
-			from: projectOffset(projection.value, from, 1),
-			to: projectOffset(projection.value, to, -1)
-		});
-	}
-
 	const refusal =
 		'The lyrics, selection or document changed. Close and reopen passage language for the current selection.';
 	function choose(language: string): boolean {
@@ -122,77 +107,29 @@
 	}
 </script>
 
-{#snippet picker()}
-	<LanguagePicker
-		{language}
-		profile={controller.profile}
-		scopeLanguages={selectionLanguages}
-		recentLanguages={controller.recentLanguages}
-		label={controlsOnly ? 'Selection language' : 'Selected passage language'}
-		dialogLabel="Selected passage language"
-		expandedLabel
-		hideWhenUnavailable={contextual}
-		triggerLabel={controlsOnly ? 'Selection language' : undefined}
-		showCoverage={!controlsOnly}
-		custom
-		disabled={!eligible}
-		onopen={() => {
-			captured = {
-				scope,
-				range: { ...range },
-				text: controller.snapshot.text.slice(range.from, range.to)
-			};
-			stale = false;
-			message = '';
-		}}
-		onchoose={choose}
-		context={captured?.text}
-		message={message || (stale ? refusal : '')}
-	/>
-{/snippet}
-{#if controlsOnly}
-	{@render picker()}
-{:else}
-	<section class="passage-language">
-		<h2>Passage language</h2>
-		<p>Document language: {languageName(controller.language)}</p>
-		{#if range.from === range.to}<p>Select lyrics to assign a passage language.</p>{/if}
-		{@render picker()}
-		{#each model?.languageRanges ?? [] as override (override.id)}
-			<div>
-				<h3>{languageName(override.language)} ({override.language})</h3>
-				<p class="passage-language__excerpt">{model?.content.slice(override.from, override.to)}</p>
-				<div class="tool-actions">
-					<button
-						type="button"
-						class="button button--quiet"
-						onclick={() => show(override.from, override.to)}>Show passage</button
-					>
-					<button
-						type="button"
-						class="button button--quiet"
-						disabled={!enabled}
-						onclick={() =>
-							controller.applyConversionAction({ kind: 'removeDetail', detailId: override.id })}
-						>Use document language</button
-					>
-				</div>
-			</div>
-		{/each}
-	</section>
-{/if}
-
-<style>
-	/* Quiet and full width, so it is flush: the glyph lines up with the prose
-	   above it and the hover fill reaches into the panel's inset. */
-	.passage-language :global(.language-trigger) {
-		width: calc(100% + 2 * var(--control-padding-inline));
-		margin-inline: calc(-1 * var(--control-padding-inline));
-	}
-	.passage-language__excerpt {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		max-height: 8lh;
-		overflow-y: auto;
-	}
-</style>
+<!-- The one control for a selection's language: the desktop tray and the phone's
+     Document menu. Song lists the passages it has been used on. -->
+<LanguagePicker
+	{language}
+	profile={controller.profile}
+	scopeLanguages={selectionLanguages}
+	recentLanguages={controller.recentLanguages}
+	label="Selection language"
+	dialogLabel="Selected passage language"
+	hideWhenUnavailable={contextual}
+	triggerLabel="Selection language"
+	custom
+	disabled={!eligible}
+	onopen={() => {
+		captured = {
+			scope,
+			range: { ...range },
+			text: controller.snapshot.text.slice(range.from, range.to)
+		};
+		stale = false;
+		message = '';
+	}}
+	onchoose={choose}
+	context={captured?.text}
+	message={message || (stale ? refusal : '')}
+/>

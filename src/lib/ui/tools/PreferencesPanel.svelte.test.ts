@@ -97,7 +97,7 @@ describe('PreferencesPanel skimmability', () => {
 
 		// Song-scoped controls belong to the Song tab.
 		expect(screen.queryByRole('button', { name: 'Export .txt' })).toBeNull();
-		expect(screen.queryByRole('heading', { name: 'Song metadata' })).toBeNull();
+		expect(screen.queryByRole('heading', { name: 'Song details' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /line timings/u })).toBeNull();
 		// The reset replaced `Delete all local data`; the old wording promised less
 		// than the sweep now does, so re-adding it is the specific regression.

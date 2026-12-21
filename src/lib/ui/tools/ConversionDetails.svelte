@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { canPlaceSection } from '#lib/conversion/section-placement.js';
-	import ConversionFacts from './ConversionFacts.svelte';
-
 	import { parseDocument } from '#lib/core/parser.js';
 	import { tick, untrack } from 'svelte';
 	import { sectionType, sectionTypeOptions } from '#lib/conversion/section-types.js';
@@ -25,36 +23,14 @@
 		);
 	});
 	const selectedSection = $derived(
-		controller.requestedSection
-			? model?.sections.find((section) => section.id === controller.requestedSection?.id)?.id
-			: projection?.ok
-				? (projection.value.sections.findLast(
-						(section) => section.at <= controller.snapshot.selection.head
-					)?.id ?? model?.sections[0]?.id)
-				: undefined
+		model?.sections.find((section) => section.id === controller.requestedSection?.id)?.id
 	);
 	let removeId = $state<string>();
-	let annotationId = $state('');
-	let targetText = $state('');
 
-	const targetProfile = $derived(controller.profile === 'genius' ? 'musixmatch' : 'genius');
-	const showDecisions = $derived((model?.decisions.length ?? 0) > 0);
 	let container: HTMLDivElement;
-	const selection = $derived({
-		from: Math.min(controller.snapshot.selection.anchor, controller.snapshot.selection.head),
-		to: Math.max(controller.snapshot.selection.anchor, controller.snapshot.selection.head)
-	});
-	const selectedText = $derived(controller.snapshot.text.slice(selection.from, selection.to));
-	const selectionScope = $derived(
-		JSON.stringify([controller.profile, selection.from, selection.to, selectedText])
-	);
 	const enabled = $derived(
 		!controller.snapshot.conversionRecovery && !controller.snapshot.originalRecovery
 	);
-	$effect(() => {
-		void selectionScope;
-		targetText = selectedText;
-	});
 	function show(from: number, to = from) {
 		if (!projection?.ok) return;
 		controller.showConversionPassage({
@@ -118,19 +94,14 @@
 {/snippet}
 
 <div class="conversion-details" bind:this={container}>
-	{#if controller.requestedSection}
-		{#if controller.requestedSection.origin === 'review'}
-			<button type="button" class="button button--quiet" onclick={backToReview}
-				>Back to Review</button
-			>
-		{:else}
-			<button type="button" class="button button--quiet" onclick={onclose}>Back to Song</button>
-		{/if}
+	{#if controller.requestedSection?.origin === 'review'}
+		<button type="button" class="button button--quiet" onclick={backToReview}>Back to Review</button
+		>
+	{:else}
+		<button type="button" class="button button--quiet" onclick={onclose}>Back to Song</button>
 	{/if}
 	{#if model && enabled}
-		{#if !controller.requestedSection}
-			<!-- The Sections list in Song opens a section's options and adds tags. -->
-		{:else if !selectedSection}
+		{#if !selectedSection}
 			<p role="status">This section is no longer in the draft.</p>
 		{:else}
 			<section class="section-editor">
@@ -292,113 +263,6 @@
 				{/each}
 			</section>
 		{/if}
-		{#if !controller.requestedSection}
-			{#if model.wrappers.length || model.forms.length}
-				<details class="disclosure">
-					<summary>Retained details</summary>
-					{#each model.wrappers as detail (detail.id)}
-						<section class="conversion-section">
-							<h3>
-								{detail.kind === 'annotation'
-									? `Genius annotation ${detail.annotationId}`
-									: `Genius voice style ${detail.styleSlot}`}
-							</h3>
-							<p>{model.content.slice(detail.from, detail.to)}</p>
-							<div class="tool-actions">
-								<button
-									type="button"
-									class="button button--quiet"
-									onclick={() => show(detail.from, detail.to)}>Show passage</button
-								><button
-									type="button"
-									class="button button--quiet"
-									onclick={() =>
-										controller.applyConversionAction({ kind: 'removeDetail', detailId: detail.id })}
-									>Remove detail</button
-								>
-							</div>
-						</section>
-					{/each}
-					{#each model.forms as form (form.id)}
-						<section class="conversion-section">
-							<h3>{form.profile === 'genius' ? 'Genius' : 'Musixmatch'} wording</h3>
-							<p>{form.text || 'Omitted in this format'}</p>
-							<button
-								type="button"
-								class="button button--quiet"
-								onclick={() => show(form.from, form.to)}>Show passage</button
-							><button
-								type="button"
-								class="button button--quiet"
-								onclick={() =>
-									controller.applyConversionAction({ kind: 'removeDetail', detailId: form.id })}
-								>Remove wording choice</button
-							>
-						</section>
-					{/each}
-				</details>
-			{/if}
-			{#if selection.from < selection.to}
-				<details class="disclosure passage-tools">
-					<summary>Selected passage tools</summary>
-					<section>
-						<h3>Wording and retained annotations</h3>
-						{#if controller.profile === 'musixmatch'}<button
-								type="button"
-								class="button"
-								onclick={() => controller.prepareInterpretation('genius')}
-								>Interpret as Genius formatting</button
-							>{/if}
-						<p class="conversion-details__lyrics">{selectedText}</p>
-						<label
-							>{targetProfile === 'genius' ? 'Genius' : 'Musixmatch'} wording<textarea
-								bind:value={targetText}
-								rows="2"></textarea></label
-						>
-						<p>
-							This keeps a wording choice for the selected passage. It does not confirm its meaning
-							or compliance with the guidelines.
-						</p>
-						<div class="tool-actions">
-							<button
-								type="button"
-								class="button"
-								onclick={() =>
-									controller.applyConversionAction({
-										kind: 'setForm',
-										profile: targetProfile,
-										range: selection,
-										text: targetText
-									})}>Save this wording</button
-							><button
-								type="button"
-								class="button button--quiet"
-								onclick={() =>
-									controller.applyConversionAction({ kind: 'keepForm', range: selection })}
-								>Keep current wording</button
-							>
-						</div>
-						<label
-							>Genius annotation ID<input inputmode="numeric" bind:value={annotationId} /></label
-						>
-						<button
-							type="button"
-							class="button"
-							disabled={!/^\d+$/u.test(annotationId)}
-							onclick={() =>
-								controller.applyConversionAction({
-									kind: 'attachAnnotation',
-									range: selection,
-									annotationId
-								})}>Attach annotation to selection</button
-						>
-					</section>
-				</details>
-			{/if}
-		{/if}
-	{/if}
-	{#if showDecisions && !controller.requestedSection}
-		<ConversionFacts {controller} savedOnly />
 	{/if}
 </div>
 
@@ -409,8 +273,7 @@
 		align-content: start;
 	}
 
-	.conversion-details > section,
-	.conversion-details > details {
+	.conversion-details > section {
 		margin: 0;
 	}
 	.conversion-details
@@ -426,9 +289,6 @@
 		font-size: var(--font-size-lg);
 		margin: 0 0 var(--space-3);
 	}
-	.conversion-details h3 {
-		margin-block: var(--space-4) var(--space-2);
-	}
 	.conversion-section__performers {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
@@ -443,7 +303,7 @@
 	.conversion-section__advanced {
 		margin-block-start: var(--space-3);
 	}
-	.conversion-details :is(input, textarea) {
+	.conversion-details input {
 		max-width: 100%;
 		box-sizing: border-box;
 		font-size: var(--font-size-editor);
@@ -462,15 +322,11 @@
 		gap: var(--space-2);
 	}
 	.conversion-details :global(.ui-select__trigger),
-	.conversion-details input,
-	.conversion-details textarea {
+	.conversion-details input {
 		width: 100%;
 		min-width: 0;
 		max-width: 100%;
 		font-size: var(--font-size-editor);
-	}
-	.conversion-details__lyrics {
-		white-space: pre-wrap;
 	}
 	.conversion-details summary {
 		cursor: pointer;
@@ -480,9 +336,6 @@
 		margin: 0;
 		padding-block: var(--space-1);
 		overflow-wrap: anywhere;
-	}
-	.conversion-section h3 {
-		font-size: var(--font-size-md);
 	}
 	.conversion-section .button {
 		min-width: 0;

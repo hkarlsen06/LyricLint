@@ -116,7 +116,7 @@
 </script>
 
 <!--
-	The song's shape, first in the tab that is named for the song. In a
+	The song's shape, one row per section in one pair of columns. In a
 	Musixmatch draft the tags live outside the text, so this list is where every
 	stanza's tag can be read and set without moving the caret; in a Genius draft
 	the headers are text, and the list moves between them and opens each one's
@@ -124,7 +124,7 @@
 -->
 {#if rows.length > 0}
 	<section class="section-outline" aria-labelledby="section-outline-title">
-		<h2 id="section-outline-title">Sections</h2>
+		<h2 id="section-outline-title" tabindex="-1">Sections</h2>
 		{#if musixmatch}
 			<p>
 				{taggedCount === stanzaCount
@@ -154,6 +154,7 @@
 					<button
 						type="button"
 						class="section-outline__line"
+						class:section-outline__line--titled={!stanza}
 						onclick={() =>
 							controller.showConversionPassage({ from: row.from, to: row.from }, 'edit')}
 					>
@@ -202,8 +203,13 @@
 	/* One row per stanza: its tag, its first line, and what else can be done
 	   to it. The tag column is fixed so the lines start on one edge. */
 	li {
+		--rail: calc(var(--space-2) + 2 * var(--border-width));
+
 		display: grid;
 		min-width: 0;
+		/* The rail hangs in the panel's inset, so the rows keep the edge the
+		   headings are on. */
+		margin-inline-start: calc(-1 * var(--rail));
 		padding-inline-start: var(--space-2);
 		border-inline-start: calc(2 * var(--border-width)) solid transparent;
 		grid-template-columns: auto minmax(0, 1fr) auto;
@@ -219,6 +225,14 @@
 	li[aria-current] .section-outline__opening {
 		color: var(--color-text);
 		font-weight: var(--font-weight-medium);
+	}
+
+	/* A Genius header reads across the same two columns, name then first line. */
+	.section-outline__line--titled {
+		margin-inline-start: calc(-1 * var(--space-2));
+		grid-template-columns: 5.5rem minmax(0, 1fr);
+		column-gap: var(--space-3);
+		align-items: baseline;
 	}
 
 	/* Wide enough for `Pre-Chorus`, the longest tag, at the size it is set in. */
@@ -238,6 +252,7 @@
 		border: 0;
 		border-radius: var(--radius-control);
 		gap: var(--space-0-5);
+		align-content: center;
 		background: transparent;
 		color: inherit;
 		text-align: start;
@@ -269,25 +284,26 @@
 	}
 
 	@media (pointer: coarse) {
+		ol {
+			gap: var(--space-2);
+		}
+
 		.section-outline__line {
 			min-height: var(--control-height-touch);
 		}
 
-		/* A phone's row is too narrow for a tag beside its line: the line takes
-		   the row and the tag sits under it. */
-		li {
-			padding-block: var(--space-1);
-			row-gap: 0;
-		}
-
-		.section-outline__line {
-			grid-column: 1 / -1;
-			grid-row: 1;
-			padding-inline: 0;
+		/* Beside its tag a phone leaves half a row, so the line wraps once to
+		   stay recognizable. */
+		.section-outline__opening {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			white-space: normal;
 		}
 
 		li :global(.section-outline__tag) {
-			width: 8.75rem;
+			width: 8.5rem;
 		}
 
 		li :global(.section-outline__tag .ui-select__trigger) {

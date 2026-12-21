@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor } from '@testing-library/dom';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -6,7 +6,7 @@ import youtubeIcon from '#lib/assets/youtube-icon.svg';
 import type { WorkbenchController } from '../state/workbench.svelte.js';
 import type { MediaPlayer, SongDetails } from '../state/media-player.svelte.js';
 import type { MediaStore } from '../state/media-store.svelte.js';
-import { chooseOption, createTestWorkbench, diagnostic, performer } from '../test-utils.js';
+import { chooseOption, createTestWorkbench, diagnostic } from '../test-utils.js';
 import { importDocument } from '#lib/conversion/import.js';
 import { renderProfile } from '#lib/conversion/index.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
@@ -15,12 +15,19 @@ import { createLyricEditor } from '#lib/editor/create-editor.js';
 import SongPanel from './SongPanel.svelte';
 import { DEFAULT_DRAFT_TITLE } from '#lib/persistence/draft-repository.js';
 
-async function openAdvancedTools() {
-	const summary = screen.getByText('Advanced tools', { exact: true });
+async function openLineTiming() {
+	const summary = screen.getByText('Time one line by hand', { exact: true });
 	const details = summary.closest('details');
-	if (!details) throw new Error('Advanced tools disclosure missing');
+	if (!details) throw new Error('The line timing disclosure is missing');
 	if (!details.open) await fireEvent.click(summary);
 	return summary;
+}
+
+/** The accessible name of every export, in reading order. */
+function exportNames(container: HTMLElement): (string | null)[] {
+	return [...container.querySelectorAll('.export-list button.button')].map((button) =>
+		button.getAttribute('aria-label')
+	);
 }
 
 describe('SongPanel recovery originals', () => {
@@ -89,17 +96,14 @@ describe('SongPanel skimmability', () => {
 			[...container.querySelectorAll('h2')]
 				.filter((heading) => heading.checkVisibility())
 				.map((heading) => heading.textContent)
-		).toEqual(['Sections', 'Document', 'Passage language', 'Song metadata']);
+		).toEqual(['Song details', 'Sections', 'Export']);
 		expect((screen.getByRole('link', { name: 'Search YouTube' }) as HTMLAnchorElement).href).toBe(
 			'https://www.youtube.com/results?search_query=Test%20draft'
 		);
 
-		const documentActions = [...container.querySelectorAll('section')]
-			.find((section) => section.querySelector('h2')?.textContent === 'Document')
-			?.querySelector('.tool-actions');
-		expect(
-			[...(documentActions?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())
-		).toEqual(['Export .txt', 'Export Scribe']);
+		expect(exportNames(container)).toEqual(['Export .txt', 'Export Scribe']);
+		// The language of the document and of a selection are set beside the lyrics.
+		expect(screen.queryByRole('button', { name: /language/iu })).toBeNull();
 
 		// App-management moved to the Preferences tab; none of it may be here, and
 		// neither may the toolbar's own contrast action.
@@ -146,90 +150,41 @@ describe('SongPanel skimmability', () => {
 	});
 });
 
-/*
- * The draft in one run of facts, over the files it turns into. A count worth
- * stating is one that could have been otherwise, so each waits until it has
- * something to report and an empty draft states nothing at all.
- */
-describe('SongPanel document counts', () => {
+describe('SongPanel exports', () => {
 	afterEach(cleanup);
 
-	function documentSection(root: ParentNode): HTMLElement | undefined {
-		return [...root.querySelectorAll('section')].find(
-			(section) => section.querySelector('h2')?.textContent === 'Document'
-		);
-	}
-
-	test('pluralizes the counts, singular at one', async () => {
-		const { controller } = createTestWorkbench({ text: '[Verse]\nA lyric' });
-		const { container } = await render(SongPanel, { controller });
-
-		expect(documentSection(container)?.textContent).toContain('1 line · 1 stanza');
-		expect(documentSection(container)?.textContent).not.toContain('1 lines');
-		expect(documentSection(container)?.textContent).not.toContain('1 sections');
-	});
-
-	// The counts are one run of facts with interpuncts between them, exactly as
-	// a diagnostic's meta line is; the performer count joins the run rather
-	// than sitting in a spaced-apart group of its own.
-	test('joins the performer count into the one interpunct run', async () => {
-		const { controller } = createTestWorkbench({
-			text: '[Verse]\nA lyric',
-			performers: [performer('p1', 'Ari', 0)]
-		});
-		const { container } = await render(SongPanel, { controller });
-
-		expect(documentSection(container)?.textContent).toContain('1 line · 1 stanza · 1 performer');
-	});
-
-	// This document has lines and sections but no performers, so the roster half
-	// of the run is absent rather than reporting a zero. The voice-group count
-	// is gone outright: it summed legend entries over the whole document
-	// (offset-keyed, so three identical choruses counted three), which is a
-	// number nobody could read anything from. Re-adding it is the specific
-	// regression.
-	test('omits a count until it has something to report', async () => {
-		const { controller } = createTestWorkbench({ text: '[Verse]\nA lyric' });
-		const { container } = await render(SongPanel, { controller });
-
-		const text = documentSection(container)?.textContent ?? '';
-		expect(text).not.toContain('0 performers');
-		expect(text).not.toContain('voice group');
-	});
-
-	// The line count is of sung text only. Blank lines and bracket-shaped lines
-	// (headers, an unclosed `[Bridge`) are structure, and the parser keeps
-	// them out of `section.lines`; this pins that the counts inherit the
-	// distinction rather than counting rows. A lone `[?]` is the exception the
-	// parser makes: it wears the header's brackets but stands where a line
-	// nobody could make out was sung, so it counts as the lyric it marks.
-	test('counts only lyric lines', async () => {
-		const { controller } = createTestWorkbench({
-			text: '[Verse 1]\nOne\nTwo\n\n[Chorus]\nThree\n   \n[?]\n[Bridge'
-		});
-		const { container } = await render(SongPanel, { controller });
-
-		expect(documentSection(container)?.textContent).toContain('4 lines');
-	});
-
-	test.each(['\n', '\r\n'])(
-		'does not count adjacent Genius headings or empty musical sections as stanzas with %j',
-		async (newline) => {
-			const { controller } = createTestWorkbench({
-				text: ['[Verse]', 'One', '[Chorus]', 'Two', '', '[Outro]'].join(newline)
-			});
-			const { container } = await render(SongPanel, { controller });
-			expect(documentSection(container)?.textContent).toContain('2 lines · 1 stanza');
-		}
-	);
-
-	test('states no counts at all for an empty document', async () => {
+	test('offers no files for an empty document', async () => {
 		const { controller } = createTestWorkbench({ text: '' });
+		await render(SongPanel, { controller });
+
+		expect(screen.queryByRole('heading', { name: 'Export' })).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Export/u })).toBeNull();
+	});
+
+	test('lists the timed file with the others once a line is timed', async () => {
+		const { controller, calls } = createTestWorkbench();
+		calls.lineAnchors = [{ line: 2, time: 1 }];
+		controller.onLineAnchorsChanged();
 		const { container } = await render(SongPanel, { controller });
 
-		// Nothing counts anything, so nothing in the tab is a number, which is
-		// a stricter claim than naming the counts that went.
-		expect(documentSection(container)?.textContent).not.toMatch(/\d/u);
+		expect(exportNames(container)).toEqual(['Export .txt', 'Export timings', 'Export Scribe']);
+		const edges = [...container.querySelectorAll('.export-list button.button')].map((button) =>
+			Math.round(button.getBoundingClientRect().right)
+		);
+		expect(new Set(edges).size).toBe(1);
+	});
+});
+
+describe('SongPanel section requests', () => {
+	afterEach(cleanup);
+
+	test('lands on Sections when Linking or Review sends the writer to tag', async () => {
+		const { controller } = createTestWorkbench();
+		controller.openSections();
+		expect(controller.activeTab).toBe('song');
+		await render(SongPanel, { controller });
+		await waitFor(() => expect(screen.getByRole('heading', { name: 'Sections' })).toHaveFocus());
+		expect(controller.sectionsRequested).toBe(false);
 	});
 });
 
@@ -246,9 +201,9 @@ describe('SongPanel line timings', () => {
 		const { controller, calls } = createTestWorkbench();
 		const { container } = await render(SongPanel, { controller });
 
-		// Nothing timed: no `Timed lyrics` section, and no control offering to
-		// delete nothing.
-		expect(screen.queryByRole('heading', { name: 'Timed lyrics' })).toBeNull();
+		// Nothing timed and no audio to time against: no `Timing` section, and no
+		// control offering to delete nothing.
+		expect(screen.queryByRole('heading', { name: 'Timing' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Delete line timings…' })).toBeNull();
 
 		calls.lineAnchors = [{ line: 2, time: 1 }];
@@ -257,12 +212,17 @@ describe('SongPanel line timings', () => {
 			expect(screen.getByRole('button', { name: 'Delete line timings…' })).toBeTruthy()
 		);
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Delete line timings…' }));
+		const trigger = screen.getByRole('button', { name: 'Delete line timings…' });
+		const { left, top } = trigger.getBoundingClientRect();
+		await fireEvent.click(trigger);
 		// In place, not a bordered danger box nested in the section.
 		expect(container.querySelector('.confirm-block')).toBeNull();
-		expect(screen.getByText(/1 line timing on this transcription/u)).toBeTruthy();
+		expect(screen.getByText(/^Deletes 1 timed line\./u)).toBeTruthy();
+		const confirm = screen.getByRole('button', { name: 'Delete line timings' });
+		expect(confirm).toBe(trigger);
+		expect(confirm.getBoundingClientRect()).toMatchObject({ left, top });
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Delete line timings' }));
+		await fireEvent.click(confirm);
 		expect(calls.lineAnchors).toEqual([]);
 		expect(controller.lineAnchorCount).toBe(0);
 		await waitFor(() =>
@@ -276,7 +236,7 @@ describe('SongPanel line timings', () => {
  * comes and goes with one, and each control comes and goes with its own fact.
  * A local file has neither and must draw no heading at all.
  */
-describe('SongPanel song metadata', () => {
+describe('SongPanel song details', () => {
 	afterEach(cleanup);
 
 	function withSong(media: {
@@ -306,7 +266,7 @@ describe('SongPanel song metadata', () => {
 	/** Scoped by heading rather than by list class. */
 	function songSection(container: HTMLElement): HTMLElement | undefined {
 		return [...container.querySelectorAll('section')].find(
-			(section) => section.querySelector('h2')?.textContent === 'Song metadata'
+			(section) => section.querySelector('h2')?.textContent === 'Song details'
 		);
 	}
 
@@ -318,7 +278,7 @@ describe('SongPanel song metadata', () => {
 			})
 		});
 
-		expect(headings(container)).toContain('Song metadata');
+		expect(headings(container)).toContain('Song details');
 		expect(screen.getByRole('button', { name: 'Copy image URL' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Download album art' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Copy image URL' }).parentElement).toBe(
@@ -361,11 +321,11 @@ describe('SongPanel song metadata', () => {
 				screen.getByRole('button', { name })
 			);
 			const before = exports.map((button) => button.getBoundingClientRect().toJSON());
-			for (const rect of before) expect(rect.bottom - top).toBeLessThan(300);
+			for (const rect of before) expect(rect.bottom - top).toBeLessThan(844);
 			expect(
 				screen.getByText('A long record label and distribution credit that must wrap')
 			).toBeVisible();
-			await fireEvent.click(screen.getByText('Clear this transcription', { exact: true }));
+			await fireEvent.click(screen.getByRole('button', { name: 'Clear this transcription…' }));
 			expect(exports.map((button) => button.getBoundingClientRect().toJSON())).toEqual(before);
 			expect(screen.getAllByRole('button', { name: 'Export .txt' })).toHaveLength(1);
 			expect(screen.getAllByRole('button', { name: 'Export Scribe' })).toHaveLength(1);
@@ -384,7 +344,7 @@ describe('SongPanel song metadata', () => {
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Copy image URL' }));
 		await waitFor(() => expect(copied).toEqual(['https://i.scdn.co/image/640']));
-		expect(screen.getByRole('button', { name: 'Image URL copied' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'URL copied' })).toBeTruthy();
 		expect(controller.feedback.announcement).toBe('Image URL copied.');
 	});
 
@@ -409,16 +369,20 @@ describe('SongPanel song metadata', () => {
 			controller: withSong({ songDetails: { artist: 'Mul', title: 'Sensommer' } })
 		});
 
-		expect(headings(container)).toContain('Song metadata');
-		expect(songSection(container)?.querySelector('.metadata-list')).toBeNull();
+		expect(headings(container)).toContain('Song details');
+		expect(
+			[...songSection(container)!.querySelectorAll('dt')].map((term) => term.textContent)
+		).toEqual(['Video', 'Genius page']);
 		expect(screen.getByRole('link', { name: 'Search YouTube' })).toBeTruthy();
 	});
 
-	test('draws nothing for an untitled draft with no song facts or media', async () => {
+	test('offers only the Genius page for an untitled draft with no song facts or media', async () => {
 		const controller = { ...withSong({}), title: DEFAULT_DRAFT_TITLE } as WorkbenchController;
 		const { container } = await render(SongPanel, { controller });
 
-		expect(headings(container)).not.toContain('Song metadata');
+		expect(
+			[...songSection(container)!.querySelectorAll('dt')].map((term) => term.textContent)
+		).toEqual(['Genius page']);
 		expect(screen.queryByRole('link', { name: 'Search YouTube' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Copy image URL' })).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Download album art' })).toBeNull();
@@ -442,7 +406,9 @@ describe('SongPanel song metadata', () => {
 			'Released',
 			'Writers',
 			'Label',
-			'ISRC'
+			'ISRC',
+			'Video',
+			'Genius page'
 		]);
 		expect(list.querySelector('time')?.getAttribute('datetime')).toBe('2015-03-23');
 		expect(list.textContent).toContain('Ultra Records');
@@ -489,26 +455,28 @@ describe('current line timing controls', () => {
 			const { controller, calls } = createTestWorkbench();
 			controller.editor.getTimingLine = () => ({ line: 2, text: 'First lyric line' });
 			controller.editor.setLineTiming = (line, value) => {
-				calls.lineAnchors = value === undefined ? [] : [{ line, time: value }];
+				calls.lineAnchors = [{ line, time: value! }, other];
 				return true;
 			};
-			calls.lineAnchors = time === undefined ? [] : [{ line: 2, time }];
+			// Another timed line keeps the section drawn while this one has no time.
+			const other = { line: 9, time: 90 };
+			calls.lineAnchors = time === undefined ? [other] : [{ line: 2, time }, other];
 			controller.onLineAnchorsChanged();
 			const view = await render(SongPanel, { controller });
-			await openAdvancedTools();
+			await openLineTiming();
 			const field = screen.getByRole('spinbutton', { name: 'Time in seconds' });
 			await fireEvent.input(field, { target: { value: '5' } });
 			controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 1, head: 1 } });
 			await tick();
 			await view.rerender({ controller, active: true });
 			await waitFor(() => expect(field).toHaveValue(5));
-			await fireEvent.click(screen.getByText('Advanced tools', { exact: true }));
+			await fireEvent.click(screen.getByText('Time one line by hand', { exact: true }));
 			expect(field).not.toBeVisible();
-			await openAdvancedTools();
+			await openLineTiming();
 			expect(field).toHaveValue(5);
 			expect(screen.getByRole('button', { name: 'Set time' })).toBeEnabled();
 			await fireEvent.submit(field.closest('form')!);
-			expect(calls.lineAnchors).toEqual([{ line: 2, time: 5 }]);
+			expect(calls.lineAnchors).toEqual([{ line: 2, time: 5 }, other]);
 		}
 	);
 
@@ -521,7 +489,7 @@ describe('current line timing controls', () => {
 		calls.lineAnchors = [{ line: 3, time: 20 }];
 		controller.onLineAnchorsChanged();
 		await render(SongPanel, { controller });
-		await openAdvancedTools();
+		await openLineTiming();
 		const field = screen.getByRole('spinbutton', { name: 'Time in seconds' });
 		await fireEvent.input(field, { target: { value: '5' } });
 		controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 9, head: 9 } });
@@ -561,7 +529,7 @@ describe('current line timing controls', () => {
 		];
 		controller.onLineAnchorsChanged();
 		const { container } = await render(SongPanel, { controller });
-		await openAdvancedTools();
+		await openLineTiming();
 		container.style.width = '300px';
 		const field = screen.getByRole('spinbutton', { name: 'Time in seconds' }) as HTMLInputElement;
 		const row = field.parentElement!.getBoundingClientRect();
@@ -585,47 +553,57 @@ describe('current line timing controls', () => {
 describe('Genius page link', () => {
 	afterEach(cleanup);
 
+	const editor = () => screen.getByRole('textbox', { name: 'Genius page link' });
+	const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+	async function save(value: string) {
+		await fireEvent.input(editor(), { target: { value } });
+		await fireEvent.submit(editor().closest('form')!);
+	}
+
 	test.each([300, 600])(
-		'stores, opens, and clears a link without shifting content at %ipx',
+		'stores, opens, changes and clears a link from its own row at %ipx',
 		async (width) => {
 			const { controller } = createTestWorkbench({ text: '' });
 			const { container } = await render(SongPanel, { controller });
-			await openAdvancedTools();
 			container.style.width = `${width}px`;
-			const field = screen.getByRole('textbox', { name: 'Genius page link' }) as HTMLInputElement;
-			const document = screen.getByRole('heading', { name: 'Document' });
-			const before = document.getBoundingClientRect().top;
+			expect(screen.queryByRole('textbox', { name: 'Genius page link' })).toBeNull();
+			const toggle = screen.getByRole('button', { name: 'Add link to Genius page' });
+			const top = toggle.getBoundingClientRect().top;
+			await fireEvent.click(toggle);
+			expect(editor()).toHaveFocus();
+			expect(toggle.getBoundingClientRect().top).toBe(top);
+			expect(parseFloat(getComputedStyle(editor()).fontSize)).toBeGreaterThanOrEqual(16);
+
+			await save('https://example.com/song');
+			expect(controller.geniusUrl).toBeUndefined();
+			expect(editor()).toHaveAccessibleDescription(/Enter a Genius page link/u);
+
 			const url = `https://genius.com/Artist-${'long-song-title-'.repeat(20)}lyrics`;
-			await fireEvent.input(field, { target: { value: url } });
-			await fireEvent.change(field);
+			await save(url);
 			expect(controller.geniusUrl).toBe(url);
+			expect(screen.queryByRole('textbox', { name: 'Genius page link' })).toBeNull();
+			expect(toggle).toHaveFocus();
 			expect(screen.getByRole('link', { name: 'Open Genius page' }).getAttribute('href')).toBe(url);
-			expect(document.getBoundingClientRect().top).toBe(before);
-			expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(
-				container.getBoundingClientRect().right
-			);
-			expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);
+			expect(container.scrollWidth).toBeLessThanOrEqual(width);
+
+			// An unsaved edit belongs to the draft it was typed in.
 			const draftId = controller.draftId;
+			await press('Change Genius page link');
 			await controller.createDraft();
-			await waitFor(() => expect(field.isConnected).toBe(false));
-			await openAdvancedTools();
-			const nextField = screen.getByRole('textbox', {
-				name: 'Genius page link'
-			}) as HTMLInputElement;
-			expect(nextField.value).toBe('');
+			await waitFor(() =>
+				expect(screen.queryByRole('textbox', { name: 'Genius page link' })).toBeNull()
+			);
+			await press('Add link to Genius page');
+			expect(editor()).toHaveValue('');
 			await controller.openDraft(draftId);
 			await waitFor(() => expect(controller.geniusUrl).toBe(url));
-			await openAdvancedTools();
-			const restored = screen.getByRole('textbox', {
-				name: 'Genius page link'
-			}) as HTMLInputElement;
-			expect(restored.value).toBe(url);
-			await fireEvent.input(restored, { target: { value: 'https://example.com/song' } });
-			await fireEvent.change(restored);
+			await press('Change Genius page link');
+			expect(editor()).toHaveValue(url);
+			await press('Cancel Genius page link');
 			expect(controller.geniusUrl).toBe(url);
-			expect(restored.validity.valid).toBe(false);
-			await fireEvent.input(restored, { target: { value: '' } });
-			await fireEvent.change(restored);
+
+			await press('Change Genius page link');
+			await save('');
 			expect(controller.geniusUrl).toBeUndefined();
 			expect(screen.queryByRole('link', { name: 'Open Genius page' })).toBeNull();
 		}
@@ -682,63 +660,6 @@ describe('SongPanel conversion restraint', () => {
 		};
 	}
 
-	test.each([300, 600])(
-		'groups document language and classification without changing lyrics at %ipx',
-		async (width) => {
-			const run = await withLiveConversion('[Verse: Mira]\nHéllo 🌙\nOther words stay exact');
-			try {
-				run.view.container.style.width = `${width}px`;
-				const documentSection = screen
-					.getByRole('heading', { name: 'Document' })
-					.closest('section');
-				if (!documentSection) throw new Error('Document section missing');
-				const documentControls = within(documentSection);
-				const summary = documentControls.getByText('Language and content type', { exact: true });
-				const settings = summary.closest('details');
-				expect(settings?.open).toBe(false);
-				await fireEvent.click(summary);
-				const picker = documentControls.getByRole('button', {
-					name: 'Document language: English'
-				});
-				const classification = documentControls.getByRole('combobox', {
-					name: 'Content type'
-				});
-				expect(screen.getAllByRole('combobox', { name: 'Content type' })).toHaveLength(1);
-				expect(screen.queryByText('Document settings', { exact: true })).toBeNull();
-				for (const control of [picker, classification])
-					expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(
-						run.view.container.getBoundingClientRect().right
-					);
-				expect(classification.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-					picker.getBoundingClientRect().bottom
-				);
-				const text = run.controller.snapshot.text;
-				await fireEvent.click(picker);
-				await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Spanish' } });
-				await fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
-				expect(run.controller.language).toBe('es');
-				const model = structuredClone(run.controller.snapshot.conversion?.model);
-				await chooseOption(classification, 'Translation');
-				expect(run.controller.snapshot.conversion?.model).toEqual({
-					...model,
-					contentKind: 'translation'
-				});
-				expect(run.controller.snapshot.text).toBe(text);
-				run.controller.undo();
-				expect(run.controller.snapshot.conversion?.model).toEqual(model);
-				run.controller.undo();
-				expect(run.controller.language).toBe('en');
-				run.controller.redo();
-				run.controller.redo();
-				expect(run.controller.language).toBe('es');
-				expect(run.controller.snapshot.conversion?.model.contentKind).toBe('translation');
-				expect(run.controller.snapshot.text).toBe(text);
-			} finally {
-				run.dispose();
-			}
-		}
-	);
-
 	test('keeps the section editor out of the routine Song view and opens it from the outline', async () => {
 		const source = '[Verse 1]\nOne\n[Chorus: Mira]\nTwo';
 		const run = await withLiveConversion(source);
@@ -746,11 +667,7 @@ describe('SongPanel conversion restraint', () => {
 			const original = run.controller.snapshot.conversion;
 			expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 			expect(screen.queryByRole('combobox', { name: 'Section type' })).toBeNull();
-			expect(screen.getByRole('textbox', { name: 'Genius page link' })).not.toBeVisible();
-			expect(screen.getByRole('spinbutton', { name: 'Time in seconds' })).not.toBeVisible();
-			// The outline replaced the two commands that used to sit under Advanced tools.
 			expect(screen.getByRole('heading', { name: 'Sections' })).toBeVisible();
-			await openAdvancedTools();
 			expect(screen.queryByRole('button', { name: 'Edit current section' })).toBeNull();
 			expect(screen.queryByRole('button', { name: 'Add section at cursor' })).toBeNull();
 			expect(run.controller.snapshot.conversion).toBe(original);
@@ -760,7 +677,7 @@ describe('SongPanel conversion restraint', () => {
 			await waitFor(() => expect(heading).toHaveFocus());
 			const picker = screen.getByRole('combobox', { name: 'Section type' });
 			expect(picker).toHaveTextContent('Chorus');
-			expect(screen.queryByRole('textbox', { name: 'Genius page link' })).toBeNull();
+			expect(screen.queryByRole('heading', { name: 'Song details' })).toBeNull();
 			const label = screen.getByRole('textbox', { name: 'Genius section label' });
 			const before = label.getBoundingClientRect();
 			await fireEvent.change(label, { target: { value: 'The quiet return' } });
@@ -857,9 +774,8 @@ describe('SongPanel conversion restraint', () => {
 			await screen.findByRole('heading', { name: 'Section 1 · Verse' });
 			await fireEvent.click(screen.getByText('Boundary and voice options'));
 			await fireEvent.click(screen.getByRole('button', { name: 'Remove boundary' }));
-			await waitFor(() =>
-				expect(screen.getByText('Advanced tools', { exact: true })).toHaveFocus()
-			);
+			// The words are still a stanza, so the list is still there to land on.
+			await waitFor(() => expect(screen.getByRole('heading', { name: 'Sections' })).toHaveFocus());
 			expect(controller.requestedSection).toBeUndefined();
 			expect(controller.snapshot.conversion!.model.sections).toHaveLength(0);
 			expect(controller.geniusText).toBe('Words');
@@ -916,7 +832,6 @@ describe('SongPanel conversion restraint', () => {
 				expect(
 					screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })
 				).toBeNull();
-				expect(container.textContent).toContain('2 stanzas');
 				expect(screen.getByText(/^0 of 2 stanzas tagged\./u)).toBeVisible();
 				await chooseOption(
 					screen.getByRole('combobox', { name: 'Tag for the stanza on line 1' }),
@@ -946,7 +861,7 @@ describe('SongPanel conversion restraint', () => {
 				expect(controller.feedback.announcement).toContain('without brackets');
 				expect(label).toHaveValue('Verse 2');
 				await fireEvent.click(screen.getByRole('button', { name: 'Back to Song' }));
-				expect(container.textContent).toContain('2 stanzas');
+				expect(screen.getByText(/^1 of 2 stanzas tagged\./u)).toBeVisible();
 				expect(controller.getExport()).toBe('[Verse 2]\n' + lyrics);
 			} finally {
 				editor.destroy();
@@ -963,11 +878,11 @@ describe('SongPanel conversion restraint', () => {
 			[...container.querySelectorAll('h2')]
 				.filter((heading) => heading.checkVisibility())
 				.map((heading) => heading.textContent)
-		).toEqual(['Sections', 'Document', 'Passage language', 'Song metadata']);
+		).toEqual(['Song details', 'Sections', 'Export']);
 		expect(screen.queryByText('Decisions that need listening')).toBeNull();
 		expect(screen.queryByText('Expand a repeated passage')).toBeNull();
 		// Clearing is here, quiet, because the draft has lyrics.
-		expect(screen.getByRole('button', { name: 'Clear lyrics and retained details…' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Clear this transcription…' })).toBeTruthy();
 	});
 
 	test.each([300, 600])(
@@ -1020,9 +935,7 @@ describe('SongPanel conversion restraint', () => {
 			expect(screen.queryByRole('combobox', { name: 'Section type' })).toBeNull();
 			expect(run.controller.geniusText).toBe('[Verse]\nOne\nTwo');
 			await fireEvent.click(screen.getByRole('button', { name: 'Back to Song' }));
-			await waitFor(() =>
-				expect(screen.getByText('Advanced tools', { exact: true })).toHaveFocus()
-			);
+			await waitFor(() => expect(screen.getByRole('heading', { name: 'Sections' })).toHaveFocus());
 		} finally {
 			run.dispose();
 		}
@@ -1051,7 +964,7 @@ describe('SongPanel conversion restraint', () => {
 		const { controller } = createTestWorkbench({ text: '' });
 		await render(SongPanel, { controller });
 
-		expect(screen.queryByRole('button', { name: /Clear lyrics/u })).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Clear/u })).toBeNull();
 	});
 
 	test('confirms clearing in place and carries it out', async () => {
@@ -1060,16 +973,27 @@ describe('SongPanel conversion restraint', () => {
 		editor.dispatchConversionAction = dispatch;
 		await render(SongPanel, { controller });
 
-		await fireEvent.click(screen.getByText('Clear this transcription', { exact: true }));
-		const trigger = screen.getByRole('button', { name: 'Clear lyrics and retained details…' });
-		const top = trigger.getBoundingClientRect().top;
+		const trigger = screen.getByRole('button', { name: 'Clear this transcription…' });
+		const { left, top } = trigger.getBoundingClientRect();
 		await fireEvent.click(trigger);
 		expect(screen.getByRole('button', { name: 'Delete lyrics and details' })).toBe(trigger);
-		expect(trigger.getBoundingClientRect().top).toBe(top);
+		expect(trigger.getBoundingClientRect()).toMatchObject({ left, top });
 		expect(screen.getByRole('button', { name: 'Delete lyrics and details' })).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete lyrics and details' }));
 		expect(dispatch).toHaveBeenCalledOnce();
 		expect(dispatch).toHaveBeenCalledWith({ kind: 'clearDocument' }, expect.any(Number), undefined);
+	});
+
+	test('an armed deletion does not follow the writer into another draft', async () => {
+		const { controller, repository, initialDraft } = createTestWorkbench();
+		await repository.create({ ...initialDraft, id: 'another-draft' });
+		await render(SongPanel, { controller });
+		await fireEvent.click(screen.getByRole('button', { name: 'Clear this transcription…' }));
+		await controller.openDraft('another-draft');
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Clear this transcription…' })).toBeTruthy()
+		);
+		expect(screen.queryByRole('button', { name: 'Delete lyrics and details' })).toBeNull();
 	});
 
 	test('cancel abandons the clearing without touching the document', async () => {
@@ -1078,10 +1002,7 @@ describe('SongPanel conversion restraint', () => {
 		editor.dispatchConversionAction = dispatch;
 		await render(SongPanel, { controller });
 
-		await fireEvent.click(screen.getByText('Clear this transcription', { exact: true }));
-		await fireEvent.click(
-			screen.getByRole('button', { name: 'Clear lyrics and retained details…' })
-		);
+		await fireEvent.click(screen.getByRole('button', { name: 'Clear this transcription…' }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(dispatch).not.toHaveBeenCalled();
 		expect(screen.queryByRole('button', { name: 'Delete lyrics and details' })).toBeNull();

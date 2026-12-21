@@ -63,10 +63,7 @@ test('hidden Song clear preserves a saved primary and native history', async ({ 
 	await expect(lyricsEditor(page)).not.toBeVisible();
 
 	await expectLyrics(page, plain);
-	await page.getByText('Clear this transcription', { exact: true }).click();
-	await page
-		.getByRole('button', { name: 'Clear lyrics and retained details…', exact: true })
-		.click();
+	await page.getByRole('button', { name: 'Clear this transcription…', exact: true }).click();
 	await page.getByRole('button', { name: 'Delete lyrics and details', exact: true }).click();
 	await expectLyrics(page, '');
 	await expect(page.locator('.profile-picker')).toHaveText('Musixmatch');

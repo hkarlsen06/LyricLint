@@ -154,7 +154,7 @@ describe('MediaArtwork', () => {
 		await page.getByRole('button', { name: 'Copy image URL' }).click();
 
 		await vi.waitFor(() => expect(copied).toEqual([cover]));
-		await expect.element(page.getByRole('button', { name: 'Image URL copied' })).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'URL copied' })).toBeVisible();
 		expect(announced).toEqual(['Image URL copied.']);
 	});
 

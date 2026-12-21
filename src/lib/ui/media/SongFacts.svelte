@@ -41,12 +41,20 @@
 	import { copyText } from '../clipboard.js';
 	import { NOTICE_TOAST_DURATION } from '../state/feedback.svelte.js';
 	import type { FeedbackState } from '../state/feedback.svelte.js';
+	import type { Snippet } from 'svelte';
 
 	let {
 		details,
 		genius = false,
-		feedback
-	}: { details: SongDetails; genius?: boolean; feedback: FeedbackState } = $props();
+		feedback,
+		children
+	}: {
+		details?: SongDetails;
+		genius?: boolean;
+		feedback: FeedbackState;
+		/** More `<div><dt><dd>` rows, in the same two columns as the facts. */
+		children?: Snippet;
+	} = $props();
 
 	// Each value copies independently; feedback must leave its text and position intact.
 	let copiedKey = $state<string | undefined>();
@@ -130,27 +138,28 @@
 {/snippet}
 
 <dl class="metadata-list">
-	{#if genius && details.artist}
+	{#if genius && details?.artist}
 		{@render fact('Artist', details.artist)}
 	{/if}
-	{#if genius && details.title}
+	{#if genius && details?.title}
 		{@render fact('Title', details.title)}
 	{/if}
-	{#if details.releaseDate}
+	{#if details?.releaseDate}
 		{@render fact('Released', details.releaseDate, { datetime: details.releaseDate })}
 	{/if}
-	{#if details.writers}
+	{#if details?.writers}
 		{@render fact('Writers', details.writers, { credit: true })}
 	{/if}
-	{#if details.album}
+	{#if details?.album}
 		{@render fact('Album', details.album)}
 	{/if}
-	{#if details.label}
+	{#if details?.label}
 		{@render fact('Label', details.label)}
 	{/if}
-	{#if !genius && details.isrc}
+	{#if !genius && details?.isrc}
 		{@render fact('ISRC', details.isrc)}
 	{/if}
+	{@render children?.()}
 </dl>
 
 <!-- Success stays beside the facts; refusals use the shared visible and live feedback. -->

@@ -100,11 +100,10 @@ describe('LanguagePicker', () => {
 		const view = await render(LanguagePicker, {
 			language: 'fr-CA',
 			custom: true,
-			showCoverage: true,
 			onchoose: () => {}
 		});
-		expect(screen.getByText('Reviewed language-specific rules for French.')).toBeVisible();
 		await openPicker();
+		expect(screen.getByText('Reviewed language-specific rules for French.')).toBeVisible();
 		expect(screen.getByRole('button', { name: 'Afrikaans' }).textContent).toContain(
 			'Language-independent only'
 		);
@@ -114,6 +113,7 @@ describe('LanguagePicker', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 		await waitFor(() => expect(document.querySelector('.language-option')).toBeNull());
 		await view.rerender({ language: 'zz-Latn-custom' });
+		await openPicker();
 		expect(
 			screen.getByText('zz-Latn-custom: language-independent checks and conversion only.')
 		).toBeVisible();
@@ -140,7 +140,7 @@ describe('LanguagePicker', () => {
 		const view = await render(LanguagePicker, {
 			language: 'es',
 			label: 'Document language',
-			expandedLabel: true,
+			triggerLabel: 'Document language: Spanish',
 			onchoose: () => {}
 		});
 		view.container.style.width = '250px';
@@ -148,7 +148,10 @@ describe('LanguagePicker', () => {
 		trigger.style.width = '100%';
 		expect(trigger.textContent).toContain('Document language: Spanish');
 		const height = trigger.getBoundingClientRect().height;
-		await view.rerender({ language: 'zz-Latn-custom', label: 'Selected passage language' });
+		await view.rerender({
+			language: 'zz-Latn-custom',
+			triggerLabel: 'Selected passage language: zz-Latn-custom'
+		});
 		expect(trigger.textContent).toContain('Selected passage language: zz-Latn-custom');
 		expect(trigger.getBoundingClientRect().height).toBe(height);
 		expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);

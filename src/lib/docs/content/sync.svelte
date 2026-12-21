@@ -96,7 +96,7 @@
 </p>
 <p>
 	The <strong>Song</strong> tab offers the same for the caret's line under
-	<strong>Timing line</strong>: type an exact <strong>Time in seconds</strong> and press
+	<strong>Timing</strong>. Open <strong>Time one line by hand</strong>, type an exact <strong>Time in seconds</strong> and press
 	<strong>Set time</strong>, or use <strong>Earlier 0.25s</strong>, <strong>Later 0.25s</strong>,
 	<strong>Use playback time</strong>, and <strong>Clear line time</strong>. This is the way to time
 	lines with a screen reader, which the time column does not reach.
@@ -130,11 +130,11 @@
 
 <h2 id="export">Export the timings</h2>
 <p>
-	Once lines are timed, the <strong>Song</strong> tab has a <strong>Timed lyrics</strong> section.
-	Choose LRC, SRT, or VTT and press <strong>Export timings</strong>. The file lists the timed lines in
+	Once lines are timed, the <strong>Song</strong> tab lists <strong>Timed lyrics</strong> under
+	<strong>Export</strong>. Choose LRC, SRT, or VTT and press <strong>Export</strong> beside it. The file lists the timed lines in
 	time order, without markup a music player cannot read.
 </p>
 <p>
-	<strong>Delete line timings…</strong> clears every time in the 'scribe after you confirm. The lyrics
+	<strong>Delete line timings…</strong>, under <strong>Timing</strong>, clears every time in the 'scribe after you confirm. The lyrics
 	are untouched, and one undo brings every time back.
 </p>

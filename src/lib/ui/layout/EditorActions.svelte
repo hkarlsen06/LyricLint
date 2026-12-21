@@ -109,7 +109,7 @@
 	role="group"
 	aria-label="Document actions"
 >
-	{#if !phone.current}<PassageLanguage {controller} controlsOnly contextual />{/if}
+	{#if !phone.current}<PassageLanguage {controller} contextual />{/if}
 	{#if phone.current && canAssign}
 		<button
 			type="button"

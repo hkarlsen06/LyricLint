@@ -110,7 +110,7 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
 - `player.artwork` is the one cover fact; the player identity row draws on the *name*, not the
   picture; a video gets no band (its player already shows the frame). Artwork commands are
   one `ArtworkActions.svelte`; `downloadImage` falls back to opening a tab
-  (`clipboard.svelte.test.ts`). Song metadata is a `<dl>` with `display: contents` rows,
+  (`clipboard.svelte.test.ts`). Song details is a `<dl>` with `display: contents` rows,
   every value a press, credits split by `creditSegments` (joins back byte-for-byte:
   `SongFacts.svelte.test.ts` measures the pieces meeting). A copied value gains a double
   underline and an announcement without moving neighboring values. Clipboard refusal clears

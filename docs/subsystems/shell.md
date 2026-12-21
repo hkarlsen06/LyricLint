@@ -153,11 +153,33 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   The audible prefix label states that it may be absent. Expanding or closing the lyric context
   preserves the captured target, listening facts and prepared preview without changing lyrics.
 
-- Writing exposes Document language in the toolbar and Selection language at the start of the desktop editor actions tray for an eligible selection. On phones both live inside Document. Selection language reuses PassageLanguage in controls-only form, including eligibility, captured scope, effective languages and stale refusal. Its fixed label keeps selection and long language tags from moving commands. Document language always changes the default, regardless of selection. Song retains its metadata disclosure and passage details.
+- Writing exposes Document language in the toolbar and Selection language at the start of the desktop editor actions tray for an eligible selection. On phones both live inside Document. Selection language reuses PassageLanguage in controls-only form, including eligibility, captured scope, effective languages and stale refusal. Its fixed label keeps selection and long language tags from moving commands. Document language always changes the default, regardless of selection. These are the only two language controls: Song sets neither, and lists only the passages already set apart (`PassageLanguages.svelte`).
   Opening captures the selected passage before focusing the trigger and showing the modal. Native close returns to that noneditable control directly; it must not briefly refocus the editor before explicit restoration.
   Document and passage language commands share bounded code validation. Invalid custom codes stay in the dialog with an announced field error and leave draft state unchanged. Escape from any dialog control returns to its trigger. Writing controls include their visible Selection language label in the accessible name; the dialog keeps its separate scope heading.
 
-- Song opens on `Sections`, an outline of the song (`SectionOutline.svelte`), before `Document`.
+- Song answers one question per section, in this order: `Song details` (what the song is),
+  `Sections` (how it is built), `Timing` (when its lines are sung), `Export` (the files it turns
+  into). `Passages in another language` and `Format differences` follow only when the draft has
+  some, and `Clear this transcription…` closes the tab. Every section draws only while it has an
+  answer, so an empty untitled draft shows one row. There is no `Advanced tools`: that drawer hid
+  the Genius link and the line timing from the facts they belong to. Do not bring back a
+  catch-all, line and stanza counts, or a second language control. `Content type` is gone from
+  the interface because nothing reads it: no rule or conversion consumes `contentKind`, which
+  stays in the model for drafts that carry one. Put the control back only with a rule that uses it.
+- `Song details` is one two-column list: the catalogue's facts, then `Video` and `Genius page` as
+  rows of the same list (`SongFacts` takes extra rows as children). The Genius row holds
+  `Open Genius page` and `Add link`/`Change`; its field opens under the list with `Save`, the
+  toggle becomes `Cancel` in its own slot, and an unsaved link closes with its draft.
+- `Timing` draws when the draft has audio, attached or remembered, or timed lines. `Export` is a
+  row per file (`Lyrics`, `Timed lyrics`, `The whole 'scribe`) with every press on one trailing
+  edge, and waits for something to write out.
+- Song's two deletions share one snippet: the trigger becomes the confirmation in its own slot
+  without moving, `Cancel` arrives beside it and the consequence is stated under it. Arming one
+  puts the other away. Escape, `Cancel` and an outside press abandon it.
+- `controller.openSections()` is how another panel sends the writer to tag: it opens Song and
+  focuses the `Sections` heading past the details. `Tag sections in Song` uses it in both Linking
+  and Review.
+- `Sections` is an outline of the song (`SectionOutline.svelte`), one line per row in both formats.
   In a Musixmatch draft the tags live outside the text, so each stanza is a row: its tag as the
   shared `Select` (`Add tag` while untagged, `No tag` to take a removable tag off), its first
   line as a button that goes to it, a one-press `Chorus?` when an identically worded stanza is
@@ -178,18 +200,18 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   `Section options`, which opens the section editor in Song. Escape and an outside press
   cancel; every exit but `Section options` returns the caret. The shell carries out the choice
   through `onConversionAction`, so a refusal is the controller's toast and announcement.
-- Advanced tools stays closed for normal Song viewing and contains the Genius reference editor, exact line timing and retained metadata. An explicit section request replaces the ordinary Song content with that section’s editor, with type and source label before Boundary and voice options. The requested identity stays fixed while the caret moves. Back to Song closes the editor and returns focus to that section's row in the outline, or to Advanced tools when the section is gone; Review requests retain Back to Review. Removing the last boundary closes the editor instead of leaving an empty chooser. A saved Genius page remains directly reachable as a link. Document language and content type share the named disclosure beside document exports. Available timed exports follow those files before the growing passage tools. Passage language is direct afterward and uses the shared searchable language dialog with an explicit custom-code path. Other selected passage tools and retained details open deliberately. Clear this transcription is separate from export actions. Preferences exposes the `Musixmatch tools` switch and workspace backup actions directly; Local data and Reviewed rules remain secondary disclosures.
+- An explicit section request replaces the ordinary Song content with that section’s editor, with type and source label before Boundary and voice options. The requested identity stays fixed while the caret moves. Back to Song closes the editor and returns focus to that section's row in the outline, or to the Sections heading when the section is gone; Review requests retain Back to Review. Removing the last boundary closes the editor instead of leaving an empty chooser. Other-format wording, kept annotations, saved listening decisions and the selected passage's tools sit together under `Format differences` (`FormatDetails.svelte`), the last of them only while `showsFormatTools`. Preferences exposes the `Musixmatch tools` switch and workspace backup actions directly; Local data and Reviewed rules remain secondary disclosures.
   Local data explains reset consequences before its action. The warning and reset target stay
   in place through confirmation and cancellation.
   Escape closes a language picker even when its search has text, returning focus to its trigger.
-  Expanded language controls name their document or passage scope visibly. Long choices keep
+  Long choices keep
   the trigger's height and full accessible name. Search matches English names, catalog
   languages' native names and codes, without changing the reviewed-language policy.
   The selected-lyrics excerpt is a bounded, labelled keyboard-scrollable region, so long
   selections do not bury filtered choices. Song owns one section gap, including sections
   rendered by its child components; child sections do not add another inter-section margin.
-  Language options identify language-independent coverage; the dialog and expanded Song
-  controls explain the selected language's scope. Review keeps unsupported document and passage
+  Language options identify language-independent coverage; the dialog explains the
+  selected language's scope. Review keeps unsupported document and passage
   languages visible even without findings, with reviewed languages and grammar limits in
   Checking coverage.
 
@@ -492,10 +514,10 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   `.right-panel__pane` must keep `[hidden]` out of its `display` rule
   (`RightPanel.svelte.test.ts` asserts exactly one pane draws).
 - Keep Song and Preferences sections focused on their own decisions. Song does not repeat
-  the toolbar's `Copy lyrics` action. Song lists the song's metadata and the files the draft
+  the toolbar's `Copy lyrics` action. Song lists the song's details and the files the draft
   turns into; listening decisions and repeat expansion are tasks Review discovers, so they draw
   only once a diagnostic's Review action asks for them. Clearing the lyrics and retained details
-  lives in the Document section it clears, confirming in place, and never in the toolbar.
+  is the last thing in Song, confirming in place, and never in the toolbar.
   Contextual actions may appear on other surfaces with
   shared behavior and the emphasis described in `DESIGN.md`. `SongPanel.svelte.test.ts` and
   `PreferencesPanel.svelte.test.ts` cover these sections.

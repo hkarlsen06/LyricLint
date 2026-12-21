@@ -129,11 +129,11 @@ describe('RightPanel', () => {
 		await waitFor(() => expect(shown()).toHaveLength(1));
 		await waitFor(() => expect(shown()[0]!.textContent).toContain('Link repeated sections'));
 
-		// The catch-all tab split: `Local data` is on Preferences now, `Export .txt`
+		// The catch-all tab split: `Local data` is on Preferences now, `Song details`
 		// on Song.
 		await fireEvent.click(screen.getByRole('tab', { name: 'Song' }));
 		await waitFor(() => expect(shown()).toHaveLength(1));
-		await waitFor(() => expect(shown()[0]!.textContent).toContain('Export .txt'));
+		await waitFor(() => expect(shown()[0]!.textContent).toContain('Song details'));
 
 		await fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
 		await waitFor(() => expect(shown()).toHaveLength(1));

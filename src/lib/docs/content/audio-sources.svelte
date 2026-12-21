@@ -97,8 +97,8 @@
 	the cover to see it larger.
 </p>
 <p>
-	The <strong>Song</strong> tab lists what the catalogue knows about the song under
-	<strong>Song metadata</strong>. From Apple Music that can be the release date, writers, album,
+	The <strong>Song</strong> tab opens on what the catalogue knows about the song, under
+	<strong>Song details</strong>. From Apple Music that can be the release date, writers, album,
 	label, and ISRC. Press any value to copy it; each writer's name copies on its own. These are the
 	facts you fill in on a Genius song page.
 </p>
@@ -108,8 +108,8 @@
 />
 <p>
 	For the cover, <strong>Copy image URL</strong> copies its address and
-	<strong>Download album art</strong> saves the image. With a YouTube video, the Song tab offers
-	<strong>Copy YouTube link</strong> instead.
+	<strong>Download album art</strong> saves the image. With a YouTube video, the
+	<strong>Video</strong> row offers <strong>Copy YouTube link</strong>.
 </p>
 
 <h2 id="loading">Loading a remembered song</h2>
