@@ -40,6 +40,16 @@ makes another one queue, so merge or remove one first.
 To retry, use "Re-run failed jobs" or `bun run assistant:deploy`. Do not re-run `build` alone: that
 replaces the artifact without testing it again.
 
+## Run every gate without deploying
+
+`bun run test:ci` pushes the current commit to a throwaway `ci/<sha>` branch, waits for the run,
+prints the end of each failed job's log, and removes the branch. It exits nonzero unless every
+release gate passed. Use it instead of the full local suite, which takes over ten minutes on a
+four-core machine. The repository is public, so the commit is visible while the branch exists. The
+run takes 19 of the 20 job slots, so a production push queues behind it.
+
+Builds outside `main` get the stub assistant endpoint and no production variables.
+
 ## Build once, test, then deploy
 
 The `build` job runs `bun run build` and uploads one `site.tzst`. It holds `.svelte-kit/output`,
@@ -221,9 +231,9 @@ run `34383336325` and its retry. Ubuntu sources and package verification remain 
 official Playwright image took longer to pull (33 seconds), and its tag has to follow every
 Playwright upgrade; when it lagged, every run downloaded the browsers again.
 
-WebKit shards use one worker. WebKit renders in software across every core: on the same tests, four
+The `mobile-webkit` project sets `workers: 1`, in CI and locally. WebKit renders in software across every core: on the same tests, four
 workers finished no sooner than one, took over three times as long per test, and pushed slow cases
-past their 30-second timeout. Chromium shards use four. Desktop-width cases in the WebKit project
+past their 30-second timeout. Chromium uses every core. Desktop-width cases in the WebKit project
 render at 1x density, because the project's iPhone density draws a 1280px page at 3840px.
 
 CI traces the first E2E retry rather than recording and discarding every green
@@ -239,6 +249,12 @@ workers remain enabled for every case. Fixture text gets its own undo interval
 through a Date-only clock adjustment; browser timers and rendering stay real.
 Each shard uploads its retry traces when trace files exist, including recovered flakes;
 clean first-attempt runs do not upload an empty debugging artifact.
+
+### Widths
+
+Each E2E case costs a cold page load, about two seconds, so repeat one across widths only where the
+layout differs. No breakpoint falls between 320px and 390px: cover a phone once, at the narrowest
+width the case cares about, and a desktop once.
 
 ## Dependency updates and build work
 

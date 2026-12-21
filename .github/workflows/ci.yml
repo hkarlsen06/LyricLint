@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # `bun run test:ci` pushes a throwaway ci/* branch to run every gate without deploying.
+    branches: [main, 'ci/**']
   pull_request:
 
 permissions:
@@ -35,13 +36,13 @@ jobs:
         env:
           RELEASE_REVISION: ${{ github.sha }}
           PRODUCTION_BUILD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          PUBLIC_APPLE_MUSIC_TOKEN: ${{ github.event_name == 'push' && vars.PUBLIC_APPLE_MUSIC_TOKEN || '' }}
-          PUBLIC_YOUTUBE_API_KEY: ${{ github.event_name == 'push' && vars.PUBLIC_YOUTUBE_API_KEY || '' }}
-          # PR builds get a stub endpoint, never the production one, so the assistant
+          PUBLIC_APPLE_MUSIC_TOKEN: ${{ github.ref == 'refs/heads/main' && vars.PUBLIC_APPLE_MUSIC_TOKEN || '' }}
+          PUBLIC_YOUTUBE_API_KEY: ${{ github.ref == 'refs/heads/main' && vars.PUBLIC_YOUTUBE_API_KEY || '' }}
+          # Builds outside main get a stub endpoint, never the production one, so the assistant
           # surfaces still draw for E2E. An empty value would turn the assistant off,
           # and a production push with the variable missing still fails the guard below.
-          PUBLIC_ASSISTANT_ANSWERS_URL: ${{ github.event_name == 'push' && vars.PUBLIC_ASSISTANT_ANSWERS_URL || github.event_name != 'push' && 'https://assistant.test/v1/answers' || '' }}
-          PUBLIC_TURNSTILE_SITE_KEY: ${{ github.event_name == 'push' && vars.PUBLIC_TURNSTILE_SITE_KEY || '' }}
+          PUBLIC_ASSISTANT_ANSWERS_URL: ${{ github.ref == 'refs/heads/main' && vars.PUBLIC_ASSISTANT_ANSWERS_URL || github.ref != 'refs/heads/main' && 'https://assistant.test/v1/answers' || '' }}
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ github.ref == 'refs/heads/main' && vars.PUBLIC_TURNSTILE_SITE_KEY || '' }}
         run: |
           if [ "$PRODUCTION_BUILD" = true ]; then
             for name in PUBLIC_APPLE_MUSIC_TOKEN PUBLIC_ASSISTANT_ANSWERS_URL PUBLIC_TURNSTILE_SITE_KEY; do
@@ -147,13 +148,10 @@ jobs:
           name: site.tzst
           skip-decompress: true
       - run: tar --zstd -xf site.tzst
-      # WebKit renders in software across every core, so a second worker only
-      # slows both tests down until they time out; see docs/ci.md.
       - run: >-
           bunx playwright test
           --project=${{ matrix.browser == 'webkit' && 'mobile-webkit' || 'chromium' }}
           --shard=${{ matrix.shard }}
-          --workers=${{ matrix.browser == 'webkit' && 1 || 4 }}
         env:
           PLAYWRIGHT_PREBUILT: '1'
           RELEASE_REVISION: ${{ github.sha }}

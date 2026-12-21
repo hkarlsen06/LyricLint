@@ -23,6 +23,9 @@ export default defineConfig({
 		},
 		{
 			name: 'mobile-webkit',
+			// WebKit renders in software across every core, so a second worker only slows
+			// both tests down until they time out. See docs/ci.md.
+			workers: 1,
 			testMatch: [
 				'**/mobile-workbench.spec.ts',
 				'**/mobile-guide.spec.ts',

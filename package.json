@@ -21,6 +21,7 @@
 		"test:browsers": "playwright install --with-deps chromium webkit",
 		"test:e2e": "bun run test:browsers && playwright test",
 		"test": "bun run test:browsers && bun run check && bun run perf:test && bun run lint && bun run test:unit -- --run && bun run assistant:test && playwright test",
+		"test:ci": "bun scripts/test-ci.mjs",
 		"test:unit": "vitest",
 		"token:apple": "node scripts/apple-music-token.mjs",
 		"harper:rules": "bun scripts/harper-rules.mjs",
