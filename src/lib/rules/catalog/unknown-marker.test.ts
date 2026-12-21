@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyRuleFixes, checkRule, markedText } from '../rule-test-utils.js';
-import {
-	unknownImprovisedMarkerRule,
-	unknownMarkerRule,
-	unknownUnresolvedRule
-} from './unknown-marker.js';
+import { unknownImprovisedMarkerRule, unknownMarkerRule } from './unknown-marker.js';
 
 describe('unknown.improvised-marker', () => {
 	it.each([
@@ -64,46 +60,11 @@ describe('unknown.improvised-marker', () => {
 		expect(diagnostics[0].fixes?.[0].kind).toBe('preview');
 	});
 
-	// Applying it hands the document to the rule that asks the transcriber to go
-	// back and identify the line, which is the finding they actually want next.
-	it.each(['I heard ??? tonight', '?'])('hands %s to unknown.unresolved after fixing', (lyric) => {
+	it.each(['I heard ??? tonight', '?'])('settles %s once fixed', (lyric) => {
 		const fixed = applyRuleFixes(unknownImprovisedMarkerRule, `[Verse]\n${lyric}`);
 
 		expect(fixed).toBe(`[Verse]\n${lyric.replace(/\?+/, '[?]')}`);
 		expect(checkRule(unknownImprovisedMarkerRule, fixed)).toHaveLength(0);
-		expect(checkRule(unknownUnresolvedRule, fixed)).toHaveLength(1);
-	});
-});
-
-describe('unknown.unresolved', () => {
-	it('keeps the single-marker message for one [?]', () => {
-		const input = '[Verse]\nI heard [?] tonight';
-		const diagnostics = checkRule(unknownUnresolvedRule, input);
-
-		expect(diagnostics).toHaveLength(1);
-		expect(diagnostics[0].message).toBe('Try to identify the lyric marked [?].');
-		expect(markedText(input, diagnostics)).toEqual(['[?]']);
-	});
-
-	// Every `[?]` is the same request, so a song with three of them draws one
-	// card carrying the count rather than three identical cards, anchored on
-	// the first marker, because that is where the listening starts.
-	it('coalesces several markers into one counted card on the first', () => {
-		const input = '[Verse]\nI heard [?] tonight\nAnd [?] again\n\n[Chorus]\nStill [?]';
-		const diagnostics = checkRule(unknownUnresolvedRule, input);
-
-		expect(diagnostics).toHaveLength(1);
-		expect(diagnostics[0].message).toBe('Try to identify the 3 lyrics marked [?].');
-		expect(markedText(input, diagnostics)).toEqual(['[?]']);
-		expect(diagnostics[0].from).toBe(input.indexOf('[?]'));
-	});
-
-	// Two markers on one line are still one card, which is the shape the panel
-	// complaint arrived in: Line 52 twice, saying the same sentence.
-	it('coalesces two markers on the same line', () => {
-		const diagnostics = checkRule(unknownUnresolvedRule, '[Verse]\nI heard [?] and [?]');
-
-		expect(diagnostics).toHaveLength(1);
-		expect(diagnostics[0].message).toBe('Try to identify the 2 lyrics marked [?].');
+		expect(checkRule(unknownMarkerRule, fixed)).toHaveLength(0);
 	});
 });

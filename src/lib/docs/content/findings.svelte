@@ -245,7 +245,6 @@
 
 <ul>
 	<li><strong>It's correct</strong>, for a custom section header you meant to use.</li>
-	<li><strong>It really is unintelligible</strong>, for an unknown-lyric marker.</li>
 	<li><strong>The performer is unknown</strong>, for a styled voice you cannot name.</li>
 </ul>
 

@@ -72,7 +72,7 @@ export interface RulePolicyCase {
 	 * reader's first screen. So the index draws one row per `family` with its
 	 * `language`s as the links, while `groupedRuleReferences()` stays exhaustive,
 	 * so the sitemap, the prerender entries, the structured data and the search
-	 * all still see all 60.
+	 * all still see all 59.
 	 *
 	 * `family` is the collapsed row's own title and `language` is what the reader
 	 * picks from. Both are written here rather than derived from the rule ID,
@@ -454,13 +454,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 		// Attached to the word it punctuates, so it is punctuation rather than a
 		// placeholder standing in for words nobody could make out.
 		ambiguous: '[Verse]\nAre you serious???'
-	},
-	{
-		id: 'unknown.unresolved',
-		title: 'A [?] left in the finished lyric',
-		invalid: '[Verse]\nI heard [?]',
-		valid: '[Verse]\nI heard every word',
-		ambiguous: '[Verse]\nWas that a question?'
 	},
 	{
 		id: 'repeat.placeholder',

@@ -345,9 +345,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   retired (see *Some findings lead with the answer that nothing is wrong*), but the shell
   contract stays pinned in `diagnostic-parity.svelte.test.ts` for the next judgment-call rule.
   `section.header-unrecognized` still leads with `It's correct`, recognized by id.
-  Two acceptances stand in the ignore slot instead of leading: `It really is unintelligible`
-  (`unknown.unresolved`) and `The performer is unknown` (`performer.inline-mismatch`). The
-  quiet `Ignore` is what each replaces, and `acceptsDiagnosticAsCorrect` in `ignore.ts` is the
+  One acceptance stands in the ignore slot instead of leading: `The performer is unknown`
+  (`performer.inline-mismatch`). The quiet `Ignore` is what it replaces, and `acceptsDiagnosticAsCorrect` in `ignore.ts` is the
   one predicate the button, the key's `accepted` marker, and the toast all read.
 - A finding that declares `identityText` keys its per-occurrence ignores on that string in
   place of the flagged text (`performer.inline-mismatch` keys on the voice's name, never the
@@ -361,6 +360,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   matching that suppresses them; the location reveals the lyrics without restoring the finding.
   The section hides when no saved choice matches, without deleting those choices.
   While at least one matches, an unmatched saved choice says `No matching finding in the current lyrics` and offers no fabricated location.
+  Saved choices for a retired check (`ignoredDiagnosticRetired`) stay stored but are never listed.
   Pin: `RightPanel.svelte.test.ts` (*distinguishes matching ignored words…*).
 - An ignored occurrence belongs to its 'scribe until the reader explicitly restores it (or the
   'scribe is deleted). A lint pass in which the occurrence is absent does not erase that decision;

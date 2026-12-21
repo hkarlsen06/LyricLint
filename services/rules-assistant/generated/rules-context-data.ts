@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.18.0',
-	generatedAt: '2026-12-18T11:37:17.887Z',
-	contentHash: '56b30931516ff27fc2c366beecd8a6db66cdfe5b5bd9c879f6b3297d07e344ea',
+	ruleSetVersion: '2026.12.21.0',
+	generatedAt: '2026-12-21T20:55:04.983Z',
+	contentHash: 'b728af743e871b4b1a7c20349835be6f7c8032ba1cf17e81aa7650687610f387',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -954,26 +954,6 @@ export const corpus = {
 			flaggedExample: '[Verse]\nI heard ??? tonight',
 			acceptedExample: '[Verse]\nI heard [?] tonight',
 			ambiguousExample: '[Verse]\nAre you serious???',
-			sourceIds: ['G-UNKNOWN']
-		},
-		{
-			id: 'unknown.unresolved',
-			slug: 'unknown-unresolved',
-			title: 'A [?] left in the finished lyric',
-			group: 'unknown',
-			groupTitle: 'Unknown lyrics',
-			severity: 'suggestion',
-			detects:
-				'One or more `[?]` markers leave audible lyrics unidentified; reported as one finding per document, carrying the count',
-			fixBehavior: 'Explain only',
-			message: 'Try to identify the lyric marked [?].',
-			explanation:
-				'Aim to transcribe all audible lyrics. Use [?] only when careful listening still cannot determine what is being sung.',
-			fix: 'none',
-			language: 'en',
-			flaggedExample: '[Verse]\nI heard [?]',
-			acceptedExample: '[Verse]\nI heard every word',
-			ambiguousExample: '[Verse]\nWas that a question?',
 			sourceIds: ['G-UNKNOWN']
 		},
 		{
@@ -2302,8 +2282,8 @@ export const corpus = {
 			},
 			authority: 'staff',
 			sourceIds: ['G-UNKNOWN'],
-			relatedRuleIds: ['unknown.marker', 'unknown.improvised-marker', 'unknown.unresolved'],
-			note: 'The linter checks the whole convention: recognized nonstandard markers, improvised runs of question marks standing where words would go, and a count of the `[?]` marks a document still leaves unresolved.'
+			relatedRuleIds: ['unknown.marker', 'unknown.improvised-marker'],
+			note: 'The linter flags recognized nonstandard markers and improvised runs of question marks standing where words would go. A correct `[?]` is never flagged.'
 		},
 		{
 			id: 'guidance.numbers.spelled-out',

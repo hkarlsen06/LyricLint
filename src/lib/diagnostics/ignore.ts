@@ -46,20 +46,17 @@ function identity(diagnostic: Diagnostic, text: string): IgnoreIdentity {
  * Whether answering this finding's own control accepts the text rather than
  * setting the finding aside. Two shapes of the same answer: the affirmative
  * that leads the row (`It's correct`) and the one that stands in the ignore
- * slot: for a lyric nobody could make out (`It really is unintelligible`),
- * and for a styled voice nobody can name yet (`The performer is unknown`).
+ * slot, for a styled voice nobody can name yet (`The performer is unknown`).
  *
- * A custom header is the whole of its rule, an unresolved marker the whole of
- * its own, and an unnamed styled voice the whole of its own again, so all
- * three are recognized by id; an ad-lib is one of the two findings its rule
- * reports, which is why the fourth is carried on the diagnostic. One
+ * A custom header is the whole of its rule and an unnamed styled voice the
+ * whole of its own, so both are recognized by id; an ad-lib is one of the two
+ * findings its rule reports, which is why the third is carried on the diagnostic. One
  * predicate, because the button's wording, the key's kind and the toast are
  * three surfaces answering the same question.
  */
 export function acceptsDiagnosticAsCorrect(diagnostic: Diagnostic): boolean {
 	return (
 		diagnostic.ruleId === 'section.header-unrecognized' ||
-		diagnostic.ruleId === 'unknown.unresolved' ||
 		diagnostic.ruleId === 'performer.inline-mismatch' ||
 		diagnostic.presumedCorrect === true
 	);
@@ -141,6 +138,14 @@ export function ignoredDiagnosticAccepted(key: string): boolean {
 	return parse(key)?.[6] === ACCEPTED_MARKER;
 }
 
+/**
+ * Whether the key answers a check that no longer exists. Drafts still store
+ * these, and listed they would be choices with nothing to restore.
+ */
+export function ignoredDiagnosticRetired(key: string): boolean {
+	return ignoredDiagnosticRuleId(key) === 'unknown.unresolved';
+}
+
 export function ignoredDiagnosticRuleId(key: string): string {
 	return parse(key)?.[0] ?? key;
 }
@@ -183,11 +188,6 @@ function isUnknownVoiceIdentity(value: string): boolean {
  * Slot styling is presentation, not an unknown voice's identity. A performer
  * assignment may move that voice down to keep newly named legend groups in
  * canonical order; the acceptance follows the same occurrence by context.
- *
- * The unresolved-marker count is the same shape: one card per document carries
- * how many `[?]`s are left, so adding another marker rewrites the message
- * without making it a different question. An acceptance already given for this
- * 'scribe therefore follows the finding across count changes.
  */
 function identityPartMatches(
 	saved: IgnoreIdentity,
@@ -195,9 +195,6 @@ function identityPartMatches(
 	partIndex: number
 ): boolean {
 	if (saved[partIndex] === current[partIndex]) return true;
-	if (partIndex === 1 && saved[0] === 'unknown.unresolved' && current[0] === 'unknown.unresolved') {
-		return true;
-	}
 	return (
 		partIndex === 2 &&
 		saved[0] === 'performer.inline-mismatch' &&

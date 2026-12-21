@@ -138,6 +138,9 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   accepted examples. Keep diagnostic explanations and guidance notes within the same boundary:
   `performer.parenthetical-boundary` checks a wrapper containing one parenthetical, never a
   parenthetical inside a longer styled passage, including one spanning lines.
+- A correct `[?]` draws no Genius finding. The `unknown.*` rules only correct other spellings of
+  the marker; `unknown.unresolved`, which asked the reader to listen again, was retired on
+  2026-12-21 as noise.
 - Adding a rule is four registrations and two counts: `registry.ts`,
   `currentRuleSet.ruleIds` in `data/rule-set.ts` (never `previousRuleSet`), a full
   `RulePolicyCase`, the row in `docs/rules.md`, the total in `engine.test.ts`, **and** the

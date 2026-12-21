@@ -56,11 +56,7 @@ import { syntaxUnsupportedVoiceMarkupRule } from './catalog/syntax-unsupported-v
 import { symbolsSpecialCharactersRule } from './catalog/symbols-special-characters.js';
 import { textInvisibleCharactersRule } from './catalog/text-invisible-characters.js';
 import { textMultipleSpacesRule } from './catalog/text-multiple-spaces.js';
-import {
-	unknownImprovisedMarkerRule,
-	unknownMarkerRule,
-	unknownUnresolvedRule
-} from './catalog/unknown-marker.js';
+import { unknownImprovisedMarkerRule, unknownMarkerRule } from './catalog/unknown-marker.js';
 import { sourceRegistry } from './data/sources.js';
 import { profileSourceRegistry } from '#lib/profiles/sources.js';
 import { musixmatchRules } from './musixmatch.js';
@@ -111,7 +107,6 @@ export const enabledRules: readonly RuleDefinition[] = [
 	textMultipleSpacesRule,
 	unknownMarkerRule,
 	unknownImprovisedMarkerRule,
-	unknownUnresolvedRule,
 	repeatPlaceholderRule,
 	soundEffectAsterisksRule,
 	censoredMaskRule,

@@ -106,7 +106,7 @@ export function popularRules(groups: readonly RuleReferenceGroup[]): RuleReferen
  * page grows a section.
  *
  * **The citations were left out once, and the argument for it was wrong by an
- * amount that could have been measured.** The reasoning was that all 60 rules
+ * amount that could have been measured.** The reasoning was that all 59 rules
  * cite the same handful of Genius pages, so a citation term would group the
  * index rather than narrow it. They do not: the most-cited page title covers 18
  * rules and is `Use song part headers`, which landing on the eighteen header
@@ -297,7 +297,7 @@ type RuleIndexEntry = { kind: 'rule'; rule: RuleReference } | RuleIndexFamily;
  *
  * Only the *drawing* collapses. `groupedRuleReferences()` stays exhaustive, so
  * the sitemap, the prerender entries, the structured data and the search all
- * still see all 60 rules and every `/rules/<slug>/` URL is untouched.
+ * still see all 59 rules and every `/rules/<slug>/` URL is untouched.
  *
  * Two things it owes:
  *

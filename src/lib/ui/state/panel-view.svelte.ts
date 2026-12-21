@@ -15,6 +15,7 @@ import {
 	diagnosticIgnoreKey,
 	matchIgnoredDiagnostics,
 	ignoredDiagnosticAccepted,
+	ignoredDiagnosticRetired,
 	ignoredDiagnosticRuleId
 } from '#lib/diagnostics/ignore.js';
 import {
@@ -265,7 +266,11 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		const musixmatch = deps.snapshot().conversion?.profile === 'musixmatch';
 		return deps.ignoreStore
 			.list(deps.draftId())
-			.filter((key) => ignoredDiagnosticRuleId(key).startsWith('mxm.') === musixmatch);
+			.filter(
+				(key) =>
+					!ignoredDiagnosticRetired(key) &&
+					ignoredDiagnosticRuleId(key).startsWith('mxm.') === musixmatch
+			);
 	});
 	const ignoredDiagnosticMatches = $derived(
 		matchIgnoredDiagnostics(

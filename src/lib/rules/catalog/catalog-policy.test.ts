@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { PerformerRecord, RuleContext } from '#lib/core/types.js';
 import { loadStatisticalLanguageDetector } from '#lib/languages/detect.js';
-import { getRule } from '../registry.js';
+import { enabledRules, getRule } from '../registry.js';
 import { sourceRegistry } from '../data/sources.js';
 // The cases live in a module of their own because the public rule reference
 // derives its pages from the same examples this suite verifies. See
@@ -168,15 +168,19 @@ describe('rule regressions', () => {
 		expect(diagnostics('section.header-missing', '[]\nA lyric')).toEqual([]);
 	});
 
-	it('leaves a lone [?] line to the unknown rules rather than reviewing it as a header', () => {
+	it('never flags a correct [?], wherever it stands', () => {
+		const input = '[Verse]\nHomie is faded [?]\n[?]\nI heard [?] and [?] tonight';
+		const flagged = enabledRules.filter(({ id }) => diagnostics(id, input).length > 0);
+		expect(flagged.map(({ id }) => id)).toEqual([]);
+	});
+
+	it('reads a lone [?] line as a lyric rather than reviewing it as a header', () => {
 		// A whole line nobody could make out is written `[?]` on a line of its
 		// own, so the marker wears the header's brackets, and read as a header it
-		// drew the custom-header review and the blank-line warning, while the
-		// unknown rules, which walk `section.lines`, could never reach it.
+		// drew the custom-header review and the blank-line warning.
 		const input = '[Intro]\nEikeli\n[?]\nEikeli';
 		expect(diagnostics('section.header-unrecognized', input)).toEqual([]);
 		expect(diagnostics('section.header-spacing', input)).toEqual([]);
-		expect(diagnostics('unknown.unresolved', input)).toHaveLength(1);
 
 		// The `[??]` near-miss on its own line belongs to `unknown.marker`'s safe
 		// fix for the same reason: a header review would stand in front of the
@@ -190,9 +194,6 @@ describe('rule regressions', () => {
 		const bookended = '[Vers]\n[?] toppet nå [?]';
 		expect(diagnostics('section.header-unrecognized', bookended, 'no')).toEqual([]);
 		expect(diagnostics('section.header-spacing', bookended, 'no')).toEqual([]);
-		expect(diagnostics('unknown.unresolved', bookended, 'no')[0]?.message).toBe(
-			'Try to identify the 2 lyrics marked [?].'
-		);
 	});
 
 	it('accepts the optional quoted title header on a non-English song', () => {

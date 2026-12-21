@@ -7,3 +7,7 @@
 /rules/ /guidelines/ 308
 /rules/:rule/ /guidelines/checks/:rule/ 308
 /rules/:rule /guidelines/checks/:rule/ 308
+
+# Retired checks.
+/guidelines/checks/unknown-unresolved /guidelines/checks/unknown-marker/ 308
+/guidelines/checks/unknown-unresolved/ /guidelines/checks/unknown-marker/ 308

@@ -27,7 +27,7 @@
  * preferences as somebody else's policy would be worth less than no guide.
  *
  * A module of its own, with no imports, for the reason `+layout.server.ts`
- * gives at length: `reference.ts` pulls the parser, all 60 rules and the
+ * gives at length: `reference.ts` pulls the parser, all 59 rules and the
  * ~330KB language-detection corpus, so the index page cannot import it. This is
  * a `Record` of strings: the page imports it directly and it costs the other
  * 59 other prerendered payloads nothing, because it never rides on a group.

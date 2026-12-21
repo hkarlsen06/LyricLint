@@ -291,8 +291,7 @@ describe('DiagnosticDetails preview flow', () => {
 	it('answers an unnamed styled voice with the performer being unknown, not Ignore', async () => {
 		// The formatting-first transcriber's honest way out: the acceptance stands
 		// in the ignore slot (same press, same per-occurrence key) and the quiet
-		// `Ignore` is what it replaces, exactly as `It really is unintelligible`
-		// does for a lyric nobody could make out.
+		// `Ignore` is what it replaces.
 		const onIgnore = vi.fn();
 		await render(DiagnosticDetails, {
 			diagnostic: {

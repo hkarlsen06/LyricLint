@@ -102,7 +102,7 @@ describe('registry validation', () => {
 	};
 
 	it('accepts the complete reviewed enabled registry', () => {
-		expect(enabledRules).toHaveLength(60);
+		expect(enabledRules).toHaveLength(59);
 		expect(() => validateRuleRegistry()).not.toThrow();
 	});
 

@@ -274,20 +274,20 @@ test('the landing demo keeps accepted and ignored findings dismissed while editi
 	await demo.scrollIntoViewIfNeeded();
 	await expect(editor(page)).toBeVisible();
 	const lyrics =
-		"[Verse]\nI counted every [?] on the way\nYou said we'd drive until the radio gave out (Yeah)";
+		"[Verse]\nI counted every sign on the way\n\n[Hallway]\nYou said we'd drive until the radio gave out (Yeah)";
 	await replaceDocument(page, lyrics);
 	await demo.getByRole('heading').click();
 
 	const findings = demo.locator('[data-ll-diagnostic-range]');
 	await expect(findings).toHaveCount(1);
-	await expect(findings).toHaveText('[?]');
+	await expect(findings).toHaveText('Hallway');
 	await findings.hover();
-	await page.getByRole('button', { name: 'It really is unintelligible', exact: true }).click();
+	await page.getByRole('button', { name: "It's correct", exact: true }).click();
 	await expect(page.locator('.popover')).toHaveCount(0);
 	await expect(findings).toHaveCount(0);
 	await expectDocText(page, lyrics);
 
-	// Moving the accepted marker and introducing a fresh finding proves that a
+	// Moving the accepted header and introducing a fresh finding proves that a
 	// subsequent lint pass retains the decision while still checking other text.
 	const edited = lyrics
 		.replace('counted every', 'counted nearly every')
@@ -789,7 +789,7 @@ test('sitemap lists every public page including the workbench', async ({ request
 	// costs; the arithmetic is written out so the next mismatch is legible.
 	const rulePages =
 		sitemap.match(/<loc>https:\/\/lyriclint\.com\/guidelines\/checks\/[^/]+\/<\/loc>/gu) ?? [];
-	expect(rulePages).toHaveLength(86);
+	expect(rulePages).toHaveLength(85);
 	// One page per guidance topic, this number moves when `guidanceTopicTitles`
 	// gains a topic with entries, which docs/guidelines.md tells the contributor.
 	// Then the complete guide, the optional essentials and the Musixmatch guide.
@@ -1241,7 +1241,7 @@ test('offline reopen from cache via the service worker', async ({ page, context 
 
 /**
  * The offline snapshot is the app, not the site: `/` and `/workbench/` are precached
- * and the 60 rule reference pages (most of the deploy by bytes, re-fetched
+ * and the 59 rule reference pages (most of the deploy by bytes, re-fetched
  * per visitor per deploy when they were precached) are not. A rules page joins
  * the snapshot by being read, which is the navigation strategy writing what it
  * serves. Both halves are pinned: re-adding the reference to the precache is

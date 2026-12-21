@@ -2306,6 +2306,18 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.visibleDiagnostics).toEqual([finding]);
 	});
 
+	test('leaves saved answers to a retired check out of the ignored list', () => {
+		const text = '[Verse]\nfirst [?]';
+		const record = draft('draft-a', text);
+		const { controller } = setup({ initial: record });
+		const finding: Diagnostic = { ...diagnostic, from: 8, to: 13 };
+		controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [finding] });
+		controller.ignoreDiagnostic({ ...finding, ruleId: 'unknown.unresolved' });
+		controller.ignoreDiagnostic(finding);
+
+		expect(controller.ignoredDiagnosticCount).toBe(1);
+	});
+
 	/**
 	 * The picker's unknown-voice chip is the answer `The performer is unknown`,
 	 * so the finding the wrap creates has to arrive already accepted, and the

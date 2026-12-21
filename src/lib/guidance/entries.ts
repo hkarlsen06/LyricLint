@@ -598,8 +598,8 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		},
 		authority: 'staff',
 		sourceIds: ['G-UNKNOWN'],
-		relatedRuleIds: ['unknown.marker', 'unknown.improvised-marker', 'unknown.unresolved'],
-		note: 'The linter checks the whole convention: recognized nonstandard markers, improvised runs of question marks standing where words would go, and a count of the `[?]` marks a document still leaves unresolved.'
+		relatedRuleIds: ['unknown.marker', 'unknown.improvised-marker'],
+		note: 'The linter flags recognized nonstandard markers and improvised runs of question marks standing where words would go. A correct `[?]` is never flagged.'
 	},
 	{
 		id: 'guidance.numbers.spelled-out',

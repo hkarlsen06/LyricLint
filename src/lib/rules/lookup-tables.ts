@@ -177,7 +177,7 @@ function pairTable(
  * in it.
  *
  * The whole table is far too much to put in the index's payload, and it is served
- * by a layout, so it would be copied into all 60 prerendered pages for content
+ * by a layout, so it would be copied into all 59 prerendered pages for content
  * six of every seven of them never draw. This is 6.0% of that payload against
  * 16.2%, and it is all a search needs: a reader who types `tryna` wants the row
  * that has it, not the table.

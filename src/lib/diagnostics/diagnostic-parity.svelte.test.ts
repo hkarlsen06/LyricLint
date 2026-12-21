@@ -431,13 +431,13 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		expect(await popoverActions(diagnostic)).toEqual(expected);
 	});
 
-	it('accepts an unresolved lyric with a normal button on both surfaces', async () => {
+	it('accepts an unnamed voice with a normal button on both surfaces', async () => {
 		const diagnostic: Diagnostic = {
 			...contractionDiagnostic(),
-			ruleId: 'unknown.unresolved',
+			ruleId: 'performer.inline-mismatch',
 			fixes: undefined
 		};
-		const expected = [{ label: 'It really is unintelligible', classes: 'button button--contrast' }];
+		const expected = [{ label: 'The performer is unknown', classes: 'button button--contrast' }];
 
 		expect(await panelActions(diagnostic)).toEqual(expected);
 		expect(await popoverActions(diagnostic)).toEqual(expected);
