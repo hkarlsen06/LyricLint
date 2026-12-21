@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enableMusixmatchTools } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
 
 for (const [width, colorScheme] of [
 	[1440, 'dark'],
@@ -24,7 +24,7 @@ for (const [width, colorScheme] of [
 				'A very long document title that should truncate while both format names stay readable'
 			);
 			await title.press('Enter');
-			await page.getByRole('button', { name: 'Lyric format: Genius', exact: true }).click();
+			await chooseFormat(page, 'Genius');
 			await enableMusixmatchTools(page);
 			const state = () =>
 				editor.evaluate((el) => {

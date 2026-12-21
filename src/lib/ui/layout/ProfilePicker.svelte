@@ -6,7 +6,7 @@
 	let { controller }: { controller: WorkbenchController } = $props();
 </script>
 
-<!-- A new 'scribe asks for its format in the document itself (`DraftStart.svelte`).
+<!-- A new 'scribe settles its format in the document itself (`DraftStart.svelte`).
      Once writing begins the format is fixed, so it is a tag in the segmented
      control's track rather than a control: the choice it reports, without a
      raised face that would invite a press. A Genius-only user has no other

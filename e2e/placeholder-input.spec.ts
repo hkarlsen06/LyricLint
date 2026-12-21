@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseFormat } from './format-fixture.js';
 
 async function text(page: Page) {
 	return page.locator('.cm-content').evaluate((element) => {
@@ -34,7 +35,7 @@ for (const width of [360, 390, 1280]) {
 				if (await documentMenu.isVisible()) await page.keyboard.press('Escape');
 				const write = page.getByRole('button', { name: 'Write', exact: true });
 				if (await write.isVisible()) await write.click();
-				await page.getByRole('button', { name: 'Lyric format: Genius', exact: true }).click();
+				await chooseFormat(page, 'Genius');
 				await expect.poll(() => text(page)).toBe('');
 				await expect(page.locator('.ll-placeholder-line')).toHaveCount(4);
 				if (width < 600) await editor.tap();

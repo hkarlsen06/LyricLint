@@ -2299,6 +2299,15 @@
 	   document content or changing the editor's visible height. */
 	.workspace[data-video-floating='true']:has(.workspace-video) .editor-region {
 		--editor-scroll-padding: calc(var(--media-video-min) + var(--space-3) + var(--space-8));
+		/* The start tray keeps to the room beside the frame (`DraftStart.svelte`). */
+		--draft-start-clear-end: calc(var(--media-video-min) * 16 / 9 + var(--space-3));
+	}
+	/* Too narrow for the tray beside the frame: it rests above it instead. */
+	@media (max-width: 44rem) {
+		.workspace[data-video-floating='true']:has(.workspace-video) .editor-region {
+			--draft-start-clear-end: 0px;
+			--draft-start-clear-bottom: calc(var(--media-video-min) + var(--space-3));
+		}
 	}
 
 	/* The overlay shares the grid cell, whose edge is outside the editor's own

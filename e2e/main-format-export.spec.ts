@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator } from '@playwright/test';
-import { enableMusixmatchTools } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
 
 async function documentText(editor: Locator): Promise<string> {
 	return editor.evaluate((element) => {
@@ -35,9 +35,7 @@ for (const width of [1280, 360, 390]) {
 						await page.goto('/workbench/');
 						const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 						await expect(editor).toBeVisible();
-						await page
-							.getByRole('button', { name: `Lyric format: ${primary}`, exact: true })
-							.click();
+						await chooseFormat(page, primary);
 						await enableMusixmatchTools(page);
 						const source =
 							primary === 'Genius'
@@ -129,7 +127,7 @@ for (const width of [1280, 360, 390]) {
 					await expect(output).not.toHaveValue(edited);
 					await page.keyboard.press('Escape');
 					await expect(
-						page.getByRole('button', { name: `Lyric format: ${other}`, exact: true })
+						page.getByRole('button', { name: `Switch to ${other}`, exact: true })
 					).toHaveCount(0);
 				}
 			);

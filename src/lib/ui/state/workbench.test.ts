@@ -3504,6 +3504,7 @@ test('creation preference changes deliberately and is independent of opening leg
 	await controller.deleteAllDrafts();
 	expect(await repository.getPreference('newDraftProfile')).toBeUndefined();
 	expect(controller.profile).toBe('genius');
+	expect(controller.asksFormat).toBe(true);
 	await controller.createDraft();
 	expect(controller.profile).toBe('genius');
 });
@@ -3555,7 +3556,7 @@ describe('Musixmatch tools preference', () => {
 		expect(controller.showsFormatTools).toBe(true);
 	});
 
-	test('choosing a format for a new draft stores the tools: on for Musixmatch, off for Genius', async () => {
+	test('choosing a format for a new draft turns the tools on for Musixmatch and never off', async () => {
 		const initial = {
 			...draft('draft-a', ''),
 			writing: { schema: 1, phase: 'new', profile: 'genius' } as const
@@ -3569,8 +3570,8 @@ describe('Musixmatch tools preference', () => {
 		expect(controller.musixmatchToolsEnabled).toBe(true);
 		expect(await repository.getPreference('musixmatchTools')).toBe('true');
 		controller.switchProfile('genius');
-		expect(controller.musixmatchToolsEnabled).toBe(false);
-		expect(await repository.getPreference('musixmatchTools')).toBe('false');
+		expect(controller.musixmatchToolsEnabled).toBe(true);
+		expect(await repository.getPreference('musixmatchTools')).toBe('true');
 	});
 
 	test('a reset returns the session to the workspace default', async () => {

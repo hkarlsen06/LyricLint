@@ -139,6 +139,12 @@ interface DraftStore {
 	readonly writing: DraftWriting;
 	chooseProfile(profile: ProfileId): void;
 	/**
+	 * Whether a new draft should ask for its format. Asked once per workspace:
+	 * an answer, or any other saved draft, settles it. False until both are read,
+	 * so someone who has answered never sees the question flash.
+	 */
+	readonly asksFormat: boolean;
+	/**
 	 * Keep output edited in the export dialog. `base` is the generated output
 	 * these edits have answered for; left out, the saved one stays.
 	 */
@@ -227,13 +233,20 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 			: initialWriting
 	);
 	let creationProfile: ProfileId = 'genius';
-	let choseProfile = false;
+	let choseProfile = $state(false);
+	let creationPreferenceRead = $state(false);
+	let draftsRead = $state(false);
 	const creationPreferenceReady = deps.repository
 		.getPreference(CREATION_PROFILE_PREFERENCE)
 		.then((value) => {
-			if (!choseProfile && (value === 'genius' || value === 'musixmatch')) creationProfile = value;
+			if (choseProfile || (value !== 'genius' && value !== 'musixmatch')) return;
+			creationProfile = value;
+			choseProfile = true;
 		})
-		.catch(() => {});
+		.catch(() => {})
+		.finally(() => {
+			creationPreferenceRead = true;
+		});
 	let draftId = $state(deps.initialDraft.id);
 	let title = $state(deps.initialDraft.title);
 	let geniusUrl = $state(deps.initialDraft.geniusUrl);
@@ -505,6 +518,15 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		get writing() {
 			return writing;
 		},
+		get asksFormat() {
+			return (
+				writing.phase === 'new' &&
+				creationPreferenceRead &&
+				draftsRead &&
+				!choseProfile &&
+				!drafts.some((summary) => summary.id !== draftId)
+			);
+		},
 		chooseProfile(profile) {
 			choseProfile = true;
 			if (writing.phase !== 'new') return;
@@ -610,6 +632,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 			} catch {
 				// Keep the previous list.
 			}
+			draftsRead = true;
 		},
 		createDraft() {
 			return runDestructive(async () => {
@@ -771,6 +794,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					drafts = [];
 					await creationPreferenceReady;
 					creationProfile = 'genius';
+					choseProfile = false;
 					loadDraft(emptyTransientDraft(), false);
 					feedback.announce("All local 'scribes deleted.");
 					return true;

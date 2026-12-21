@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 import LiveRegion from '../primitives/LiveRegion.svelte';
@@ -30,7 +30,7 @@ describe('the start tray holds every way to begin an empty document', () => {
 
 		expect(screen.queryByRole('button', { name: 'Paste lyrics' })).toBeNull();
 		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
-		expect(screen.queryByRole('group', { name: 'Lyric format' })).toBeNull();
+		expect(screen.queryByRole('group', { name: 'Where will these lyrics go?' })).toBeNull();
 	});
 
 	test('pastes the clipboard into the empty document in one edit', async () => {
@@ -87,61 +87,50 @@ describe('the start tray holds every way to begin an empty document', () => {
 		expect(screen.getByRole('button', { name: 'Paste lyrics' })).toBeTruthy();
 	});
 
-	// The sample is a Genius transcription, so it follows the chosen format. Its
-	// row keeps its height when it goes, or choosing a format would move the
-	// cards and the paste button under the pointer.
-	test('keeps every control in place when the format choice withdraws the sample', async () => {
-		const { controller } = createTestWorkbench({ text: '' });
-		await render(DraftStart, { controller });
-
-		const top = (name: string) => screen.getByRole('button', { name }).getBoundingClientRect().top;
-		const switchTop = () =>
-			screen.getByRole('switch', { name: 'Musixmatch tools' }).getBoundingClientRect().top;
-		const before = [
-			top('Lyric format: Genius'),
-			top('Lyric format: Musixmatch'),
-			switchTop(),
-			top('Paste lyrics')
-		];
-
-		await fireEvent.click(screen.getByRole('button', { name: 'Lyric format: Musixmatch' }));
-
-		await waitFor(() =>
-			expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull()
-		);
-		expect([
-			top('Lyric format: Genius'),
-			top('Lyric format: Musixmatch'),
-			switchTop(),
-			top('Paste lyrics')
-		]).toEqual(before);
-	});
-
-	// The Preferences switch, asked beside the format: Genius starts without the
-	// other format's tools unless the user turns them on here, and a Musixmatch
-	// 'scribe always has them, so there the switch reads on and cannot be pressed.
-	test('offers Musixmatch tools under the format, set by the choice', async () => {
+	// The question is put once. An answer takes it away and leaves one line that
+	// says what was decided, and nothing under it moves.
+	test('puts the format question away once it is answered', async () => {
 		const { controller, repository } = createTestWorkbench({ text: '' });
 		await render(DraftStart, { controller });
-		const tools = () => screen.getByRole('switch', { name: 'Musixmatch tools' });
+		const question = await screen.findByRole('group', { name: 'Where will these lyrics go?' });
+		const top = () =>
+			screen.getByRole('button', { name: 'Paste lyrics' }).getBoundingClientRect().top;
+		const before = top();
+		const arrivals = controller.lyricsArrivals;
 
-		expect(tools()).toHaveAttribute('aria-checked', 'false');
-		expect(tools()).toBeEnabled();
-		expect(tools()).toHaveAccessibleDescription(
-			"Format tag and Export in Genius 'scribes; always on in Musixmatch."
-		);
-		await fireEvent.click(tools());
-		await waitFor(() => expect(tools()).toHaveAttribute('aria-checked', 'true'));
-		expect(controller.showsFormatTools).toBe(true);
-		expect(await repository.getPreference('musixmatchTools')).toBe('true');
+		await fireEvent.click(within(question).getByRole('button', { name: 'Musixmatch' }));
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Lyric format: Genius' }));
-		await waitFor(() => expect(tools()).toHaveAttribute('aria-checked', 'false'));
+		await waitFor(() => expect(screen.getByText('Writing for Musixmatch')).toBeVisible());
+		expect(screen.queryByRole('group', { name: 'Where will these lyrics go?' })).toBeNull();
+		expect(controller.profile).toBe('musixmatch');
+		expect(controller.lyricsArrivals).toBe(arrivals + 1);
+		expect(await repository.getPreference('newDraftProfile')).toBe('musixmatch');
+		// The sample is a Genius transcription, so it is withdrawn; its row stays.
+		expect(screen.queryByRole('button', { name: "Load a sample 'scribe" })).toBeNull();
+		expect(top()).toBe(before);
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Lyric format: Musixmatch' }));
-		await waitFor(() => expect(tools()).toHaveAttribute('aria-checked', 'true'));
-		expect(tools()).toBeDisabled();
-		expect(await repository.getPreference('musixmatchTools')).toBe('true');
+		await fireEvent.click(screen.getByRole('button', { name: 'Switch to Genius' }));
+		await waitFor(() => expect(screen.getByText('Writing for Genius')).toBeVisible());
+		expect(controller.lyricsArrivals).toBe(arrivals + 1);
+		expect(top()).toBe(before);
+	});
+
+	// Writing without answering is an answer too: a workspace that holds another
+	// 'scribe states the format and never asks.
+	test('states the format instead of asking where there are other drafts', async () => {
+		const { controller, initialDraft } = createTestWorkbench({ text: '' });
+		const { controller: settled } = createTestWorkbench({
+			text: '',
+			drafts: [initialDraft, { ...initialDraft, id: 'earlier', text: '[Verse]\nLine' }]
+		});
+		expect(controller.asksFormat).toBe(false);
+		await waitFor(() => expect(controller.asksFormat).toBe(true));
+		await render(DraftStart, { controller: settled });
+		await waitFor(() => expect(settled.drafts).toHaveLength(2));
+
+		expect(settled.asksFormat).toBe(false);
+		expect(screen.getByText('Writing for Genius')).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Switch to Musixmatch' })).toBeVisible();
 	});
 
 	// Once a draft has been written in, its format is fixed even if it is
@@ -151,6 +140,7 @@ describe('the start tray holds every way to begin an empty document', () => {
 		await render(DraftStart, { controller });
 
 		expect(screen.getByRole('button', { name: 'Paste lyrics' })).toBeTruthy();
-		expect(screen.queryByRole('group', { name: 'Lyric format' })).toBeNull();
+		expect(screen.queryByRole('group', { name: 'Where will these lyrics go?' })).toBeNull();
+		expect(screen.queryByText(/^Writing for/)).toBeNull();
 	});
 });

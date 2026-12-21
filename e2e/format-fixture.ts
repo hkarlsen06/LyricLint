@@ -38,17 +38,26 @@ export async function importPrimary(page: Page, text: string, profile: ProfileId
 		.toBe(conversion.projectionText);
 }
 
-/**
- * Turn on Musixmatch tools in Preferences, which Genius drafts need for their export. Choosing
- * a format for a new draft sets the preference too, so call this after that choice.
- */
+/** Put a new empty draft in a format, whether the tray asks for it or offers the switch. */
+export async function chooseFormat(page: Page, profile: 'Genius' | 'Musixmatch') {
+	const answer = page
+		.getByRole('group', { name: 'Where will these lyrics go?' })
+		.getByRole('button', { name: profile, exact: true });
+	const stated = page.getByText(/^Writing for (?:Genius|Musixmatch)$/u);
+	await expect(answer.or(stated)).toBeVisible();
+	if (await answer.isVisible()) await answer.click();
+	else if ((await stated.textContent()) !== `Writing for ${profile}`)
+		await page.getByRole('button', { name: `Switch to ${profile}`, exact: true }).click();
+	await expect(stated).toHaveText(`Writing for ${profile}`);
+}
+
+/** Turn on Musixmatch tools in Preferences, which Genius drafts need for their export. */
 export async function enableMusixmatchTools(page: Page) {
 	await expect(page.getByRole('textbox', { name: 'Lyrics editor' })).toBeVisible();
 	const views = page.getByRole('navigation', { name: 'Workbench views' });
 	const phone = await views.isVisible();
 	if (phone) await views.getByRole('button', { name: 'Tools', exact: true }).click();
 	await page.getByRole('tab', { name: 'Preferences', exact: true }).click();
-	// The new-draft tray draws the same switch; this one is the Preferences panel's.
 	const toggle = page
 		.getByRole('tabpanel', { name: 'Preferences', exact: true })
 		.getByRole('switch', { name: 'Musixmatch tools' });

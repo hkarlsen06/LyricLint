@@ -170,9 +170,21 @@ test.describe('a desktop pointer', () => {
 		await expectTypingLands(page);
 	});
 
-	// The press is still on its card or its row, so that control keeps the focus
+	test('answering the format question hands the keyboard to the lyrics', async ({ page }) => {
+		await page.goto('/workbench/');
+		await settled(page);
+		await page
+			.getByRole('group', { name: 'Where will these lyrics go?' })
+			.getByRole('button', { name: 'Musixmatch', exact: true })
+			.click();
+		await expect(page.getByText('Writing for Musixmatch', { exact: true })).toBeVisible();
+		await settled(page);
+		await expectTypingLands(page);
+	});
+
+	// The press is still on its button or its row, so that control keeps the focus
 	// through the load it causes.
-	test('a format card and a delete from the menu keep their own focus', async ({ page }) => {
+	test('the format switch and a delete from the menu keep their own focus', async ({ page }) => {
 		await page.goto('/workbench/');
 		await settled(page);
 		await lyrics(page).fill(song);
@@ -183,11 +195,10 @@ test.describe('a desktop pointer', () => {
 		await expect.poll(() => text(page)).toBe('');
 		await settled(page);
 
-		const card = page.getByRole('button', { name: 'Lyric format: Musixmatch' });
-		await card.click();
-		await expect(card).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Switch to Musixmatch' }).click();
+		await expect(page.getByText('Writing for Musixmatch', { exact: true })).toBeVisible();
 		await settled(page);
-		await expect(card).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Switch to Genius' })).toBeFocused();
 
 		await lyrics(page).fill('A second song');
 		await title(page).fill('Surviving song');

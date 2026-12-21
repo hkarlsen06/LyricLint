@@ -31,8 +31,7 @@
 	always shows its format and its export, whatever the switch says.
 </p>
 <p>
-	Choosing a format for a new 'scribe sets the switch: on for Musixmatch, off for Genius. The same
-	switch sits above the format choice, so you can start a Genius 'scribe with the tools on. See <a
+	Choosing Musixmatch for a new 'scribe turns the switch on. Choosing Genius leaves it as it is. See <a
 		href="{resolve('docs/copy-paste/')}#formats">Main format and exports</a
 	> for the formats and the export.
 </p>

@@ -163,3 +163,66 @@ it('keeps visible lyrics beside one 16:9 floating player across desktop sizes an
 	expect(youtube.players).toHaveLength(1);
 	expect(source.destroyed).toBe(false);
 });
+
+it.each(['asking', 'settled'])(
+	'keeps the %s start tray clear of the floating player',
+	async (state) => {
+		const player = createMediaPlayer({
+			feedback: createFeedbackState(),
+			createAudio: () => new StubAudio().asMediaElement(),
+			createObjectUrl: () => 'blob:test',
+			revokeObjectUrl: () => {},
+			loadYouTubeApi: createStubYouTubeApi().load,
+			scheduleYouTubePoll: createStubPoll().schedule
+		});
+		const { controller } = createTestWorkbench({
+			text: '',
+			media: { repository: createInMemoryMediaRepository([]), player }
+		});
+		await page.viewport(1440, 900);
+		const view = await render(Workspace, {
+			controller,
+			editorComponent: EditorPane,
+			harperProvider: { lint: async () => [], dispose: async () => {} }
+		});
+		await controller.media!.attachYouTube('https://youtu.be/dQw4w9WgXcQ');
+		await expect.element(page.getByRole('button', { name: 'Paste lyrics' })).toBeVisible();
+		await expect
+			.element(page.getByRole('group', { name: 'Where will these lyrics go?' }))
+			.toBeVisible();
+		if (state === 'settled') {
+			await page.getByRole('button', { name: 'Genius', exact: true }).click();
+			await expect.element(page.getByText('Writing for Genius')).toBeVisible();
+		}
+		const sheet = view.container.querySelector<HTMLElement>('.editor-host')!;
+		const problems = () => {
+			const video = view.container.querySelector('.media-video__frame')!.getBoundingClientRect();
+			const bounds = sheet.getBoundingClientRect();
+			const found: string[] = [];
+			for (const node of view.container.querySelectorAll<HTMLElement>('.draft-start *')) {
+				const box = node.getBoundingClientRect();
+				if (!box.width || !box.height || node.closest('.sr-only')) continue;
+				const name = node.className || node.tagName;
+				if (box.right > video.left && box.bottom > video.top) found.push(`${name} meets the video`);
+				if (box.left < bounds.left || box.top < bounds.top) found.push(`${name} leaves the sheet`);
+				if (node.matches('button') && node.scrollWidth > node.clientWidth)
+					found.push(`${name} overflows`);
+			}
+			return found;
+		};
+		for (const [width, height] of [
+			[1920, 1080],
+			[1440, 900],
+			[1243, 939],
+			[1100, 800],
+			[1000, 800],
+			[720, 800],
+			[600, 900]
+		]) {
+			await page.viewport(width, height);
+			await expect.poll(problems, { message: `${width}x${height}` }).toEqual([]);
+			if (import.meta.env.VITE_TRAY_SHOTS)
+				await page.screenshot({ path: `${import.meta.env.VITE_TRAY_SHOTS}/${state}-${width}.png` });
+		}
+	}
+);

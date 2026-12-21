@@ -73,7 +73,7 @@ test.each([1280, 360, 390])(
 		controller.setMusixmatchToolsEnabled(true);
 		const original = controller.snapshot;
 		await render(DocumentToolbar, { controller });
-		expect(screen.queryByRole('button', { name: 'Lyric format: Musixmatch' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Switch to Musixmatch' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Copy Genius' })).toBeVisible();
 		const opener = screen.getByRole('button', { name: 'Export to Musixmatch' });
 		await userEvent.click(opener);

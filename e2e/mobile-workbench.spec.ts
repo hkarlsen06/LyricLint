@@ -70,7 +70,7 @@ test('hidden Song clear preserves a saved primary and native history', async ({ 
 	await page.getByRole('button', { name: 'Delete lyrics and details', exact: true }).click();
 	await expectLyrics(page, '');
 	await expect(page.locator('.profile-picker')).toHaveText('Musixmatch');
-	await expect(page.getByRole('button', { name: 'Lyric format: Genius' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Switch to Genius' })).toHaveCount(0);
 	async function history(name: 'Undo' | 'Redo') {
 		await page.getByRole('button', { name: 'Document', exact: true }).click();
 		await page.locator('.document-toolbar').getByRole('button', { name, exact: true }).click();

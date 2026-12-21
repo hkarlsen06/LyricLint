@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enableMusixmatchTools } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
 
 // These cases exercise editing and history, not the animated startup.
 test.use({ reducedMotion: 'reduce' });
@@ -60,7 +60,7 @@ async function musixmatchDraft(page: Page, text: string): Promise<void> {
 	await page.goto('/workbench/');
 	await enableMusixmatchTools(page);
 	await page.getByRole('button', { name: "New 'scribe", exact: true }).click();
-	await page.getByRole('button', { name: 'Lyric format: Musixmatch' }).click();
+	await chooseFormat(page, 'Musixmatch');
 	await editor(page).fill(text);
 	await expect.poll(() => lyrics(page)).toBe(text);
 	// The fixture is a previous edit, not part of the actions being undone.

@@ -62,7 +62,7 @@ import { maxScribeBytes, ScribeFormatError } from '#lib/scribe/contracts.js';
 import type { ScribeProjectInput } from '#lib/scribe/format.js';
 import { canonicalLineBreaks } from '#lib/core/line-numbers.js';
 import { profileSources } from '#lib/profiles/sources.js';
-import type { ProfileId } from '#lib/profiles/types.js';
+import { profileLabels, type ProfileId } from '#lib/profiles/types.js';
 import { applyPerformerRecordDelta } from '#lib/editor/extensions/conversion-roster.js';
 import { renamedPerformer, allocatePerformerColor } from '#lib/performers/index.js';
 import { renderProfile } from '#lib/conversion/index.js';
@@ -208,7 +208,8 @@ export interface WorkbenchController {
 	adoptPastedPerformers(performers: readonly PerformerRecord[]): void;
 	exportOriginalRecovery(): Promise<void>;
 	readonly profile: ProfileId;
-	readonly pendingProfile: ProfileId | undefined;
+	/** Whether the new draft asks for its format, which a workspace does once. */
+	readonly asksFormat: boolean;
 	readonly exportSession: number;
 	requestExport(): void;
 	readonly writing: DraftWriting;
@@ -558,7 +559,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	let knownSectionLinks = $state<readonly SectionLink[]>(deps.initialDraft.sectionLinks ?? []);
 	let metadataEditorReady = true;
 	let exportSession = $state(0);
-	let pendingProfile = $state<ProfileId | undefined>();
 	let profileSession = $state(0);
 	let draftSession = $state(1);
 	// The page's own load is the first arrival.
@@ -658,7 +658,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				metadataEditorReady = false;
 				draftSession += 1;
 				noteArrival();
-				pendingProfile = undefined;
 				resetLinking();
 				linkOutcome = undefined;
 				roster.reset(nextDraft.performers);
@@ -1369,8 +1368,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		get profile() {
 			return draft.writing.profile;
 		},
-		get pendingProfile() {
-			return pendingProfile;
+		get asksFormat() {
+			return draft.asksFormat;
 		},
 		get geniusText() {
 			const conversion = editorSession.snapshot.conversion;
@@ -1383,8 +1382,12 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			const record = draft.draftFromSnapshot();
 			const model = importDocument({ text: '', profile, language: controller.language });
 			if (!model.ok) return;
+			// Answering removes the control that was pressed, so the keyboard goes
+			// on to the lyrics. The later switch stays under the press and keeps it.
+			const answered = draft.asksFormat;
 			draft.chooseProfile(profile);
-			setMusixmatchToolsEnabled(profile === 'musixmatch');
+			// Never off: someone moving between the formats uses both.
+			if (profile === 'musixmatch') setMusixmatchToolsEnabled(true);
 			record.writing = draft.writing;
 			record.conversion = createConversionEnvelope(model.value, profile, profilePolicyVersions);
 			const opened = deps.onOpenDraft?.(record) ?? {
@@ -1395,6 +1398,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			editorSession.resetRevisionGuard();
 			draftSession += 1;
 			profileSession += 1;
+			if (answered) noteArrival();
+			feedback.announce(`Writing for ${profileLabels[profile]}.`);
 		},
 		get editor() {
 			return editorSession.editor;

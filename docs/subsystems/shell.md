@@ -34,7 +34,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 | Song, Preferences tabs                                                                     | `src/lib/ui/tools/SongPanel.svelte`, `PreferencesPanel.svelte`                                        |
 | Assistant: tab, site dialog, transcript                                                    | `AssistantPanel.svelte`, `AssistantHost.svelte` + `AssistantDialog.svelte`, `AssistantConversation.svelte`, `AssistantAnswer.svelte` |
 | Empty document guidance (`Paste or type your lyrics here`)                                 | `src/lib/editor/extensions/document-placeholder.ts`                                                   |
-| New-draft format choice (`Choose a format`)                                                | `src/lib/ui/layout/DraftStart.svelte`                                                                 |
+| New-draft format (`Where will these lyrics go?`)                                           | `src/lib/ui/layout/DraftStart.svelte`                                                                 |
 | Tooltips and shortcut disclosure                                                           | `ControlTooltip.svelte`, `src/lib/ui/state/control-tooltip.svelte.ts`                                 |
 | Toasts and announcements                                                                   | `ToastRegion.svelte`, `LiveRegion.svelte` (mounted in `src/routes/(app)/+layout.svelte`), `feedback.svelte.ts` |
 | Boot screen and navigation splash (`docs/subsystems/site.md`)                              | `NavigationSplash.svelte`, `BootScreen.svelte`                                                        |
@@ -193,28 +193,32 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   languages visible even without findings, with reviewed languages and grammar limits in
   Checking coverage.
 
-- The empty new draft asks for its format in the document sheet, not the toolbar
-  (`DraftStart.svelte`): a heading, one sentence, and two cards named `Lyric format: Genius`
-  and `Lyric format: Musixmatch` in a group named `Lyric format`. Each card says what the
-  format means and shows a two-line sample in the editor's faces (phones drop the samples).
-  The chosen card rises with the accent ring and a filled check, and is pressed; every card
-  keeps one box whether chosen or not. A `Musixmatch tools` switch row sits directly above the
-  cards (see the preference below), never under them: the tray rests on the sheet's foot, so a
-  row below the cards lifts them over the middle of the sheet, and the e2e suites' editor
-  clicks land on a card. A short phone and the raised keyboard drop its hint line. Under the
-  cards the tray holds the ways to begin:
+- The start tray (`DraftStart.svelte`) sits at the empty sheet's foot, not in the toolbar. It
+  asks for the format once per workspace: `Where will these lyrics go?` over two equal buttons,
+  `Genius` and `Musixmatch`, with neither shown as chosen. An answer puts the question away and
+  hands the keyboard to the lyrics. So does writing or pasting without answering, which starts
+  a Genius draft: any other saved draft settles the question (`controller.asksFormat`, false
+  until the stored choice and the draft list are both read, so it never flashes).
+- Every later new draft starts in the last chosen format and states it in one line, `Writing
+  for Genius`, beside a quiet `Switch to Musixmatch`. The switch keeps its focus. Do not bring
+  back cards that stay up after a choice: the user reported that they never felt decided. Under
+  the format the tray holds the ways to begin:
   `Paste lyrics` on the contrast tier, one line saying typing works too, and a quiet
   `Load a sample 'scribe` where `canLoadSample` allows it. The sample's row keeps its height
-  when the sample is withdrawn, so choosing a format moves nothing above it. The ways to begin
+  when the sample is withdrawn, and the tray grows upward from the foot, so neither the answer
+  nor the switch moves them. The ways to begin
   stay for as long as the document is empty (`controller.isEmpty`), so a cleared draft shows
-  them without the format choice. A short phone draws the cards as names alone, and with the
-  keyboard up (`data-keyboard-inset`) the tray keeps only the choice and the paste. The tray
-  rests at the sheet's foot, clear of where a press starts writing: it stays in the sheet's
-  lower half by shedding rows as the sheet gets shorter (the samples at 40rem, the lede, card
-  details and switch hint at 37rem, the typing hint and sample action at 30rem). Those tiers
+  them without the format. With the
+  keyboard up (`data-keyboard-inset`) the tray keeps only the format and the paste. It stays
+  clear of where a press starts writing, in the sheet's
+  lower half, by shedding rows as the sheet gets shorter (the question's hint at 32rem, the
+  typing hint and sample action at 27rem). Those tiers
   query the sheet's height, not the window's, through a size container on the tray's own
   full-sheet frame, because stacked panels halve the sheet; on the editor region the
-  containment would capture the editor's fixed popovers. It is absolutely
+  containment would capture the editor's fixed popovers. A floating YouTube player takes the
+  sheet's corner, so Workspace hands the frame its size (`--draft-start-clear-end`, and
+  `--draft-start-clear-bottom` in windows under 44rem) and the tray centers in the room left
+  (`DesktopMedia.svelte.test.ts`). It is absolutely
   positioned with presses only on its controls, so the ghost transcription, typing and paste
   behave exactly as without it, and its exit moves no lyric line. It fades out over `--duration-fast` once writing begins, instantly under reduced
   motion. While it is open the toolbar draws no format and no format divider. Once writing
@@ -323,7 +327,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - The keyboard follows an arrival into the lyrics. The controller counts each action that
   ends with the keyboard owed to them (`lyricsArrivals`): the page's own load, a draft
   arriving by New, Open (the open draft's own row included), a duplicate, an import or a
-  hand-off, and `Paste lyrics` or the sample filling the empty draft. `Workspace.svelte`
+  hand-off, the answer to the format question, and `Paste lyrics` or the sample filling the empty draft. `Workspace.svelte`
   answers each once the editor for the session has reported ready (`settleArrival`). On a
   fine pointer the lyrics take focus at the draft's caret, and at a caret only: a range
   that came back with the draft, or that the panel put over its leading finding after a
@@ -335,7 +339,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   typing. An open modal keeps its focus, and a page load never takes focus the reader has
   already placed. The focus is the workbench's own move and does not retire the entrance
   (`withoutRetiringEntrance`). Two loads raise no arrival, because the press that caused
-  them is still on its control: a format card, and a delete (the open draft from the menu
+  them is still on its control: the format switch, and a delete (the open draft from the menu
   or Review's recent list, and `Delete all`). Paste's two refusals focus the lyrics on every
   device, because the user still has to do the pasting there. Pins: `workbench.test.ts`
   (*the keyboard is owed to the lyrics on arrival*), `e2e/lyrics-focus.spec.ts`.
@@ -485,7 +489,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   (*reports a chord that declines…*), `Workspace.svelte.test.ts` (*shows a refusing
   shortcut…*), `feedback.test.ts` (*reports a refusal…*).
 - The empty document is one message split across surfaces: ghost transcription in the editor,
-  the start tray at the sheet's foot (the format choice while the draft is new, then
+  the start tray at the sheet's foot (the format while the draft is new, then
   `Paste lyrics` and the sample; refusals toast *and* announce via `report`), a toolbar with no
   contrast action, a waiting panel that offers nothing, and no counts anywhere. `controller.isEmpty` / `canLoadSample` are the single answers;
   `.right-panel__pane` must keep `[hidden]` out of its `display` rule
@@ -505,10 +509,10 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   waits. Pinned in `PreferencesPanel.svelte.test.ts`.
 - `Musixmatch tools` draws in every language. Its stored value (`musixmatchTools`) wins; with
   none stored it is on once any draft in the workspace is Musixmatch or carries an edited
-  export, so Genius-only users start without the other format's tools. Choosing a format for
-  a new draft stores it: on for Musixmatch, off for Genius. The new-draft tray draws the same
-  switch directly above the format cards, so a Genius draft can start with the tools on; under Musixmatch
-  it reads on and is disabled, since a Musixmatch draft always draws them. The controller owns the derivation; components read only
+  export, so Genius-only users start without the other format's tools. Choosing
+  Musixmatch for a new draft stores it on; choosing Genius leaves it alone, since someone who
+  moves between the formats uses both. The switch draws in Preferences only. A Musixmatch draft
+  always draws the tools. The controller owns the derivation; components read only
   `musixmatchToolsEnabled` and `showsFormatTools`.
 - Every transient surface dismisses on `Escape`, its own control, and an outside press: use
   `dismissOnOutside`, never a hand-rolled listener; the callback moves no focus and abandons

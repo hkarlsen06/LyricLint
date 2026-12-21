@@ -1,4 +1,4 @@
-import { enableMusixmatchTools, exportOutput } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools, exportOutput } from './format-fixture.js';
 import { expect, test, type Page } from '@playwright/test';
 
 async function text(page: Page): Promise<string> {
@@ -163,7 +163,7 @@ test('each draft restores its own format and lyrics after immediate reload', asy
 	expect(await text(page)).toBe('[Verse]\nMoon words');
 	await page.getByRole('button', { name: 'Document', exact: true }).click();
 	await page.getByRole('button', { name: "New 'scribe", exact: true }).click();
-	await page.getByRole('button', { name: 'Lyric format: Musixmatch' }).click();
+	await chooseFormat(page, 'Musixmatch');
 	await editor.fill('Sun words');
 	await title.fill('Sun draft');
 	await title.press('Enter');
