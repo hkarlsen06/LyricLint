@@ -610,20 +610,32 @@ function timeGutterHintOut(_view: EditorView, _line: BlockInfo, event: Event): b
  * what says a row is pressable at all.
  */
 export function anchorHintsOnLineNumbers() {
+	const hintedCell = (event: Event) =>
+		event.target instanceof Element
+			? event.target.closest('.ll-line-seek, .ll-linked-change')
+			: null;
 	return {
 		mouseover: (_view: EditorView, _line: BlockInfo, event: Event): boolean => {
-			const cell = event.target instanceof Element ? event.target.closest('.ll-line-seek') : null;
+			const cell = hintedCell(event);
 			if (!cell) return false;
-			// The keystroke only on the caret's own line, `timeGutterHint`'s rule:
-			// `Ctrl-Alt-Enter` plays the caret's line, and this cell is any line.
-			showControlHint(cell, {
-				label: 'Play from this line',
-				shortcut: cell.classList.contains('cm-activeLineGutter') ? seekKeystroke : undefined
-			});
+			// The dot a linked edit leaves (`linked-edit.ts`) has no words of its own.
+			// The press clears it before the number plays again.
+			if (cell.classList.contains('ll-linked-change'))
+				showControlHint(cell, {
+					label: 'Changed by your edit in a linked section',
+					note: 'Click to clear.'
+				});
+			else
+				showControlHint(cell, {
+					label: 'Play from this line',
+					// Only on the caret's own line, `timeGutterHint`'s rule: `Ctrl-Alt-Enter`
+					// plays the caret's line, and this cell is any line.
+					shortcut: cell.classList.contains('cm-activeLineGutter') ? seekKeystroke : undefined
+				});
 			return false;
 		},
 		mouseout: (_view: EditorView, _line: BlockInfo, event: Event): boolean => {
-			const cell = event.target instanceof Element ? event.target.closest('.ll-line-seek') : null;
+			const cell = hintedCell(event);
 			if (!cell) return false;
 			const related = event instanceof MouseEvent ? event.relatedTarget : null;
 			if (related instanceof Node && cell.contains(related)) return false;

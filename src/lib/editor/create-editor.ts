@@ -133,7 +133,7 @@ import {
 	typeOnlyHereField,
 	typeOnlyHereNotifier
 } from './extensions/section-links.js';
-import { linkedEdits, settleLinkedEdits } from './extensions/linked-edit.js';
+import { clearLinkedMark, linkedEdits, settleLinkedEdits } from './extensions/linked-edit.js';
 import { conversionLinkMarks } from './extensions/conversion-linked.js';
 import { caretLayer } from './extensions/caret-layer.js';
 import {
@@ -868,6 +868,8 @@ export function createLyricEditor(
 				// without aiming; the press below is unchanged.
 				...anchorHintsOnLineNumbers(),
 				mousedown: (view, line, event) => {
+					// A marked line's press clears its mark. The next one plays.
+					if (clearLinkedMark(view, line, event)) return true;
 					// An untimed line is not this control's, so the press is left unclaimed
 					// and the run is not told about it either: a rewind on a row with no
 					// pointer cursor is an affordance that works on some lines and silently

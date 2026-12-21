@@ -101,6 +101,7 @@ export class SectionLinkMarker extends WidgetType {
 
 	private render(marker: HTMLElement): void {
 		const { link, mode } = markers.get(marker)!;
+		marker.dataset.header = String(this.headerFrom);
 		marker.classList.toggle('ll-section-link-marker--local', this.local);
 		mode.setAttribute('aria-pressed', String(this.local));
 		link.setAttribute(
@@ -193,12 +194,17 @@ export class SectionLinkMarker extends WidgetType {
 		for (const control of [link, mode]) {
 			const showHint = () =>
 				showControlHint(control, {
-					label: control === link ? 'Manage linking' : current.widget.modeDescription()
+					label: control === link ? 'Manage linking' : current.widget.modeDescription(),
+					// The first lyric is right under the header.
+					side: 'above'
 				});
 			const releaseHint = () => releaseControlHint(control);
 			control.addEventListener('pointerenter', showHint);
 			control.addEventListener('pointerleave', releaseHint);
-			control.addEventListener('focus', showHint);
+			// Focus handed back by a closing dialog asked for no name.
+			control.addEventListener('focus', () => {
+				if (control.matches(':focus-visible')) showHint();
+			});
 			control.addEventListener('blur', releaseHint);
 			control.addEventListener('keydown', (event) => {
 				if (event.key === 'Escape') releaseHint();
@@ -241,13 +247,10 @@ export class SectionLinkMarker extends WidgetType {
 		current.widget = this;
 		this.render(marker);
 		this.measure(marker, view);
-		for (const control of [current.link, current.mode]) {
-			if (control.matches(':hover') || document.activeElement === control) {
-				showControlHint(control, {
-					label: control === current.link ? 'Manage linking' : this.modeDescription()
-				});
-			}
-		}
+		// The lyrics or the links changed, so the pointer resting here is no longer
+		// asking: a hint raised again on every key would sit over the lyrics.
+		releaseControlHint(current.link);
+		releaseControlHint(current.mode);
 		return true;
 	}
 
@@ -379,27 +382,13 @@ export const sectionLinkTheme = EditorView.baseTheme({
 		backgroundColor: 'var(--color-danger-surface)',
 		boxShadow: 'inset var(--space-1) 0 0 var(--color-danger)'
 	},
-	// Three line styles, so the three states part without their colour: solid
-	// reaches every copy, dashed reaches some, dotted is this copy's own. All are
-	// text decoration, which draws over a performer tint and is never copied.
+	// Text decoration, so it draws over a performer tint and is never copied.
 	'.ll-link-divergent': {
 		textDecorationLine: 'underline',
 		textDecorationStyle: 'dotted',
 		textDecorationThickness: '1px',
 		textDecorationColor: 'var(--color-text-muted)',
 		textUnderlineOffset: '0.25em'
-	},
-	'.ll-link-shared': {
-		textDecorationLine: 'underline',
-		textDecorationStyle: 'solid',
-		textDecorationThickness: '2px',
-		textDecorationColor: 'color-mix(in oklch, var(--color-accent) 55%, transparent)',
-		textDecorationSkipInk: 'none',
-		textUnderlineOffset: '0.3em'
-	},
-	'.ll-link-shared--some': { textDecorationStyle: 'dashed' },
-	'.ll-link-shared--split': {
-		boxShadow: 'inset 2px 0 0 color-mix(in oklch, var(--color-accent) 55%, transparent)'
 	},
 	// On a phone the strip above the lyrics states the scope and holds both
 	// choices as full-size targets. The header keeps its link mark and nothing

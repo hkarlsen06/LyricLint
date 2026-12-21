@@ -330,18 +330,16 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   whether that rule's block is in view. Moving the caret up or down through 16-line choruses
   leaves the scope on screen at every stop. `linked-edit.svelte.test.ts` pins the bar, and
   `conversion-linked.svelte.test.ts` pins it over a Musixmatch rule.
-- **The active section's lyrics show what is shared.** There are three underlines, all
-  `Decoration.mark` text decoration, so they add no character, draw over a performer tint and
-  are never copied. A solid line marks words every other copy shares, a dashed line words only
-  some share, and a dotted line words that are this copy's own. Where two dashed stretches meet
-  and reach different copies, the second starts with a tick. Solid and dashed lines are drawn
-  only in the section holding the caret, and not while that section is edited alone. The dotted
-  line is drawn in every linked section. An unlinked section draws none. `sharedStretchMarks`
-  (`linked-scope.ts`) draws them for both formats. A Musixmatch draft's stretches are its link's
-  stored passages, cut to the stanza the link reaches (`conversionLinkMarks`). The scope label is
-  the authority on one key: where a copy holds a rewritten spelling the mirror writes to it
-  whole or not at all, so a key inside a solid stretch can reach fewer copies than the line
-  shows, and the label then says so.
+- **Lyrics are marked only where a copy differs.** A dotted line marks words that are this
+  copy's own, in every linked section, wherever the caret is. Shared words draw nothing: in a
+  linked section that is nearly all of them, so an accent underline covered whole choruses and
+  was removed at the user's request. Do not bring it back. The scope label says where a key
+  lands. The line is `Decoration.mark` text decoration, so it adds no character, draws over a
+  performer tint and is never copied. `ownWordMarks` (`linked-scope.ts`) draws it for both
+  formats. A Musixmatch draft's shared stretches are its link's stored passages, cut to the
+  stanza the link reaches (`conversionLinkMarks`).
+- **Nothing about a link covers the lyrics being written.** The hints of the header's link
+  controls open above them (`side: 'above'`), and an edit closes one a resting pointer opened.
 - **On a phone the bar is the scope control.** The strip above the lyrics has no room for a
   sentence beside its commands (71px free at 390px wide, 41px at 360px), so the bar sits under
   it, across the editor's top edge, whenever the caret is in a linked section. It is one 44px
@@ -379,10 +377,13 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   own change: the receipt never names the section being typed in, and its header gets no mark. A run that leaves the other copies as they were (a letter typed and deleted) has no
   receipt. It is drawn and announced once per run, never per key, and its controls never take
   focus. The announcement is keyed on the run and its sentence (`LinkedEditSummary.run`), so a
-  second run that reaches the same copies is heard again. It sits at the end of the edited line, inside the scroller, and gives up its line jumps
-  and then its key hint to fit there. With no room, or with that line out of view, it is a row
-  of the bar on the editor's edge, which shows it in place of the scope while the caret stands
-  where the edit left it. Neither seat moves a line or covers the edited one. It stays through
+  second run that reaches the same copies is heard again. It sits on the header row of the section
+  typed in (a Musixmatch section's rule), after the link controls and in place of the scope
+  stated there, inside the scroller. That is the one row beside the edit nobody writes on: at
+  the end of the edited line it covered lyrics. It gives up its line jumps and then its key
+  hint to fit. With no room, or with that row out of view, it is a row of the bar on the
+  editor's edge, in place of the scope, and only while the caret stands where the edit left it
+  (after `Keep only here` it stays, for its `Undo`). A phone always uses the bar. It stays through
   caret moves and scrolling until the next edit outside the run, or until the links change
   without an edit of the run (`LinkedSource.ends`). In a Genius draft that is linking, unlinking,
   a passage change from the Linking panel, the draft's links being replaced, and the undo or redo
@@ -422,7 +423,9 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   shared words therefore reaches the copies again, and the rule says so before it is pressed.
 - **Lines a linked edit changed in other sections are marked in the gutter**, in both formats:
   a dot before the line number, and the number in semibold (`ll-linked-change` on the line-number cell, so the
-  gutter gains no column). The marks outlast the receipt and later edits, follow undo and redo,
+  gutter gains no column). Hovering one says what it means and that a click clears it
+  (`anchorHintsOnLineNumbers`). Pressing the number clears that line's mark alone
+  (`clearLinkedMark`), is no undo step, and on a timed line comes before playing: the next press plays. The marks outlast the receipt and later edits, follow undo and redo,
   and leave with `Keep only here`. History puts back the marks that stood before each step it
   passes, in either direction and however often: `linkedEditHistory` records them for a mirrored
   edit, for any edit made while lines are marked, and for every step that itself restores them

@@ -87,48 +87,20 @@ export function describeLinkedScope(
 	return scope;
 }
 
-/** Words of one section that some of the other copies in its link share. */
-export interface SharedStretch extends TextRange {
-	/** The copies that share them. */
-	others: readonly (number | string)[];
-}
-
 const divergent = Decoration.mark({ class: 'll-link-divergent' });
-const sharedAll = Decoration.mark({ class: 'll-link-shared' });
-const sharedSome = Decoration.mark({ class: 'll-link-shared ll-link-shared--some' });
-const sharedSplit = Decoration.mark({
-	class: 'll-link-shared ll-link-shared--some ll-link-shared--split'
-});
 
 /**
- * The underlines of one linked section: dotted under the words no other copy
- * shares, and, where `active`, solid under what all `copies` other sections
- * share and dashed under what only some do. `shared` is in document order.
+ * A dotted line under the words of one linked section that no other copy
+ * shares. `shared` holds the rest, in document order. Shared words draw nothing:
+ * in a linked section that is nearly all of them, and the scope label already
+ * says where an edit lands.
  */
-export function sharedStretchMarks(
-	body: TextRange,
-	shared: readonly SharedStretch[],
-	copies: number,
-	active: boolean
-): Range<Decoration>[] {
+export function ownWordMarks(body: TextRange, shared: readonly TextRange[]): Range<Decoration>[] {
 	const marks: Range<Decoration>[] = [];
 	let at = body.from;
-	let before: { to: number; reach: string } | undefined;
 	for (const member of shared) {
 		if (at < member.from && at < body.to)
 			marks.push(divergent.range(at, Math.min(member.from, body.to)));
-		if (active && member.from < member.to) {
-			const reach = member.others.join(',');
-			const every = member.others.length === copies;
-			// Two stretches that reach different copies and meet: the second
-			// starts with a tick, since one dashed line would read as one stretch.
-			const split =
-				!every && before?.to === member.from && before.reach !== reach && before.reach !== '';
-			marks.push(
-				(every ? sharedAll : split ? sharedSplit : sharedSome).range(member.from, member.to)
-			);
-			before = { to: member.to, reach: every ? '' : reach };
-		}
 		at = Math.max(at, member.to);
 	}
 	if (at < body.to) marks.push(divergent.range(at, body.to));
@@ -182,7 +154,7 @@ export interface LinkedSections {
 	/** What every linking surface calls the section at `key`. */
 	name(key: number): string | undefined;
 	/** The section whose lyrics hold `position`. */
-	at(position: number): { key: number; name: string } | undefined;
+	at(position: number): { key: number; name: string; sectionId?: string } | undefined;
 }
 
 /**

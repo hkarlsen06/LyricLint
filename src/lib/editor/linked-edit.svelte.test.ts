@@ -1,3 +1,4 @@
+import { shownControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { waitFor } from '@testing-library/dom';
 import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
@@ -389,49 +390,61 @@ describe('the scope where the caret is', () => {
 		await waitFor(() => expect(dock()).toBeUndefined());
 	});
 
-	it('underlines what the section under the caret shares, dashed where only some copies share it', async () => {
-		const { view, select, text, editor } = await setup(PARTIAL);
-		const shared = () => [...view.container.querySelectorAll<HTMLElement>('.ll-link-shared')];
-		const sectionOf = (mark: HTMLElement) => {
-			let line = mark.closest('.cm-line');
-			while (line && !/^\[.*\]/u.test(line.textContent)) line = line.previousElementSibling;
-			return line?.textContent.match(/^\[[^\]]*\]/u)?.[0];
-		};
-
+	it('underlines only the words one copy has to itself, and never the shared ones', async () => {
+		const { view, select, text } = await setup(PARTIAL);
 		await select(text().indexOf('Never let me go') + 2);
-		await waitFor(() => expect(shared().length).toBeGreaterThan(0));
-		// Only the section holding the caret is marked.
-		expect(new Set(shared().map(sectionOf))).toEqual(new Set(['[Chorus 1]']));
-		const some = shared().filter((mark) => mark.classList.contains('ll-link-shared--some'));
-		const every = shared().filter((mark) => !mark.classList.contains('ll-link-shared--some'));
-		// `me` is sung in the first two choruses and not in the third.
-		expect(some.map((mark) => mark.textContent).join('')).toContain('me');
-		expect(every.map((mark) => mark.textContent).join('|')).toContain(LINE);
-		// The two read apart without their colour, and neither adds a character.
-		expect(getComputedStyle(every[0]!).textDecorationStyle).toBe('solid');
-		expect(getComputedStyle(some[0]!).textDecorationStyle).toBe('dashed');
-		for (const mark of shared()) {
-			expect(getComputedStyle(mark, '::before').content).toBe('none');
-			expect(getComputedStyle(mark, '::after').content).toBe('none');
-			expect(text()).toContain(mark.textContent);
-		}
-		// The third chorus's own word keeps the dotted line every linked section draws.
-		const local = [...view.container.querySelectorAll<HTMLElement>('.ll-link-divergent')];
-		expect(local.map((mark) => mark.textContent).join('')).toContain('you');
-		expect(getComputedStyle(local[0]!).textDecorationStyle).toBe('dotted');
-
-		// Nothing is shared from a section that is in no link, or from one edited alone.
-		await select(text().indexOf('Something'));
-		await waitFor(() => expect(shared()).toHaveLength(0));
-		await select(text().indexOf('Never let me go') + 2);
-		await waitFor(() => expect(shared().length).toBeGreaterThan(0));
-		editor.typeOnlyHere?.(text().indexOf('[Chorus 1]'));
-		await waitFor(() => expect(shared()).toHaveLength(0));
+		const local = () => [...view.container.querySelectorAll<HTMLElement>('.ll-link-divergent')];
+		await waitFor(() =>
+			expect(
+				local()
+					.map((mark) => mark.textContent)
+					.join('')
+			).toContain('you')
+		);
+		// The chorus holding the caret is shared whole, so nothing in it is drawn on.
+		const own = local()
+			.map((mark) => mark.textContent)
+			.join('|');
+		expect(own).not.toContain(LINE);
+		for (const mark of local()) expect(getComputedStyle(mark).textDecorationStyle).toBe('dotted');
+		expect(view.container.querySelector('.ll-link-shared')).toBeNull();
 	});
 });
 
+it('says what the dot on a changed line means while the pointer is on it', async () => {
+	const { view, select, lineEnd, type } = await setup();
+	await select(lineEnd());
+	await type('s');
+	const dot = () => view.container.querySelector('.cm-lineNumbers .ll-linked-change');
+	await waitFor(() => expect(dot()).toBeTruthy());
+	dot()!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+	expect(shownControlHint()).toMatchObject({
+		label: 'Changed by your edit in a linked section',
+		note: 'Click to clear.'
+	});
+	dot()!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+	await waitFor(() => expect(shownControlHint()).toBeUndefined());
+});
+
+it('clears one dot when its line number is pressed, and changes no lyric', async () => {
+	const { view, select, lineEnd, type, text } = await setup();
+	await select(lineEnd());
+	await type('s');
+	const dots = () => [
+		...view.container.querySelectorAll<HTMLElement>('.cm-lineNumbers .ll-linked-change')
+	];
+	await waitFor(() => expect(dots().length).toBeGreaterThan(1));
+	const before = dots().map((dot) => dot.textContent);
+	const lyrics = text();
+	dots()[0]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+	await userEvent.click(dots()[0]!);
+	await waitFor(() => expect(dots().map((dot) => dot.textContent)).toEqual(before.slice(1)));
+	expect(shownControlHint()).toBeUndefined();
+	expect(text()).toBe(lyrics);
+});
+
 describe('where the receipt sits', () => {
-	it('sits beside the edited line with what fits, and stays with that line', async () => {
+	it('sits on the header row in place of the scope, clear of every lyric line', async () => {
 		await page.viewport(1440, 900);
 		try {
 			const { view, dock, select, lineEnd, type, text, lineElement } = await setup();
@@ -450,36 +463,40 @@ describe('where the receipt sits', () => {
 			// With room, all of it: the sentence, a jump per copy, the key, Undo.
 			expect(visible('.ll-linked-receipt__line').map((jump) => jump.textContent)).toHaveLength(2);
 			expect(visible('.ll-linked-receipt__keep kbd')).toHaveLength(1);
-			const besideLine = () => {
-				const line = lineElement(`${LINE}s`)!.getBoundingClientRect();
+			const onHeaderRow = () => {
+				const header = lineElement('[Chorus 1]')!;
+				const row = header.getBoundingClientRect();
 				const box = seated()!.getBoundingClientRect();
-				// On the line's own row, and clear of its words.
-				expect(box.top).toBeGreaterThanOrEqual(line.top - 4);
-				expect(box.bottom).toBeLessThanOrEqual(line.bottom + 4);
-				const words = document.createRange();
-				words.selectNodeContents(lineElement(`${LINE}s`)!);
-				expect(box.left).toBeGreaterThan(words.getBoundingClientRect().right);
+				expect(box.top).toBeGreaterThanOrEqual(row.top - 4);
+				expect(box.bottom).toBeLessThanOrEqual(row.bottom + 4);
+				const controls = header.querySelector('.ll-section-local-toggle')!;
+				expect(box.left).toBeGreaterThanOrEqual(controls.getBoundingClientRect().right);
+				const status = header.querySelector('.ll-section-link-status')!;
+				expect(getComputedStyle(status).visibility).toBe('hidden');
 			};
-			besideLine();
+			onHeaderRow();
 			expect(dock()).toBeUndefined();
 
-			// The caret moves on; the receipt stays where the edit was made.
+			// The caret moves on; the receipt stays on the row nobody writes on.
 			await select(text().indexOf('Something'));
 			await waitFor(() => expect(seated()).toBeTruthy());
-			besideLine();
+			onHeaderRow();
 
 			// With less room it gives up its jumps before it gives up its place.
-			view.container.style.width = '900px';
+			view.container.style.width = '680px';
 			await waitFor(() => expect(visible('.ll-linked-receipt__line')).toHaveLength(0));
 			expect(seated()!.querySelector('.ll-linked-receipt__keep')?.textContent).toContain(
 				'Keep only here'
 			);
-			besideLine();
+			onHeaderRow();
 
-			// With none, the bar on the editor's edge holds it whole.
+			// With none, it is laid over the lyrics only for the edit under the caret.
 			view.container.style.width = '420px';
+			await waitFor(() => expect(seated()).toBeNull());
+			expect(dock()).toBeUndefined();
+			await select(lineEnd() + 1);
+			await type('s');
 			await waitFor(() => expect(dock()?.classList.contains('ll-link-dock--receipt')).toBe(true));
-			expect(seated()).toBeNull();
 			expect(dock()!.querySelector('.ll-linked-receipt__text')?.textContent).toBe(
 				'Also changed Chorus 2 and Chorus 3'
 			);

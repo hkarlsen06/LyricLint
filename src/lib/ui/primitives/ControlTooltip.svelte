@@ -28,6 +28,7 @@
 		{@attach dismissOnOutside(hideControlHint)}
 	>
 		<span class="control-tooltip__label">{hint.label}</span>
+		{#if hint.note}<span>{hint.note}</span>{/if}
 		{#if hint.shortcut}
 			<kbd class="control-tooltip__key">{hint.shortcut}</kbd>
 		{/if}

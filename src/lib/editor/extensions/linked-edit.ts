@@ -20,6 +20,7 @@ import type { ViewUpdate } from '@codemirror/view';
 import type { EditorAnchorRequest, TextEdit } from '#lib/core/types.js';
 import { dismissOnOutside } from '#lib/interaction/dismiss.js';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
+import { hideControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { editingScopeLabel } from '#lib/ui/linking/scope.js';
 import { linkingSectionNames } from '../section-links.js';
 import { conversionLinkedSource } from './conversion-linked.js';
@@ -214,6 +215,11 @@ const restoreLinkedEditsEffect = StateEffect.define<LinkedEdits>({
 /** A save point: the lyrics were copied or exported, and the marks have done their job. */
 export const settleLinkedEditsEffect = StateEffect.define<null>();
 
+/** One line's mark pressed away: the writer has looked at it. Holds the line's start. */
+const clearLinkedMarkEffect = StateEffect.define<number>({
+	map: (from, changes) => changes.mapPos(from, 1)
+});
+
 function typing(transaction: Transaction): boolean {
 	return (
 		transaction.isUserEvent('input.type') ||
@@ -318,14 +324,17 @@ export const linkedEditField = StateField.define<LinkedEdits>({
 	update(value, transaction) {
 		let restored: LinkedEdits | undefined;
 		let settled = false;
+		const cleared = new Set<number>();
 		let mirrored: { source: number } | undefined;
 		for (const effect of transaction.effects) {
 			if (effect.is(restoreLinkedEditsEffect)) restored = effect.value;
 			else if (effect.is(settleLinkedEditsEffect)) settled = true;
+			else if (effect.is(clearLinkedMarkEffect)) cleared.add(effect.value);
 			else if (effect.is(linkedEditEffect)) mirrored = effect.value;
 		}
 		if (restored) return restored;
 		let marks = settled ? RangeSet.empty : value.marks;
+		if (cleared.size) marks = marks.update({ filter: (from) => !cleared.has(from) });
 		let receipt = value.receipt;
 		// The links were changed from outside the lyrics: what the receipt would
 		// take back is no longer what stands.
@@ -417,8 +426,8 @@ export interface LinkedEditSummary {
 	names: string[];
 	/** The first changed line in each of them. */
 	lines: { line: number; from: number; name: string }[];
-	/** Where the edit was made, in the section it was typed in. */
-	at: number;
+	/** The section it was typed in: where a Genius header starts, or a Musixmatch section's id. */
+	section: number | string;
 	/** The caret still stands where the edit left it. */
 	fresh: boolean;
 	/** The typing run the receipt belongs to: one object per run, shared by all its keys. */
@@ -434,9 +443,10 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 	const known = summaries.get(receipt);
 	if (known !== undefined) return known ?? undefined;
 	const sections = receipt.source.sections(state);
-	const source = sections.name(receipt.total.mapPos(receipt.baseKey, 1)) ?? 'this section';
+	const key = receipt.total.mapPos(receipt.baseKey, 1);
+	const source = sections.name(key) ?? 'this section';
+	const section = sections.at(key)?.sectionId ?? key;
 	const parts = partChanges(receipt);
-	const at = parts.own.at(-1)?.toB ?? receipt.total.mapPos(receipt.baseSpan.from, 1);
 	let summary: LinkedEditSummary | null = null;
 	if (receipt.kept) {
 		summary = {
@@ -445,17 +455,17 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 			source,
 			names: [],
 			lines: [],
-			at,
+			section,
 			fresh: false,
 			run: receipt.baseDoc
 		};
 	} else {
 		const lines = new Map<number, { line: number; from: number; name: string }>();
 		for (const chunk of parts.peers) {
-			const section = sections.at(chunk.fromB);
-			if (!section || lines.has(section.key)) continue;
+			const peer = sections.at(chunk.fromB);
+			if (!peer || lines.has(peer.key)) continue;
 			const from = touchedStarts(state, chunk.fromB, chunk.toB)[0] ?? chunk.fromB;
-			lines.set(section.key, { line: state.doc.lineAt(from).number, from, name: section.name });
+			lines.set(peer.key, { line: state.doc.lineAt(from).number, from, name: peer.name });
 		}
 		if (lines.size > 0) {
 			const reached = [...lines.values()].sort((left, right) => left.from - right.from);
@@ -466,7 +476,7 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 				source,
 				names: reached.map((entry) => entry.name),
 				lines: reached,
-				at,
+				section,
 				fresh: receipt.caret !== undefined,
 				// A run starts from the document before its first key, and keeps it.
 				run: receipt.baseDoc
@@ -559,6 +569,23 @@ export function settleLinkedEdits(view: EditorView): void {
 		view.dispatch({ effects: settleLinkedEditsEffect.of(null) });
 }
 
+/**
+ * Clear the mark on the line whose number was pressed. False when it has none,
+ * so the press is still the number's own.
+ */
+export function clearLinkedMark(view: EditorView, line: { from: number }, event: Event): boolean {
+	if (event instanceof MouseEvent && event.button !== 0) return false;
+	let marked = false;
+	view.state.field(linkedEditField, false)?.marks.between(line.from, line.from, () => {
+		marked = true;
+	});
+	if (!marked) return false;
+	// The cell stops being hinted under the pointer, so nothing else would release it.
+	hideControlHint();
+	view.dispatch({ effects: clearLinkedMarkEffect.of(line.from) });
+	return true;
+}
+
 const OUTCOME_LINES = 4;
 
 function quietButton(label: string, run: () => void): HTMLButtonElement {
@@ -612,7 +639,7 @@ function drawReceipt(target: HTMLElement, summary: LinkedEditSummary, view: Edit
 	target.replaceChildren(...parts);
 }
 
-/** How much of the receipt fits beside the edited line: all of it, without its line jumps, or without the key either. */
+/** How much of the receipt fits on the section's header row: all of it, without its line jumps, or without the key either. */
 type Seat = 'full' | 'brief' | 'bare';
 
 interface Placement {
@@ -620,6 +647,8 @@ interface Placement {
 	scope: boolean;
 	receipt: 'none' | 'inline' | 'dock';
 	seat: Seat;
+	/** The link controls an inline receipt sits after. */
+	controls: HTMLElement | undefined;
 	side: 'top' | 'bottom';
 	left: number;
 	x: number;
@@ -640,9 +669,10 @@ let surfaces = 0;
  * line would be under it). Its first row names the section and states the
  * scope: with a pointer, while the header that states them is out of view; on
  * a phone, whenever the caret is in a linked section, as the one control that
- * opens both ways of typing. Its second row is the receipt, when there is no
- * room for that beside the edit. The receipt's other seat is the end of the
- * edited line, inside the scroller, so it scrolls with that line.
+ * opens both ways of typing. Its second row is the receipt, when the header
+ * row has no room for it or is out of view. The receipt's own seat is that
+ * row, after the link controls and in place of the scope stated there. It is
+ * the one row beside the edit that nobody writes on.
  */
 class LinkedEditSurface {
 	private readonly dock = document.createElement('div');
@@ -662,6 +692,8 @@ class LinkedEditSurface {
 	/** The seated receipt's width at each size, read once per drawing. */
 	private widths: Record<Seat, number> | undefined;
 	private placed: Placement | undefined;
+	/** The link controls the receipt is seated after, whose own sentence rests meanwhile. */
+	private seat: HTMLElement | undefined;
 	private announced: string | undefined;
 	private announcedRun: object | undefined;
 	private open = false;
@@ -885,6 +917,21 @@ class LinkedEditSurface {
 		callbacks?.onAnnouncement(`${message}. ${keepOnlyHereShortcut} keeps the change only here.`);
 	}
 
+	/** The link controls on the header row of the section the last edit was typed in. */
+	private controls(section: number | string): HTMLElement | undefined {
+		const content = this.view.contentDOM;
+		if (typeof section === 'number')
+			return (
+				content.querySelector<HTMLElement>(`.ll-section-link-controls[data-header="${section}"]`) ??
+				undefined
+			);
+		return (
+			content
+				.querySelector(`.ll-conversion-link__open[data-section-link="${CSS.escape(section)}"]`)
+				?.closest<HTMLElement>('.ll-conversion-link') ?? undefined
+		);
+	}
+
 	private read(view: EditorView): Placement {
 		const state = view.state;
 		const scroller = view.scrollDOM.getBoundingClientRect();
@@ -911,12 +958,14 @@ class LinkedEditSurface {
 		const trayInset = reserve('--editor-actions-inset');
 		let receipt: Placement['receipt'] = 'none';
 		let seat: Seat = 'full';
+		let controls: HTMLElement | undefined;
 		let x = 0;
 		let y = 0;
 		if (this.drawn) {
-			receipt = 'dock';
-			const at = Math.min(this.drawn.at, state.doc.length);
-			const end = phone ? null : view.coordsAtPos(state.doc.lineAt(at).to, -1);
+			// Over the lyrics only while it answers the edit under the caret.
+			if (phone || this.drawn.fresh || this.drawn.kept) receipt = 'dock';
+			controls = phone ? undefined : this.controls(this.drawn.section);
+			const end = [...(controls?.querySelectorAll('button') ?? [])].at(-1)?.getBoundingClientRect();
 			if (!this.widths && this.inline.offsetWidth > 0) {
 				const gap = parseFloat(getComputedStyle(this.inline).columnGap) || 0;
 				const span = (selector: string) =>
@@ -933,9 +982,9 @@ class LinkedEditSurface {
 				end && end.top < scroller.top + reserve('--editor-actions-height') + 2 * trayInset
 					? reserve('--editor-actions-width') + 2 * trayInset
 					: 0;
-			const gap = view.defaultCharacterWidth * 3;
+			const gap = view.defaultCharacterWidth;
 			const room = end ? scroller.right - tray - view.defaultCharacterWidth - end.right - gap : 0;
-			// As much of it as fits beside the line: the sentence and its two
+			// As much of it as fits after the controls: the sentence and its two
 			// answers always, the line jumps and the key while there is room.
 			const fits = this.widths
 				? (['full', 'brief', 'bare'] as const).find((size) => this.widths![size] <= room)
@@ -975,6 +1024,7 @@ class LinkedEditSurface {
 			scope: scopeRow,
 			receipt,
 			seat,
+			controls,
 			side,
 			left: view.contentDOM.getBoundingClientRect().left - view.dom.getBoundingClientRect().left,
 			x,
@@ -999,6 +1049,10 @@ class LinkedEditSurface {
 		this.dock.style.setProperty('--ll-link-dock-top', `${view.scrollDOM.offsetTop}px`);
 		this.dock.style.setProperty('--ll-link-dock-clear', `${placement.clear}px`);
 		const seated = placement.receipt === 'inline';
+		const seat = seated ? placement.controls : undefined;
+		if (this.seat !== seat) this.seat?.classList.remove('ll-link-receipt-seat');
+		seat?.classList.add('ll-link-receipt-seat');
+		this.seat = seat;
 		this.inline.classList.toggle('ll-linked-receipt--seated', seated);
 		this.inline.classList.toggle('ll-linked-receipt--brief', seated && placement.seat !== 'full');
 		this.inline.classList.toggle('ll-linked-receipt--bare', seated && placement.seat === 'bare');
@@ -1109,10 +1163,13 @@ const linkedEditTheme = EditorView.baseTheme({
 		borderRadius: 'var(--radius-control)',
 		background: 'var(--color-chrome)',
 		boxShadow: 'var(--shadow-control)',
-		// Measured here, drawn only once it is known to fit beside the line.
+		// Measured here, drawn only once it is known to fit on the header row.
 		visibility: 'hidden'
 	},
 	'.ll-linked-receipt--seated': { visibility: 'visible' },
+	// The receipt names the sections the scope would, so one of them is read.
+	'.ll-link-receipt-seat > .ll-section-link-status, .ll-link-receipt-seat > .ll-conversion-link__status':
+		{ visibility: 'hidden' },
 	'.ll-linked-receipt--brief .ll-linked-receipt__line, .ll-linked-receipt--brief .ll-linked-receipt__more, .ll-linked-receipt--bare .ll-linked-receipt__keep kbd':
 		{ display: 'none' },
 	'.ll-linked-receipt__text': {
@@ -1156,6 +1213,7 @@ const linkedEditTheme = EditorView.baseTheme({
 	// before its number, so its presence carries it without the colour.
 	'.cm-lineNumbers .cm-gutterElement.ll-linked-change': {
 		position: 'relative',
+		cursor: 'pointer',
 		color: 'var(--color-text)',
 		fontWeight: 'var(--font-weight-semibold)'
 	},

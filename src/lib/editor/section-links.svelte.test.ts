@@ -1420,6 +1420,8 @@ describe('opening Linking from the editor', () => {
 		marker.dispatchEvent(new PointerEvent('pointerleave'));
 		await expect.poll(shownControlHint).toBeUndefined();
 
+		// Focus names it for the keyboard only: a closing dialog hands focus back too.
+		await userEvent.keyboard('{Shift}');
 		marker.focus();
 		expect(shownControlHint()?.label).toBe('Manage linking');
 		marker.blur();

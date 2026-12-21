@@ -92,11 +92,19 @@ function phoneLayout(): MediaQueryList {
 }
 
 function hinted(control: HTMLElement, label: () => string): () => void {
-	const show = () => showControlHint(control, { label: label() });
+	const show = () =>
+		showControlHint(control, {
+			label: label(),
+			// The first lyric is right under the rule.
+			side: 'above'
+		});
 	const release = () => releaseControlHint(control);
 	control.addEventListener('pointerenter', show);
 	control.addEventListener('pointerleave', release);
-	control.addEventListener('focus', show);
+	// Focus handed back by a closing dialog asked for no name.
+	control.addEventListener('focus', () => {
+		if (control.matches(':focus-visible')) show();
+	});
 	control.addEventListener('blur', release);
 	control.addEventListener('keydown', (event) => {
 		if (event.key === 'Escape') release();

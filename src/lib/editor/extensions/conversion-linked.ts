@@ -29,15 +29,14 @@ import {
 } from './conversion-state.js';
 import {
 	describeLinkedScope,
-	sharedStretchMarks,
+	ownWordMarks,
 	type LinkedRun,
 	type LinkedScope,
 	type LinkedSource,
 	type OwnedSpan,
-	type ScopePeer,
-	type SharedStretch
+	type ScopePeer
 } from './linked-scope.js';
-import { sectionLinkCompositionField, sectionLinkScope } from './section-links.js';
+import { sectionLinkCompositionField } from './section-links.js';
 
 /**
  * A Musixmatch draft's links, as the scope, the receipt and the marks read them.
@@ -59,7 +58,7 @@ interface LinkedStanza {
 	/** The other sections of its link, in document order. */
 	copies: readonly LinkStanza[];
 	/** Its words that other copies hold too, in document order. */
-	shared: readonly SharedStretch[];
+	shared: readonly TextRange[];
 }
 
 interface Reading {
@@ -84,7 +83,6 @@ function read(conversion: ConversionState): Reading {
 	for (const stanza of stanzas) {
 		if (stanza.group === undefined) continue;
 		const copies = stanzas.filter((other) => other.group === stanza.group && other !== stanza);
-		const drawn = new Set(copies.map((copy) => copy.sectionId));
 		const shared = (model.links[stanza.group]?.passages ?? [])
 			.flatMap((passage) => {
 				const own = passage.members.find(
@@ -94,12 +92,7 @@ function read(conversion: ConversionState): Reading {
 				// A link reaches the stanza and nothing an older record stored past it.
 				const from = Math.max(stanza.from, projectOffset(projection, own.from, 1));
 				const to = Math.min(stanza.to, projectOffset(projection, own.to, -1));
-				const others = passage.members
-					.filter(
-						(member) => member !== own && member.from < member.to && drawn.has(member.sectionId)
-					)
-					.map((member) => member.sectionId);
-				return from < to ? [{ from, to, others }] : [];
+				return from < to ? [{ from, to }] : [];
 			})
 			.sort((left, right) => left.from - right.from);
 		linked.set(stanza.sectionId, {
@@ -250,7 +243,8 @@ export const conversionLinkedSource: LinkedSource = {
 			return frame && section
 				? {
 						key: frame.forward(section.at, -1),
-						name: read(frame.conversion).names.get(section.id) ?? UNNAMED
+						name: read(frame.conversion).names.get(section.id) ?? UNNAMED,
+						sectionId: section.id
 					}
 				: undefined;
 		};
@@ -285,13 +279,8 @@ function stretchMarks(state: EditorState): DecorationSet {
 	const reading = conversion?.envelope.model.links.length ? read(conversion) : undefined;
 	const marks: Range<Decoration>[] = [];
 	if (reading?.linked.size) {
-		const scope = sectionLinkScope(state);
-		for (const { stanza, copies, shared } of reading.linked.values()) {
-			// Shared stretches are drawn where the next key is about to land and
-			// nowhere else: one section at a time, and none while it edits alone.
-			const active = scope?.sectionId === stanza.sectionId && !scope.local;
-			marks.push(...sharedStretchMarks(stanza, shared, copies.length, active));
-		}
+		for (const { stanza, shared } of reading.linked.values())
+			marks.push(...ownWordMarks(stanza, shared));
 	}
 	const set = marks.length ? Decoration.set(marks, true) : Decoration.none;
 	drawn.set(state, set);
@@ -300,9 +289,7 @@ function stretchMarks(state: EditorState): DecorationSet {
 
 /**
  * The underlines of a Musixmatch draft's linked sections, drawn by the rules a
- * Genius draft's are: dotted under words no other copy holds, and in the
- * section holding the caret solid under what every copy holds and dashed under
- * what only some do.
+ * Genius draft's are: dotted under words no other copy holds.
  */
 export function conversionLinkMarks(): Extension {
 	return EditorView.decorations.compute(

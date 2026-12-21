@@ -133,18 +133,10 @@
 	them.
 </p>
 
-<p>The lyrics of the section you are in are underlined to show what is shared:</p>
-
-<ul>
-	<li>A solid line marks words every copy shares. An edit there reaches all of them.</li>
-	<li>A dashed line marks words only some copies share.</li>
-	<li>
-		A dotted line marks words that belong to one copy only. It is drawn in every linked section,
-		wherever the cursor is.
-	</li>
-</ul>
-
-<p>The underlines are decoration and are never copied.</p>
+<p>
+	A dotted line marks words that belong to one copy only. It is drawn in every linked section,
+	wherever the cursor is, and is never copied. Shared words are not marked.
+</p>
 
 <p>
 	Assigning a performer to shared words applies to the linked copies too. The performer picker says
@@ -183,7 +175,7 @@
 <h2 id="receipt">See what an edit changed</h2>
 
 <p>
-	After an edit that reached other copies, a note beside the line you edited says so, such as “Also
+	After an edit that reached other copies, a note beside the section's header says so, such as “Also
 	changed Chorus 2 and Chorus 3”. It appears once for a run of typing, and also after a deletion or
 	a paste. It has three kinds of button:
 </p>
@@ -203,13 +195,13 @@
 
 <p>
 	The note stays while you move the cursor or scroll, and goes when you edit somewhere else. When
-	there is no room beside the line, or the line has scrolled away, the note moves to the bar at the
-	top of the lyrics.
+	there is no room beside the header, or the header has scrolled away, the note is in the bar at the
+	top of the lyrics until you move the cursor.
 </p>
 
 <p>
 	Each line the edit changed in another copy gets a dot before its line number, so scrolling to a
-	copy shows what moved. The dots stay until you copy or export the lyrics. Undo and
+	copy shows what moved. Click a dot to clear it. The rest stay until you copy or export the lyrics. Undo and
 	<strong>Keep only here</strong> remove the dots of the edit they take back.
 </p>
 
@@ -342,7 +334,7 @@
 		place of <strong>Linked</strong>, in the words a header uses: <strong>Also edits …</strong>,
 		<strong>Only this section</strong>, or <strong>Typing also edits …</strong> with the key that
 		differs. See <a href="#mirror">Edits reach every copy</a>. When the rule has scrolled out of
-		view, the bar at the top of the lyrics says it, and the same underlines show what is shared.
+		view, the bar at the top of the lyrics says it. The same dotted line marks words one copy has to itself.
 	</li>
 	<li>
 		An edit that reached other copies leaves the same note, the same dots before the changed

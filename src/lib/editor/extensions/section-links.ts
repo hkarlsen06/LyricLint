@@ -64,7 +64,7 @@ import {
 } from './editor-state.js';
 import { SectionLinkMarker } from './section-link-marker.js';
 import { conversionLinkScope } from './conversion-linked.js';
-import { describeLinkedScope, sharedStretchMarks, type LinkedScope } from './linked-scope.js';
+import { describeLinkedScope, ownWordMarks, type LinkedScope } from './linked-scope.js';
 export { sectionLinkTheme } from './section-link-marker.js';
 export type { LinkedScope } from './linked-scope.js';
 
@@ -2305,16 +2305,10 @@ export const sectionLinkDecorations = EditorView.decorations.compute(
 							(member) => member.header === header && member.from < member.to
 						);
 						if (!own) return [];
-						const others = passage.members
-							.filter((member) => member.header !== header && group.includes(member.header))
-							.map((member) => member.header);
-						return [{ from: own.from, to: own.to, others }];
+						return [{ from: own.from, to: own.to }];
 					})
 					.sort((a, b) => a.from - b.from);
-				// Shared stretches are drawn where the next key is about to land and
-				// nowhere else: one section at a time, and none while it edits alone.
-				const active = scope?.header === header && !scope.local;
-				marks.push(...sharedStretchMarks(body, shared, group.length - 1, active));
+				marks.push(...ownWordMarks(body, shared));
 			}
 		}
 		return Decoration.set(marks, true);

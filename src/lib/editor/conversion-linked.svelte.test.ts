@@ -436,43 +436,27 @@ describe('the bar that keeps a Musixmatch section’s scope on screen', () => {
 });
 
 describe('what a Musixmatch section shares, drawn in its lyrics', () => {
-	it('underlines what the stanza under the caret shares, dashed where only some copies share it', async () => {
-		const { view, select, text, lineEnd, rule, startOf } = await setup(PARTIAL);
-		const shared = () => [...view.container.querySelectorAll<HTMLElement>('.ll-link-shared')];
-		const firstChorus = () => {
-			const from = view.container.querySelector('.cm-content')!.getBoundingClientRect().top;
-			return { from, to: rule(2).getBoundingClientRect().top };
-		};
-
+	it('underlines only the words one copy has to itself, while the rule names the reach', async () => {
+		const { view, select, text, lineEnd, rule } = await setup(PARTIAL);
 		await select(text().indexOf('Never let me go') + 2);
-		await waitFor(() => expect(shared().length).toBeGreaterThan(0));
-		// Only the stanza holding the caret is marked.
-		for (const mark of shared()) {
-			const box = mark.getBoundingClientRect();
-			expect(box.top).toBeGreaterThanOrEqual(firstChorus().from);
-			expect(box.bottom).toBeLessThanOrEqual(firstChorus().to);
-		}
-		const some = shared().filter((mark) => mark.classList.contains('ll-link-shared--some'));
-		const every = shared().filter((mark) => !mark.classList.contains('ll-link-shared--some'));
-		// `me` is sung in the first two choruses and not in the third.
-		expect(some.map((mark) => mark.textContent).join('')).toContain('me');
-		expect(every.map((mark) => mark.textContent).join('|')).toContain(LINE);
-		// The two read apart without their colour, and neither adds a character.
-		expect(getComputedStyle(every[0]!).textDecorationStyle).toBe('solid');
-		expect(getComputedStyle(some[0]!).textDecorationStyle).toBe('dashed');
-		for (const mark of shared()) {
-			expect(getComputedStyle(mark, '::before').content).toBe('none');
-			expect(getComputedStyle(mark, '::after').content).toBe('none');
-			expect(text()).toContain(mark.textContent);
-		}
-		// The third chorus's own word keeps the dotted line every linked section draws.
-		const local = [...view.container.querySelectorAll<HTMLElement>('.ll-link-divergent')];
-		expect(local.map((mark) => mark.textContent).join('')).toContain('you');
-		expect(getComputedStyle(local[0]!).textDecorationStyle).toBe('dotted');
+		const local = () => [...view.container.querySelectorAll<HTMLElement>('.ll-link-divergent')];
+		await waitFor(() =>
+			expect(
+				local()
+					.map((mark) => mark.textContent)
+					.join('')
+			).toContain('you')
+		);
+		expect(
+			local()
+				.map((mark) => mark.textContent)
+				.join('|')
+		).not.toContain(LINE);
+		expect(getComputedStyle(local()[0]!).textDecorationStyle).toBe('dotted');
+		expect(view.container.querySelector('.ll-link-shared')).toBeNull();
 
-		// What is drawn is what the keys do: a dashed word reaches some copies, a solid one all.
-		const dashed = text().indexOf('me go') + 1;
-		await select(dashed);
+		// `me` is sung in the first two choruses and not in the third.
+		await select(text().indexOf('me go') + 1);
 		await waitFor(() =>
 			expect(rule(1).querySelector('.ll-link-scope-label')?.textContent).toBe('Also edits Chorus 2')
 		);
@@ -482,14 +466,6 @@ describe('what a Musixmatch section shares, drawn in its lyrics', () => {
 				'Also edits Chorus 2 and Chorus 3'
 			)
 		);
-
-		// Nothing is shared from a stanza that is in no link, or from one edited alone.
-		await select(text().indexOf(VERSE) + 3);
-		await waitFor(() => expect(shared()).toHaveLength(0));
-		await select(startOf(1) + 2);
-		await waitFor(() => expect(shared().length).toBeGreaterThan(0));
-		rule(1).querySelector<HTMLButtonElement>('.ll-conversion-link__mode')!.click();
-		await waitFor(() => expect(shared()).toHaveLength(0));
 	});
 });
 

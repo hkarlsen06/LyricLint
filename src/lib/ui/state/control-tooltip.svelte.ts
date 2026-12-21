@@ -8,6 +8,10 @@ interface ControlHint {
 	 * Omitted where the control has none, and the box then carries the label alone.
 	 */
 	shortcut?: string;
+	/** A second, quieter sentence, where the label alone leaves a question open. */
+	note?: string;
+	/** Keep the box above the control where what is under it is being read or written. */
+	side?: 'above';
 }
 
 interface ShownHint extends ControlHint {
@@ -44,10 +48,14 @@ export function showControlHint(node: Element, hint: ControlHint): void {
 	owner = node;
 	shown = {
 		...hint,
-		position: placeControlHint(node.getBoundingClientRect(), {
-			width: window.innerWidth,
-			height: window.innerHeight
-		})
+		position: placeControlHint(
+			node.getBoundingClientRect(),
+			{
+				width: window.innerWidth,
+				height: window.innerHeight
+			},
+			hint.side
+		)
 	};
 }
 
@@ -88,12 +96,13 @@ export function hideControlHint(): void {
  */
 export function placeControlHint(
 	rect: { top: number; bottom: number; left: number; right: number; width: number },
-	viewport: { width: number; height: number }
+	viewport: { width: number; height: number },
+	side?: 'above'
 ): string {
 	// 96px is a two-line box plus its gap. Under that, the box goes above the
 	// control instead of being pushed back up the viewport by the clamp, which
 	// would put it over the thing it describes.
-	const below = viewport.height - rect.bottom > 96;
+	const below = side === 'above' ? rect.top <= 96 : viewport.height - rect.bottom > 96;
 	const vertical = below
 		? `top: ${rect.bottom + 6}px;`
 		: `bottom: ${viewport.height - rect.top + 6}px;`;

@@ -494,11 +494,18 @@ test('A linked edit says what it changed elsewhere, can be kept in one section, 
 	await expectLyrics(page, song.replaceAll('Carry me home', 'Carry me home (Yeah)'));
 	await expect(marks).toHaveText(['10', '17']);
 
+	// Pressing a marked line's number clears that mark and leaves the lyrics alone.
+	await marks.first().hover();
+	await expect(page.getByText('Changed by your edit in a linked section')).toBeVisible();
+	await marks.first().click();
+	await expect(marks).toHaveText(['17']);
+	await expectLyrics(page, song.replaceAll('Carry me home', 'Carry me home (Yeah)'));
+
 	// The marks outlast the receipt, until the lyrics are copied.
 	await placeCaret(page, song.indexOf('Walk with me'));
 	await editor(page).press('x');
 	await expect(receipt).toHaveCount(0);
-	await expect(marks).toHaveText(['10', '17']);
+	await expect(marks).toHaveText(['17']);
 	await page.getByRole('button', { name: 'Copy lyrics', exact: true }).click();
 	await expect(marks).toHaveCount(0);
 });

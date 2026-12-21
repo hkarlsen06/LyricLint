@@ -124,6 +124,10 @@ describe('linked header scope marker', () => {
 			expect(view.state.doc.toString()).toBe('[Chorus with an unusually long name]\nHold me close');
 			await fireEvent.pointerEnter(marker());
 			expect(shownControlHint()?.label).toBe('Manage linking');
+			// Typing redraws the scope. A pointer resting here does not hold the
+			// hint over the lyrics through it.
+			update(markerWithScope(0, false, { label: 'Also edits Chorus 2' }));
+			await waitFor(() => expect(shownControlHint()).toBeUndefined());
 		}
 	);
 
