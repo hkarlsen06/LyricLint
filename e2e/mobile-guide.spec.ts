@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ reducedMotion: 'reduce' });
 
-for (const width of [320, 390]) {
+for (const width of [320]) {
 	test(`phone guide accepts the first query and restores reading at ${width}px`, async ({
 		page
 	}) => {

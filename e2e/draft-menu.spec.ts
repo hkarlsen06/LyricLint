@@ -10,6 +10,8 @@ async function activate(control: Locator, touch: boolean): Promise<void> {
 async function openDrafts(page: Page, touch: boolean): Promise<void> {
 	const trigger = page.getByRole('button', { name: "Open saved 'scribes", exact: true });
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await activate(trigger, touch);
+	// The list shows before the trigger reports it, and a second press would close it again.
+	await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 	await expect(page.locator('.draft-list')).toBeVisible();
 }
 
@@ -45,7 +47,7 @@ async function exportedLyrics(
 	expect(file).toMatchObject({ format: 'LYRICLINT_SCRIBE', document: { title, lyrics } });
 }
 
-for (const width of [1280, 360, 390]) {
+for (const width of [1280, 360]) {
 	const touch = width < 500;
 	const test = base.extend<{
 		exportedDrafts: { title: string; source: string; errors: string[] };

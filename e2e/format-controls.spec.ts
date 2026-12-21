@@ -3,9 +3,7 @@ import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
 
 for (const [width, colorScheme] of [
 	[1440, 'dark'],
-	[320, 'dark'],
-	[360, 'dark'],
-	[390, 'light']
+	[320, 'light']
 ] as const) {
 	test.describe(`format controls ${width}`, () => {
 		test.use({

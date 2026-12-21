@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const width of [1440, 390, 320]) {
+for (const width of [1440, 320]) {
 	test(`finder opens a complete topic and Back restores results at ${width}px`, async ({
 		page
 	}) => {

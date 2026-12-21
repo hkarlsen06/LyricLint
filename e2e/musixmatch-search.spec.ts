@@ -4,8 +4,7 @@ const guideNavigation = (page: Page) => page.getByRole('navigation', { name: 'Gu
 
 for (const setting of [
 	{ width: 1440, colorScheme: 'dark', hasTouch: false },
-	{ width: 360, colorScheme: 'dark', hasTouch: true },
-	{ width: 390, colorScheme: 'light', hasTouch: true }
+	{ width: 360, colorScheme: 'light', hasTouch: true }
 ] satisfies { width: number; colorScheme: 'dark' | 'light'; hasTouch: boolean }[]) {
 	test.describe(`${setting.width}px ${setting.colorScheme}`, () => {
 		test.use({

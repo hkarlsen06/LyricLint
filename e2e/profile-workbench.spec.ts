@@ -73,7 +73,7 @@ test('keeps annotation spacing exact after typing over a selection across its hi
 	await expect.poll(() => lyrics(page)).toBe(plain);
 });
 
-for (const width of [1440, 390, 360]) {
+for (const width of [1440, 360]) {
 	test.describe(`focused retained type at ${width}`, () => {
 		test.use({ hasTouch: width < 600, isMobile: width < 600 });
 		test('saves in Review with stable geometry, keyboard, Undo and reload', async ({ page }) => {

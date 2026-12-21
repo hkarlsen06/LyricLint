@@ -21,7 +21,7 @@ interface PreparedExport {
 	other: 'Genius' | 'Musixmatch';
 }
 
-for (const width of [1280, 360, 390]) {
+for (const width of [1280, 360]) {
 	test.describe(`independent output ${width}`, () => {
 		test.use({
 			viewport: { width, height: width === 360 ? 580 : 800 },

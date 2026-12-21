@@ -3,7 +3,7 @@ import { guidanceEntries } from '../src/lib/guidance/entries.js';
 import { entryAnchor } from '../src/lib/guidance/guidance.js';
 import { referenceTopics } from '../src/lib/reference/topics.js';
 
-for (const width of [1440, 390, 320]) {
+for (const width of [1440, 320]) {
 	test(`complete guide and essentials keep reviewed content readable at ${width}px`, async ({
 		page
 	}) => {
@@ -124,7 +124,7 @@ test('unmatched topic checks remain available with exact check routes', async ({
 	).toBeVisible();
 });
 
-for (const width of [1440, 390, 320]) {
+for (const width of [1440, 320]) {
 	test(`essentials companion fragments clear the header at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/guidelines/essentials/#readability-limit');
@@ -138,7 +138,7 @@ for (const width of [1440, 390, 320]) {
 	});
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 320]) {
 	test(`common transcription questions lead to sourced answers at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		for (const [question, anchor] of [

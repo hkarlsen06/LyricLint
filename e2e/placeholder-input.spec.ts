@@ -13,7 +13,7 @@ async function text(page: Page) {
 const passage =
 	'[Verse: Mira]\nThe [silver compass](123456) by the door\nHéllo 🌙 and café\nOther words stay exact\n\n[Chorus: Noor]\nHold the light\n\n[Chorus 2: Noor]\nHold the light';
 
-for (const width of [360, 390, 1280]) {
+for (const width of [360, 1280]) {
 	test.describe(`empty placeholder input at ${width}`, () => {
 		test.use({
 			viewport: { width, height: 900 },

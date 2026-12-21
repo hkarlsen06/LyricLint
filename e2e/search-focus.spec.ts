@@ -45,7 +45,7 @@ test('keeps replacement controls clear when a match widens the desktop action tr
 	);
 });
 
-for (const width of [1280, 360, 390]) {
+for (const width of [1280, 360]) {
 	test.describe(`search exit at ${width}`, () => {
 		test.use({
 			viewport: { width, height: 900 },

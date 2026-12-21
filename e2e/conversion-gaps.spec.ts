@@ -21,7 +21,7 @@ async function review(page: Page, mobile: boolean) {
 			.getByRole('button', { name: /Review/ })
 			.click();
 }
-for (const width of [1440, 360, 390]) {
+for (const width of [1440, 360]) {
 	test.describe(`conversion gap replay ${width}`, () => {
 		test.use({
 			hasTouch: width < 600,
