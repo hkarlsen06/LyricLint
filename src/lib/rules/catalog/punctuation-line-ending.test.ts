@@ -70,3 +70,15 @@ it('finds a final mark inside Nordic quotes or a styled backing vocal', () => {
 		'[Vers]\n«Vent»\n(<i>Kom</i>)\n«Vent...»'
 	);
 });
+
+it.each([
+	'Born in the U.S.',
+	'It was 9 a.m.',
+	'Call me Jr.',
+	'My lawyer has a Ph.D.',
+	'a.k.a.',
+	'Ruh in Frieden, R. I. P.',
+	'Er ging k. o.'
+])('keeps the period that belongs to the abbreviation in %s', (line) => {
+	expect(checkRule(rule, `[Verse]\n${line}`)).toEqual([]);
+});

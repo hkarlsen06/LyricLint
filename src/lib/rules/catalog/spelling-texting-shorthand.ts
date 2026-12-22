@@ -93,12 +93,13 @@ export const initialisms: ReadonlySet<string> = new Set([
  * because the short entries are what a longer word starts with: without them
  * `u` matches inside `u're` and `U-turn`, and the fix leaves a fragment behind.
  * Longest alternative first, so `w/o` is never read as `w/` with an `o` after
- * it.
+ * it. A dotted neighbour makes the token one initial of a longer one, so the
+ * `U` in `U.S.` is no word, and `BC` after a year is the era.
  */
 const shorthandPattern = new RegExp(
-	`(?<![\\p{L}\\p{N}_'’-])(?:${Object.keys(expansions)
+	`(?<![\\p{L}\\p{N}_'’-]|\\p{L}\\.|\\d\\s(?=bc))(?:${Object.keys(expansions)
 		.sort((left, right) => right.length - left.length)
-		.join('|')})(?![\\p{L}\\p{N}_'’-])`,
+		.join('|')})(?![\\p{L}\\p{N}_'’-]|\\.\\p{L})`,
 	'giu'
 );
 
@@ -139,7 +140,7 @@ function writtenForm(found: string, expansion: string): string {
 
 export const spellingTextingShorthandRule: RuleDefinition = {
 	id: 'spelling.texting-shorthand',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-SPELLING', 'G-AS-SPOKEN', 'G-CAPS'],

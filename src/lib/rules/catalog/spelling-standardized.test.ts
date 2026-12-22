@@ -203,7 +203,7 @@ describe('spelling.standardized', () => {
 
 	it('still catches those spellings in an English draft', () => {
 		expect(fixInserts(checkRule(rule, '[Verse]\nEy, ei come here'))).toEqual(['Ayy', 'ayy']);
-		expect(fixInserts(checkRule(rule, '[Verse]\nIt goes ok, cause naïve'))).toEqual([
+		expect(fixInserts(checkRule(rule, '[Verse]\nIt goes ok, cause I am naïve'))).toEqual([
 			'okay',
 			"'cause",
 			'naive'

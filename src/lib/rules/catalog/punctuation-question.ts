@@ -11,6 +11,24 @@ import {
 const clearQuestion =
 	/^(?:(?:who|what|where|when|why)\s+(?:are|is|was|were|do|does|did|can|could|will|would|should|have|has)\b|how\s+(?:are|is|was|were|do|does|did|can|could|will|would|should)\b|(?:are|is|was|were|do|does|did|can|could|will|would|should|have|has)\s+(?:i|you|we|they|he|she|it)\b)/iu;
 
+/**
+ * Openings that share a question's first two words and are something else:
+ * a condition (`Were it not for you`, `Should you leave, I follow`), an
+ * instruction (`Do it again`, `Have it your way`, `Do you, and I'll do me`), or
+ * a clause that is itself the subject (`What is mine is yours`).
+ */
+const notAQuestion = [
+	/^were\s+(?:i|he|she|it)\b/iu,
+	/^should\s+(?:you|we|they|he|she|it)\b[^,]*,/iu,
+	/^(?:do|have)\s+it\b/iu,
+	/^do\s+you(?:,|\s+and\b)/iu,
+	/^(?:who|what|where|when)\s+(?:are|is|was|were|can|could|will|would|should|have|has)\s+(?!(?:i|you|we|they|he|she|it|this|that|the|a|an|my|your|his|her|our|their)\b)[^,]*\s(?:am|are|is|was|were|can|could|will|would|should|has|must)\b/iu
+] as const;
+
+function readsAsQuestion(text: string): boolean {
+	return clearQuestion.test(text) && !notAQuestion.some((pattern) => pattern.test(text));
+}
+
 // Parenthesized backing vocals have their own punctuation. Walk completed
 // pairs from the right, leaving the ID of a Genius link attached to its words.
 function leadVocal(line: LyricLine, visible: string): string {
@@ -27,19 +45,32 @@ function leadVocal(line: LyricLine, visible: string): string {
 
 export const punctuationQuestionRule: RuleDefinition = {
 	id: 'punctuation.question',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-QE-MARKS'],
 	check(document, context) {
 		return document.sections.flatMap((section) =>
-			section.lines.flatMap((line) => {
+			section.lines.flatMap((line, index) => {
 				if (hasUnsupportedMarkup(line)) {
 					return [];
 				}
 				const visible = maskedMarkupText(line);
-				if (!clearQuestion.test(visible.trimStart())) return [];
+				if (!readsAsQuestion(visible.trimStart())) return [];
 				const lead = leadVocal(line, visible);
+				// `Can I come in? The door was open` has already asked its question.
+				if (/\?(?=[\s"'“”‘’»›)]*\s\S)/u.test(lead)) return [];
+				// A question sung over two lines takes its mark on the second.
+				const next = section.lines[index + 1];
+				if (next && !hasUnsupportedMarkup(next)) {
+					const nextVisible = maskedMarkupText(next);
+					if (
+						/\?[\s"'“”‘’»›]*$/u.test(leadVocal(next, nextVisible)) &&
+						!clearQuestion.test(nextVisible.trimStart())
+					) {
+						return [];
+					}
+				}
 				const offset = line.from + lead.length;
 				const link = annotationAt(document, offset - 1);
 				const ending =

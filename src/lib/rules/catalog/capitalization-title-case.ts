@@ -9,22 +9,38 @@ import { diagnostic, hasUnsupportedMarkup, maskedMarkupText } from './utils.js';
  */
 const WORD = /(?<![\p{L}\p{M}'’-])[\p{L}][\p{L}\p{M}'’-]*/gu;
 
-function looksTitleCased(text: string): boolean {
+/**
+ * A capital right after punctuation says nothing about title casing: it opens a
+ * sentence or a backing vocal, or it is the next name in a list. A word sung
+ * several times is one piece of evidence, so a repeated name cannot add up.
+ */
+export function capitalizedFollowers(text: string) {
 	let words = 0;
 	let eligible = 0;
 	let capitalized = 0;
+	const distinct = new Set<string>();
 	for (const match of text.matchAll(WORD)) {
 		words++;
 		if (words === 1 || /^(?:I|[A-Z]{2,})$/u.test(match[0])) continue;
+		const opens = /[^\p{L}\p{M}\p{N}\s]\s*$/u.test(text.slice(0, match.index));
+		if (/^\p{Lu}/u.test(match[0])) {
+			if (opens) continue;
+			capitalized++;
+			distinct.add(match[0]);
+		}
 		eligible++;
-		if (/^\p{Lu}/u.test(match[0])) capitalized++;
 	}
-	return words >= 4 && eligible >= 3 && capitalized / eligible >= 0.85;
+	return { words, eligible, capitalized, distinct: distinct.size };
+}
+
+function looksTitleCased(text: string): boolean {
+	const { words, eligible, capitalized, distinct } = capitalizedFollowers(text);
+	return words >= 4 && distinct >= 3 && capitalized / eligible >= 0.85;
 }
 
 export const capitalizationTitleCaseRule: RuleDefinition = {
 	id: 'capitalization.title-case',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'suggestion',
 	fixability: 'none',
 	sourceIds: ['G-CAPS'],

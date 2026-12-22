@@ -113,3 +113,16 @@ describe('numbers.spell-out', () => {
 		expect(checkRule(rule, '[Verse 5]\nGo now')).toEqual([]);
 	});
 });
+
+it('keeps the digits of a name or a caliber, and still counts nouns after a name', () => {
+	for (const line of [
+		'Laced up my Air Max 1',
+		'She drives a Comet 5 home',
+		'A 9 mm in the drawer'
+	]) {
+		expect(checkRule(rule, `[Verse]\n${line}`), line).toEqual([]);
+	}
+	for (const line of ['I told Mira 3 times', 'Are you ready? Give 3 reasons', 'And I 3']) {
+		expect(fixInserts(checkRule(rule, `[Verse]\n${line}`)), line).toEqual(['three']);
+	}
+});

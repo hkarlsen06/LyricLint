@@ -158,12 +158,12 @@ describe('standardized spelling data', () => {
 		expect(replacements('Det går ok, cause det må', 'no')).toEqual([]);
 		expect(replacements('Elle est naïve', 'fr')).toEqual([]);
 
-		expect(replacements('ei ey ok cause naïve', 'en')).toEqual([
+		expect(replacements('ei ey ok naïve, cause I', 'en')).toEqual([
 			'ayy',
 			'ayy',
 			'okay',
-			"'cause",
-			'naive'
+			'naive',
+			"'cause"
 		]);
 		// The gate is per match and language in the `ayy` family, because only some
 		// forms are words in particular packs. A following comma distinguishes the
@@ -190,5 +190,46 @@ describe('standardized spelling data', () => {
 			replacements("ayy okay y'all bougie woah chopper naive cliché a.k.a. GOAT VIP ASAP HAM")
 		).toEqual([]);
 		expect(replacements('hey skirt outta boogie Dogg shortie till garden hoe')).toEqual([]);
+	});
+
+	// The fix is applied in bulk, so it must never reach the noun or the verb.
+	it('shortens “because” and leaves the noun and the verb cause alone', () => {
+		for (const text of [
+			"You're the cause of it",
+			"Don't cause a scene",
+			'For a good cause we ride',
+			'They cause it every time',
+			'It might cause you pain',
+			'Cause and effect',
+			'Cause trouble everywhere'
+		]) {
+			expect(replacements(text, 'en'), text).toEqual([]);
+		}
+		for (const text of [
+			'Up all night cause we never sleep',
+			"I call you cause you're home",
+			'I stay, cause you know',
+			'Turn around (cause I know)'
+		]) {
+			expect(replacements(text, 'en'), text).toEqual(["'cause"]);
+		}
+	});
+
+	it('leaves other languages their own words', () => {
+		expect(replacements('Ey, ich bin hier', 'de')).toEqual([]);
+		expect(replacements('Ei, ei, was für ein Tag', 'de')).toEqual([]);
+		expect(replacements('Ey, dime', 'es')).toEqual([]);
+		expect(replacements('Ey, imma på rutan', 'sv')).toEqual([]);
+		expect(replacements('Ei, que clichê', 'pt')).toEqual([]);
+		expect(replacements('On va choper le train', 'fr')).toEqual([]);
+		// The English form is still caught where it can only be English.
+		expect(replacements('Imma go', 'ko')).toEqual(["I'ma"]);
+	});
+
+	it('does not take a plural, a name or another word for a typo', () => {
+		expect(replacements('choppers clichés native Trina Irma Kay whopper', 'en')).toEqual([]);
+		expect(replacements('Aye aye, captain', 'en')).toEqual([]);
+		expect(replacements('Lay-ee-ay-hee', 'en')).toEqual([]);
+		expect(replacements('aye, turn it up', 'en')).toEqual(['ayy']);
 	});
 });

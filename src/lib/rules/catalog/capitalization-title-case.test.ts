@@ -76,3 +76,9 @@ describe('capitalization.title-case', () => {
 		expect(checkRule(rule, '[Verse]\nكلمات عربية هنا الآن\nكلمات عربية هنا الآن')).toEqual([]);
 	});
 });
+
+it('does not read a list of names or a repeated name as a title', () => {
+	const text =
+		'[Verse]\nNadia, Omar, Priya, Ingrid\nLima, Bogotá, Quito, Caracas\nMarble, Marble, Marble, Marble\nMarble Marble Marble Marble';
+	expect(checkRule(rule, text)).toEqual([]);
+});

@@ -1,10 +1,14 @@
 import type { RuleDefinition } from '#lib/core/types.js';
-import { diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
-import { censoredWordCandidate, isMaskedCensorCandidate } from '#lib/profiles/censorship.js';
+import { diagnostic, maskedMarkupText, matchesOutsideMarkup, replacementFix } from './utils.js';
+import {
+	censoredWordCandidate,
+	isInsideStarWrappedPhrase,
+	isMaskedCensorCandidate
+} from '#lib/profiles/censorship.js';
 
 export const censoredMaskRule: RuleDefinition = {
 	id: 'censored.mask',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
 	sourceIds: ['G-CENSORED'],
@@ -13,7 +17,15 @@ export const censoredMaskRule: RuleDefinition = {
 			section.lines.flatMap((line) => {
 				if (!line.text.includes('*')) return [];
 				return matchesOutsideMarkup(line, censoredWordCandidate)
-					.filter((match) => isMaskedCensorCandidate(match.text) && /\p{L}/u.test(match.text))
+					.filter(
+						(match) =>
+							isMaskedCensorCandidate(match.text) &&
+							/\p{L}/u.test(match.text) &&
+							!isInsideStarWrappedPhrase(maskedMarkupText(line), {
+								from: match.from - line.from,
+								to: match.to - line.from
+							})
+					)
 					.map((match) => {
 						const range = { from: match.from, to: match.to };
 						return diagnostic(

@@ -52,8 +52,11 @@ function guillemetFor(mark: string, openDouble: string | undefined, before: stri
 	if (mark === '"') {
 		const startsText =
 			(/[\s\p{Ps}]/u.test(before) || openingDoubles.has(before)) && !atClosingBoundary;
+		// With nothing open on the line, a mark after a word and before a boundary
+		// ends a quotation that began on a line above.
+		const endsText = /\S/u.test(before) && atClosingBoundary;
 		return {
-			replacement: openDouble === undefined || startsText ? '«' : '»',
+			replacement: startsText || (openDouble === undefined && !endsText) ? '«' : '»',
 			fix: 'preview' as const
 		};
 	}
@@ -113,7 +116,7 @@ function isApostrophe(text: string, index: number): boolean {
 
 export const quotesTypewriterRule: RuleDefinition = {
 	id: 'quotes.typewriter',
-	version: 6,
+	version: 7,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
 	sourceIds: ['G-TYPEWRITER', 'G-DE-QUOTES'],

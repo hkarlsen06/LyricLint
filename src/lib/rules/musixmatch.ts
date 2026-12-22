@@ -7,7 +7,11 @@ import {
 	needsEnglishQuantityReview
 } from '#lib/profiles/quantity-ranges.js';
 import { hasConfirmedFact } from '#lib/profiles/confirmed-facts.js';
-import { censoredWordCandidate, isMaskedCensorCandidate } from '#lib/profiles/censorship.js';
+import {
+	censoredWordCandidate,
+	isInsideStarWrappedPhrase,
+	isMaskedCensorCandidate
+} from '#lib/profiles/censorship.js';
 import type {
 	Diagnostic,
 	LyricLine,
@@ -19,7 +23,14 @@ import type {
 import { languagePolicyGaps } from '#lib/profiles/coverage.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { recognizedSectionHeaders } from '#lib/conversion/section-types.js';
-import { diagnostic, matchesOutsideMarkup, replacementFix } from './catalog/utils.js';
+import {
+	diagnostic,
+	maskedMarkupText,
+	matchesOutsideMarkup,
+	replacementFix
+} from './catalog/utils.js';
+import { capitalizedFollowers } from './catalog/capitalization-title-case.js';
+import { endsWithAbbreviation } from './catalog/punctuation-line-ending.js';
 import { repeatPlaceholderRule } from './catalog/repeat-placeholder.js';
 import {
 	frenchQuestionSpacingEdits,
@@ -126,13 +137,20 @@ const repetitionRule: RuleDefinition = {
 
 const censorRule: RuleDefinition = {
 	id: 'mxm.transcription.censor-mask',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'manual-review',
 	sourceIds: general,
 	check(document) {
 		return lyrics(document).flatMap((line) =>
 			matchesOutsideMarkup(line, censoredWordCandidate)
-				.filter((match) => isMaskedCensorCandidate(match.text))
+				.filter(
+					(match) =>
+						isMaskedCensorCandidate(match.text) &&
+						!isInsideStarWrappedPhrase(maskedMarkupText(line), {
+							from: match.from - line.from,
+							to: match.to - line.from
+						})
+				)
 				.map((match) =>
 					review(
 						this,
@@ -283,7 +301,7 @@ const sentenceRule: RuleDefinition = {
 
 const expressiveCaseRule: RuleDefinition = {
 	id: 'mxm.format.expressive-case',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'manual-review',
 	sourceIds: general,
 	settlesOn: 'document',
@@ -291,11 +309,16 @@ const expressiveCaseRule: RuleDefinition = {
 		if (![...latinLanguages, 'ja'].includes(language(context))) return [];
 		return lyrics(document).flatMap((line) => {
 			const words = line.text.match(/\p{L}[\p{L}\p{M}]*/gu) ?? [];
-			const shouting = words.length >= 3 && words.every((word) => /^\p{Lu}+$/u.test(word));
+			// A chanted acronym and a list of names are capitalized as written.
+			const shouting =
+				words.length >= 3 &&
+				words.every((word) => /^\p{Lu}+$/u.test(word)) &&
+				(new Set(words).size >= 3 || !/[,;.!?]/u.test(line.text));
 			const title =
 				words.length >= 4 &&
 				language(context) !== 'de' &&
-				words.every((word) => /^\p{Lu}\p{Ll}+$/u.test(word));
+				words.every((word) => /^\p{Lu}\p{Ll}+$/u.test(word)) &&
+				capitalizedFollowers(line.text).distinct >= 3;
 			return shouting || title
 				? [
 						review(
@@ -312,7 +335,7 @@ const expressiveCaseRule: RuleDefinition = {
 
 const parentheticalRule: RuleDefinition = {
 	id: 'mxm.format.parenthetical-case',
-	version: 3,
+	version: 4,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['MXM-MAIN', 'MXM-EN-Q', 'MXM-ES-I', 'MXM-JA-Q'],
@@ -355,6 +378,21 @@ const parentheticalRule: RuleDefinition = {
 					/^\((?:I(?:['’]|\s|\))|[A-Z]{2,}\b)/u.test(match.text)
 				)
 					return [];
+				// A capital is grammatical where the parentheses open the line or
+				// follow a finished sentence, and where they echo a name the lead
+				// already capitalized in the middle of the line.
+				const before = maskedMarkupText(line)
+					.slice(0, match.from - line.from)
+					.trimEnd();
+				if (!before || /[.!?]["”’']?$/u.test(before)) return [];
+				const opening = /^\((\p{Lu}[\p{L}\p{M}\p{N}'’-]*)/u.exec(match.text)?.[1];
+				if (
+					opening &&
+					Array.from(before.matchAll(/(?<=[\p{L}\p{M}\p{N},'’-]\s+)[\p{L}\p{M}\p{N}'’-]+/gu)).some(
+						(word) => word[0] === opening
+					)
+				)
+					return [];
 				return [
 					review(
 						this,
@@ -369,14 +407,9 @@ const parentheticalRule: RuleDefinition = {
 	}
 };
 
-/** A terminal period in a spelled initialism is not a sentence-ending full stop. */
-export function isDottedInitialism(textBeforeAndIncludingPeriod: string): boolean {
-	return /(?:^|[^\p{L}\p{N}])(?:\p{Lu}\.){2,}$/u.test(textBeforeAndIncludingPeriod);
-}
-
 const terminalRule: RuleDefinition = {
 	id: 'mxm.punctuation.line-ending',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'warning',
 	sourceIds: general,
 	fixability: 'preview',
@@ -386,7 +419,7 @@ const terminalRule: RuleDefinition = {
 				const offset = match.from - line.from;
 				if (
 					match.text === '.' &&
-					(line.text[offset - 1] === '.' || isDottedInitialism(line.text.slice(0, offset + 1)))
+					(line.text[offset - 1] === '.' || endsWithAbbreviation(line.text.slice(0, offset + 1)))
 				)
 					return [];
 				// A decimal, a name, or an abbreviation is not settled by a terminal mark.
@@ -445,9 +478,23 @@ const interruptionRule: RuleDefinition = {
 	}
 };
 
+/**
+ * Digits the main page prints as correct in every reading: an exact time
+ * (`4:32`, `9 a.m.`) and a phone number. Neither is a quantity anyone could
+ * confirm or respell, so there is nothing to review.
+ */
+function isExactTimeOrPhoneNumber(text: string, from: number, to: number): boolean {
+	const digits = text.slice(from, to);
+	return (
+		/^(?:[01]?\d|2[0-4]):[0-5]\d$/u.test(digits) ||
+		/^\d{7,}$/u.test(digits) ||
+		(/^\d{1,2}$/u.test(digits) && /^\s*[ap]\.m\./iu.test(text.slice(to)))
+	);
+}
+
 const numericRule: RuleDefinition = {
 	id: 'mxm.numbers.context',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'manual-review',
 	sourceIds: general,
 	check(document, context) {
@@ -488,6 +535,11 @@ const numericRule: RuleDefinition = {
 			}
 			return candidates.flatMap((match) => {
 				if (hasConfirmedFact(context, 'quantity', match, match.text)) return [];
+				const from = match.from - line.from;
+				const to = match.to - line.from;
+				if (isExactTimeOrPhoneNumber(line.text, from, to)) return [];
+				// The main page spells the hour of an o'clock time: `Eleven o'clock`.
+				if (/^\p{L}/u.test(match.text) && /^\s+o['’]clock\b/iu.test(line.text.slice(to))) return [];
 				const sources =
 					lang === 'fr'
 						? ['MXM-MAIN', 'MXM-FR-I', 'MXM-FR-Q']
@@ -560,26 +612,35 @@ const standardizedRule: RuleDefinition = {
 
 const speechRule: RuleDefinition = {
 	id: 'mxm.punctuation.direct-speech',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'manual-review',
 	sourceIds: general,
 	check(document, context) {
 		const lang = language(context);
 		if (!latinLanguages.includes(lang)) return [];
 		return lyrics(document).flatMap((line) =>
-			matchesOutsideMarkup(line, /[,;:]\s*["“«]/gu).map((match) =>
-				review(
-					this,
-					match,
-					'Confirm this quotation’s role and punctuation.',
-					lang === 'es'
-						? 'Spanish direct speech uses a colon, a space and an opening quotation mark, except when the colon would end a line. Indirect speech and hypothetical words differ; quoted artist, song or album names are not necessarily speech.'
-						: lang === 'fr'
-							? 'French Musixmatch guidance restricts colons and semicolons except when they belong to a sung song title. Quotation role needs context; do not apply the general comma rule blindly.'
-							: 'The main Musixmatch page introduces direct speech with a comma, quotation marks and a capital. Quoted names and fragments are different roles. The German community supplement has different, advisory punctuation; preserve ambiguous text.',
-					lang === 'es' ? ['MXM-ES-I', 'MXM-ES-Q'] : lang === 'fr' ? ['MXM-FR-I'] : general
+			matchesOutsideMarkup(line, /[,;:]\s*["“«]/gu)
+				// Written the way the guideline prints it, the speech needs no review:
+				// `She said, "Do it"`, and in Spanish `Dije: "Vuelve"`.
+				.filter(
+					(match) =>
+						lang === 'fr' ||
+						!(lang === 'es' ? /^:\s+["“«]$/u : /^,\s+["“«]$/u).test(match.text) ||
+						/^\p{Ll}/u.test(line.text.slice(match.to - line.from))
 				)
-			)
+				.map((match) =>
+					review(
+						this,
+						match,
+						'Confirm this quotation’s role and punctuation.',
+						lang === 'es'
+							? 'Spanish direct speech uses a colon, a space and an opening quotation mark, except when the colon would end a line. Indirect speech and hypothetical words differ; quoted artist, song or album names are not necessarily speech.'
+							: lang === 'fr'
+								? 'French Musixmatch guidance restricts colons and semicolons except when they belong to a sung song title. Quotation role needs context; do not apply the general comma rule blindly.'
+								: 'The main Musixmatch page introduces direct speech with a comma, quotation marks and a capital. Quoted names and fragments are different roles. The German community supplement has different, advisory punctuation; preserve ambiguous text.',
+						lang === 'es' ? ['MXM-ES-I', 'MXM-ES-Q'] : lang === 'fr' ? ['MXM-FR-I'] : general
+					)
+				)
 		);
 	}
 };

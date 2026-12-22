@@ -42,3 +42,8 @@ describe('censored.mask', () => {
 		expect(checkRule(censoredMaskRule, `[Verse]\n${text}`)).toHaveLength(0);
 	});
 });
+
+it('leaves a sound effect of several words alone and still finds masks beside it', () => {
+	const text = '[Verse]\n*cash register* What the f*** was that sh*t *car door slams*';
+	expect(markedText(text, checkRule(censoredMaskRule, text))).toEqual(['f***', 'sh*t']);
+});

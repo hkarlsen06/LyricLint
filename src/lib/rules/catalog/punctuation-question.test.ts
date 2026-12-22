@@ -64,3 +64,31 @@ describe('punctuation at the end of the lead vocal', () => {
 		expect(checkRule(rule, fixed)).toEqual([]);
 	});
 });
+
+describe('openings that only look like a question', () => {
+	it.each([
+		'What is mine is yours',
+		'What will be will be',
+		'Were it not for the rain',
+		'Should you leave, I will follow',
+		'Do it again tonight',
+		'Have it your way',
+		"Do you, and I'll do me",
+		'Can I come in? The door was open'
+	])('leaves %s alone', (line) => {
+		expect(checkRule(rule, `[Verse]\n${line}`)).toEqual([]);
+	});
+
+	it.each(['What is love', 'What was the name of the road', 'Should I stay', 'Can it be true'])(
+		'still marks %s',
+		(line) => {
+			expect(checkRule(rule, `[Verse]\n${line}`)).toHaveLength(1);
+		}
+	);
+
+	it('reads a question that runs onto the next line', () => {
+		expect(checkRule(rule, '[Verse]\nDo you remember when we ran\nDown to the river?')).toEqual([]);
+		// The second line asks its own question, so the first still needs a mark.
+		expect(checkRule(rule, '[Verse]\nWhere are you\nAre you alone?')).toHaveLength(1);
+	});
+});

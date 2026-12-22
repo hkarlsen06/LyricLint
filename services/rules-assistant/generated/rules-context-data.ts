@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.22.1',
-	generatedAt: '2026-12-22T14:39:13.946Z',
-	contentHash: '168c45dacde1883de510bbee2d26c067ad0d44867971f24dbb6a42b7c7f45f00',
+	ruleSetVersion: '2026.12.22.2',
+	generatedAt: '2026-12-22T15:50:53.463Z',
+	contentHash: '1f96cd1fea0e7e0a5f5a5706dc935658c11d7d1b45a95a0d1ba58d2503240c45',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -551,7 +551,7 @@ export const corpus = {
 			groupTitle: 'Spelling',
 			severity: 'suggestion',
 			detects:
-				'A reviewed non-preferred spelling occurs in a context where the preferred spelling is sufficiently certain',
+				"A reviewed non-preferred spelling occurs in a context where the preferred spelling is sufficiently certain. Left alone: `cause` as a noun or verb, a plural of a preferred form (`choppers`), and a form that is the selected language's own word, such as German, Spanish and Swedish `ey`, Portuguese `ei` and `clichê`, or Swedish `imma`",
 			fixBehavior:
 				'Safe for context-free entries; meaning- and pronunciation-sensitive entries use preview',
 			message: "Use “I'ma” instead of “Imma”.",
@@ -592,7 +592,7 @@ export const corpus = {
 			groupTitle: 'Spelling',
 			severity: 'suggestion',
 			detects:
-				'Written-only shorthand such as `idk`, `tbh`, `rn`, or `ur` stands where the sung words would stand',
+				'Written-only shorthand such as `idk`, `tbh`, `rn`, or `ur` stands where the sung words would stand. An initial inside a dotted form (`U.S.`) and `BC` after a year are left alone',
 			fixBehavior:
 				'Preview each expansion the shorthand can have, and for an initialism the capitalized acronym (`TBH`) as the last choice; never safe, because an artist may spell the letters out',
 			message: "Use “I don't know” instead of “Idk”.",
@@ -1005,7 +1005,7 @@ export const corpus = {
 			groupTitle: 'Censored words',
 			severity: 'warning',
 			detects:
-				'A censored word keeps some of its letters beside an asterisk mask, such as `f***` or `sh*t`. A mask of asterisks alone is never flagged, whatever its length, and neither is a star-wrapped sound effect such as `*beep*`',
+				'A censored word keeps some of its letters beside an asterisk mask, such as `f***` or `sh*t`. A mask of asterisks alone is never flagged, whatever its length, and neither is a star-wrapped sound effect of one word or several, such as `*beep*` or `*cash register*`',
 			fixBehavior: 'Preview replacing the whole word with `****`',
 			message: 'A censored word should use exactly four asterisks.',
 			explanation:
@@ -1091,7 +1091,8 @@ export const corpus = {
 			group: 'capitalization',
 			groupTitle: 'Capitalization',
 			severity: 'suggestion',
-			detects: 'Several lyric lines appear to capitalize nearly every word',
+			detects:
+				'Several lyric lines appear to capitalize nearly every word. A capital right after punctuation is not evidence, so a list of names is left alone, and a repeated word counts once',
 			fixBehavior: 'Explain only because names and intentional styling need review',
 			message: 'This line may be capitalized like a title.',
 			explanation:
@@ -1111,7 +1112,7 @@ export const corpus = {
 			groupTitle: 'Punctuation',
 			severity: 'warning',
 			detects:
-				'A lyric line ends in a comma or period, including before a closing quote or parenthesis',
+				'A lyric line ends in a comma or period, including before a closing quote or parenthesis. The period of an abbreviation stays: dotted initials (`U.S.`, `a.m.`, `Ph.D.`) and `Jr.`, `Sr.`, `Dr.`, `Mr.`, `Mrs.`, `Ms.`, `St.`, `Ave.`, `Blvd.`, `etc.`, `osv.`, `usw.`',
 			fixBehavior: 'Preview removal; ellipses are excluded',
 			message: 'Consider removing the final period.',
 			explanation:
@@ -1132,7 +1133,7 @@ export const corpus = {
 			groupTitle: 'Punctuation',
 			severity: 'suggestion',
 			detects:
-				'A line opens with a strong English question construction (`What is`, `Where did`, `How can`, `Do you`, `Is it`) and the lead vocal lacks a question mark or exclamation mark. A mark inside a closing quote or Genius link counts. A comma, colon, semicolon or dash indicates a continuation',
+				'A line opens with a strong English question construction (`What is`, `Where did`, `How can`, `Do you`, `Is it`) and the lead vocal lacks a question mark or exclamation mark. A mark inside a closing quote or Genius link counts. A comma, colon, semicolon or dash indicates a continuation. Left alone: a line that already holds a question mark, a question that takes its mark on the next line, a condition (`Were it not for you`, `Should you leave, I follow`), an instruction (`Do it again`), and a clause that is the subject (`What is mine is yours`)',
 			fixBehavior:
 				'Preview the question mark before trailing backing vocals, replacing a sentence period if present',
 			message: 'This clearly interrogative line may need a question mark.',
@@ -1218,7 +1219,7 @@ export const corpus = {
 			groupTitle: 'Numbers',
 			severity: 'suggestion',
 			detects:
-				"In English lyrics, a standalone digit from 0 to 10 stands where the word is sung. Left alone: money, times, percentages, dates, annotation IDs and compound numbers (`$5`, `5:30`, `5 a.m.`, `5%`, `5.5`, `2-5`, `1,000`, `#1`), the hour before `o'clock`, a height such as `5'9\"`, and the number in a song-part label written as a plain line (`Verse 1:`). A number above 10 is never flagged",
+				"In English lyrics, a standalone digit from 0 to 10 stands where the word is sung. Left alone: money, times, percentages, dates, annotation IDs and compound numbers (`$5`, `5:30`, `5 a.m.`, `5%`, `5.5`, `2-5`, `1,000`, `#1`), the hour before `o'clock`, a height such as `5'9\"`, a caliber (`9 mm`), the number of a name capitalized in the middle of a line (`Air Max 1`) unless a counted noun follows it, and the number in a song-part label written as a plain line (`Verse 1:`). A number above 10 is never flagged",
 			fixBehavior:
 				'Preview the spelled-out word, because delivery or a name can make the digit right',
 			message: 'Consider spelling out “5” as “five”.',
@@ -1272,6 +1273,7 @@ export const corpus = {
 					instead: ['cause', 'cos'],
 					curatedMisspellings: ['coz', 'couse'],
 					fuzzy: true,
+					appliesWhen: '`cause` remains valid as the noun or the verb.',
 					fix: 'safe'
 				},
 				{

@@ -6,7 +6,8 @@ import { profileGuidelines, guidelinesForLanguage } from '#lib/profiles/coverage
 import { profileSourceRegistry } from '#lib/profiles/sources.js';
 import { runRules } from './engine.js';
 import { getRule, validateRuleRegistry } from './registry.js';
-import { isDottedInitialism, japanesePunctuationWidth, musixmatchRules } from './musixmatch.js';
+import { japanesePunctuationWidth, musixmatchRules } from './musixmatch.js';
+import { endsWithAbbreviation } from './catalog/punctuation-line-ending.js';
 
 const context: RuleContext = {
 	profile: 'musixmatch',
@@ -197,8 +198,9 @@ describe('Musixmatch transcription and structure', () => {
 
 describe('Musixmatch formatting and language exceptions', () => {
 	it('preserves initials and ellipses while offering terminal punctuation as an explicit preview', () => {
-		expect(isDottedInitialism('We join the U.S.A.')).toBe(true);
-		expect(isDottedInitialism('We go.')).toBe(false);
+		expect(endsWithAbbreviation('We join the U.S.A.')).toBe(true);
+		expect(endsWithAbbreviation('We go.')).toBe(false);
+		expect(has('We sang to 9:30 p.m.', 'punctuation.line-ending')).toEqual([]);
 		expect(has('We join the U.S.A.', 'punctuation.line-ending')).toEqual([]);
 		expect(has('We fade...', 'punctuation.line-ending')).toEqual([]);
 		const text = 'We say "Stay,"';
@@ -356,6 +358,41 @@ describe('Musixmatch formatting and language exceptions', () => {
 		expect(has('Return!', 'punctuation.repeated-marks')).toEqual([]);
 		expect(has('If I could—', 'punctuation.interruption')).toHaveLength(1);
 		expect(has('I re-return', 'punctuation.interruption')).toEqual([]);
+	});
+});
+
+describe('forms the Musixmatch guideline prints as correct', () => {
+	it('reviews direct speech only when it departs from the printed form', () => {
+		expect(has('She said, "Do it again"', 'punctuation.direct-speech')).toEqual([]);
+		expect(has('Dije: "Vuelve"', 'punctuation.direct-speech', 'es')).toEqual([]);
+		for (const text of ['She said: "Do it"', 'She said, "do it"', 'She said,"Do it"']) {
+			expect(has(text, 'punctuation.direct-speech'), text).toHaveLength(1);
+		}
+	});
+
+	it('keeps a quantity reviewable and lets an exact time or phone number pass', () => {
+		for (const text of ['At 4:32', 'From 9 a.m.', 'Call 0900123450', "Eleven o'clock"]) {
+			expect(has(text, 'numbers.context'), text).toEqual([]);
+		}
+		for (const text of ['I got 99 of them', 'I need 5', 'Eleven stars']) {
+			expect(has(text, 'numbers.context'), text).toHaveLength(1);
+		}
+	});
+
+	it('accepts capitals that names, chants and new sentences carry', () => {
+		expect(has('Lima, Bogotá, Quito, Caracas', 'format.expressive-case')).toEqual([]);
+		expect(has('MKR, MKR, MKR', 'format.expressive-case')).toEqual([]);
+		expect(has('NO NO NO', 'format.expressive-case')).toHaveLength(1);
+		expect(has('(Hold on)', 'format.parenthetical-case')).toEqual([]);
+		expect(has('Moved to Oslo (Oslo)', 'format.parenthetical-case')).toEqual([]);
+		expect(has('Hold on (Hold on)', 'format.parenthetical-case')).toHaveLength(1);
+	});
+
+	it('does not read a sound description of several words as censored speech', () => {
+		const text = '*phone rings* We hear f***';
+		expect(
+			has(text, 'transcription.censor-mask').map(({ from, to }) => text.slice(from, to))
+		).toEqual(['f***']);
 	});
 });
 

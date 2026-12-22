@@ -236,6 +236,21 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
 - Native text checks use the original line directly when it contains no markup. Markup masking
   replaces tags with equal-length spaces without retaining a text-keyed result cache. Match and
   fix offsets remain UTF-16 offsets, and unsupported markup still suppresses the same checks.
+- `correct-lyrics.test.ts` runs both registries over invented lyrics that follow the guidelines,
+  in every reviewed language, and expects no finding. When a correct line is flagged, add its
+  pattern there as a made-up line and narrow the rule.
+- A `safe` spelling fix is applied in bulk, so its match has to be certain in the selected
+  language. Before adding a form to `data/spelling.ts`, check that it is not a word in any reviewed
+  pack's language: German, Spanish and Swedish `ey`, Portuguese `ei` and `clichê`, and Swedish
+  `imma` were all rewritten once. `cause` needs a subject after it, because it is also a noun and
+  a verb. The fuzzy pass skips plurals of a preferred form, and `fuzzyExceptions` holds the real
+  words and names one edit away (`native`, `Trina`).
+- `endsWithAbbreviation` and `capitalizedFollowers` are shared by the Genius and Musixmatch
+  checks, and `isInsideStarWrappedPhrase` by both censor checks and the censor decision: the words
+  at the ends of `*cash register*` each carry one star and are not masks.
+- Musixmatch review questions stay off the forms its main page prints as correct: direct speech
+  written `She said, "Do it"`, exact times, phone numbers, and capitals that open a line or repeat
+  a name. Quantities and closing ellipses still ask, because their meaning cannot be read.
 - Question punctuation belongs to the lead vocal, before trailing parenthesized backing
   vocals. A closing quotation mark, performer tag or Genius link can follow the punctuation.
   A preview can replace a final period while preserving ellipses and dotted initials.

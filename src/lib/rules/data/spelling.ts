@@ -91,24 +91,65 @@ function normalizedSpelling(value: string): string {
 	return value.normalize('NFC').toLocaleLowerCase('en').replaceAll('’', "'");
 }
 
+/** Languages whose dictionaries list the form as a word or interjection of their own. */
+const ownInterjections = new Map([
+	['ay', ['es']],
+	['ei', ['de', 'pt']],
+	['ey', ['de', 'es', 'sv']]
+]);
+
 /**
  * Whether a short `ayy`-family form is sufficiently certain in this language.
- * `ei` is a Norwegian article and a German noun, while `ay` is a Spanish
- * interjection. Keep only those actual collisions quiet; `ey`, `eyy` and `eii`
- * are transcription spellings rather than words in the reviewed packs. A comma
- * immediately after `ei` supplies the missing interjection context.
+ * German `ey` and Portuguese `ei` are those languages' own interjections, so
+ * rewriting them would replace a correct word. `ei` is also the Norwegian
+ * article, where a comma immediately after it supplies the missing interjection
+ * context. A form joined by a hyphen is one syllable of a longer run, as in the
+ * yodel `lay-ee-ay`, and `Aye aye, captain` is the sailor's yes.
  */
 function hasSufficientAyyContext(context: SpellingMatchContext): boolean {
 	const found = normalizedSpelling(context.match);
 	const language = resolveLanguageTag(context.language);
+	const before = context.text.slice(0, context.from);
+	const after = context.text.slice(context.to);
 
-	if (found === 'ei') {
-		return context.text[context.to] === ',' || (language !== 'no' && language !== 'de');
-	}
-	if (found === 'ay') {
-		return language !== 'es';
+	if (before.endsWith('-') || after.startsWith('-')) return false;
+	if (ownInterjections.get(found)?.includes(language)) return false;
+	if (found === 'ei' && language === 'no') return after.startsWith(',');
+	if (found === 'aye') {
+		return !/^(?:,?\s+aye)?,?\s+(?:captain|cap'n|sir|skipper)(?![\p{L}\p{N}_])/iu.test(after);
 	}
 	return true;
+}
+
+const contractedSubject =
+	"(?:i|you|we|they|he|she|it|that|there|what|who|nobody|everybody|everything|nothing)['’](?:m|re|ve|ll|d|s)";
+/** Words that can only open a clause, so `cause` in front of them is “because.” */
+const subjectFollows = new RegExp(
+	`^\\s+(?:${contractedSubject}|i|we|they|he|she)(?![\\p{L}\\p{N}_'’])`,
+	'iu'
+);
+/** Words that open a clause after `Cause` where the line or phrase starts with it. */
+const clauseFollows =
+	/^\s+(?:you(?!\s+(?:pain|harm|trouble|grief|hurt|to|no|so|such|any|nothing)(?![\p{L}\p{N}_]))|it(?!\s+to(?![\p{L}\p{N}_]))|there|if|when|nobody|everybody|baby)(?![\p{L}\p{N}_'’])/iu;
+/** What stands in front of the noun or the verb: `the cause we share`, `they cause it`. */
+const nounOrVerbPrecedes =
+	/(?<![\p{L}\p{N}_'’])(?:the|a|an|my|your|his|her|its|our|their|this|that|no|any|every|each|one|some|same|good|great|just|lost|worthy|noble|common|main|only|real|root|whose|which|what|of|for|to|do|does|did|not|never|will|would|can|could|may|might|must|shall|should|\p{L}+n['’]t)\s+$/iu;
+
+/**
+ * Whether `cause` stands for “because.” The word is also an everyday noun and
+ * verb, and its fix is applied in bulk, so a line has to show the conjunction:
+ * a subject after it, and nothing in front that makes it a noun or a verb.
+ */
+function isCauseConjunction(context: SpellingMatchContext): boolean {
+	const before = context.text
+		.slice(0, context.from)
+		.replace(/<[^>]*>/gu, (tag) => ' '.repeat(tag.length));
+	const after = context.text.slice(context.to);
+	const opensClause = /(?:^|[,;:.!?\u2014\u2013([{"“«„])\s*$/u.test(before);
+	return (
+		(subjectFollows.test(after) && (opensClause || !nounOrVerbPrecedes.test(before))) ||
+		(opensClause && clauseFollows.test(after))
+	);
 }
 
 /** Whether two strings are one typo apart, including an adjacent transposition. */
@@ -171,10 +212,15 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ["I'mma", 'Ima', 'Imma'],
 		commonMisspellings: ["im'a"],
 		fuzzy: true,
-		fuzzyExceptions: ["I'm"],
+		fuzzyExceptions: ["I'm", 'Irma'],
 		contextGate: 'general',
 		safe: true,
-		pattern: word("I'mma|Im'a|Ima|Imma")
+		pattern: word("I'mma|Im'a|Ima|Imma"),
+		// `imma` is Swedish for the fog on a window, and `ima` is an Italian and
+		// Danish dictionary word. Elsewhere the form is only ever the English one.
+		isSufficientContext: (context) =>
+			context.match.includes("'") ||
+			!['sv', 'it', 'da'].includes(resolveLanguageTag(context.language))
 	},
 	{
 		preferred: ["'cause"],
@@ -194,7 +240,10 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		// lyrics mechanically: `cause` is an ordinary French noun (`à cause de`),
 		// and what the entry states is an English elision spelling rather than a
 		// transcription convention that holds in every language.
-		isSufficientContext: (context) => isEnglishLanguage(context.language)
+		exceptionDescription: '`cause` remains valid as the noun or the verb.',
+		isSufficientContext: (context) =>
+			isEnglishLanguage(context.language) &&
+			(normalizedSpelling(context.match) !== 'cause' || isCauseConjunction(context))
 	},
 	{
 		preferred: ["'cause"],
@@ -216,6 +265,7 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ['ok', 'O.K.'],
 		commonMisspellings: ['okey'],
 		fuzzy: true,
+		fuzzyExceptions: ['kay', 'oaky', 'oka', 'tokay'],
 		contextGate: 'general',
 		safe: true,
 		pattern: word('O\\.K\\.|okey|ok'),
@@ -239,6 +289,7 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ['trynna'],
 		commonMisspellings: ['tryina'],
 		fuzzy: true,
+		fuzzyExceptions: ['Trina'],
 		contextGate: 'general',
 		safe: true,
 		pattern: word('trynna|tryina')
@@ -321,7 +372,7 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ['boujee', 'boujie'],
 		commonMisspellings: ['bougi', 'bougy', 'bouji', 'bourgie'],
 		fuzzy: true,
-		fuzzyExceptions: ['boogie'],
+		fuzzyExceptions: ['boogie', 'bogie', 'bouge'],
 		contextGate: 'general',
 		safe: true,
 		pattern: word('boujee|boujie|bourgie|bougi|bougy|bouji')
@@ -364,16 +415,19 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ['choppa'],
 		commonMisspellings: ['choper'],
 		fuzzy: true,
-		fuzzyExceptions: ['chopped', 'shopper', 'copper', 'hopper'],
+		fuzzyExceptions: ['chopped', 'shopper', 'copper', 'hopper', 'chipper', 'cropper', 'whopper'],
 		contextGate: 'pronunciation',
 		safe: false,
-		pattern: word('choppa|choper')
+		pattern: word('choppa|choper'),
+		// French `choper` is the verb for catching or grabbing something.
+		isSufficientContext: (context) =>
+			normalizedSpelling(context.match) !== 'choper' || isEnglishLanguage(context.language)
 	},
 	{
 		preferred: ['oughta'],
 		alternates: ['oughtta'],
 		fuzzy: true,
-		fuzzyExceptions: ['ought'],
+		fuzzyExceptions: ['ought', 'oughts'],
 		contextGate: 'general',
 		safe: true,
 		pattern: word('oughtta')
@@ -383,7 +437,7 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		alternates: ['naïve'],
 		commonMisspellings: ['naieve', 'niaive', 'neive'],
 		fuzzy: true,
-		fuzzyExceptions: ['waive'],
+		fuzzyExceptions: ['waive', 'native', 'nave'],
 		contextGate: 'general',
 		safe: true,
 		pattern: word('naïve|naieve|niaive|neive'),
@@ -399,7 +453,9 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		fuzzy: true,
 		contextGate: 'general',
 		safe: true,
-		pattern: word('clichee|cliche|clichè|clichê')
+		pattern: word('clichee|cliche|clichè|clichê'),
+		// `clichê` is the Brazilian Portuguese spelling.
+		isSufficientContext: (context) => resolveLanguageTag(context.language) !== 'pt'
 	},
 	{
 		preferred: ['alright', 'all right'],
@@ -531,6 +587,8 @@ function uniqueFuzzyMatch(word: string): FuzzyMatch | null {
 	let found: FuzzyMatch | null = null;
 	for (const candidate of fuzzySpellingsByLength.get(characters.length) ?? []) {
 		if (candidate.excluded.has(normalized)) continue;
+		// `choppers` and `clichés` are the preferred word in the plural.
+		if (normalized === `${normalizedSpelling(candidate.value)}s`) continue;
 		if (!isSingleEditApart(characters, candidate.characters)) continue;
 		if (found) return null;
 		found = { spelling: candidate.spelling, preferred: candidate.value };

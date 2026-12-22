@@ -239,3 +239,10 @@ describe('quotes.typewriter', () => {
 		expect(messages('[Verse]\n<u>“Hello”</u>')).toEqual([]);
 	});
 });
+
+it('closes a Nordic quotation that began on the line above', () => {
+	const text = '[Vers]\nHan ropte "vent på meg\nJeg har glemt nøklene"';
+	expect(applyRuleFixes(rule, text, { language: 'no' })).toBe(
+		'[Vers]\nHan ropte «vent på meg\nJeg har glemt nøklene»'
+	);
+});

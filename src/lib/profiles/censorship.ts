@@ -22,11 +22,30 @@ export function isMaskedCensorCandidate(candidate: string): boolean {
 	);
 }
 
+/** `*cash register*`: one star on each side of several words. */
+const starWrappedPhrase =
+	/(?<![\p{L}\p{M}\p{N}_*])\*(?![\s*])[^*\r\n]*\s[^*\r\n]*(?<!\s)\*(?![\p{L}\p{M}\p{N}_*])/gu;
+
+/**
+ * Whether a candidate is only the first or last word of a sound description.
+ * Each of its words carries one star, which on its own reads as a mask.
+ */
+export function isInsideStarWrappedPhrase(text: string, range: TextRange): boolean {
+	for (const match of text.matchAll(starWrappedPhrase)) {
+		if (match.index <= range.from && range.to <= match.index + match[0].length) return true;
+	}
+	return false;
+}
+
 export function isMaskedCensorRange(text: string, range: TextRange): boolean {
 	for (const match of text.matchAll(censoredWordCandidate)) {
 		if (match.index > range.from) return false;
 		if (match.index === range.from)
-			return match.index + match[0].length === range.to && isMaskedCensorCandidate(match[0]);
+			return (
+				match.index + match[0].length === range.to &&
+				isMaskedCensorCandidate(match[0]) &&
+				!isInsideStarWrappedPhrase(text, range)
+			);
 	}
 	return false;
 }

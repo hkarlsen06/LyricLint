@@ -106,7 +106,7 @@ const previousRuleSet: RuleSetManifest = {
 };
 
 export const currentRuleSet: RuleSetManifest = {
-	version: '2026.12.22.1',
+	version: '2026.12.22.2',
 	publishedAt: '2026-12-22',
 	sourceIds: [
 		...previousRuleSet.sourceIds,

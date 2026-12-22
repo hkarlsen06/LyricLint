@@ -1,7 +1,13 @@
 import type { RuleDefinition } from '#lib/core/types.js';
 import { isEnglishLanguage } from '#lib/languages/registry.js';
 import { isProseHeaderLine } from './section-header-prose.js';
-import { annotationAt, diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
+import {
+	annotationAt,
+	diagnostic,
+	maskedMarkupText,
+	matchesOutsideMarkup,
+	replacementFix
+} from './utils.js';
 
 export const numberWords = [
 	'zero',
@@ -32,9 +38,27 @@ function documentedNumericContext(text: string, from: number, to: number): boole
 	);
 }
 
+/**
+ * `G-NUMBERS` keeps the digits of proper nouns, model numbers and ammunition.
+ * A capital in the middle of a line is the name in front of its number, as in
+ * `Air Max 1`, unless a counted noun follows: `I told Mira 3 times`.
+ */
+function belongsToName(text: string, from: number, to: number): boolean {
+	const after = text.slice(to);
+	if (/^\s*(?:mm|millis?|millimeters?)(?![\p{L}\p{N}_])/iu.test(after)) return true;
+	return (
+		/[\p{L}\p{M}\p{N},'’)]\s+(?!I(?:['’]\p{L}+)?\s)\p{Lu}[\p{L}\p{M}\p{N}'’-]*\s$/u.test(
+			text.slice(0, from)
+		) &&
+		!/^\s+(?!(?:is|was|as|his|this|us|has|yes)(?![\p{L}\p{N}_]))(?:[\p{L}\p{M}'’]*s|hundred|thousand|[mb]illion|more|other|little|big|different)(?![\p{L}\p{N}_])/iu.test(
+			after
+		)
+	);
+}
+
 export const numbersSpellOutRule: RuleDefinition = {
 	id: 'numbers.spell-out',
-	version: 4,
+	version: 5,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-NUMBERS'],
@@ -55,7 +79,11 @@ export const numbersSpellOutRule: RuleDefinition = {
 					.filter((match) => {
 						if (annotationAt(document, match.from)?.idRange.from === match.from) return false;
 						const localFrom = match.from - line.from;
-						return !documentedNumericContext(line.text, localFrom, localFrom + match.text.length);
+						const localTo = localFrom + match.text.length;
+						return (
+							!documentedNumericContext(line.text, localFrom, localTo) &&
+							!belongsToName(maskedMarkupText(line), localFrom, localTo)
+						);
 					})
 					.map((match) => {
 						const replacement = numberWords[Number.parseInt(match.text, 10)] ?? match.text;

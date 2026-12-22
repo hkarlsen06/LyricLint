@@ -114,3 +114,10 @@ describe('spelling.texting-shorthand', () => {
 		expect(checkRule(contractionApostropheRule, contraction)).toHaveLength(1);
 	});
 });
+
+it('does not read an initial or an era as shorthand', () => {
+	for (const line of ['Born in the U.S. of A.', 'Back in 200 BC', 'Back in 200 B.C.']) {
+		expect(checkRule(rule, `[Verse]\n${line}`), line).toEqual([]);
+	}
+	expect(checkRule(rule, '[Verse]\nI left bc of u')).toHaveLength(2);
+});
