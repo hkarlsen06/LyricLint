@@ -67,7 +67,8 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   downgraded over its original row: startup creates a separately labeled text recovery and keeps
   the original bytes available through `exportRawDraft`. A text recovery is a stand-in, not
   a fork: when startup finds that its source row reads again and nobody wrote in the recovery
-  (same lyrics and language as the source, the title it was created with, no performers), it
+  (same lyrics and language as the source, the title it was created with, no performers,
+  guarded save, writing state, comparison baseline or Genius link), it
   deletes the recovery at the generation it read and opens the source. Any difference keeps
   both.
 - A rich model owns `defaultLanguage`; the top-level draft language is its compatibility copy
@@ -160,7 +161,9 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   clear of saved work is a guarded save, including an empty conflict copy, and survives reload. `recoverStartupDraft` sweeps
   historical blanks without a storage generation only after rechecking that generation in the
   deletion transaction; a concurrent save wins. Audio, a Genius page link, and rich metadata
-  also keep wordless drafts recoverable. Explicit Delete remains the way to remove saved work.
+  also keep wordless drafts recoverable. Duplicates and Scribe imports can lack a generation.
+  Authored writing state (including an edited export), performers, original text or a
+  comparison baseline each protect a wordless draft from the historical sweep. Explicit Delete remains the way to remove saved work.
 - A landed save re-reads the drafts list, bounded by `sawPendingSave`; `noteSaveStatus` in
   `draft-store.svelte.ts` is the one place `saveStatus` is assigned.
 - The list caches derived summaries in memory, never on disk. Committed Dexie mutation keys

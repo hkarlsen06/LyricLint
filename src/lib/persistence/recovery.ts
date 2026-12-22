@@ -76,6 +76,12 @@ export async function recoverStartupDraft(
 		if (
 			draft.storageGeneration === undefined &&
 			draft.text.trim().length === 0 &&
+			// Duplicates and Scribe imports start without a generation, even
+			// when the lyrics were deliberately cleared before copying.
+			draft.writing?.phase !== 'writing' &&
+			draft.performers.length === 0 &&
+			!draft.originalText &&
+			draft.compareBaseline === undefined &&
 			!hasConversionMetadata(draft.conversion) &&
 			draft.conversionRecovery === undefined &&
 			draft.originalRecovery === undefined &&
@@ -102,6 +108,12 @@ export async function recoverStartupDraft(
 			!source ||
 			source.conversionRecovery !== undefined ||
 			source.originalRecovery !== undefined ||
+			// A fresh stand-in has no generation. A guarded save can change
+			// just the export or attachment without changing the lyrics.
+			copy.storageGeneration !== undefined ||
+			copy.writing !== undefined ||
+			copy.compareBaseline !== undefined ||
+			!!copy.geniusUrl ||
 			copy.text !== source.text ||
 			copy.title !== textRecoveryTitle(source.title) ||
 			copy.language !== source.language ||
@@ -109,7 +121,7 @@ export async function recoverStartupDraft(
 		)
 			continue;
 		if (repository.deleteIfUnchanged) {
-			if (!(await repository.deleteIfUnchanged(copy.id, copy.storageGeneration ?? 0))) continue;
+			if (!(await repository.deleteIfUnchanged(copy.id, 0))) continue;
 		} else await repository.delete(copy.id);
 		recoverable.splice(recoverable.indexOf(copy), 1);
 		if (pointed === copy.id) await repository.setCurrent(source.id);

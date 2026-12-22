@@ -1158,6 +1158,7 @@ describe('autosave and recovery', () => {
 		const { repository } = await createRepository('recover-genius-link');
 		const linked = draft({
 			id: 'linked',
+			performers: [],
 			text: '',
 			geniusUrl: 'https://genius.com/Artist-song-lyrics'
 		});
@@ -1166,16 +1167,51 @@ describe('autosave and recovery', () => {
 		expect(await repository.get(linked.id)).toEqual(linked);
 	});
 
+	it.each([
+		{ performers: [performer()] },
+		{ originalText: 'The words before clearing' },
+		{ compareBaseline: { text: 'Earlier version', pastedAt: '2026-12-22T10:00:00Z' } },
+		{
+			writing: {
+				schema: 1,
+				phase: 'writing',
+				profile: 'genius',
+				export: { profile: 'musixmatch', text: 'Hand-edited lyrics' }
+			}
+		}
+	] satisfies Partial<DraftRecord>[])(
+		'keeps a wordless duplicate with %o on reload',
+		async (fields) => {
+			const { repository } = await createRepository('recover-duplicate');
+			await repository.create({ id: 'source', text: '', storageGeneration: 1, ...fields });
+			const copy = await repository.duplicate('source');
+			await repository.setCurrent(copy.id);
+
+			expect(await recoverStartupDraft(repository)).toEqual(copy);
+			expect(await repository.get(copy.id)).toEqual(copy);
+		}
+	);
+
 	it('sweeps blank records left behind by earlier sessions', async () => {
 		const { repository } = await createRepository('recover-sweep');
 		await repository.create(
-			draft({ id: 'blank-newest', text: '   \n', updatedAt: '2026-01-03T00:00:00.000Z' })
+			draft({
+				id: 'blank-newest',
+				performers: [],
+				text: '   \n',
+				updatedAt: '2026-01-03T00:00:00.000Z'
+			})
 		);
 		await repository.create(
 			draft({ id: 'written', text: 'a line', updatedAt: '2026-01-02T00:00:00.000Z' })
 		);
 		await repository.create(
-			draft({ id: 'blank-current', text: '', updatedAt: '2026-01-01T00:00:00.000Z' })
+			draft({
+				id: 'blank-current',
+				performers: [],
+				text: '',
+				updatedAt: '2026-01-01T00:00:00.000Z'
+			})
 		);
 		await repository.setCurrent('blank-current');
 

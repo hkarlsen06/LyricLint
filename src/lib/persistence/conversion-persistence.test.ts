@@ -529,6 +529,32 @@ it('removes an untouched text recovery once its source reads again, and opens th
 	expect((await repository.listRecords()).map(({ id }) => id)).toEqual([draft.id]);
 });
 
+it('keeps an edited export on a recovery when the original becomes readable', async () => {
+	const { database, repository } = await setup('recovery-export');
+	const draft = rich();
+	await database
+		.table(database.drafts.name)
+		.add({ ...draft, conversion: { ...draft.conversion!, schema: 99 } });
+	await repository.setCurrent(draft.id);
+	const standIn = await recoverStartupDraft(repository);
+	const saved = await repository.compareAndSave(
+		{
+			...standIn,
+			writing: {
+				schema: 1,
+				phase: 'writing',
+				profile: 'musixmatch',
+				export: { profile: 'genius', text: 'Hand-edited export' }
+			}
+		},
+		0
+	);
+
+	await database.table(database.drafts.name).put(draft);
+	expect(await recoverStartupDraft(repository)).toEqual(saved.draft);
+	expect(await repository.get(standIn.id)).toEqual(saved.draft);
+});
+
 it('keeps a text recovery somebody wrote in after its source reads again', async () => {
 	const { database, repository } = await setup('recovery-kept');
 	const draft = rich();
