@@ -185,6 +185,9 @@ function sharedEdge(left: string, right: string, fromEnd = false): number {
  */
 const harperWording = /^(?:Did you mean “.+”\?|“.+” (?:may be misspelled|repeats a word)\.)$/u;
 
+/** What Harper said about a lowercase name (`monday`) while that was a grammar finding. */
+const harperNameSpelling = /^The canonical dictionary spelling is /u;
+
 function isUnknownVoiceIdentity(value: string): boolean {
 	return (
 		value === 'Unknown italic voice' ||
@@ -204,10 +207,22 @@ function identityPartMatches(
 	partIndex: number
 ): boolean {
 	if (saved[partIndex] === current[partIndex]) return true;
+	if (partIndex === 0) {
+		return (
+			saved[0] === 'grammar.harper' &&
+			current[0] === 'spelling.harper' &&
+			harperNameSpelling.test(saved[1])
+		);
+	}
 	if (partIndex === 1) {
-		return isHarperRuleId(saved[0]) && !harperWording.test(saved[1])
-			? saved[0] === current[0]
-			: currentMessage(saved[1]) === current[1];
+		return (
+			(isHarperRuleId(saved[0]) && !harperWording.test(saved[1])) ||
+			currentMessage(saved[1]) === current[1]
+		);
+	}
+	if (saved[0] === 'punctuation.question') {
+		// The finding stood after a question's period and now flags the period.
+		return saved[2] === '' && saved[3].endsWith('.') && current[2] === '.';
 	}
 	return (
 		partIndex === 2 &&

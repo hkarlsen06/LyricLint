@@ -179,6 +179,44 @@ describe('a finding with its own identity text', () => {
 		}
 	});
 
+	it('keeps a lowercase name ignored after Harper files it under spelling', () => {
+		const text = 'on monday we wept';
+		const saved = (message: string) =>
+			diagnosticIgnoreKey({ ...diagnostic(3, { ruleId: 'grammar.harper', message }), to: 9 }, text);
+		const finding = {
+			...diagnostic(3, { ruleId: 'spelling.harper', message: '“monday” may be misspelled.' }),
+			to: 9
+		};
+		const name = saved('The canonical dictionary spelling is title case: Monday.');
+		expect([...matchIgnoredDiagnostics([finding], text, [name]).values()]).toEqual([
+			diagnosticKey(finding)
+		]);
+		// Another grammar question about the word is not an answer to its spelling.
+		const grammar = saved('Did you mean to repeat this word?');
+		expect(matchIgnoredDiagnostics([finding], text, [grammar]).size).toBe(0);
+	});
+
+	it('keeps the chosen question ignored now that its period is flagged', () => {
+		const text = 'Where are you.\nWho are you.\nWe go home';
+		const message = 'This line looks like a question and may need a question mark.';
+		const at = (from: number, to: number, words = message) => ({
+			...diagnostic(from, { ruleId: 'punctuation.question', message: words }),
+			to
+		});
+		const [first, second] = [at(13, 14), at(26, 27)];
+		const saved = diagnosticIgnoreKey(
+			at(27, 27, 'This clearly interrogative line may need a question mark.'),
+			text
+		);
+		expect([...matchIgnoredDiagnostics([first, second], text, [saved]).values()]).toEqual([
+			diagnosticKey(second)
+		]);
+		// A question that had no period says nothing about one that has.
+		const bare = 'Where are you\nWho are you.';
+		const other = diagnosticIgnoreKey(at(13, 13), bare);
+		expect(matchIgnoredDiagnostics([at(25, 26)], bare, [other]).size).toBe(0);
+	});
+
 	it('does not match a different question about the same words', () => {
 		const text = 'hey middle hey end';
 		for (const [ruleId, old, now] of [

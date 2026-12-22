@@ -22,8 +22,10 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   guide title, and `reference.test.ts` compares the two. A name change never changes stored
   rule IDs or per-occurrence choices.
 - A stored ignore is keyed on the finding's `message`. Rewording a message adds the old wording
-  to `reworded-messages.ts`, or every finding set aside under it comes back. An explanation or a
-  fix label is in no key and can change freely.
+  to `reworded-messages.ts`, or every finding set aside under it comes back. The rule ID and the
+  flagged text are in the key too, so a finding that moves to another rule or flags other text
+  needs a line in `identityPartMatches` (`ignore.ts`). An explanation or a fix label is in no key
+  and can change freely.
 
 - A bracketed Musixmatch label that is a complete Genius header naming a reviewed song part
   carries `readableAsSection`, set by the rule itself, and both surfaces then offer
