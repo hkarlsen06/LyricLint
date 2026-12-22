@@ -456,8 +456,10 @@
 								onclick={() => {
 									transcript.pin();
 									void assistant.retry(message.id);
-								}}>Retry</button
+								}}
 							>
+								Retry
+							</button>
 						{/if}
 					{/if}
 				</div>
@@ -506,8 +508,8 @@
 					{MAX_QUESTION_CHARS.toLocaleString('en')} characters maximum<span
 						class="assistant-composer__keyboard-hint"
 					>
-						· Shift+Enter for a new line</span
-					>
+						· Shift+Enter for a new line
+					</span>
 				{/if}
 			</p>
 			<div class="assistant-composer__field">

@@ -120,11 +120,11 @@
 				onclick={() => leave(() => onChoose(option.value))}
 			>
 				<span class="mark" aria-hidden="true">{option.value === current ? '✓' : ''}</span>
-				<span class="name"
-					>{option.label}{#if option.value === suggested && !tagged}<span class="hint"
-							>{SUGGESTED}</span
-						>{/if}</span
-				>
+				<span class="name">
+					{option.label}{#if option.value === suggested && !tagged}<span class="hint">
+							{SUGGESTED}
+						</span>{/if}
+				</span>
 				<kbd aria-hidden="true">{option.key.toLocaleUpperCase()}</kbd>
 			</li>
 		{/each}
@@ -134,13 +134,17 @@
 			{#if onRemove}<button
 					type="button"
 					class="button button--quiet"
-					onclick={() => leave(onRemove)}>Remove tag</button
-				>{/if}
+					onclick={() => leave(onRemove)}
+				>
+					Remove tag
+				</button>{/if}
 			{#if onOptions}<button
 					type="button"
 					class="button button--quiet"
-					onclick={() => leave(onOptions, false)}>Section options</button
-				>{/if}
+					onclick={() => leave(onOptions, false)}
+				>
+					Section options
+				</button>{/if}
 		</div>
 	{/if}
 </div>

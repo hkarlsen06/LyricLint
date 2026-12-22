@@ -88,14 +88,18 @@
 				type="button"
 				class="button button--contrast"
 				disabled={resolving}
-				onclick={() => void settle('approve')}>Approve</button
+				onclick={() => void settle('approve')}
 			>
+				Approve
+			</button>
 			<button
 				type="button"
 				class="button button--quiet"
 				disabled={resolving}
-				onclick={() => void settle('reject')}>Reject</button
+				onclick={() => void settle('reject')}
 			>
+				Reject
+			</button>
 		</div>
 	{:else if action.status === 'applied'}
 		<p class="assistant-proposal__outcome">

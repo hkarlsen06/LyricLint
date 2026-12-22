@@ -131,8 +131,10 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- referenceHref decorates resolve() URLs with shared search parameters. -->
 				<a
 					href={inGuide ? referenceHref(resolve('guidelines/')) : resolve('guidelines/')}
-					aria-current={current('/guidelines')}>Guide</a
+					aria-current={current('/guidelines')}
 				>
+					Guide
+				</a>
 
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				<!-- Drawn at every width. A comment here used to claim it was dropped
@@ -152,20 +154,20 @@
 
 	<footer class="site-footer">
 		<div class="site-footer__inner">
-			<span
-				>Local-first · <a href={resolve('about/')}>About</a> ·
-				<a href={resolve('privacy/')}>Privacy</a></span
-			>
+			<span>
+				Local-first · <a href={resolve('about/')}>About</a> ·
+				<a href={resolve('privacy/')}>Privacy</a>
+			</span>
 			<span class="site-code">
 				Rule set {currentRuleSet.version}
 			</span>
 			<!-- Required by the Apple Music Identity Guidelines, which the Developer
 				     Program License Agreement makes binding on anything that calls MusicKit.
 				     Once per site, wherever the legal copy is, which is here. -->
-			<span
-				>Apple and Apple Music are trademarks of Apple Inc., registered in the U.S. and other
-				countries.</span
-			>
+			<span>
+				Apple and Apple Music are trademarks of Apple Inc., registered in the U.S. and other
+				countries.
+			</span>
 		</div>
 	</footer>
 </div>

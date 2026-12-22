@@ -95,8 +95,9 @@
 
 <div class="conversion-details" bind:this={container}>
 	{#if controller.requestedSection?.origin === 'review'}
-		<button type="button" class="button button--quiet" onclick={backToReview}>Back to Review</button
-		>
+		<button type="button" class="button button--quiet" onclick={backToReview}>
+			Back to Review
+		</button>
 	{:else}
 		<button type="button" class="button button--quiet" onclick={onclose}>Back to Song</button>
 	{/if}
@@ -130,8 +131,8 @@
 							{#if performers}<p class="conversion-section__performers">{performers}</p>{/if}
 							{#if selectedSection === section.id}
 								{@render typePicker(section)}
-								<label
-									>Genius section label
+								<label>
+									Genius section label
 									<input
 										value={parseDocument(section.header).sections[0]?.header?.rawNamePart ?? ''}
 										onchange={(event) => {
@@ -170,16 +171,20 @@
 											<button
 												type="button"
 												class="button button--quiet"
-												onclick={() => show(voice.from, voice.to)}>Show voice passage</button
-											><button
+												onclick={() => show(voice.from, voice.to)}
+											>
+												Show voice passage
+											</button><button
 												type="button"
 												class="button button--quiet"
 												onclick={() =>
 													controller.applyConversionAction({
 														kind: 'removeDetail',
 														detailId: voice.id
-													})}>Remove voice assignment</button
+													})}
 											>
+												Remove voice assignment
+											</button>
 										</div>
 									{/each}
 									<div class="tool-actions">
@@ -196,8 +201,10 @@
 												!canPlaceSection(
 													model,
 													contentOffset(projection.value, controller.snapshot.selection.head, 1)
-												)}>Move to cursor</button
+												)}
 										>
+											Move to cursor
+										</button>
 										{#if !model.voices.some((voice) => voice.sectionId === section.id)}<button
 												type="button"
 												class="button button--quiet"
@@ -205,8 +212,10 @@
 													removeSection({
 														kind: 'removeSection',
 														sectionId: section.id
-													})}>Remove boundary</button
-											>{/if}
+													})}
+											>
+												Remove boundary
+											</button>{/if}
 										{#if model.sections[index - 1]}<button
 												type="button"
 												class="button button--quiet"
@@ -215,8 +224,10 @@
 														kind: 'removeSection',
 														sectionId: section.id,
 														targetSectionId: model.sections[index - 1].id
-													})}>Merge into previous section</button
-											>{/if}
+													})}
+											>
+												Merge into previous section
+											</button>{/if}
 										{#if model.sections[index + 1]}<button
 												type="button"
 												class="button button--quiet"
@@ -225,8 +236,10 @@
 														kind: 'removeSection',
 														sectionId: section.id,
 														targetSectionId: model.sections[index + 1].id
-													})}>Merge into next section</button
-											>{/if}
+													})}
+											>
+												Merge into next section
+											</button>{/if}
 									</div>
 									<div class="tool-actions">
 										<button
@@ -247,15 +260,16 @@
 													deleteLyrics: true
 												});
 											}}
-											>{removeId === section.id
-												? 'Confirm deletion'
-												: 'Delete section and lyrics'}</button
 										>
+											{removeId === section.id ? 'Confirm deletion' : 'Delete section and lyrics'}
+										</button>
 										{#if removeId === section.id}<button
 												type="button"
 												class="button button--quiet"
-												onclick={() => (removeId = undefined)}>Cancel</button
-											>{/if}
+												onclick={() => (removeId = undefined)}
+											>
+												Cancel
+											</button>{/if}
 									</div>
 								</details>
 							{/if}

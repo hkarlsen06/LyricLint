@@ -23,8 +23,9 @@
 	class={kind}
 	class:insertion-underlined={kind === 'ins' && underlineInsertion}
 	data-doc-len={documentLength}
-	>{#if blankLabel && text === ''}<em>(blank line)</em>{:else}{text}{/if}</svelte:element
 >
+	{#if blankLabel && text === ''}<em>(blank line)</em>{:else}{text}{/if}
+</svelte:element>
 
 <style>
 	.mark,

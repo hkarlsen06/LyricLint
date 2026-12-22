@@ -712,11 +712,13 @@
 				aria-label="Previous decision"
 				aria-keyshortcuts="Alt+Shift+ArrowUp"
 				{@attach describeControl(() => ({ label: 'Previous decision', shortcut: 'Alt+Shift+↑' }))}
-				onclick={() => step(-1)}><CaretUpIcon aria-hidden="true" size={14} weight="bold" /></button
+				onclick={() => step(-1)}
 			>
-			<span class="diagnostic-list__position" aria-live="polite"
-				>{currentIndex + 1} of {rows.length}</span
-			>
+				<CaretUpIcon aria-hidden="true" size={14} weight="bold" />
+			</button>
+			<span class="diagnostic-list__position" aria-live="polite">
+				{currentIndex + 1} of {rows.length}
+			</span>
 			<button
 				type="button"
 				class="button button--quiet"
@@ -724,8 +726,10 @@
 				aria-label="Next decision"
 				aria-keyshortcuts="Alt+Shift+ArrowDown"
 				{@attach describeControl(() => ({ label: 'Next decision', shortcut: 'Alt+Shift+↓' }))}
-				onclick={() => step(1)}><CaretDownIcon aria-hidden="true" size={14} weight="bold" /></button
+				onclick={() => step(1)}
 			>
+				<CaretDownIcon aria-hidden="true" size={14} weight="bold" />
+			</button>
 		</div>
 	{/if}
 	<ol bind:this={list} class="diagnostic-list" aria-label="Document diagnostics">

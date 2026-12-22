@@ -82,19 +82,21 @@
 					basis,
 					range: selection,
 					text: controller.snapshot.text.slice(selection.from, selection.to)
-				})}>Use selected passage</button
+				})}
 		>
+			Use selected passage
+		</button>
 		{#if currentPassage}
 			<p class="repeat-expansion__lyrics" aria-label="Repeated passage">{currentPassage.text}</p>
-			<label
-				>Total occurrences, including the first<input
+			<label>
+				Total occurrences, including the first<input
 					type="number"
 					min="2"
 					max="100"
 					step="1"
 					bind:value={count}
-				/></label
-			>
+				/>
+			</label>
 			<Select
 				class="repeat-expansion__separator"
 				label="Separate occurrences with"
@@ -107,8 +109,10 @@
 				class="button"
 				aria-expanded={!!currentPreview}
 				aria-controls={`${id}-preview`}
-				onclick={prepare}>Preview repetitions</button
+				onclick={prepare}
 			>
+				Preview repetitions
+			</button>
 			<div id={`${id}-preview`} aria-live="polite">
 				{#if currentPreview}
 					<p>{currentPreview.message}</p>
@@ -118,8 +122,9 @@
 							type="button"
 							class="button button--contrast"
 							onclick={() => controller.applyConversionAction(currentPreview!.action!)}
-							>Expand this passage</button
 						>
+							Expand this passage
+						</button>
 					{/if}
 				{/if}
 			</div>

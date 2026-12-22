@@ -34,16 +34,19 @@
 						<button
 							type="button"
 							class="button button--quiet"
-							onclick={() => show(override.from, override.to)}>Show passage</button
+							onclick={() => show(override.from, override.to)}
 						>
+							Show passage
+						</button>
 						<button
 							type="button"
 							class="button button--quiet"
 							disabled={!enabled}
 							onclick={() =>
 								controller.applyConversionAction({ kind: 'removeDetail', detailId: override.id })}
-							>Use document language</button
 						>
+							Use document language
+						</button>
 					</div>
 				</li>
 			{/each}

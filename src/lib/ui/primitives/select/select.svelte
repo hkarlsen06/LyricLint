@@ -97,8 +97,9 @@
 							{#snippet children({ selected })}
 								<span class="ui-select__item-text">
 									<span>{option.label}</span>
-									{#if option.detail}<span class="ui-select__item-detail">{option.detail}</span
-										>{/if}
+									{#if option.detail}<span class="ui-select__item-detail">
+											{option.detail}
+										</span>{/if}
 								</span>
 								{#if selected}<CheckIcon
 										class="ui-select__check"

@@ -186,8 +186,10 @@
 					confirmTrigger = event.currentTarget;
 					if (!pending) confirming = kind;
 					else if (carryOut() !== false) confirming = undefined;
-				}}>{pending ? confirmLabel : label}</button
+				}}
 			>
+				{pending ? confirmLabel : label}
+			</button>
 			{#if pending}
 				<button type="button" class="button button--quiet" onclick={cancelConfirm}>Cancel</button>
 			{/if}
@@ -237,13 +239,13 @@
 				</p>
 			{/if}
 			<div class="tool-actions">
-				<button type="button" class="button" onclick={() => controller.exportScribe()}
-					>Export recovery Scribe</button
-				>
+				<button type="button" class="button" onclick={() => controller.exportScribe()}>
+					Export recovery Scribe
+				</button>
 				{#if (controller.snapshot.conversionRecovery ?? controller.snapshot.originalRecovery)?.localSourceDraftId}
-					<button type="button" class="button" onclick={() => controller.exportOriginalRecovery()}
-						>Export original data</button
-					>
+					<button type="button" class="button" onclick={() => controller.exportOriginalRecovery()}>
+						Export original data
+					</button>
 				{/if}
 			</div>
 		</section>
@@ -264,17 +266,18 @@
 						<dt>Video</dt>
 						<dd>
 							{#if videoUrl}
-								<button type="button" class="song-link" onclick={() => copyVideoUrl(videoUrl)}
-									>Copy YouTube link</button
-								>
+								<button type="button" class="song-link" onclick={() => copyVideoUrl(videoUrl)}>
+									Copy YouTube link
+								</button>
 							{:else if searchName}
 								<a
 									class="song-link"
 									href={`https://www.youtube.com/results?search_query=${encodeURIComponent(searchName)}`}
 									target="_blank"
 									rel="noopener noreferrer"
-									><img src={youtubeIcon} width="20" height="15" alt="" />Search YouTube</a
 								>
+									<img src={youtubeIcon} width="20" height="15" alt="" />Search YouTube
+								</a>
 							{/if}
 						</dd>
 					</div>
@@ -284,9 +287,9 @@
 					<dd class="song-details__genius">
 						{#if geniusPage}
 							<!-- eslint-disable svelte/no-navigation-without-resolve -- normalizeGeniusUrl validates this external page link. -->
-							<a class="song-link" href={geniusPage} target="_blank" rel="noopener noreferrer"
-								>Open Genius page</a
-							>
+							<a class="song-link" href={geniusPage} target="_blank" rel="noopener noreferrer">
+								Open Genius page
+							</a>
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 						{/if}
 						<button
@@ -300,8 +303,9 @@
 									? 'Change Genius page link'
 									: 'Add link to Genius page'}
 							onclick={toggleGeniusEditor}
-							>{geniusEditing ? 'Cancel' : geniusPage ? 'Change' : 'Add link'}</button
 						>
+							{geniusEditing ? 'Cancel' : geniusPage ? 'Change' : 'Add link'}
+						</button>
 					</dd>
 				</div>
 			</SongFacts>
@@ -391,9 +395,9 @@
 									bind:value={exactTime}
 									placeholder="Not timed"
 								/>
-								<button type="submit" class="button" disabled={exactTime === undefined}
-									>Set time</button
-								>
+								<button type="submit" class="button" disabled={exactTime === undefined}>
+									Set time
+								</button>
 							</div>
 							<div class="tool-actions">
 								{#if timing.time !== undefined}
@@ -402,14 +406,16 @@
 										class="button"
 										disabled={timing.time === 0}
 										onclick={() => controller.setCurrentLineTime(Math.max(0, timing.time! - 0.25))}
-										>Earlier 0.25s</button
 									>
+										Earlier 0.25s
+									</button>
 									<button
 										type="button"
 										class="button"
 										onclick={() => controller.setCurrentLineTime(timing.time! + 0.25)}
-										>Later 0.25s</button
 									>
+										Later 0.25s
+									</button>
 								{/if}
 								{#if controller.media?.player.attached}
 									<button
@@ -417,15 +423,18 @@
 										class="button"
 										onclick={() =>
 											controller.setCurrentLineTime(controller.media!.player.liveTime())}
-										>Use playback time</button
 									>
+										Use playback time
+									</button>
 								{/if}
 								{#if timing.time !== undefined}
 									<button
 										type="button"
 										class="button button--quiet"
-										onclick={() => controller.setCurrentLineTime(undefined)}>Clear line time</button
+										onclick={() => controller.setCurrentLineTime(undefined)}
 									>
+										Clear line time
+									</button>
 								{/if}
 							</div>
 						</form>
@@ -458,8 +467,10 @@
 							type="button"
 							class="button"
 							aria-label="Export .txt"
-							onclick={() => controller.exportDraft()}>Export</button
+							onclick={() => controller.exportDraft()}
 						>
+							Export
+						</button>
 					</li>
 					{#if controller.lineAnchorCount > 0}
 						<li>
@@ -477,8 +488,10 @@
 									type="button"
 									class="button"
 									aria-label="Export timings"
-									onclick={() => controller.exportTimedLyrics(timedLyricsFormat)}>Export</button
+									onclick={() => controller.exportTimedLyrics(timedLyricsFormat)}
 								>
+									Export
+								</button>
 							</div>
 						</li>
 					{/if}
@@ -488,8 +501,10 @@
 							type="button"
 							class="button"
 							aria-label="Export Scribe"
-							onclick={() => controller.exportScribe()}>Export</button
+							onclick={() => controller.exportScribe()}
 						>
+							Export
+						</button>
 					</li>
 				</ul>
 			</section>

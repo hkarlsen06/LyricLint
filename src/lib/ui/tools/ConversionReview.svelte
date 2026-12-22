@@ -247,8 +247,9 @@
 			{context.before}{#if request.kind === 'censor'}<InlineDiffText
 					text={target}
 					kind="del"
-				/><InlineDiffText text={replacement} kind="ins" />{:else}<strong>{replacement}</strong
-				>{/if}{context.after}
+				/><InlineDiffText text={replacement} kind="ins" />{:else}<strong>
+					{replacement}
+				</strong>{/if}{context.after}
 		</p>
 	</div>
 {/snippet}
@@ -256,9 +257,9 @@
 <section class="conversion-review" bind:this={container} aria-label="Conversion task">
 	<div class="conversion-review__navigation">
 		<button class="button button--quiet" type="button" onclick={back}>Back to Review</button>
-		{#if ready}<button class="button button--quiet" type="button" onclick={editPassage}
-				>Edit in lyrics</button
-			>{/if}
+		{#if ready}<button class="button button--quiet" type="button" onclick={editPassage}>
+				Edit in lyrics
+			</button>{/if}
 	</div>
 	<h2 tabindex="-1" bind:this={heading}>{titles[request.kind]}</h2>
 	{#if !ready}
@@ -299,38 +300,42 @@
 							aria-haspopup="dialog"
 							onmousedown={(event) => event.preventDefault()}
 							onclick={(event) => openSurface('sources', event.currentTarget)}
-							>{source ? 'Change source version' : 'Choose the version to repeat'}</button
 						>
+							{source ? 'Change source version' : 'Choose the version to repeat'}
+						</button>
 					</div>
-					<label
-						>Copies to insert here<input
+					<label>
+						Copies to insert here<input
 							type="number"
 							min="1"
 							max="100"
 							step="1"
 							bind:value={copies}
-						/></label
-					>
+						/>
+					</label>
 					<p>Count every copy at this placeholder, including numbered notation.</p>
 				{:else}
 					<p>No earlier section is available. Use Edit in lyrics to replace the placeholder.</p>
 				{/if}
 			{:else}
-				<label
-					>Audible prefix (if any)<input
+				<label>
+					Audible prefix (if any)<input
 						bind:value={heardPrefix}
 						oninput={() => (listened = false)}
-					/></label
-				>
-				<label class="check"
-					><input type="checkbox" bind:checked={listened} /><span class="check__copy"
-						><span class:check__inactive={heardPrefix !== ''} aria-hidden={heardPrefix !== ''}
-							>I listened: this entire word is censored.</span
-						><span class:check__inactive={heardPrefix === ''} aria-hidden={heardPrefix === ''}
-							>I listened: this word is censored right after the prefix.</span
-						></span
-					></label
-				>
+					/>
+				</label>
+				<label class="check">
+					<input type="checkbox" bind:checked={listened} /><span class="check__copy">
+						<span class:check__inactive={heardPrefix !== ''} aria-hidden={heardPrefix !== ''}>
+							I listened: this entire word is censored.
+						</span><span
+							class:check__inactive={heardPrefix === ''}
+							aria-hidden={heardPrefix === ''}
+						>
+							I listened: this word is censored right after the prefix.
+						</span>
+					</span>
+				</label>
 			{/if}
 			<div
 				class="conversion-review__actions"
@@ -340,13 +345,17 @@
 						class="button"
 						type="button"
 						disabled={request.kind === 'repeat' ? !source : !listened}
-						onclick={prepare}>Preview replacement</button
-					>{/if}
+						onclick={prepare}
+					>
+						Preview replacement
+					</button>{/if}
 				{#if request.kind === 'censor'}<button
 						class="button button--quiet"
 						type="button"
-						onclick={back}>Decide later</button
-					>{/if}
+						onclick={back}
+					>
+						Decide later
+					</button>{/if}
 			</div>
 			{#if request.kind === 'repeat' && source}
 				<div class="conversion-review__selected-source">
@@ -358,8 +367,9 @@
 							aria-haspopup="dialog"
 							onmousedown={(event) => event.preventDefault()}
 							onclick={(event) => openSurface('source', event.currentTarget)}
-							>Full source lyrics</button
 						>
+							Full source lyrics
+						</button>
 					{/if}
 				</div>
 				{#if !shown?.ok}
@@ -404,12 +414,13 @@
 									aria-haspopup="dialog"
 									onmousedown={(event) => event.preventDefault()}
 									onclick={(event) => openSurface('result', event.currentTarget)}
-									>Full replacement lyrics</button
 								>
+									Full replacement lyrics
+								</button>
 							{/if}
-							<button class="button button--contrast" type="button" onclick={applyPrepared}
-								>Apply replacement</button
-							>
+							<button class="button button--contrast" type="button" onclick={applyPrepared}>
+								Apply replacement
+							</button>
 						</div>{/if}{/if}
 			</div>
 		{/if}
@@ -475,8 +486,10 @@
 							type="button"
 							onclick={() => {
 								if (resultBody) resultBody.scrollTop = resultBody.scrollHeight;
-							}}>Last line</button
+							}}
 						>
+							Last line
+						</button>
 					</div>
 				{/if}
 			</div>
@@ -519,9 +532,9 @@
 			</div>
 			{#if surface === 'result' && ready && shown?.ok && shown.action.kind === 'replaceRepeatPlaceholder'}
 				<footer class="repeat-dialog__actions">
-					<button class="button button--contrast" type="button" onclick={applyPrepared}
-						>Apply replacement</button
-					>
+					<button class="button button--contrast" type="button" onclick={applyPrepared}>
+						Apply replacement
+					</button>
 				</footer>
 			{/if}
 		</div>

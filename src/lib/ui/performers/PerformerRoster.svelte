@@ -57,13 +57,13 @@
 		</ul>
 	{/if}
 	<details class="performer-help">
-		<summary
-			>How to assign voices<CaretRightIcon
+		<summary>
+			How to assign voices<CaretRightIcon
 				class="performer-legend__chevron"
 				aria-hidden="true"
 				weight="bold"
-			/></summary
-		>
+			/>
+		</summary>
 		<p class="roster-hint">
 			{#if phone.current}
 				Select lyric text, then choose Assign voices.

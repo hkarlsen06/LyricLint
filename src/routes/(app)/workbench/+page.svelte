@@ -349,8 +349,9 @@
 				class="button"
 				download="lyriclint-departure-recovery.json"
 				href={`data:application/json;charset=utf-8,${encodeURIComponent(recoveryFile)}`}
-				>Download recovery file</a
 			>
+				Download recovery file
+			</a>
 		{/if}
 		<button class="button" type="button" onclick={() => location.reload()}>Reload</button>
 	</div>
@@ -358,9 +359,9 @@
 	{#if storageNotice}
 		<div class="storage-notice">
 			<p role="alert">{storageNotice}</p>
-			<button type="button" class="button" onclick={() => controller?.exportScribe()}
-				>Export current Scribe</button
-			>
+			<button type="button" class="button" onclick={() => controller?.exportScribe()}>
+				Export current Scribe
+			</button>
 		</div>
 	{/if}
 	<Workspace

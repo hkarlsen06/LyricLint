@@ -175,9 +175,9 @@
 							     `<span>` has no role to attach to, so the badge reached the
 							     tab's accessible name as a loose number with nothing saying
 							     what it counted. -->
-								<span class="tab-count" role="img" aria-label={diagnosticBadgeLabel}
-									>{decisionCount}</span
-								>
+								<span class="tab-count" role="img" aria-label={diagnosticBadgeLabel}>
+									{decisionCount}
+								</span>
 							{/if}
 						</span>
 					</Tabs.Trigger>

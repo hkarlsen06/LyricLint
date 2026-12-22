@@ -9,11 +9,11 @@
 	<ul>
 		{#each items as item (item.id)}
 			<li>
-				<a href={`#${item.id}`}
-					><ArrowDownIcon class="guide-jump__cue" size={14} aria-hidden="true" /><span
-						>{item.label}</span
-					></a
-				>
+				<a href={`#${item.id}`}>
+					<ArrowDownIcon class="guide-jump__cue" size={14} aria-hidden="true" /><span>
+						{item.label}
+					</span>
+				</a>
 			</li>
 		{/each}
 	</ul>

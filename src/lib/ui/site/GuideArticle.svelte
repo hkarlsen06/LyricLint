@@ -133,15 +133,11 @@
 		{#each checks as check (check.href)}
 			<li>
 				<details id={`check-${owner}-${check.id}`} class="site-disclosure" data-check-id={check.id}>
-					<summary
-						><span class="site-disclosure__label"
-							><GuidanceSearchHighlight text={check.title} /></span
-						><CaretDownIcon
-							class="site-disclosure__chevron"
-							size={16}
-							aria-hidden="true"
-						/></summary
-					>
+					<summary>
+						<span class="site-disclosure__label">
+							<GuidanceSearchHighlight text={check.title} />
+						</span><CaretDownIcon class="site-disclosure__chevron" size={16} aria-hidden="true" />
+					</summary>
 
 					<div class="site-meta">
 						{#each check.sources as source (source.id)}<SiteSourceFold
@@ -172,8 +168,10 @@
 					<p>
 						<a
 							href={referenceHref(`${root}${check.href.slice(1)}`)}
-							aria-label={`See trigger and fix: ${check.title}`}>See trigger and fix</a
+							aria-label={`See trigger and fix: ${check.title}`}
 						>
+							See trigger and fix
+						</a>
 					</p>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</details>
@@ -186,15 +184,15 @@
 	{#if data.spellings}
 		<section class="guidelines__landmark">
 			<header class="guidelines__entry-heading">
-				<svelte:element this={topic ? 'h2' : 'h3'} id={SPELLINGS_ANCHOR}
-					>The standardized spellings</svelte:element
-				>
+				<svelte:element this={topic ? 'h2' : 'h3'} id={SPELLINGS_ANCHOR}>
+					The standardized spellings
+				</svelte:element>
 				{#if spellingsLandmark}
 					<div class="site-meta">
 						<AuthorityLadder authority={spellingsLandmark.authority} />
-						<span
-							><GuidanceSearchHighlight text={authorityLabels[spellingsLandmark.authority]} /></span
-						>
+						<span>
+							<GuidanceSearchHighlight text={authorityLabels[spellingsLandmark.authority]} />
+						</span>
 						<span class="site-meta__separator" aria-hidden="true">·</span>
 						{#each entrySources(spellingsLandmark.sourceIds) as source (source.id)}<SiteSourceFold
 								sources={[source]}
@@ -209,15 +207,15 @@
 					<li class="rules__lookup-row">
 						<p class="rules__lookup-forms">
 							{#if entry.instead.length > 0}
-								<span class="rules__lookup-from"
-									><GuidanceSearchHighlight text={entry.instead.join(', ')} /></span
-								>
+								<span class="rules__lookup-from">
+									<GuidanceSearchHighlight text={entry.instead.join(', ')} />
+								</span>
 								<span class="rules__lookup-arrow" aria-hidden="true">→</span>
 								<span class="sr-only">becomes</span>
 							{/if}
-							<span class="rules__lookup-to"
-								><GuidanceSearchHighlight text={entry.preferred.join(', ')} /></span
-							>
+							<span class="rules__lookup-to">
+								<GuidanceSearchHighlight text={entry.preferred.join(', ')} />
+							</span>
 						</p>
 						{#each [...entry.appliesWhen, ...entry.notes] as sentence (sentence)}
 							<p class="rules__lookup-note">
@@ -239,9 +237,9 @@
 
 {#snippet convention(entry: Entry, section: Section)}
 	<section class="guidelines__entry">
-		<svelte:element this={topic ? 'h2' : 'h3'} id={entryAnchor(entry.id)}
-			><GuidanceSearchHighlight text={entry.title} /></svelte:element
-		>
+		<svelte:element this={topic ? 'h2' : 'h3'} id={entryAnchor(entry.id)}>
+			<GuidanceSearchHighlight text={entry.title} />
+		</svelte:element>
 		<GuidanceConvention {entry} />
 		{#if entry.relatedRuleIds?.length}
 			<div class="guidelines__check-group">
@@ -267,10 +265,11 @@
 		class="guide-contents site-disclosure"
 		open={!topic || groups.reduce((count, group) => count + group.entries.length, 0) <= 8}
 	>
-		<summary
-			><span class="site-disclosure__label">{topic ? 'Jump to a section' : 'Jump to a topic'}</span
-			><CaretDownIcon class="site-disclosure__chevron" size={16} aria-hidden="true" /></summary
-		>
+		<summary>
+			<span class="site-disclosure__label">
+				{topic ? 'Jump to a section' : 'Jump to a topic'}
+			</span><CaretDownIcon class="site-disclosure__chevron" size={16} aria-hidden="true" />
+		</summary>
 		<GuideJumpList items={contents} />
 	</details>
 	{#each groups as group (group.section.topic)}
@@ -282,9 +281,12 @@
 			{#each group.entries as entry (entry.id)}{@render convention(entry, group.section)}{/each}
 			{#if group.section.additionalChecks.length}
 				<section class="guidelines__additional">
-					<svelte:element this={topic ? 'h2' : 'h3'} id={`additional-checks-${group.section.topic}`}
-						>More checks for this topic</svelte:element
+					<svelte:element
+						this={topic ? 'h2' : 'h3'}
+						id={`additional-checks-${group.section.topic}`}
 					>
+						More checks for this topic
+					</svelte:element>
 					<p>
 						These checks cover other patterns in this topic. Each explains its source, trigger, and
 						suggested correction.
@@ -300,9 +302,9 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- referenceHref preserves search on resolved URLs. -->
 			{#each referenceTopics.filter((item) => item.id !== topic) as related (related.id)}
 				<li>
-					<a href={referenceHref(resolve('/(site)/guidelines/[topic]', { topic: related.id }))}
-						>{related.title}</a
-					>
+					<a href={referenceHref(resolve('/(site)/guidelines/[topic]', { topic: related.id }))}>
+						{related.title}
+					</a>
 				</li>
 			{/each}
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->

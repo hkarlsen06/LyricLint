@@ -1797,8 +1797,10 @@
 				type="button"
 				class="button button--quiet"
 				aria-pressed={mobileView === 'write'}
-				onclick={() => showMobileView('write')}>Write</button
+				onclick={() => showMobileView('write')}
 			>
+				Write
+			</button>
 			<button
 				id="mobile-review-control"
 				type="button"
@@ -1812,8 +1814,10 @@
 				type="button"
 				class="button button--quiet"
 				aria-pressed={mobileView === 'tools'}
-				onclick={() => showMobileView('tools')}>Tools</button
+				onclick={() => showMobileView('tools')}
 			>
+				Tools
+			</button>
 		</div>
 	</nav>
 

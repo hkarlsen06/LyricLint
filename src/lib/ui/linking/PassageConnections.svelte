@@ -68,8 +68,10 @@
 			class="button button--quiet button--flush disclosure"
 			aria-expanded={expanded}
 			aria-controls={`${id}-connections`}
-			onclick={() => (expanded = !expanded)}>Link matching lyrics again</button
+			onclick={() => (expanded = !expanded)}
 		>
+			Link matching lyrics again
+		</button>
 		{#if expanded}
 			<section id={`${id}-connections`} aria-labelledby={`${id}-title`}>
 				<h3 id={`${id}-title`}>Lyrics to link again</h3>
@@ -112,8 +114,9 @@
 													class="button button--quiet"
 													aria-label={`Go to ${nameFor(passage.headers[0]!)}, line ${lineNumberAt(documentText, passage.from)}`}
 													onclick={() => onNavigate?.(passage.from)}
-													>Line {lineNumberAt(documentText, passage.from)}</button
 												>
+													Line {lineNumberAt(documentText, passage.from)}
+												</button>
 											{/if}
 										</div>
 									{/if}
@@ -122,9 +125,9 @@
 						</ul>
 					</section>
 				{/each}
-				<button type="button" class="button button--contrast reconnect" onclick={onReconnect}
-					>Link these lyrics again</button
-				>
+				<button type="button" class="button button--contrast reconnect" onclick={onReconnect}>
+					Link these lyrics again
+				</button>
 			</section>
 		{/if}
 	</div>

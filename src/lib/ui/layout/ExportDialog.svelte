@@ -498,17 +498,20 @@
 									type="button"
 									class="button button--quiet export-update__line"
 									aria-label={`Show updated line ${line}`}
-									onclick={() => showLine(line)}>Line {line}</button
+									onclick={() => showLine(line)}
 								>
+									Line {line}
+								</button>
 							{/each}
 							{#if notice.lines.length > NOTICE_LINES}
-								<span class="export-update__more"
-									>and {notice.lines.length - NOTICE_LINES} more</span
-								>
+								<span class="export-update__more">
+									and {notice.lines.length - NOTICE_LINES} more
+								</span>
 							{/if}
 							{#if notice.undo}
-								<button type="button" class="button button--quiet" onclick={undoNotice}>Undo</button
-								>
+								<button type="button" class="button button--quiet" onclick={undoNotice}>
+									Undo
+								</button>
 							{/if}
 						{/if}
 					</div>
@@ -523,8 +526,10 @@
 									class={`export-mark--${segment.severity ?? 'place'}`}
 									data-open={segment.open}
 									data-line={segment.line}
-									data-updated={segment.updated}>{segment.text}</mark
-								>{:else}{segment.text}{/if}{/each}
+									data-updated={segment.updated}
+								>
+									{segment.text}
+								</mark>{:else}{segment.text}{/if}{/each}
 					</div>
 					<textarea
 						bind:this={field}
@@ -597,19 +602,23 @@
 						onclick={() => {
 							error = '';
 							close();
-						}}>Discard unsaved output and close</button
+						}}
 					>
+						Discard unsaved output and close
+					</button>
 				{/if}
-				<button type="button" class="button button--quiet export-edit" onclick={close}
-					>Edit lyrics</button
-				>
+				<button type="button" class="button button--quiet export-edit" onclick={close}>
+					Edit lyrics
+				</button>
 				{#if startOver}
 					<button
 						type="button"
 						class="button button--quiet export-start-over"
 						aria-label={`Start over from your ${main} draft`}
-						onclick={startFresh}>Start over</button
+						onclick={startFresh}
 					>
+						Start over
+					</button>
 				{/if}
 				<button
 					type="button"
@@ -617,8 +626,8 @@
 					onclick={() => controller.downloadExport(output)}
 				>
 					<DownloadSimpleIcon aria-hidden="true" size={16} weight="bold" />
-					Download .txt</button
-				>
+					Download .txt
+				</button>
 				<button
 					type="button"
 					class="button button--contrast export-copy"
@@ -633,8 +642,8 @@
 							size={16}
 							weight="bold"
 						/>{/if}
-					{copied ? 'Copied' : 'Copy'}</button
-				>
+					{copied ? 'Copied' : 'Copy'}
+				</button>
 			</div>
 		</div>
 	{/if}

@@ -176,11 +176,11 @@
 			aria-current={tag === language ? 'true' : undefined}
 			onclick={() => choose(tag)}
 		>
-			<span
-				>{name}{#if !hasReviewedLanguageRules(tag, profile)}<small id={`${id}-${tag}-coverage`}
-						>Language-independent only</small
-					>{/if}</span
-			>
+			<span>
+				{name}{#if !hasReviewedLanguageRules(tag, profile)}<small id={`${id}-${tag}-coverage`}>
+						Language-independent only
+					</small>{/if}
+			</span>
 			<span class="language-option__meta">
 				<code>{tag}</code>
 				{#if tag === language}
@@ -203,9 +203,9 @@
 	onclick={open}
 >
 	<GlobeIcon aria-hidden="true" size={16} weight="bold" />
-	<span class="language-trigger__label" aria-hidden="true"
-		>{triggerLabel ?? (language === undefined ? selectedLabel : language)}</span
-	>
+	<span class="language-trigger__label" aria-hidden="true">
+		{triggerLabel ?? (language === undefined ? selectedLabel : language)}
+	</span>
 </button>
 
 <dialog
@@ -275,19 +275,19 @@
 					<details class="disclosure">
 						<summary>Custom language code</summary>
 						<p>Codes without reviewed rules use language-independent checks and conversion only.</p>
-						<label
-							>Language code<input
+						<label>
+							Language code<input
 								bind:value={customCode}
 								oninput={() => (codeError = '')}
 								aria-invalid={codeError ? 'true' : undefined}
 								aria-describedby={codeError ? `${id}-code-error` : undefined}
 								spellcheck="false"
 								placeholder="For example, fr-CA"
-							/></label
-						>
-						<button type="button" class="button" disabled={!customCode} onclick={chooseCustom}
-							>Use custom code</button
-						>
+							/>
+						</label>
+						<button type="button" class="button" disabled={!customCode} onclick={chooseCustom}>
+							Use custom code
+						</button>
 						<p id={`${id}-code-error`} role="status">{codeError}</p>
 					</details>
 				{/if}

@@ -239,9 +239,9 @@
 							<!-- Lyrics skipped between the section header and the
 										     neighbour; aria-hidden because "some lines omitted"
 										     is already what a list of separate rows announces. -->
-							<span class="compare-diff__gap" aria-hidden="true"
-								><span class="compare-diff__num"></span><span>⋯</span></span
-							>
+							<span class="compare-diff__gap" aria-hidden="true">
+								<span class="compare-diff__num"></span><span>⋯</span>
+							</span>
 						{:else}
 							<button
 								type="button"

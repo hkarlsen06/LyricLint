@@ -28,26 +28,28 @@
 	<h2>Start with the bit you are stuck on</h2>
 	<ul class="reference-questions">
 		<li>
-			<a href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'section-headers' })}/`}
-				><ListMusic size={24} aria-hidden="true" /><span>How do I tag song sections?</span></a
+			<a
+				href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'section-headers' })}/`}
 			>
+				<ListMusic size={24} aria-hidden="true" /><span>How do I tag song sections?</span>
+			</a>
 		</li>
 		<li>
-			<a href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'ad-libs' })}/#mx-f05`}
-				><AudioLines size={24} aria-hidden="true" /><span>How do I write backing vocals?</span></a
-			>
+			<a href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'ad-libs' })}/#mx-f05`}>
+				<AudioLines size={24} aria-hidden="true" /><span>How do I write backing vocals?</span>
+			</a>
 		</li>
 		<li>
 			<a
 				href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'censored-unknown' })}/#mx-t04`}
-				><Ear size={24} aria-hidden="true" /><span>What if a word is censored in the audio?</span
-				></a
 			>
+				<Ear size={24} aria-hidden="true" /><span>What if a word is censored in the audio?</span>
+			</a>
 		</li>
 		<li>
-			<a href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'numbers' })}/#mx-f06`}
-				><Hash size={24} aria-hidden="true" /><span>Should I use digits or words?</span></a
-			>
+			<a href={`${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: 'numbers' })}/#mx-f06`}>
+				<Hash size={24} aria-hidden="true" /><span>Should I use digits or words?</span>
+			</a>
 		</li>
 	</ul>
 	<h2>Browse by topic</h2>
@@ -82,9 +84,9 @@
 	</p>
 	<div class="guide-practice">
 		<p>Already have some lyrics written down?</p>
-		<a class="button button--contrast" href={resolve('/(app)/workbench')}
-			>Check your lyrics <ArrowUpRight size={16} aria-hidden="true" /></a
-		>
+		<a class="button button--contrast" href={resolve('/(app)/workbench')}>
+			Check your lyrics <ArrowUpRight size={16} aria-hidden="true" />
+		</a>
 	</div>
 </section>
 

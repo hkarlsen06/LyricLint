@@ -60,14 +60,18 @@
 				type="button"
 				class="button button--contrast"
 				disabled={resolving}
-				onclick={() => void decide('allow')}>Allow</button
+				onclick={() => void decide('allow')}
 			>
+				Allow
+			</button>
 			<button
 				type="button"
 				class="button button--quiet"
 				disabled={resolving}
-				onclick={() => void decide('deny')}>Deny</button
+				onclick={() => void decide('deny')}
 			>
+				Deny
+			</button>
 		</div>
 		<span class="sr-only" role="status" aria-live="polite">
 			{resolving

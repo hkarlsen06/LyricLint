@@ -98,9 +98,9 @@
 										: undefined;
 								}}
 							/>
-							<button type="submit" class="button button--contrast" disabled={!chosen}
-								>Save section type</button
-							>
+							<button type="submit" class="button button--contrast" disabled={!chosen}>
+								Save section type
+							</button>
 						</form>
 					{:else if finding.kind === 'link-repeats'}
 						<!-- The same review Linking and the section's own rule open. -->
@@ -111,17 +111,18 @@
 								controller.openSectionLinking(finding.sectionId, {
 									add: finding.add,
 									fromOverview: true
-								})}>{finding.add ? 'Review and add' : 'Review and link'}</button
+								})}
 						>
+							{finding.add ? 'Review and add' : 'Review and link'}
+						</button>
 					{:else if finding.kind === 'repeat-header'}
 						<button
 							type="button"
 							class="button button--quiet button--flush"
 							onclick={() => controller.editRetainedRepeatHeader(finding.sectionId)}
-							>{controller.profile === 'musixmatch'
-								? 'Open Genius export'
-								: 'Edit header in Genius'}</button
 						>
+							{controller.profile === 'musixmatch' ? 'Open Genius export' : 'Edit header in Genius'}
+						</button>
 					{:else}
 						<button
 							type="button"
@@ -131,8 +132,10 @@
 								// stanza with its tag.
 								if (finding.sectionId) controller.openSectionDetails(finding.sectionId, 'review');
 								else controller.openSections();
-							}}>{finding.sectionId ? 'Review in Song' : 'Tag sections in Song'}</button
+							}}
 						>
+							{finding.sectionId ? 'Review in Song' : 'Tag sections in Song'}
+						</button>
 					{/if}
 				</li>
 			{/each}
@@ -142,15 +145,19 @@
 					type="button"
 					class="button button--quiet"
 					disabled={position <= 0}
-					onclick={() => (selected = position - 1)}>Previous detail</button
+					onclick={() => (selected = position - 1)}
 				>
+					Previous detail
+				</button>
 				<span>{position + 1} of {findings.length}</span>
 				<button
 					type="button"
 					class="button button--quiet"
 					disabled={position >= findings.length - 1}
-					onclick={() => (selected = position + 1)}>Next detail</button
+					onclick={() => (selected = position + 1)}
 				>
+					Next detail
+				</button>
 			</div>{/if}
 		{#if staleChoice}<p role="status">The document changed. Choose the section type again.</p>{/if}
 	</section>

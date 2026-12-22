@@ -83,8 +83,10 @@
 				type="button"
 				class="button button--quiet fix-receipt__line"
 				aria-label={`Show changed line ${line}`}
-				onclick={() => onShowLine(line)}>Line {line}</button
+				onclick={() => onShowLine(line)}
 			>
+				Line {line}
+			</button>
 		{/each}
 		{#if folded > 0}
 			<button
@@ -93,8 +95,10 @@
 				aria-label={shown.length === 0
 					? `Show the ${folded} changed lines`
 					: `Show ${folded} more changed ${folded === 1 ? 'line' : 'lines'}`}
-				onclick={unfold}>{shown.length === 0 ? `${folded} lines` : `and ${folded} more`}</button
+				onclick={unfold}
 			>
+				{shown.length === 0 ? `${folded} lines` : `and ${folded} more`}
+			</button>
 		{/if}
 	</div>
 	<button type="button" class="button button--quiet fix-receipt__undo" onclick={undo}>Undo</button>

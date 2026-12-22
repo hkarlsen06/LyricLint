@@ -40,16 +40,18 @@
 	<ul>
 		{#each questions as { label, entry, Icon }, index (entry.id)}
 			<li>
-				<span class="guide-questions__icon"
-					><Icon size={20} weight="bold" aria-hidden="true" /></span
-				>
+				<span class="guide-questions__icon">
+					<Icon size={20} weight="bold" aria-hidden="true" />
+				</span>
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- Keeps search on a resolved canonical entry link. -->
 				<a
 					href={referenceHref(
 						`${resolve('/(site)/guidelines/[topic]', { topic: entry.topic })}/#${entryAnchor(entry.id)}`
 					)}
-					aria-describedby={entry.example ? `${uid}-example-${index}` : undefined}>{label}</a
+					aria-describedby={entry.example ? `${uid}-example-${index}` : undefined}
 				>
+					{label}
+				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{#if entry.example}
 					<p class="guide-questions__example" id="{uid}-example-{index}">

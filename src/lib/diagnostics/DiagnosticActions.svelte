@@ -236,8 +236,10 @@
 			type="button"
 			class="button"
 			class:button--contrast={!leadsWithAccept}
-			onclick={onReviewConversion}>{conversionAction.label}</button
-		>{/if}
+			onclick={onReviewConversion}
+		>
+			{conversionAction.label}
+		</button>{/if}
 	{#if offersHeaderPicker}
 		<button
 			type="button"
@@ -322,9 +324,9 @@
 		     surface is one, and the single reviewed fix is the one the diff is
 		     actually showing. -->
 		{#if batch?.held}
-			<span class="button diagnostic-actions__fix-all diagnostic-actions__held" aria-hidden="true"
-				>{batch.widest}</span
-			>
+			<span class="button diagnostic-actions__fix-all diagnostic-actions__held" aria-hidden="true">
+				{batch.widest}
+			</span>
 		{:else if batch}
 			<button
 				type="button"
@@ -340,8 +342,9 @@
 				     controls beside it. -->
 				{#if batch.label === batch.widest}{batch.label}{:else}<span
 						class="diagnostic-actions__sized"
-						><span aria-hidden="true">{batch.widest}</span><span>{batch.label}</span></span
-					>{/if}
+					>
+						<span aria-hidden="true">{batch.widest}</span><span>{batch.label}</span>
+					</span>{/if}
 			</button>
 		{/if}
 	{/each}

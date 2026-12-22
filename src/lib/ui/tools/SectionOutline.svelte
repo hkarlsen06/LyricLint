@@ -158,10 +158,13 @@
 						onclick={() =>
 							controller.showConversionPassage({ from: row.from, to: row.from }, 'edit')}
 					>
-						{#if !stanza}<span class="section-outline__title">{row.title ?? 'No header'}</span
-							>{:else if stanza.section && !stanza.section.type}<span class="section-outline__title"
-								>{stanza.section.name}</span
-							>{/if}
+						{#if !stanza}<span class="section-outline__title">
+								{row.title ?? 'No header'}
+							</span>{:else if stanza.section && !stanza.section.type}<span
+								class="section-outline__title"
+							>
+								{stanza.section.name}
+							</span>{/if}
 						<span class="section-outline__opening">{row.opening || 'No lyrics yet'}</span>
 						<span class="sr-only">, line {row.line}</span>
 					</button>
@@ -173,8 +176,9 @@
 							data-section-id={sectionId}
 							aria-label={`${row.title ?? 'Section'} section options, line ${row.line}`}
 							onclick={() => controller.openSectionDetails(sectionId)}
-							><DotsThreeIcon size="1.125em" weight="bold" aria-hidden="true" /></button
 						>
+							<DotsThreeIcon size="1.125em" weight="bold" aria-hidden="true" />
+						</button>
 					{:else if stanza?.suggestion}
 						{@const suggestion = stanza.suggestion}
 						<button
@@ -182,8 +186,10 @@
 							class="button button--quiet section-outline__suggestion"
 							disabled={!enabled}
 							aria-label={`Tag the stanza on line ${row.line} as ${sectionTypeLabel(suggestion)}, like its repeat`}
-							onclick={() => tag(stanza, suggestion)}>{sectionTypeLabel(suggestion)}?</button
+							onclick={() => tag(stanza, suggestion)}
 						>
+							{sectionTypeLabel(suggestion)}?
+						</button>
 					{/if}
 				</li>
 			{/each}

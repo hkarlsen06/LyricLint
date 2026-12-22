@@ -40,9 +40,9 @@
 	const segments = $derived(highlightSegments(text, tokens));
 </script>
 
-{#each segments as segment, index (index)}{#if segment.match}<mark class="site-hit"
-			>{segment.text}</mark
-		>{:else}{segment.text}{/if}{/each}
+{#each segments as segment, index (index)}{#if segment.match}<mark class="site-hit">
+			{segment.text}
+		</mark>{:else}{segment.text}{/if}{/each}
 
 <style>
 	/*

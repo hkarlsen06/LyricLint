@@ -74,11 +74,9 @@
 							controller.showConversionPassage({ from: lyric.from, to: lyric.to }, 'edit')}
 					>
 						<span class="unclear-lyrics__number">Line {lyric.line}</span>
-						<span class="unclear-lyrics__words"
-							>{lead(lyric)}<span class="unclear-lyrics__gap">{unclearMarker}</span>{rest(
-								lyric
-							)}</span
-						>
+						<span class="unclear-lyrics__words">
+							{lead(lyric)}<span class="unclear-lyrics__gap">{unclearMarker}</span>{rest(lyric)}
+						</span>
 					</button>
 					{#if start !== undefined}
 						{#if attached}
@@ -87,10 +85,9 @@
 								class="button button--quiet unclear-lyrics__play"
 								aria-label={`Play line ${lyric.line} from ${formatTime(start)}`}
 								onclick={() => controller.playUnclearLyric(lyric)}
-								><PlayIcon size="0.875em" weight="fill" aria-hidden="true" />{formatTime(
-									start
-								)}</button
 							>
+								<PlayIcon size="0.875em" weight="fill" aria-hidden="true" />{formatTime(start)}
+							</button>
 						{:else}
 							<span class="unclear-lyrics__time">{formatTime(start)}</span>
 						{/if}

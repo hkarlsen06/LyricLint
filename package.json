@@ -51,7 +51,7 @@
 		"oxlint": "1.98.0",
 		"playwright": "^1.66.1",
 		"prettier": "^3.10.3",
-		"prettier-plugin-svelte": "^4.1.1",
+		"prettier-plugin-svelte": "^4.2.0",
 		"svelte": "^5.61.1",
 		"svelte-check": "^4.8.1",
 		"typescript": "^6.0.3",

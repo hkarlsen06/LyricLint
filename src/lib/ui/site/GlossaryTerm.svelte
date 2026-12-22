@@ -71,7 +71,8 @@
 			close();
 	}}
 	{@attach open ? dismissOnOutside(() => close()) : undefined}
-	><button
+>
+	<button
 		type="button"
 		class="glossary-term__trigger"
 		bind:this={trigger}
@@ -82,8 +83,9 @@
 		aria-controls={open ? `${id}-definition` : undefined}
 		onkeydown={escape}
 		onclick={() => (open = !open)}
-		>{#if mark}{@render mark(text)}{:else}{text}{/if}</button
-	>{#if open}<span
+	>
+		{#if mark}{@render mark(text)}{:else}{text}{/if}
+	</button>{#if open}<span
 			bind:this={panel}
 			id={`${id}-definition`}
 			class="glossary-term__definition"
@@ -92,13 +94,14 @@
 			aria-labelledby={`${id}-name`}
 			aria-describedby={`${id}-meaning`}
 			onkeydown={escape}
-			><strong id={`${id}-name`}>{term.name}</strong><span id={`${id}-meaning`}
-				>{term.definition}</span
-			><button type="button" class="button button--quiet" onclick={() => close(true)}
-				>Close definition</button
-			></span
-		>{/if}</span
->
+		>
+			<strong id={`${id}-name`}>{term.name}</strong><span id={`${id}-meaning`}>
+				{term.definition}
+			</span><button type="button" class="button button--quiet" onclick={() => close(true)}>
+				Close definition
+			</button>
+		</span>{/if}
+</span>
 
 <style>
 	.glossary-term__trigger {

@@ -230,8 +230,10 @@
 				class="button button--quiet"
 				aria-expanded={commandsOpen}
 				aria-controls="document-commands"
-				onclick={() => (commandsOpen = !commandsOpen)}>Document</button
+				onclick={() => (commandsOpen = !commandsOpen)}
 			>
+				Document
+			</button>
 		{/if}
 		<div
 			id="document-commands"

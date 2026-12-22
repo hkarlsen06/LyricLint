@@ -457,9 +457,9 @@
 							>
 								<RepeatIcon aria-hidden="true" size={14} weight="bold" />
 								{#if player.loop?.end !== undefined}
-									<span class="media-strip__time"
-										>{formatTime(player.loop.start)}–{formatTime(player.loop.end)}</span
-									>
+									<span class="media-strip__time">
+										{formatTime(player.loop.start)}–{formatTime(player.loop.end)}
+									</span>
 								{:else}
 									{player.loop ? 'End here' : 'Loop'}
 								{/if}
@@ -475,11 +475,11 @@
 									<XIcon aria-hidden="true" size={14} weight="bold" />
 								</button>
 							{/if}
-							<span class="sr-only" aria-live="polite"
-								>{player.loop && player.loop.end === undefined
+							<span class="sr-only" aria-live="polite">
+								{player.loop && player.loop.end === undefined
 									? `Loop starts at ${formatTime(player.loop.start)}. Play or seek ahead, then press End here.`
-									: ''}</span
-							>
+									: ''}
+							</span>
 						</div>
 					{/if}
 

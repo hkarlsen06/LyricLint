@@ -161,15 +161,17 @@
 					     and promises nothing after it. -->
 					<p>The lyrics open exactly as written, and the 'scribe keeps this format.</p>
 					<div class="tool-actions">
-						<button class="button button--contrast" type="submit" disabled={importing}
-							>Open lyrics</button
-						>
+						<button class="button button--contrast" type="submit" disabled={importing}>
+							Open lyrics
+						</button>
 						<button
 							class="button button--quiet"
 							type="button"
 							disabled={importing}
-							onclick={() => (pendingLyrics = undefined)}>Cancel</button
+							onclick={() => (pendingLyrics = undefined)}
 						>
+							Cancel
+						</button>
 					</div>
 				</form>
 			{/if}

@@ -38,19 +38,21 @@
 	<a
 		href={referenceHref(
 			`${resolve('/(site)/guidelines/[topic]', { topic: 'spelling' })}/#standardized-spellings`
-		)}>See all standardized spellings</a
+		)}
 	>
+		See all standardized spellings
+	</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{#if landmark}
 		<details class="site-disclosure site-disclosure--compact">
-			<summary
-				><span class="site-disclosure__label">Source</span><CaretDownIcon
+			<summary>
+				<span class="site-disclosure__label">Source</span><CaretDownIcon
 					class="site-disclosure__chevron"
 					size={12}
 					weight="bold"
 					aria-hidden="true"
-				/></summary
-			>
+				/>
+			</summary>
 			<div class="spelling-source">
 				<span>{authorityLabels[landmark.authority]}</span>
 				{#each landmark.sourceIds.flatMap((id) => {

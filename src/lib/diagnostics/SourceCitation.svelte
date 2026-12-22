@@ -145,17 +145,19 @@
 				by `aria-describedby`. Named and described are two channels, so
 				nothing is announced twice.
 			--><span
-				class="sr-only">(opens in a new tab)</span
+				class="sr-only"
 			>
+				(opens in a new tab)
+			</span>
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else}
 		<!-- A citation whose URL is not a web address is not a link, so there is
 		     nothing to hover and no tooltip: its description stays in the
 		     accessible tree alone. -->
-		<span class="source-citation__label" aria-describedby={describedBy}
-			>{@render (text ?? plain)(source.pageTitle)}</span
-		>
+		<span class="source-citation__label" aria-describedby={describedBy}>
+			{@render (text ?? plain)(source.pageTitle)}
+		</span>
 	{/if}
 
 	<!--

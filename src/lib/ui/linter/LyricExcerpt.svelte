@@ -16,13 +16,17 @@
 <!-- A preview of one lyric line, never the lyric itself: it cannot be selected,
      so a copy of the card never carries a half-applied fix. `del` and `ins` say
      which half is which to a reader that does not see the strike and the wash. -->
-<span class={`lyric-excerpt lyric-excerpt--${severity}`}
-	>{#if parts.length === 0}<em>(blank line)</em
-		>{:else}{#each parts as part, index (index)}{#if part.kind === 'del'}<del>{part.text}</del
-				>{:else if part.kind === 'ins'}<ins>{part.text}</ins>{:else if part.kind === 'mark'}<mark
-					>{part.text}</mark
-				>{:else}{part.text}{/if}{/each}{/if}</span
->
+<span class={`lyric-excerpt lyric-excerpt--${severity}`}>
+	{#if parts.length === 0}<em>
+			(blank line)
+		</em>{:else}{#each parts as part, index (index)}{#if part.kind === 'del'}<del>
+					{part.text}
+				</del>{:else if part.kind === 'ins'}<ins>
+					{part.text}
+				</ins>{:else if part.kind === 'mark'}<mark>
+					{part.text}
+				</mark>{:else}{part.text}{/if}{/each}{/if}
+</span>
 
 <style>
 	.lyric-excerpt {

@@ -680,10 +680,10 @@
 					     the card has moved off the lines and the selection highlight goes
 					     as soon as the card holds the focus. -->
 					<span class="picker__answered">
-						<span class="picker__answered-who"
-							>{firstAnswerNames.join(' & ')}
-							{firstAnswerNames.length > 1 ? 'sing' : 'sings'}</span
-						>
+						<span class="picker__answered-who">
+							{firstAnswerNames.join(' & ')}
+							{firstAnswerNames.length > 1 ? 'sing' : 'sings'}
+						</span>
 						<span class="picker__answered-quote">“{firstAnswer.quote}”</span>
 					</span>
 				{/if}
@@ -758,8 +758,10 @@
 						aria-hidden="true"
 						class="unknown-voice__label"
 						class:unknown-voice__label--italic={slot === 2 || slot === 4}
-						class:unknown-voice__label--bold={slot === 3 || slot === 4}>Use unknown</span
+						class:unknown-voice__label--bold={slot === 3 || slot === 4}
 					>
+						Use unknown
+					</span>
 					<span class="sr-only">Use {unknownVoiceName(slot).toLocaleLowerCase()}</span>
 				</button>
 			{/each}

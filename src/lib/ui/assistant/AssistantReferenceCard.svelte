@@ -64,8 +64,10 @@
 </script>
 
 {#snippet quote()}{#if before}<span class="assistant-proposal__context">{before}</span>{/if}<span
-		class="assistant-reference__exact">{flatten(reference.anchor.exact)}</span
-	>{#if after}<span class="assistant-proposal__context">{after}</span>{/if}{/snippet}
+		class="assistant-reference__exact"
+	>
+		{flatten(reference.anchor.exact)}
+	</span>{#if after}<span class="assistant-proposal__context">{after}</span>{/if}{/snippet}
 
 {#if reference.status === 'shown'}
 	<article class="assistant-proposal assistant-reference" onpointerenter={reveal}>

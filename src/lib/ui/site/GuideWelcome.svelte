@@ -44,13 +44,13 @@
 	</div>
 	<div class="guide-welcome__more">
 		<details class="site-disclosure">
-			<summary
-				><span class="site-disclosure__label">Where does the advice come from?</span><CaretDownIcon
+			<summary>
+				<span class="site-disclosure__label">Where does the advice come from?</span><CaretDownIcon
 					class="site-disclosure__chevron"
 					size={16}
 					aria-hidden="true"
-				/></summary
-			>
+				/>
+			</summary>
 			<p>
 				<CodeProse
 					glossary
@@ -71,13 +71,13 @@
 		</details>
 
 		<details id="harper" class="site-disclosure">
-			<summary
-				><span class="site-disclosure__label">What about spelling and grammar?</span><CaretDownIcon
+			<summary>
+				<span class="site-disclosure__label">What about spelling and grammar?</span><CaretDownIcon
 					class="site-disclosure__chevron"
 					size={16}
 					aria-hidden="true"
-				/></summary
-			>
+				/>
+			</summary>
 			<p>
 				The workbench also uses Harper for English spelling, grammar, and style suggestions. Those
 				suggestions come from the proofreader, so they are not listed here as Genius conventions.

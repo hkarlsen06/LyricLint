@@ -64,14 +64,17 @@
 							<button
 								type="button"
 								class="button button--quiet"
-								onclick={() => show(detail.from, detail.to)}>Show passage</button
-							><button
+								onclick={() => show(detail.from, detail.to)}
+							>
+								Show passage
+							</button><button
 								type="button"
 								class="button button--quiet"
 								onclick={() =>
 									controller.applyConversionAction({ kind: 'removeDetail', detailId: detail.id })}
-								>Remove detail</button
 							>
+								Remove detail
+							</button>
 						</div>
 					</section>
 				{/each}
@@ -82,14 +85,17 @@
 						<button
 							type="button"
 							class="button button--quiet"
-							onclick={() => show(form.from, form.to)}>Show passage</button
-						><button
+							onclick={() => show(form.from, form.to)}
+						>
+							Show passage
+						</button><button
 							type="button"
 							class="button button--quiet"
 							onclick={() =>
 								controller.applyConversionAction({ kind: 'removeDetail', detailId: form.id })}
-							>Remove wording choice</button
 						>
+							Remove wording choice
+						</button>
 					</section>
 				{/each}
 			</details>
@@ -103,14 +109,15 @@
 							type="button"
 							class="button"
 							onclick={() => controller.prepareInterpretation('genius')}
-							>Interpret as Genius formatting</button
-						>{/if}
+						>
+							Interpret as Genius formatting
+						</button>{/if}
 					<p class="conversion-details__lyrics">{selectedText}</p>
-					<label
-						>{targetProfile === 'genius' ? 'Genius' : 'Musixmatch'} wording<textarea
+					<label>
+						{targetProfile === 'genius' ? 'Genius' : 'Musixmatch'} wording<textarea
 							bind:value={targetText}
-							rows="2"></textarea></label
-					>
+							rows="2"></textarea>
+					</label>
 					<p>
 						This keeps a wording choice for the selected passage. It does not confirm its meaning or
 						compliance with the guidelines.
@@ -125,14 +132,17 @@
 									profile: targetProfile,
 									range: selection,
 									text: targetText
-								})}>Save this wording</button
-						><button
+								})}
+						>
+							Save this wording
+						</button><button
 							type="button"
 							class="button button--quiet"
 							onclick={() =>
 								controller.applyConversionAction({ kind: 'keepForm', range: selection })}
-							>Keep current wording</button
 						>
+							Keep current wording
+						</button>
 					</div>
 					<label>Genius annotation ID<input inputmode="numeric" bind:value={annotationId} /></label>
 					<button
@@ -144,8 +154,10 @@
 								kind: 'attachAnnotation',
 								range: selection,
 								annotationId
-							})}>Attach annotation to selection</button
+							})}
 					>
+						Attach annotation to selection
+					</button>
 				</section>
 			</details>
 		{/if}

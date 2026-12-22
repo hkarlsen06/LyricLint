@@ -113,24 +113,26 @@
 			{#each rows as row (row.key)}
 				<li>
 					<div class="ignored-rules__description">
-						<strong class="ignored-rules__title"
-							>{row.flagged ? `“${row.flagged}”` : row.name}</strong
-						>
+						<strong class="ignored-rules__title">
+							{row.flagged ? `“${row.flagged}”` : row.name}
+						</strong>
 						{#if row.flagged}
 							<span class="ignored-rules__rule">{row.name}</span>
 						{/if}
 						{#if mixed}
-							<span class="ignored-rules__kind"
-								>{row.accepted ? 'Marked as correct' : 'Ignored'}</span
-							>
+							<span class="ignored-rules__kind">
+								{row.accepted ? 'Marked as correct' : 'Ignored'}
+							</span>
 						{/if}
 						{#if row.location && row.diagnostic && onReveal}
 							<button
 								type="button"
 								class="button button--quiet button--flush"
 								aria-label={`Show ${row.location}`}
-								onclick={() => row.diagnostic && onReveal?.(row.diagnostic)}>{row.location}</button
+								onclick={() => row.diagnostic && onReveal?.(row.diagnostic)}
 							>
+								{row.location}
+							</button>
 						{:else if snapshot}
 							<span class="ignored-rules__location">No matching finding in the current lyrics</span>
 						{/if}

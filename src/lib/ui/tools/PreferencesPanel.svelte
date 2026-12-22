@@ -233,11 +233,11 @@
 								await controller.deleteAllDrafts();
 								confirmDeleteAll = false;
 							}}
-							><span
-								>Reset LyricLint<span class:preferences-panel__inactive={confirmDeleteAll}>…</span
-								></span
-							></button
 						>
+							<span>
+								Reset LyricLint<span class:preferences-panel__inactive={confirmDeleteAll}>…</span>
+							</span>
+						</button>
 						{#if confirmDeleteAll}
 							<button
 								type="button"
@@ -245,8 +245,10 @@
 								onclick={() => {
 									confirmDeleteAll = false;
 									resetButton?.focus();
-								}}>Cancel</button
+								}}
 							>
+								Cancel
+							</button>
 						{/if}
 					</div>
 					<p class="sr-only" aria-live="polite">
@@ -276,9 +278,9 @@
 						<div>
 							<dt>Published</dt>
 							<dd>
-								<time datetime={controller.ruleSet.publishedAt}
-									>{controller.ruleSet.publishedAt}</time
-								>
+								<time datetime={controller.ruleSet.publishedAt}>
+									{controller.ruleSet.publishedAt}
+								</time>
 							</dd>
 						</div>
 						<div>
@@ -299,9 +301,9 @@
 	</section>
 
 	<footer class="panel-foot">
-		<a class="about-link" href={resolve('/(site)')}
-			><InfoIcon size={14} aria-hidden="true" weight="bold" />About LyricLint</a
-		>
+		<a class="about-link" href={resolve('/(site)')}>
+			<InfoIcon size={14} aria-hidden="true" weight="bold" />About LyricLint
+		</a>
 	</footer>
 </div>
 

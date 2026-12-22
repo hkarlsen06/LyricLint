@@ -525,9 +525,9 @@ You said we'd drive until the radio gave out (yeah)`;
 				</p>
 				<p class="lp-prose">
 					Lyrics often bend grammar rules. You review every Harper suggestion before applying it.
-					Its dictionary includes performer names and Genius spellings like <code class="site-code"
-						>ayy</code
-					>. LyricLint follows the Genius rules when the two disagree.
+					Its dictionary includes performer names and Genius spellings like <code class="site-code">
+						ayy
+					</code>. LyricLint follows the Genius rules when the two disagree.
 				</p>
 			</div>
 		</div>
@@ -547,9 +547,9 @@ You said we'd drive until the radio gave out (yeah)`;
 								<SeverityTag severity="warning" labelled={false} />
 								<span>Line 1</span>
 								<span class="diagnostic-meta__separator" aria-hidden="true">·</span>
-								<a href="{resolve('/(site)/guidelines/[topic]', { topic: 'section-headers' })}/"
-									>How to Add Songs to Genius</a
-								>
+								<a href="{resolve('/(site)/guidelines/[topic]', { topic: 'section-headers' })}/">
+									How to Add Songs to Genius
+								</a>
 							</span>
 						</div>
 					</div>
@@ -593,9 +593,9 @@ You said we'd drive until the radio gave out (yeah)`;
 						<span class="lp-points__mark" aria-hidden="true">
 							<CheckIcon size={12} weight="bold" />
 						</span>
-						<span
-							><strong>No account needed.</strong> Check your lyrics without uploading them.</span
-						>
+						<span>
+							<strong>No account needed.</strong> Check your lyrics without uploading them.
+						</span>
 					</li>
 					<li>
 						<span class="lp-points__mark" aria-hidden="true">
@@ -651,21 +651,21 @@ You said we'd drive until the radio gave out (yeah)`;
 						{#if entry.correct}
 							<span class="lp-guideline__pair">
 								<span class="lp-guideline__form">
-									<span class="lp-guideline__mark lp-guideline__mark--correct" aria-hidden="true"
-										>✓</span
-									>
+									<span class="lp-guideline__mark lp-guideline__mark--correct" aria-hidden="true">
+										✓
+									</span>
 									<span class="sr-only">Correct:</span>
 									<span class="lp-guideline__text">{entry.correct}</span>
 								</span>
 								{#if entry.incorrect}
 									<span class="lp-guideline__form">
-										<span class="lp-guideline__mark lp-guideline__mark--flagged" aria-hidden="true"
-											>✕</span
-										>
+										<span class="lp-guideline__mark lp-guideline__mark--flagged" aria-hidden="true">
+											✕
+										</span>
 										<span class="sr-only">Flagged:</span>
-										<span class="lp-guideline__text lp-guideline__text--flagged"
-											>{entry.incorrect}</span
-										>
+										<span class="lp-guideline__text lp-guideline__text--flagged">
+											{entry.incorrect}
+										</span>
 									</span>
 								{/if}
 							</span>

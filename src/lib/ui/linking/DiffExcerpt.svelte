@@ -51,13 +51,13 @@
 <div class="excerpt">
 	{#each rows as row, rowIndex (rowIndex)}
 		<div class="excerpt__line">
-			<span class="lyric-text"
-				>{#each row.parts as part, partIndex (partIndex)}<InlineDiffText
+			<span class="lyric-text">
+				{#each row.parts as part, partIndex (partIndex)}<InlineDiffText
 						text={part.text}
 						kind={part.kind}
 						measurement={hidden}
-					/>{/each}</span
-			>
+					/>{/each}
+			</span>
 			<span class="excerpt__numbers">
 				{#each sources as source, sourceIndex (sourceIndex)}
 					{@const from = source.from + (row.offset ?? 0)}
@@ -67,8 +67,10 @@
 							type="button"
 							class="line-number"
 							aria-label={`Go to ${source.name}, line ${number}`}
-							onclick={() => onNavigate?.(from)}>{number}</button
+							onclick={() => onNavigate?.(from)}
 						>
+							{number}
+						</button>
 					{:else}<span class="line-number">{number}</span>{/if}
 				{/each}
 			</span>

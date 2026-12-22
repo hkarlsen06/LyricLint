@@ -241,14 +241,18 @@
 						type="button"
 						class="button button--quiet"
 						aria-pressed={decisionKind === 'quantity'}
-						onclick={() => (decisionKind = 'quantity')}>Quantity</button
+						onclick={() => (decisionKind = 'quantity')}
 					>
+						Quantity
+					</button>
 					<button
 						type="button"
 						class="button button--quiet"
 						aria-pressed={decisionKind === 'instrumental'}
-						onclick={() => (decisionKind = 'instrumental')}>Instrumental interval</button
+						onclick={() => (decisionKind = 'instrumental')}
 					>
+						Instrumental interval
+					</button>
 				</div>{/if}
 			{#if decisionKind === 'quantity'}
 				{#if selection.from < selection.to}
@@ -258,15 +262,15 @@
 							</h3>{/if}
 						{#if !focused}<p class="conversion-facts__lyrics">{selectedText}</p>{/if}
 						{#if !focused || parseQuantityInteger(selectedText) === undefined}
-							<label
-								>Exact whole-number value<input
+							<label>
+								Exact whole-number value<input
 									inputmode="numeric"
 									bind:value
 									aria-describedby={valueGuidance && !valueGuidance.ok
 										? `${id}-value-guidance`
 										: undefined}
-								/></label
-							>
+								/>
+							</label>
 						{/if}
 						{#if valueGuidance && !valueGuidance.ok}<p id={`${id}-value-guidance`} role="status">
 								{valueGuidance.message}
@@ -285,29 +289,28 @@
 								onchange={(next) => (pronunciation = next)}
 							/>
 							{#if pronunciation === 'whole-quantity' && wordingRequirement === 'required'}
-								<label
-									>Exact words as sung (required)<textarea bind:value={spokenForm} rows="4" required
-									></textarea></label
-								>
+								<label>
+									Exact words as sung (required)<textarea bind:value={spokenForm} rows="4" required
+									></textarea>
+								</label>
 							{/if}
 							{#if pronunciation === 'whole-quantity'}<details class="disclosure">
-									<summary
-										>{wordingRequirement === 'required'
+									<summary>
+										{wordingRequirement === 'required'
 											? 'Use custom digit form'
-											: 'Use custom exact wording'}</summary
-									>
+											: 'Use custom exact wording'}
+									</summary>
 									{#if wordingRequirement === 'optional'}
-										<label
-											>Exact words as sung<textarea bind:value={spokenForm} rows="4"
-											></textarea></label
-										>
+										<label>
+											Exact words as sung<textarea bind:value={spokenForm} rows="4"></textarea>
+										</label>
 									{/if}
-									<label
-										>Digit form, if applicable<input
+									<label>
+										Digit form, if applicable<input
 											bind:value={digitForm}
 											placeholder={quantitySourceDigits(selectedText, value)}
-										/></label
-									>
+										/>
+									</label>
 								</details>{/if}
 							{#if !focused}
 								<Select
@@ -327,8 +330,10 @@
 									(quantityPreview = preview(
 										{ kind: 'confirmQuantity', range: selection, facts: quantityFacts },
 										quantityBasis
-									))}>Preview quantity</button
+									))}
 							>
+								Preview quantity
+							</button>
 							{#if !candidate.canApply && !valueGuidance && pronunciation !== 'unknown'}
 								<p role="status">{candidate.message}</p>
 							{/if}
@@ -346,8 +351,10 @@
 								{#if currentQuantity.canApply}<button
 										type="button"
 										class="button button--contrast"
-										onclick={() => save(currentQuantity!.action)}>Apply quantity</button
-									>{/if}{/if}
+										onclick={() => save(currentQuantity!.action)}
+									>
+										Apply quantity
+									</button>{/if}{/if}
 						</div>
 					</section>
 				{:else}<p>Select the complete quantity in the lyrics to review its representation.</p>{/if}
@@ -372,37 +379,35 @@
 						onchange={(next) => (beforeId = next)}
 					/>
 					<div class="conversion-facts__interval-times">
-						<label
-							>Starts at (seconds)<input
-								type="number"
-								min="0"
-								step="0.001"
-								bind:value={start}
-							/></label
-						>
-						<label
-							>Ends at (seconds)<input type="number" min="0" step="0.001" bind:value={end} /></label
-						>
+						<label>
+							Starts at (seconds)<input type="number" min="0" step="0.001" bind:value={start} />
+						</label>
+						<label>
+							Ends at (seconds)<input type="number" min="0" step="0.001" bind:value={end} />
+						</label>
 					</div>
-					<label class="conversion-facts__check"
-						><input type="checkbox" bind:checked={lyricFree} />I listened to this recording: the
-						entire interval has no qualifying lyrical content, including vocables or joik</label
-					>
+					<label class="conversion-facts__check">
+						<input type="checkbox" bind:checked={lyricFree} />I listened to this recording: the
+						entire interval has no qualifying lyrical content, including vocables or joik
+					</label>
 					<button
 						type="button"
 						class="button"
 						aria-expanded={!!currentInterval}
 						aria-controls={`${id}-interval`}
 						onclick={() => (intervalPreview = preview(intervalAction, intervalBasis))}
-						>Preview instrumental interval</button
 					>
+						Preview instrumental interval
+					</button>
 					<div id={`${id}-interval`} aria-live="polite">
 						{#if currentInterval}<p>{currentInterval.message}</p>
 							{#if currentInterval.canApply}<button
 									type="button"
 									class="button button--contrast"
-									onclick={() => save(currentInterval!.action)}>Save instrumental interval</button
-								>{/if}{/if}
+									onclick={() => save(currentInterval!.action)}
+								>
+									Save instrumental interval
+								</button>{/if}{/if}
 					</div>
 				</section>
 			{/if}
@@ -416,8 +421,9 @@
 								class="button button--quiet"
 								onclick={() =>
 									controller.applyConversionAction({ kind: 'removeDetail', detailId: decision.id })}
-								>Remove {decisionNames[decision.kind].toLowerCase()}</button
 							>
+								Remove {decisionNames[decision.kind].toLowerCase()}
+							</button>
 						</li>{/each}
 				</ul>
 			</section>
@@ -425,8 +431,9 @@
 	{/snippet}
 	<div class="conversion-facts">
 		{#if focused}{@render content()}{:else}<details class="disclosure" bind:open>
-				<summary>{savedOnly ? 'Saved decisions' : 'Decisions that need listening'}</summary
-				>{@render content()}
+				<summary>
+					{savedOnly ? 'Saved decisions' : 'Decisions that need listening'}
+				</summary>{@render content()}
 			</details>{/if}
 	</div>
 {/if}

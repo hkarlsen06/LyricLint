@@ -66,17 +66,19 @@
 				<a
 					href={referenceHref(
 						`${resolve('/(site)/guidelines/[topic]', { topic: entry.topic })}/#${entryAnchor(entry.id)}`
-					)}>More in {referenceTopics.find((topic) => topic.id === entry.topic)?.title}</a
+					)}
 				>
+					More in {referenceTopics.find((topic) => topic.id === entry.topic)?.title}
+				</a>
 			</p>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</section>
 	{/each}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- referenceHref preserves search on the resolved URL. -->
 	<p>
-		<a href={referenceHref(resolve('guidelines/all/'))}
-			>Read the complete Genius transcription guide</a
-		>
+		<a href={referenceHref(resolve('guidelines/all/'))}>
+			Read the complete Genius transcription guide
+		</a>
 	</p>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 </main>

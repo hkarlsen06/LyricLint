@@ -71,9 +71,9 @@
 	});
 </script>
 
-{#each segments as segment, index (index)}{#if segment.kind === 'code'}<code class="site-form"
-			>{#if mark}{@render mark(segment.text)}{:else}{segment.text}{/if}</code
-		>{:else if segment.kind === 'term'}<GlossaryTerm
+{#each segments as segment, index (index)}{#if segment.kind === 'code'}<code class="site-form">
+			{#if mark}{@render mark(segment.text)}{:else}{segment.text}{/if}
+		</code>{:else if segment.kind === 'term'}<GlossaryTerm
 			text={segment.text}
 			term={segment.term}
 			{mark}

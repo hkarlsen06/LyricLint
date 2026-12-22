@@ -17,14 +17,16 @@
 		<pre aria-label={`${target} passage preview`}>{controller.snapshot.clipboardReview
 				.previewText}</pre>
 		<div class="tool-actions">
-			<button type="button" class="button" onclick={() => controller.applyClipboardReview()}
-				>Apply as {target}</button
-			>
+			<button type="button" class="button" onclick={() => controller.applyClipboardReview()}>
+				Apply as {target}
+			</button>
 			<button
 				type="button"
 				class="button button--quiet"
-				onclick={() => controller.dismissClipboardReview()}>Keep current text</button
+				onclick={() => controller.dismissClipboardReview()}
 			>
+				Keep current text
+			</button>
 		</div>
 	</section>
 {/if}

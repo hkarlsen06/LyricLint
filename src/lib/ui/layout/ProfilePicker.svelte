@@ -12,14 +12,14 @@
      raised face that would invite a press. A Genius-only user has no other
      format to tell it from, so the tag waits for Musixmatch tools. -->
 {#if controller.writing.phase !== 'new' && controller.showsFormatTools}
-	<span class="profile-picker profile-picker--fixed"
-		><FileTextIcon
+	<span class="profile-picker profile-picker--fixed">
+		<FileTextIcon
 			class="profile-picker__icon"
 			aria-hidden="true"
 			size={14}
 			weight="bold"
-		/>{profileLabels[controller.profile]}</span
-	>
+		/>{profileLabels[controller.profile]}
+	</span>
 {/if}
 
 <style>

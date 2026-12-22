@@ -137,11 +137,11 @@
 	     share a title and an opening line, and this is the only thing that
 	     tells them apart before one is opened. -->
 	<span class="draft-menu__facts">
-		<span class="draft-menu__format"
-			>{profileLabels[draft.profile]}{#if draft.exported}&nbsp;<span class="draft-menu__export"
-					>+ {profileLabels[otherProfile(draft.profile)]}<span class="sr-only"> export</span></span
-				>{/if}</span
-		>
+		<span class="draft-menu__format">
+			{profileLabels[draft.profile]}{#if draft.exported}&nbsp;<span class="draft-menu__export">
+					+ {profileLabels[otherProfile(draft.profile)]}<span class="sr-only"> export</span>
+				</span>{/if}
+		</span>
 		<time datetime={draft.updatedAt} title={fullDraftDate(draft.updatedAt)}>
 			{formatDraftDate(draft.updatedAt)}
 		</time>
@@ -180,15 +180,17 @@
 						<button
 							class="button button--quiet"
 							type="button"
-							onclick={(event) => finishRename(event.currentTarget.closest('li'))}>Cancel</button
+							onclick={(event) => finishRename(event.currentTarget.closest('li'))}
 						>
+							Cancel
+						</button>
 					</form>
 				{:else}
 					<div class="draft-menu__row-main">
 						{#if deleteId === draft.id}
-							<span class="list-row__action list-row__action--static"
-								>{@render identity(draft)}</span
-							>
+							<span class="list-row__action list-row__action--static">
+								{@render identity(draft)}
+							</span>
 						{:else}
 							<button
 								type="button"
@@ -204,8 +206,10 @@
 								aria-label="Actions for {draft.title}"
 								aria-expanded={actionsId === draft.id}
 								aria-controls={`draft-actions-${draft.id}`}
-								onclick={() => toggleActions(draft.id)}>Actions</button
+								onclick={() => toggleActions(draft.id)}
 							>
+								Actions
+							</button>
 						{/if}
 					</div>
 					<div
@@ -221,21 +225,26 @@
 									type="button"
 									class="button button--quiet"
 									aria-label="Rename {draft.title}"
-									onclick={() => beginRename(draft.id, draft.title)}>Rename</button
+									onclick={() => beginRename(draft.id, draft.title)}
 								>
+									Rename
+								</button>
 								<button
 									type="button"
 									class="button button--quiet"
 									aria-label="Duplicate {draft.title}"
 									onclick={() => closeAnd(() => controller.duplicateDraft(draft.id))}
-									>Duplicate</button
 								>
+									Duplicate
+								</button>
 								<button
 									type="button"
 									class="button button--quiet"
 									aria-label="Export Scribe for {draft.title}"
-									onclick={() => controller.exportScribe(draft.id)}>Export Scribe</button
+									onclick={() => controller.exportScribe(draft.id)}
 								>
+									Export Scribe
+								</button>
 							{/if}
 							<RemoveButton
 								subject={draft.title}

@@ -115,8 +115,10 @@
 			type="button"
 			class="button--quiet editor-actions__button"
 			onmousedown={(event) => event.preventDefault()}
-			onclick={() => controller.editor.requestPerformerAssignment?.()}>Assign voices</button
+			onclick={() => controller.editor.requestPerformerAssignment?.()}
 		>
+			Assign voices
+		</button>
 	{/if}
 	{#each actions as action (action.id)}
 		<button

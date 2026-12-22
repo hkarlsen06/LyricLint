@@ -175,10 +175,9 @@
 {#snippet unitBox(unit: ReviewUnit)}
 	{@const note = unitState(unit)}
 	{#if model.locked}
-		<span class="unit unit--fixed"
-			><span class="unit__name">{unit.label}</span><span class="unit__line">line {unit.line}</span
-			></span
-		>
+		<span class="unit unit--fixed">
+			<span class="unit__name">{unit.label}</span><span class="unit__line">line {unit.line}</span>
+		</span>
 	{:else}
 		<label class="unit">
 			<input
@@ -219,9 +218,9 @@
 				<div class="units__row">
 					{#each primaryUnits as unit (unit.key)}{@render unitBox(unit)}{/each}
 					{#if managing && !model.locked}
-						<button type="button" class="button button--quiet units__all" onclick={unlinkAll}
-							>Unlink all</button
-						>
+						<button type="button" class="button button--quiet units__all" onclick={unlinkAll}>
+							Unlink all
+						</button>
 					{/if}
 				</div>
 				{#if similarUnits.length > 0}
@@ -246,8 +245,10 @@
 									class="button"
 									class:button--quiet={review.fillFrom !== source.id}
 									aria-pressed={review.fillFrom === source.id}
-									onclick={() => (fillFrom = source.id)}>{source.label}</button
+									onclick={() => (fillFrom = source.id)}
 								>
+									{source.label}
+								</button>
 							{/each}
 						</div>
 					{/if}
@@ -260,17 +261,20 @@
 						class="button"
 						class:button--quiet={view !== 'all'}
 						aria-pressed={view === 'all'}
-						onclick={() => (view = 'all')}>All {review.rows.length} lines</button
+						onclick={() => (view = 'all')}
 					>
+						All {review.rows.length} lines
+					</button>
 					<button
 						type="button"
 						class="button"
 						class:button--quiet={view !== 'differences'}
 						aria-pressed={view === 'differences'}
 						onclick={() => (view = 'differences')}
-						>{review.differing}
-						{review.differing === 1 ? 'difference' : 'differences'}</button
 					>
+						{review.differing}
+						{review.differing === 1 ? 'difference' : 'differences'}
+					</button>
 				</div>
 			{/if}
 			{#if sectionOnly && managing}
@@ -285,8 +289,9 @@
 							onCheckedChange={() => sectionOnly?.onToggle()}
 							aria-keyshortcuts={mac ? 'Meta+Shift+L' : 'Control+Shift+L'}
 							{@attach describeControl(() => ({ label: 'Edit this section only', shortcut }))}
-							><Switch.Thumb class="switch__thumb" /></Switch.Root
 						>
+							<Switch.Thumb class="switch__thumb" />
+						</Switch.Root>
 					</div>
 					<p>
 						{sectionOnly.active
@@ -333,19 +338,21 @@
 													class="variant"
 													class:variant--hidden={row.chosen !== undefined && !using}
 													aria-hidden={row.chosen !== undefined && !using ? true : undefined}
-													>{#each wording.parts as part, at (at)}<InlineDiffText
+												>
+													{#each wording.parts as part, at (at)}<InlineDiffText
 															text={part.text}
 															kind={part.differs && !using ? 'mark' : 'context'}
-														/>{/each}</span
-												>{#each row.wordings as other, target (other.text)}{#if target !== index}<span
+														/>{/each}
+												</span>{#each row.wordings as other, target (other.text)}{#if target !== index}<span
 															class="variant"
 															class:variant--hidden={row.chosen !== target}
 															aria-hidden={row.chosen !== target ? true : undefined}
-															>{#each wordingChange(wording.text, other.text) as change, at (at)}<InlineDiffText
+														>
+															{#each wordingChange(wording.text, other.text) as change, at (at)}<InlineDiffText
 																	text={change.text}
 																	kind={change.kind === 'same' ? 'context' : change.kind}
-																/>{/each}</span
-														>{/if}{/each}
+																/>{/each}
+														</span>{/if}{/each}
 											</p>
 											{#if row.differs && (choosable || !row.note)}
 												<span class="wording__who" title={wording.names}>{wording.label}</span>
@@ -388,9 +395,9 @@
 
 		<div class="link-review__actions">
 			{#if !review.idle}
-				<button type="button" class="button button--quiet link-review__cancel" onclick={onClose}
-					>Cancel</button
-				>
+				<button type="button" class="button button--quiet link-review__cancel" onclick={onClose}>
+					Cancel
+				</button>
 			{/if}
 			<p class="link-review__summary" id={`${id}-summary`} aria-live="polite">
 				{review.selected.length < 2 && !managing ? '' : review.summary}
@@ -403,8 +410,10 @@
 				disabled={!review.idle && !review.valid}
 				aria-describedby={`${id}-summary`}
 				aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
-				onclick={apply}>{review.action}</button
+				onclick={apply}
 			>
+				{review.action}
+			</button>
 		</div>
 	</div>
 </dialog>

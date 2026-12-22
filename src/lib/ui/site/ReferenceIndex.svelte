@@ -113,13 +113,17 @@
 			<a
 				class="button button--quiet"
 				href={resolve('/(site)/guidelines')}
-				aria-current={profile === 'genius' ? 'true' : undefined}>Genius</a
+				aria-current={profile === 'genius' ? 'true' : undefined}
 			>
+				Genius
+			</a>
 			<a
 				class="button button--quiet"
 				href={resolve('/(site)/guidelines/musixmatch')}
-				aria-current={profile === 'musixmatch' ? 'true' : undefined}>Musixmatch</a
+				aria-current={profile === 'musixmatch' ? 'true' : undefined}
 			>
+				Musixmatch
+			</a>
 		</nav>
 	{/if}
 	<search aria-label="Find transcription answers">
@@ -149,18 +153,18 @@
 				aria-controls="reference-filters"
 				disabled={!ready}
 				onclick={() => (filtersOpen = !filtersOpen)}
-				><SlidersHorizontalIcon size={16} aria-hidden="true" />Filters{narrowed
-					? ' (active)'
-					: ''}</button
 			>
+				<SlidersHorizontalIcon size={16} aria-hidden="true" />Filters{narrowed ? ' (active)' : ''}
+			</button>
 			{#if assistant && assistantAvailable()}
 				<button
 					type="button"
 					class="button button--quiet reference-ask"
 					disabled={!ready}
 					onclick={() => void assistant.open(profile)}
-					><MagicWandIcon size={18} aria-hidden="true" />Ask a question</button
 				>
+					<MagicWandIcon size={18} aria-hidden="true" />Ask a question
+				</button>
 			{/if}
 		</div>
 		<p class="sr-only" role="status">{showResults ? `${results.length} results` : ''}</p>
@@ -196,8 +200,10 @@
 									severities: filters.severities.includes(severity)
 										? filters.severities.filter((value) => value !== severity)
 										: [...filters.severities, severity]
-								})}>{severityPluralLabels[severity]}</button
+								})}
 						>
+							{severityPluralLabels[severity]}
+						</button>
 					{/each}
 				</div>
 			</fieldset>
@@ -214,8 +220,10 @@
 									fixabilities: filters.fixabilities.includes(fixability)
 										? filters.fixabilities.filter((value) => value !== fixability)
 										: [...filters.fixabilities, fixability]
-								})}>{fixabilityLabel(fixability)}</button
+								})}
 						>
+							{fixabilityLabel(fixability)}
+						</button>
 					{/each}
 				</div>
 			</fieldset>
@@ -226,9 +234,9 @@
 		<section aria-labelledby="reference-results-title" class="reference-matches">
 			<div class="reference-results-header">
 				<h2 id="reference-results-title">{searching ? 'Search results' : 'Matching advice'}</h2>
-				<button class="button button--quiet" type="button" onclick={resetReferenceSearchState}
-					>{searching && !narrowed && !filters.browseAll ? 'Clear search' : 'Clear filters'}</button
-				>
+				<button class="button button--quiet" type="button" onclick={resetReferenceSearchState}>
+					{searching && !narrowed && !filters.browseAll ? 'Clear search' : 'Clear filters'}
+				</button>
 			</div>
 			<p class="reference-count">
 				{results.length}
@@ -246,31 +254,31 @@
 							href={referenceHref(`${root}${result.href.slice(1)}`)}
 							aria-current={current(result)}
 						>
-							<span class="reference-result-title"
-								><SearchHighlight text={result.title} {tokens} /></span
-							>
-							<span class="reference-result-context"
-								>{result.topicTitle}{result.kind === 'rule'
+							<span class="reference-result-title">
+								<SearchHighlight text={result.title} {tokens} />
+							</span>
+							<span class="reference-result-context">
+								{result.topicTitle}{result.kind === 'rule'
 									? ' · LyricLint check'
-									: ''}{result.approximate ? ' · Similar spelling' : ''}</span
-							>
-							<span class="reference-description"
-								><CodeProse text={result.snippet || result.summary} mark={marked} /></span
-							>
+									: ''}{result.approximate ? ' · Similar spelling' : ''}
+							</span>
+							<span class="reference-description">
+								<CodeProse text={result.snippet || result.summary} mark={marked} />
+							</span>
 						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 						{#if result.relatedRules.length}
 							<details class="reference-related site-disclosure site-disclosure--compact">
-								<summary
-									><span class="site-disclosure__label"
-										>Related checks ({result.relatedRules.length})</span
-									><CaretDownIcon
+								<summary>
+									<span class="site-disclosure__label">
+										Related checks ({result.relatedRules.length})
+									</span><CaretDownIcon
 										class="site-disclosure__chevron"
 										size={12}
 										weight="bold"
 										aria-hidden="true"
-									/></summary
-								>
+									/>
+								</summary>
 								<ul>
 									{#each result.relatedRules as check (check.id)}<li>
 											<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Same server-derived route contract as the result above. -->
@@ -293,9 +301,10 @@
 					href={referenceHref(resolve('/(site)/guidelines/essentials'))}
 					aria-label="Start with the essentials"
 					aria-current={path.includes('/guidelines/essentials') ? 'page' : undefined}
-					><span>Start with the essentials</span>
-					<CaretRightIcon size={16} aria-hidden="true" /></a
 				>
+					<span>Start with the essentials</span>
+					<CaretRightIcon size={16} aria-hidden="true" />
+				</a>
 			</div>
 		{/if}
 		{#if profile === 'genius' && !showResults && !selectedTopic && !selectedSlug && !path.includes('/guidelines/all') && !path.includes('/guidelines/essentials')}
@@ -328,16 +337,19 @@
 					>
 						<span class="reference-topic-title">{topic.title}</span>
 						{#if profile === 'musixmatch'}
-							<span class="reference-topic-question" id="{uid}-preview-{topic.id}"
-								>{topic.question}</span
-							>
+							<span class="reference-topic-question" id="{uid}-preview-{topic.id}">
+								{topic.question}
+							</span>
 						{:else}
-							<span class="reference-topic-preview" id="{uid}-preview-{topic.id}"
-								><span class="sr-only">{topic.preview.length > 1 ? 'Examples:' : 'Example:'}</span
-								>{#each topic.preview as example, index (example.text)}{#if index}<span
-											class="sr-only">,</span
-										><span aria-hidden="true">·</span>{/if}<code>{example.text}</code>{/each}</span
-							>
+							<span class="reference-topic-preview" id="{uid}-preview-{topic.id}">
+								<span class="sr-only">
+									{topic.preview.length > 1 ? 'Examples:' : 'Example:'}
+								</span>{#each topic.preview as example, index (example.text)}{#if index}<span
+											class="sr-only"
+										>
+											,
+										</span><span aria-hidden="true">·</span>{/if}<code>{example.text}</code>{/each}
+							</span>
 						{/if}
 					</a>
 				</li>
@@ -347,8 +359,10 @@
 			<a
 				class="reference-read-all"
 				href={referenceHref(resolve('/(site)/guidelines/all'))}
-				aria-current={path.includes('/guidelines/all') ? 'page' : undefined}>Read the whole guide</a
+				aria-current={path.includes('/guidelines/all') ? 'page' : undefined}
 			>
+				Read the whole guide
+			</a>
 		{/if}
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</nav>

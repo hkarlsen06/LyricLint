@@ -153,8 +153,9 @@
 						class="button button--quiet linked-member__line"
 						aria-label={`Show ${member.name}, line ${member.line}`}
 						onclick={() => (inputs.tagged ? navigateLine(member.line) : navigate(member.id))}
-						>Line {member.line}</button
 					>
+						Line {member.line}
+					</button>
 				</li>
 			{/each}
 		</ul>
@@ -169,29 +170,37 @@
 					class="button"
 					type="button"
 					aria-label={`Manage ${row.names}`}
-					onclick={() => open(row)}>Manage</button
+					onclick={() => open(row)}
 				>
+					Manage
+				</button>
 				{#if row.addable}
 					<button
 						class="button button--quiet"
 						type="button"
-						onclick={() => open(row, row.addable?.ids)}>Add {row.addable.names}</button
+						onclick={() => open(row, row.addable?.ids)}
 					>
+						Add {row.addable.names}
+					</button>
 				{/if}
 			{:else if row.quick}
 				<button
 					class="button"
 					type="button"
 					aria-label={`Link ${row.names}`}
-					onclick={() => link(row)}>Link</button
+					onclick={() => link(row)}
 				>
+					Link
+				</button>
 			{:else}
 				<button
 					class="button"
 					type="button"
 					aria-label={`Review and link ${row.names}`}
-					onclick={() => open(row)}>Review and link</button
+					onclick={() => open(row)}
 				>
+					Review and link
+				</button>
 			{/if}
 		</div>
 	</li>
@@ -208,8 +217,10 @@
 						type="button"
 						class="button button--quiet linking-outcome__line"
 						aria-label={`Show changed line ${line}`}
-						onclick={() => navigateLine(line)}>Line {line}</button
+						onclick={() => navigateLine(line)}
 					>
+						Line {line}
+					</button>
 				{/each}
 				{#if outcome.lines.length > OUTCOME_LINES}
 					<span class="linking-outcome__more">and {outcome.lines.length - OUTCOME_LINES} more</span>
@@ -217,8 +228,10 @@
 				<button
 					type="button"
 					class="button button--quiet linking-outcome__undo"
-					onclick={() => undoLinkOutcome(controller)}>Undo</button
+					onclick={() => undoLinkOutcome(controller)}
 				>
+					Undo
+				</button>
 			</div>
 		</div>
 	{/if}
@@ -240,9 +253,9 @@
 			</p>
 			{#if untagged.repeats.length === 0 && untagged.clusters.length === 0}
 				<div class="linking-group__footer">
-					<button type="button" class="button" onclick={() => controller.openSections()}
-						>Tag sections in Song</button
-					>
+					<button type="button" class="button" onclick={() => controller.openSections()}>
+						Tag sections in Song
+					</button>
 				</div>
 			{/if}
 		{/if}
@@ -277,8 +290,10 @@
 								type="button"
 								class="button button--quiet linked-member__line"
 								aria-label={`Show the stanza on line ${repeat.line}`}
-								onclick={() => navigateLine(repeat.line)}>Line {repeat.line}</button
+								onclick={() => navigateLine(repeat.line)}
 							>
+								Line {repeat.line}
+							</button>
 							{repeat.identical ? 'repeats' : 'is similar to'}
 							{repeat.twin.name}
 						</span>
@@ -287,8 +302,10 @@
 								type="button"
 								class="button"
 								aria-label={`Tag the stanza on line ${repeat.line} as ${sectionTypeLabel(repeat.twin.type)}`}
-								onclick={() => tag(repeat)}>Tag as {sectionTypeLabel(repeat.twin.type)}</button
+								onclick={() => tag(repeat)}
 							>
+								Tag as {sectionTypeLabel(repeat.twin.type)}
+							</button>
 						{/if}
 					</li>
 				{/each}
@@ -307,8 +324,10 @@
 						'button',
 						untagged.repeats.some((repeat) => repeat.twin.type) && 'button--quiet button--flush'
 					]}
-					onclick={() => controller.openSections()}>Tag sections in Song</button
+					onclick={() => controller.openSections()}
 				>
+					Tag sections in Song
+				</button>
 			</div>
 		</section>
 	{/if}

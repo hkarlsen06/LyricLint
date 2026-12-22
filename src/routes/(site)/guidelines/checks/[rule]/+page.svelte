@@ -149,8 +149,10 @@
 						reference.profile === 'musixmatch'
 							? `${resolve('/(site)/guidelines/musixmatch/[topic]', { topic: guideline.topic })}/#${guideline.anchor}`
 							: `${resolve('/(site)/guidelines/[topic]', { topic: guideline.topic })}/#${guideline.anchor}`
-					)}><RuleSearchHighlight text={guideline.title} /></a
-				>{/each}.
+					)}
+				>
+					<RuleSearchHighlight text={guideline.title} />
+				</a>{/each}.
 		</p>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/if}
@@ -169,15 +171,15 @@
 				<li class="rules__lookup-row">
 					<p class="rules__lookup-forms">
 						{#if entry.instead.length > 0}
-							<span class="rules__lookup-from"
-								><RuleSearchHighlight text={entry.instead.join(', ')} /></span
-							>
+							<span class="rules__lookup-from">
+								<RuleSearchHighlight text={entry.instead.join(', ')} />
+							</span>
 							<span class="rules__lookup-arrow" aria-hidden="true">→</span>
 							<span class="sr-only">becomes</span>
 						{/if}
-						<span class="rules__lookup-to"
-							><RuleSearchHighlight text={entry.preferred.join(', ')} /></span
-						>
+						<span class="rules__lookup-to">
+							<RuleSearchHighlight text={entry.preferred.join(', ')} />
+						</span>
 					</p>
 					{#if entry.curatedMisspellings || entry.fuzzy || (fixVaries && entry.fix)}
 						<p class="site-run__meta rules__lookup-meta">

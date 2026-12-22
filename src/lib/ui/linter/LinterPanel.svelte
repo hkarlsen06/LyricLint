@@ -266,9 +266,9 @@
 {:else}
 	<div class="panel-content linter-panel" class:linter-panel--focused={mobile && reviewFocused}>
 		{#if mobile && reviewFocused}
-			<button type="button" class="button button--quiet mobile-review-back" onclick={onReviewList}
-				>All findings</button
-			>
+			<button type="button" class="button button--quiet mobile-review-back" onclick={onReviewList}>
+				All findings
+			</button>
 		{/if}
 		{#if controller.visibleDiagnostics.length > 0 || hiddenByFilters > 0}
 			<h2 class="linter-panel__heading">
@@ -350,9 +350,10 @@
 			     settles, which are the ones marked below while the button is
 			     reached for. It counts the list as it stands and promises nothing
 			     about it afterwards. -->
-				<span id={bulkReachId} class="linter-panel__bulk-note"
-					>in {bulkRows} of {rows} {rows === 1 ? 'decision' : 'decisions'}</span
-				>
+				<span id={bulkReachId} class="linter-panel__bulk-note">
+					in {bulkRows} of {rows}
+					{rows === 1 ? 'decision' : 'decisions'}
+				</span>
 			</div>
 		{:else if controller.bulkFixHeld}
 			<!-- The button's own press emptied it. The strip keeps its place, so the
@@ -375,8 +376,10 @@
 				<button
 					type="button"
 					class="button"
-					onclick={(event) => void retryChecking(event.currentTarget)}>Retry checking</button
+					onclick={(event) => void retryChecking(event.currentTarget)}
 				>
+					Retry checking
+				</button>
 			{/if}
 			{#if controller.isEmpty && controller.snapshot.conversion?.model.sections.length}<button
 					type="button"
@@ -384,8 +387,10 @@
 					onclick={() => {
 						const section = controller.snapshot.conversion?.model.sections[0];
 						if (section) controller.openSectionDetails(section.id, 'review');
-					}}>View retained details</button
-				>{/if}
+					}}
+				>
+					View retained details
+				</button>{/if}
 		{/snippet}
 
 		{#if !detailFindings.length || controller.visibleDiagnostics.length > 0 || hiddenByFilters > 0 || nativeRulesStatus !== 'ready'}

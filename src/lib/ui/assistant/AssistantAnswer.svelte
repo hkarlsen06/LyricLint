@@ -97,18 +97,20 @@
 			<pre class="assistant-block assistant-block--example" dir="auto"><code>{block.text}</code
 				></pre>
 			{#if refs.length > 0}
-				<sup class="assistant-block__refs assistant-block__refs--example"
-					>{#each refs as number (number)}<span class="assistant-citation-number">{number}</span
-						>{/each}</sup
-				>
+				<sup class="assistant-block__refs assistant-block__refs--example">
+					{#each refs as number (number)}<span class="assistant-citation-number">
+							{number}
+						</span>{/each}
+				</sup>
 			{/if}
 		</div>
 	{:else}
 		<p class="assistant-block">
-			{block.text}{#if refs.length > 0}<sup class="assistant-block__refs"
-					>{#each refs as number (number)}<span class="assistant-citation-number">{number}</span
-						>{/each}</sup
-				>{/if}
+			{block.text}{#if refs.length > 0}<sup class="assistant-block__refs">
+					{#each refs as number (number)}<span class="assistant-citation-number">
+							{number}
+						</span>{/each}
+				</sup>{/if}
 		</p>
 	{/if}
 {/each}
@@ -128,10 +130,13 @@
 							href="{resolve('/(site)/guidelines/checks/[rule]', { rule: rule.slug })}/"
 							target="_blank"
 							rel="noopener noreferrer"
-							>{rule.title}<ArrowSquareOutIcon aria-hidden="true" size={11} weight="bold" /><span
-								class="sr-only">(opens in a new tab)</span
-							></a
 						>
+							{rule.title}<ArrowSquareOutIcon aria-hidden="true" size={11} weight="bold" /><span
+								class="sr-only"
+							>
+								(opens in a new tab)
+							</span>
+						</a>
 						{#each rule.sources as source (source.id)}
 							<SourceCitation {source} />
 						{/each}

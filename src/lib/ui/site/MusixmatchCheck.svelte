@@ -43,9 +43,9 @@
 	<p class="mxm-fix">Fix: {check.fix?.label}</p>
 {/if}
 <p>
-	<a href={referenceHref(`${resolve('/(site)/guidelines/checks/[rule]', { rule: check.slug })}/`)}
-		>{check.title}</a
-	>
+	<a href={referenceHref(`${resolve('/(site)/guidelines/checks/[rule]', { rule: check.slug })}/`)}>
+		{check.title}
+	</a>
 	<span class="sr-only">, with trigger and fix details</span>
 </p>
 
