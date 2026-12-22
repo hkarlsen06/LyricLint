@@ -185,7 +185,7 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   The copiers are `copySnapshot` (`persistence/autosave.ts`), `copyDraft` and `createRecord`
   (`persistence/draft-repository.ts`), and `writeRecord` (`ui/state/draft-store.svelte.ts`);
   `cloneDraft` (`ui/state/in-memory.ts`) also copies full records;
-  shared shapes live in `persistence/copy.ts` (`copySectionLinks`). Adding a field means
+  shared shapes live in `persistence/copy.ts` (`copySectionLinks`, `copyUnclearMarks`). Adding a field means
   grepping for its siblings, not trusting a list. `persistence.test.ts` populates every
   optional field and asserts the record comes back whole; `workbench.test.ts` drives the real
   copier in its editor stub on purpose.

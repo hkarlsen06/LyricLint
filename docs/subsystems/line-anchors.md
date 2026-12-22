@@ -6,7 +6,8 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 (`onLyricSyncChange`, `onLyricSyncRetimeChange`, `onLyricSyncFillChange`, `onSeekMedia`,
 `onRequestMediaPlayback`),
 `src/lib/editor/create-editor.ts`, `src/lib/ui/state/workbench.svelte.ts`,
-`src/lib/ui/tools/SongPanel.svelte`
+`src/lib/ui/tools/SongPanel.svelte`, `src/lib/editor/extensions/unclear-marks.ts`,
+`src/lib/core/unclear-lyrics.ts`, `src/lib/ui/tools/UnclearLyrics.svelte`
 
 ## The rules
 
@@ -204,3 +205,32 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   views focus the tap control on entry to dismiss the keyboard, while desktop focuses
   the editor. `e2e/mobile-workbench.spec.ts` pins entry, repeated taps, and saved anchors. While a run is
   on, a bare space taps from anywhere short of a surface that types or presses with it.
+
+### Unclear lyrics
+
+- A `[?]` written with `Ctrl-Alt-U` or the tray's button keeps where the audio stood
+  (`AtomicDocumentEdit.heardAt`, `unclear-marks.ts`, `DraftRecord.unclearMarks`). It is a place to
+  listen again and never a line time: no time column, timed export, sync run or cue point reads
+  it. The rule against automatic stamps stands. Only the command writes a moment. A `[?]` that is
+  typed, pasted or written by a fix has none.
+- The moment is kept only when this attachment has played (`MediaPlayer.heard`). A song restored
+  with its draft sits where the last session stopped, which says nothing about the line being
+  written.
+- Playing a gap starts at its line's own time when the line is timed, else `unclearRunInSeconds`
+  (6) before the moment, because the mark is written after the words went past. Every surface
+  shows that start, so the time drawn is the time that plays.
+- A moment belongs to its three characters. An edit to them drops it, and undo returns it with the
+  marker. An edit that rewrites the words around the marker and writes every marker back (a
+  performer's tags around the line) keeps it. A linked copy of a new `[?]` gets no moment, because
+  the audio was at the other section. Writing `[?]` over a selected `[?]` replaces the moment.
+- It is stored as an offset, since one line can hold two gaps. Every reader checks that `[?]`
+  stands there, and `copyUnclearMarks` drops what it cannot read instead of refusing the draft.
+  The field is absent when empty. The clipboard does not carry it.
+- `Ctrl-Alt-B` and `Ctrl-Alt-Shift-B` select the next and previous `[?]` in either format, wrapping,
+  and never move the audio. `Ctrl-Alt-Enter` plays the one the caret's line holds.
+- `Unclear lyrics` in Song lists the gaps while there are any. It is a list and not a finding: a
+  correct `[?]` draws no diagnostic, no count on a tab and no question before Copy
+  (`rules-catalog.md`). Pressing a row selects the marker. The time beside it is the play control,
+  drawn as plain text while no audio is attached.
+- Pinned in `unclear-marks.test.ts`, `unclear-lyrics.test.ts`, `line-anchoring.svelte.test.ts`,
+  `UnclearLyrics.svelte.test.ts`, `workbench.test.ts` and `persistence.test.ts`.

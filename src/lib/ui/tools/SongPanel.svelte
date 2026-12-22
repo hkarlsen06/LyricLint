@@ -15,6 +15,7 @@
 	import ConversionDetails from './ConversionDetails.svelte';
 	import FormatDetails from './FormatDetails.svelte';
 	import SectionOutline from './SectionOutline.svelte';
+	import UnclearLyrics from './UnclearLyrics.svelte';
 	import { Select } from '../primitives/select/index.js';
 	import ClipboardReview from './ClipboardReview.svelte';
 
@@ -204,8 +205,8 @@
 
 <!--
 	Everything about this song that is not the lyrics themselves, in the order it
-	is asked for: what the song is, how it is built, when its lines are sung, and
-	the files it turns into. Each section answers one of those and draws only
+	is asked for: what the song is, what is still to be heard in it, how it is
+	built, when its lines are sung, and the files it turns into. Each section answers one of those and draws only
 	while it has an answer. The document's language and the language of a
 	selection are set where the lyrics are, so Song offers neither.
 -->
@@ -350,6 +351,8 @@
 				</div>
 			{/if}
 		</section>
+
+		<UnclearLyrics {controller} {active} />
 
 		<SectionOutline {controller} {active} />
 

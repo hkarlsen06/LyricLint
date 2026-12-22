@@ -158,7 +158,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   Document and passage language commands share bounded code validation. Invalid custom codes stay in the dialog with an announced field error and leave draft state unchanged. Escape from any dialog control returns to its trigger. Writing controls include their visible Selection language label in the accessible name; the dialog keeps its separate scope heading.
 
 - Song answers one question per section, in this order: `Song details` (what the song is),
-  `Sections` (how it is built), `Timing` (when its lines are sung), `Export` (the files it turns
+  `Unclear lyrics` (which `[?]` are left, `line-anchors.md`), `Sections` (how it is built), `Timing` (when its lines are sung), `Export` (the files it turns
   into). `Passages in another language` and `Format differences` follow only when the draft has
   some, and `Clear this transcription…` closes the tab. Every section draws only while it has an
   answer, so an empty untitled draft shows one row. There is no `Advanced tools`: that drawer hid
