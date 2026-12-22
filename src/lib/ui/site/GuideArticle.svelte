@@ -315,7 +315,7 @@
 		of a convention.
 	</p>
 	<div class="site-actions">
-		<a class="button" href={resolve('workbench/')}>Check a transcription in the workbench</a>
+		<a class="button" href={resolve('workbench/')}>Check your lyrics</a>
 	</div>
 </main>
 

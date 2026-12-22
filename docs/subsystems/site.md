@@ -94,6 +94,10 @@ Touches: `src/routes/(site)/+page.svelte`, `src/routes/(site)/+layout.svelte`,
   at `:root`). `site-palette.test.ts` walks the derivation graph and strips comments first.
   `--color-chrome` re-anchors; the bulk strip's bottom border carries the chrome/canvas step.
   Do not remove it. The noise film is anti-banding, not decoration.
+- The app is named for what a reader does there: `Check lyrics` in the header, `Check your lyrics`
+  on every button that opens it. Most readers land on a guide page from a search, and the header is
+  all that tells them what LyricLint is. Do not return it to `App` or `Open the workbench`.
+  Reference copy says what `LyricLint` does and leaves `workbench` to the docs.
 - On a phone the site header loses fill and border below `46rem`; on a laptop it is sticky
   chrome whose height must equal the workbench toolbar's (pinned in `e2e/lyriclint.spec.ts`)
   and whose gutter is the prose gutter. The nav is chrome and does not underline.

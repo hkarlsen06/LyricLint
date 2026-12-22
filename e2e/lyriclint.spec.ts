@@ -96,10 +96,10 @@ test('the homepage and workbench align the wordmark and link it home', async ({ 
 
 	// The nav has the docs, one guide destination and the app, separate from
 	// the brand: no `About` beside a wordmark that links the same page, and
-	// `App` at the width the row actually has. Re-adding a second way home is
+	// the app named for what a reader does there. Re-adding a second way home is
 	// the regression.
 	const nav = page.getByRole('navigation', { name: 'Site' });
-	await expect(nav.getByRole('link')).toHaveText(['Docs', 'Guide', 'App']);
+	await expect(nav.getByRole('link')).toHaveText(['Docs', 'Guide', 'Check lyrics']);
 	const siteWordmark = page.locator('.site-header .app-wordmark');
 	const siteHeader = page.locator('.site-header');
 	await expect(siteWordmark).toHaveAttribute('data-state', 'static');
@@ -129,7 +129,7 @@ test('the homepage and workbench align the wordmark and link it home', async ({ 
 		.not.toBe(borderAtRest);
 	expect((await siteHeader.boundingBox())?.height).toBe(siteHeaderBox?.height);
 
-	await page.getByRole('link', { name: 'Open the workbench' }).first().click();
+	await page.getByRole('link', { name: 'Check your lyrics' }).first().click();
 	await expect(editor(page)).toBeVisible();
 	const toolbarBox = await page.locator('.document-toolbar').boundingBox();
 
@@ -169,7 +169,7 @@ test('marketing home opens the canonical workbench', async ({ page }) => {
 			)
 		)
 		.toBe(true);
-	await page.getByRole('link', { name: 'Open the workbench' }).first().click();
+	await page.getByRole('link', { name: 'Check your lyrics' }).first().click();
 
 	await expect(page).toHaveURL(/\/workbench\/$/u);
 	await expect(editor(page)).toBeVisible();
@@ -531,7 +531,7 @@ test('the unified guide has one entrance and exposes check metadata and language
 	await expect(page.getByRole('navigation', { name: 'Site' }).getByRole('link')).toHaveText([
 		'Docs',
 		'Guide',
-		'App'
+		'Check lyrics'
 	]);
 	await expect(page.getByRole('heading', { name: 'Browse by topic', exact: true })).toHaveCount(1);
 	await expect(

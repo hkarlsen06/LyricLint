@@ -37,7 +37,7 @@ for (const scenario of [
 		await page.goto('/about/');
 		// Let the current page hydrate before deliberately blocking route modules.
 		await page.waitForLoadState('networkidle');
-		const app = page.getByRole('link', { name: 'App', exact: true });
+		const app = page.getByRole('link', { name: 'Check lyrics', exact: true });
 		await app.evaluate((link) => {
 			link.setAttribute('data-sveltekit-preload-data', 'off');
 			link.setAttribute('data-sveltekit-preload-code', 'off');
@@ -187,7 +187,7 @@ for (const gesture of ['pointer', 'synthetic'] as const) {
 	}) => {
 		await page.goto('/about/');
 		await page.waitForLoadState('networkidle');
-		const app = page.getByRole('link', { name: 'App', exact: true });
+		const app = page.getByRole('link', { name: 'Check lyrics', exact: true });
 		const guide = page.getByRole('link', { name: 'Guide', exact: true });
 		for (const link of [app, guide]) {
 			await link.evaluate((link) => {
@@ -396,7 +396,7 @@ for (const refusal of ['another tab', 'unavailable storage'] as const) {
 		}
 		await page.goto('/about/');
 		await page.waitForLoadState('networkidle');
-		await page.getByRole('link', { name: 'App', exact: true }).click();
+		await page.getByRole('link', { name: 'Check lyrics', exact: true }).click();
 		if (refusal === 'another tab') {
 			await expect(page.getByRole('heading', { name: /open in another tab/ })).toBeVisible();
 		} else {

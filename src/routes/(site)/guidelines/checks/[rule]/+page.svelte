@@ -236,7 +236,7 @@
 	     here is what makes the page and the workbench verifiably the same thing.
 	     It is derived by running the rule on the sample directly above. -->
 	<p class="site-aside">
-		In the workbench this reads: <strong><RuleSearchHighlight text={reference.message} /></strong>
+		LyricLint says: <strong><RuleSearchHighlight text={reference.message} /></strong>
 	</p>
 	{#if reference.valid}
 		<figure class="site-sample site-sample--valid">
@@ -259,24 +259,22 @@
 	{#if reference.fix}
 		{#if reference.fix.kind === 'safe'}
 			<p>
-				In the workbench this finding carries one control, labelled
-				<strong><RuleSearchHighlight text={reference.fix.label} /></strong>. The fix is classified
-				as safe, so pressing it applies the edit directly: one press, one undo step.
+				LyricLint offers one button,
+				<strong><RuleSearchHighlight text={reference.fix.label} /></strong>. Pressing it makes the
+				change, and one undo takes it back.
 			</p>
 		{:else}
 			<p>
-				In the workbench this finding carries one control, labelled
-				<strong><RuleSearchHighlight text={reference.fix.label} /></strong>. The change is
-				<CodeProse
-					glossary
-					text="contextual, so it is previewed as a diff in your document first and applies only when you confirm it."
-				/>
+				LyricLint offers one button,
+				<strong><RuleSearchHighlight text={reference.fix.label} /></strong>. Whether it is right
+				depends on the lyric, so you see the change in your lyrics first and nothing is written
+				until you press it.
 			</p>
 		{/if}
 	{:else}
 		<p>
-			This finding has no automatic fix. Resolving it is a judgment call, so the workbench points at
-			the exact range and leaves the edit to you.
+			There is no automatic fix. This one is a judgment call, so LyricLint marks the exact words and
+			leaves the edit to you.
 		</p>
 	{/if}
 
@@ -304,7 +302,7 @@
 	     page is the way back, and one of them would always be the second control for
 	     a move the reader already has. -->
 	<div class="site-actions">
-		<a class="button" href={resolve('workbench/')}>Check a transcription in the workbench</a>
+		<a class="button" href={resolve('workbench/')}>Check your lyrics</a>
 	</div>
 </main>
 

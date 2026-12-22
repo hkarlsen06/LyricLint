@@ -60,6 +60,6 @@
 		<MusixmatchClause {entry} />
 	{/each}
 	<div class="site-actions">
-		<a class="button" href={resolve('/(app)/workbench')}>Check a transcription in the workbench</a>
+		<a class="button" href={resolve('/(app)/workbench')}>Check your lyrics</a>
 	</div>
 </main>

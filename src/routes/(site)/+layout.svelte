@@ -142,10 +142,11 @@
 				     exists: the workbench supports a phone held upright (only
 				     landscape is refused, by height and pointer; see
 				     `responsive.css`), so the link leads somewhere on every device
-				     this masthead draws on. `App` rather than `Workbench` for the
-				     row's width, since the product's own name for the surface stays
-				     `workbench` everywhere prose has room for it. -->
-				<a href={resolve('workbench/')}>App</a>
+				     this masthead draws on. It is named for what a reader does there,
+				     in the words the page's own buttons use: this row is all that a
+				     guide page reached from a search says about what LyricLint is,
+				     and neither `App` nor `Workbench` says it. -->
+				<a href={resolve('workbench/')}>Check lyrics</a>
 			</nav>
 		</div>
 	</header>
@@ -459,6 +460,14 @@
 		   wide screen, where the choreography has pushed that heading away. */
 		.site-header__section {
 			display: none;
+		}
+	}
+
+	/* The narrowest phones keep the brand and all three links on one row. */
+	@media (max-width: 22rem) {
+		.site-header__inner,
+		.site-nav {
+			gap: var(--space-2-5);
 		}
 	}
 </style>

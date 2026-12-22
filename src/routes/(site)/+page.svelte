@@ -171,7 +171,7 @@ You said we'd drive until the radio gave out (yeah)`;
 			<div class="lp-hero__actions">
 				<a class="button button--contrast" href={resolve('workbench/')}>
 					<LyricIcon />
-					<span>Open the workbench</span>
+					<span>Check your lyrics</span>
 				</a>
 				<a class="button" href={resolve('guidelines/')}>
 					<BookOpenIcon aria-hidden="true" size={16} weight="bold" />
@@ -796,7 +796,7 @@ You said we'd drive until the radio gave out (yeah)`;
 			<div class="lp-cta__actions">
 				<a class="button button--contrast" href={resolve('workbench/')}>
 					<LyricIcon />
-					<span>Open the workbench</span>
+					<span>Check your lyrics</span>
 				</a>
 				<a class="button" href="https://github.com/hkarlsen06/LyricLint" rel="external">
 					<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
