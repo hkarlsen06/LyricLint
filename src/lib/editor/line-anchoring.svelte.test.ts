@@ -407,6 +407,31 @@ describe('going back to a [?]', () => {
 		expect(handle.getSnapshot().text).toContain('Last sparrows');
 	});
 
+	// Windows reports the shifted letter, and there CodeMirror will not look past
+	// it to the key while Ctrl and Alt are held, because the two together are AltGr.
+	it('goes back on Windows, and leaves what AltGr types alone', async () => {
+		const { handle } = await mount({ text: gaps });
+		handle.focus();
+		const content = document.querySelector<HTMLElement>('.cm-content')!;
+		const press = (init: KeyboardEventInit) =>
+			content.dispatchEvent(
+				new KeyboardEvent('keydown', {
+					ctrlKey: true,
+					altKey: true,
+					shiftKey: true,
+					bubbles: true,
+					cancelable: true,
+					...init
+				})
+			);
+
+		expect(press({ key: 'B' })).toBe(false);
+		expect(handle.getSnapshot().selection).toEqual({ anchor: second, head: second + 3 });
+		expect(press({ key: 'B', modifierAltGraph: true })).toBe(true);
+		expect(press({ key: '{', shiftKey: false })).toBe(true);
+		expect(handle.getSnapshot().selection.anchor).toBe(second);
+	});
+
 	it('plays the gap from before the moment it was written at', async () => {
 		const { handle, seek } = await mount({ text: gaps, mediaTime: () => 0 });
 		handle.setUnclearMarks?.([{ from: first, time: 40 }]);
