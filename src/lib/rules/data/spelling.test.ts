@@ -215,6 +215,37 @@ describe('standardized spelling data', () => {
 		}
 	});
 
+	it('leaves a described cause alone and asks where the word could be either', () => {
+		for (const text of [
+			"A righteous cause I'd die for",
+			'Marching for a righteous cause we believe in',
+			'This truly hopeless cause I carry',
+			'My <i>sacred</i> cause I never left'
+		]) {
+			expect(replacements(text, 'en'), text).toEqual([]);
+		}
+		const safety = (text: string) =>
+			lookupSpellingCandidates(text, { language: 'en' }).map(({ safe }) => safe);
+		for (const text of [
+			'Righteous cause I would die for',
+			'We found a burning cause we could follow',
+			'All the trouble they cause I forgive',
+			'All the trouble you cause I forgive',
+			'I miss my baby cause she knows'
+		]) {
+			expect(safety(text), text).toEqual([false]);
+		}
+		for (const text of [
+			'Cause I know',
+			'I wait for him cause I know',
+			'Leave me here cause we never sleep',
+			'I stay home, cause we never sleep',
+			'Up all night cause we never sleep'
+		]) {
+			expect(safety(text), text).toEqual([true]);
+		}
+	});
+
 	it('leaves other languages their own words', () => {
 		expect(replacements('Ey, ich bin hier', 'de')).toEqual([]);
 		expect(replacements('Ei, ei, was für ein Tag', 'de')).toEqual([]);

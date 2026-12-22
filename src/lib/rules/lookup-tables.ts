@@ -102,6 +102,7 @@ const GATE_CONDITIONS = {
 	general: undefined,
 	'american-english': 'American English only.',
 	'cousin-meaning': 'Not where the word means cousin.',
+	'because-meaning': 'Only where the word means because.',
 	'tool-meaning': 'Not where the word means the garden tool.',
 	'you-or-your-meaning': 'Only where the word means you or your.',
 	'percocet-meaning': 'Only where the word refers to Percocet.',

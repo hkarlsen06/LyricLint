@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.22.6',
-	generatedAt: '2026-12-22T17:31:21.163Z',
-	contentHash: '1da33d0f34248a141233d89a1f8005dec63867cfe87eec43a0fe6192c46e9772',
+	ruleSetVersion: '2026.12.22.7',
+	generatedAt: '2026-12-22T19:21:13.370Z',
+	contentHash: 'd799d39a83e50c934f401a3734d8079bfe0111e9fe95a6e127807b619061870d',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -553,7 +553,7 @@ export const corpus = {
 			detects:
 				"A reviewed non-preferred spelling occurs in a context where the preferred spelling is sufficiently certain. Left alone: `cause` as a noun or verb, a plural of a preferred form (`choppers`), and a form that is the selected language's own word, such as German, Spanish and Swedish `ey`, Portuguese `ei` and `clichê`, or Swedish `imma`",
 			fixBehavior:
-				'Safe for context-free entries; meaning- and pronunciation-sensitive entries use preview',
+				'Safe for context-free entries, and for `cause` where it can only mean “because”; meaning- and pronunciation-sensitive entries use preview',
 			message: "Use “I'ma” instead of “Imma”.",
 			explanation: 'The Genius spelling guide recommends this form.',
 			fix: 'safe',

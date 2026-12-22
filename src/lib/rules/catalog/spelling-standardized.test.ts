@@ -157,6 +157,20 @@ describe('spelling.standardized', () => {
 		]);
 	});
 
+	it('asks before it changes a cause that could be the noun', () => {
+		expect(checkRule(rule, "[Verse]\nA righteous cause I'd die for")).toEqual([]);
+
+		const [asked] = checkRule(rule, '[Verse]\nWe found a burning cause we could follow');
+		expect(asked?.message).toBe("If “cause” means “because,” use “'cause”.");
+		expect(asked?.explanation).toBe(
+			'“Cause” can also be a reason, or mean “make happen,” so check the lyric before replacing it.'
+		);
+		expect(asked?.fixes).toMatchObject([{ kind: 'preview' }]);
+		expect(checkRule(rule, '[Verse]\nI ride, cause I know')[0]?.fixes).toMatchObject([
+			{ kind: 'safe' }
+		]);
+	});
+
 	it('keeps the named-song exception and requires money context for CREAM', () => {
 		expect(checkRule(rule, '[Verse]\nWu-Tang CREAM song')).toEqual([]);
 

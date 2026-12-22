@@ -41,6 +41,7 @@ It was 9 a.m.
 Hold the paper boat above the rain ('Cause I know)
 Hold it like the native birds hold the plain
 Hold it for a good cause, hold it all the same
+Hold it for a righteous cause I would not trade
 
 [Verse 2]
 Nadia, Omar, Priya, Ingrid

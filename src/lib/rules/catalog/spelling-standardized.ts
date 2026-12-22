@@ -5,7 +5,7 @@ import { diagnostic, hasUnsupportedMarkup, replacementFix } from './utils.js';
 
 export const spellingStandardizedRule: RuleDefinition = {
 	id: 'spelling.standardized',
-	version: 6,
+	version: 7,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-SPELLING', 'G-AS-SPOKEN'],
@@ -26,7 +26,8 @@ export const spellingStandardizedRule: RuleDefinition = {
 						return diagnostic(
 							this,
 							range,
-							candidate.contextGate === 'cousin-meaning'
+							candidate.contextGate === 'cousin-meaning' ||
+								candidate.contextGate === 'because-meaning'
 								? `If “${candidate.found}” means “because,” use “${candidate.replacement}”.`
 								: candidate.contextGate === 'pronunciation'
 									? `Check whether the singer says “${candidate.found}”.`
@@ -37,12 +38,15 @@ export const spellingStandardizedRule: RuleDefinition = {
 									? 'This is one character away from a spelling in the Genius guide. Check the lyric before you replace it.'
 									: candidate.contextGate === 'pronunciation'
 										? `The Genius spelling guide prefers “${candidate.replacement},” but you may write a clearly different pronunciation the way you hear it. Listen again before you replace it.`
-										: candidate.contextGate === 'cousin-meaning'
-											? `“${candidate.found}” can also mean “cousin,” so check the lyric before replacing it.`
-											: `This spelling can have another meaning, so check the lyric before replacing it.`,
+										: candidate.contextGate === 'because-meaning'
+											? '“Cause” can also be a reason, or mean “make happen,” so check the lyric before replacing it.'
+											: candidate.contextGate === 'cousin-meaning'
+												? `“${candidate.found}” can also mean “cousin,” so check the lyric before replacing it.`
+												: `This spelling can have another meaning, so check the lyric before replacing it.`,
 							candidate.safe ||
 								candidate.fuzzy ||
 								candidate.contextGate === 'cousin-meaning' ||
+								candidate.contextGate === 'because-meaning' ||
 								candidate.contextGate === 'pronunciation'
 								? [
 										replacementFix(

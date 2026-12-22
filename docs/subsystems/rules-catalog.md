@@ -253,7 +253,9 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   language. Before adding a form to `data/spelling.ts`, check that it is not a word in any reviewed
   pack's language: German, Spanish and Swedish `ey`, Portuguese `ei` and `clichê`, and Swedish
   `imma` were all rewritten once. `cause` needs a subject after it, because it is also a noun and
-  a verb. The fuzzy pass skips plurals of a preferred form, and `fuzzyExceptions` holds the real
+  a verb. Its fix is safe only where it opens a phrase or follows a word that rules both out
+  (`rulesOutNounAndVerb`). After any other word it asks with a preview, and a described noun
+  (`a righteous cause`) draws nothing. The fuzzy pass skips plurals of a preferred form, and `fuzzyExceptions` holds the real
   words and names one edit away (`native`, `Trina`).
 - `endsWithAbbreviation` and `capitalizedFollowers` are shared by the Genius and Musixmatch
   checks, and `isInsideStarWrappedPhrase` by both censor checks and the censor decision: the words

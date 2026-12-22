@@ -4,6 +4,7 @@ export type SpellingContextGate =
 	| 'general'
 	| 'american-english'
 	| 'cousin-meaning'
+	| 'because-meaning'
 	| 'tool-meaning'
 	| 'you-or-your-meaning'
 	| 'percocet-meaning'
@@ -47,6 +48,8 @@ export interface StandardizedSpelling {
 	isException?: (context: SpellingMatchContext) => boolean;
 	isSufficientContext?: (context: SpellingMatchContext) => boolean;
 	resolvePreferred?: (context: SpellingMatchContext) => string;
+	/** The gate for one occurrence that could mean something else, so its fix asks. */
+	uncertainMeaning?: (context: SpellingMatchContext) => SpellingContextGate | undefined;
 }
 
 interface SpellingCandidate {
@@ -123,6 +126,12 @@ function hasSufficientAyyContext(context: SpellingMatchContext): boolean {
 
 const contractedSubject =
 	"(?:i|you|we|they|he|she|it|that|there|what|who|nobody|everybody|everything|nothing)['’](?:m|re|ve|ll|d|s)";
+/** The line before the match, with markup blanked and offsets kept. */
+function textBefore(context: SpellingMatchContext): string {
+	return context.text.slice(0, context.from).replace(/<[^>]*>/gu, (tag) => ' '.repeat(tag.length));
+}
+
+const opensClause = /(?:^|[,;:.!?\u2014\u2013([{"“«„])\s*$/u;
 /** Words that can only open a clause, so `cause` in front of them is “because.” */
 const subjectFollows = new RegExp(
 	`^\\s+(?:${contractedSubject}|i|we|they|he|she)(?![\\p{L}\\p{N}_'’])`,
@@ -135,21 +144,37 @@ const clauseFollows =
 const nounOrVerbPrecedes =
 	/(?<![\p{L}\p{N}_'’])(?:the|a|an|my|your|his|her|its|our|their|this|that|no|any|every|each|one|some|same|good|great|just|lost|worthy|noble|common|main|only|real|root|whose|which|what|of|for|to|do|does|did|not|never|will|would|can|could|may|might|must|shall|should|\p{L}+n['’]t)\s+$/iu;
 
+/** A described noun: `a righteous cause I'd die for`, `this truly hopeless cause`. */
+const describedNounPrecedes =
+	/(?<![\p{L}\p{N}_'’])(?:the|a|an|my|your|his|her|its|our|their|this|that|any|every|each|one|some)\s+(?:[\p{L}'’-]+\s+)?(?:\p{L}{3,}(?:ous|ful|less|able|ible)|holy|sacred|losing|higher|greater|bigger|better)\s+$/iu;
+/** Words that neither describe the noun nor govern the verb, so only “because” is left. */
+const rulesOutNounAndVerb =
+	/(?<![\p{L}\p{N}_'’])(?:me|him|them|us|it|mine|yours|hers|ours|theirs|\p{L}+sel(?:f|ves)|now|then|here|there|too|though|tonight|today|tomorrow|yesterday|night|day|again|away|down|up|out|off|in|on|over|back|home|around|alone|anymore|anyway|always|forever)\s+$/iu;
+
 /**
  * Whether `cause` stands for “because.” The word is also an everyday noun and
- * verb, and its fix is applied in bulk, so a line has to show the conjunction:
- * a subject after it, and nothing in front that makes it a noun or a verb.
+ * verb, so a line has to show the conjunction: a subject after it, and nothing
+ * in front that makes it a noun or a verb.
  */
 function isCauseConjunction(context: SpellingMatchContext): boolean {
-	const before = context.text
-		.slice(0, context.from)
-		.replace(/<[^>]*>/gu, (tag) => ' '.repeat(tag.length));
+	const before = textBefore(context);
 	const after = context.text.slice(context.to);
-	const opensClause = /(?:^|[,;:.!?\u2014\u2013([{"“«„])\s*$/u.test(before);
+	if (opensClause.test(before)) return subjectFollows.test(after) || clauseFollows.test(after);
 	return (
-		(subjectFollows.test(after) && (opensClause || !nounOrVerbPrecedes.test(before))) ||
-		(opensClause && clauseFollows.test(after))
+		subjectFollows.test(after) &&
+		!nounOrVerbPrecedes.test(before) &&
+		!describedNounPrecedes.test(before)
 	);
+}
+
+/**
+ * Whether `cause` could still be the noun or the verb: `a burning cause we
+ * share`, `the trouble you cause I forgive`. No list of adjectives is complete,
+ * and a safe fix is applied in bulk, so it takes a word that rules both out.
+ */
+function isCauseUncertain(context: SpellingMatchContext): boolean {
+	const before = textBefore(context);
+	return !opensClause.test(before) && !rulesOutNounAndVerb.test(before);
 }
 
 /** Whether two strings are one typo apart, including an adjacent transposition. */
@@ -243,7 +268,11 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		exceptionDescription: '`cause` remains valid as the noun or the verb.',
 		isSufficientContext: (context) =>
 			isEnglishLanguage(context.language) &&
-			(normalizedSpelling(context.match) !== 'cause' || isCauseConjunction(context))
+			(normalizedSpelling(context.match) !== 'cause' || isCauseConjunction(context)),
+		uncertainMeaning: (context) =>
+			normalizedSpelling(context.match) === 'cause' && isCauseUncertain(context)
+				? 'because-meaning'
+				: undefined
 	},
 	{
 		preferred: ["'cause"],
@@ -676,13 +705,14 @@ function computeSpellingCandidates(
 			if (preferred === match[0]) {
 				continue;
 			}
+			const uncertain = spelling.uncertainMeaning?.(matchContext);
 			candidates.push({
 				from,
 				to,
 				found: match[0],
 				replacement: preferred,
-				contextGate: spelling.contextGate,
-				safe: spelling.safe,
+				contextGate: uncertain ?? spelling.contextGate,
+				safe: spelling.safe && uncertain === undefined,
 				fuzzy: false
 			});
 		}
