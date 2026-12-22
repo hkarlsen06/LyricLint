@@ -270,9 +270,10 @@ export const docsPages: readonly DocsPage[] = [
 			{ id: 'sync-mode', title: 'Sync the lyrics' },
 			{ id: 'anchors', title: 'Line times' },
 			{ id: 'jump', title: 'Jump to a line' },
+			{ id: 'import', title: 'Open synced lyrics' },
 			{ id: 'export', title: 'Export the timings' }
 		],
-		keywords: ['timestamp', 'anchor', 'timing', 'gutter', 'lrc', 'srt', 'vtt', 'tap']
+		keywords: ['timestamp', 'anchor', 'timing', 'gutter', 'lrc', 'srt', 'vtt', 'tap', 'import']
 	},
 	{
 		slug: 'shortcuts',

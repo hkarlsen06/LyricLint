@@ -995,6 +995,15 @@ export interface EditorHandle {
 	):
 		| { ok: true; sections: number; steps: number; kept: number }
 		| { ok: false; message: string; kept: number };
+	/**
+	 * Replace a range with lyrics read from a timed file and put their times on
+	 * them, as one step of history. A time that would run backwards against the
+	 * timed lines around the range is left off; the count of those comes back.
+	 */
+	seatTimedLyrics?(
+		range: TextRange,
+		lyrics: { text: string; anchors: readonly LineAnchor[] }
+	): { unseated: number };
 	/** Commit a roster-only inverse in the same history as retained lyric associations. */
 	dispatchPerformerRecords?(
 		rosterChanges: PerformerRecordDelta,

@@ -34,7 +34,7 @@ hand back.
   timed export that disagrees with the plain one is two documents.
 - **Timed import.** An `.lrc` dropped on the editor is a document and a set of anchors in one
   edit, which is how a transcriber brings work in from elsewhere and picks up where sync mode
-  left off.
+  left off. Built 2026-12-22, by import, drop and paste (`docs/subsystems/line-anchors.md`).
 - **Language packs 12 → 20.** `src/lib/languages/inventory.ts` holds 66 annotation IDs
   and each one is its own review unit. The twelve targets are chosen by where transcription volume
   actually is: Portuguese, Italian, Dutch, Russian, Turkish, Polish, Swedish, Danish, Finnish,

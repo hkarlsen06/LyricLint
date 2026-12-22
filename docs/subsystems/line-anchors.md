@@ -7,7 +7,8 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 `onRequestMediaPlayback`),
 `src/lib/editor/create-editor.ts`, `src/lib/ui/state/workbench.svelte.ts`,
 `src/lib/ui/tools/SongPanel.svelte`, `src/lib/editor/extensions/unclear-marks.ts`,
-`src/lib/core/unclear-lyrics.ts`, `src/lib/ui/tools/UnclearLyrics.svelte`
+`src/lib/core/unclear-lyrics.ts`, `src/lib/ui/tools/UnclearLyrics.svelte`,
+`src/lib/core/read-lrc.ts`, `src/lib/core/text-encoding.ts`
 
 ## The rules
 
@@ -208,6 +209,32 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   views focus the tap control on entry to dismiss the keyboard, while desktop focuses
   the editor. `e2e/mobile-workbench.spec.ts` pins entry, repeated taps, and saved anchors. While a run is
   on, a bare space taps from anywhere short of a surface that types or presses with it.
+
+### Timed import
+
+- An `.lrc` file comes in by the routes text already has: `Import…` in the Open menu, a drop on the
+  lyrics, a paste, and the start tray's `Paste lyrics`. `core/read-lrc.ts` reads it for all of them,
+  and `describeLrc` in the same file is the one wording for what was kept and left out.
+- `Import…` and a drop on a draft with lyrics open a new draft through `importLyrics`, which saves
+  the open one first and never replaces it. A drop on an empty draft fills that draft, because its
+  song may already be attached. A song dropped in the same gesture attaches after the lyrics have
+  landed, so it goes to the draft they are in.
+- A paste lands exactly, then `readPastedTimes` moves the times onto the lines as a second step of
+  history (`seatTimedLyrics`), so one undo returns the pasted text. A paste counts as LRC when a
+  quarter of its lines open with a time (`looksLikeLrc`), so a `[1:23]` note in ordinary lyrics
+  stays a note. A pasted time that would run backwards against the timed lines around it is left
+  off and counted aloud.
+- A line with several times is written out at each. Lines go in time order, and lines that share a
+  time are all kept. An untimed header stays above the next timed line; any other untimed line stays
+  below the previous one. A header takes no time. Blank rows become one stanza break, except in a
+  file that writes one after nearly every line.
+- A positive `offset` makes the times earlier, and no time goes below zero. The title names an
+  unnamed draft. The file's text is kept in `originalText`.
+- `core/text-encoding.ts` reads UTF-8 and UTF-16 with certainty. Any older encoding is a guess from
+  the bytes and the draft's language, and the message names it.
+- While no song is attached the message says to add one, because the time column is not drawn.
+- Pinned in `read-lrc.test.ts`, `text-encoding.test.ts`, `scribe-integration.test.ts`,
+  `timed-lyrics.svelte.test.ts` and `e2e/timed-import.spec.ts`.
 
 ### Unclear lyrics
 

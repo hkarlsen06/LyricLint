@@ -201,6 +201,13 @@ interface EditorOverlayCallbacks {
 	 */
 	onAudioFileDropped?(file: File): boolean;
 	/**
+	 * An `.lrc` file was dropped on the document, with the song beside it when
+	 * both were dragged together. The editor only recognizes the name; reading
+	 * it, and whether it may fill this document, is the shell's. The answer
+	 * means what `onAudioFileDropped`'s does.
+	 */
+	onTimedLyricsFileDropped?(file: File, audio?: File): boolean;
+	/**
 	 * Where the audio is now, for the line about to be anchored.
 	 *
 	 * Read from a deliberate stamp (`Ctrl-Alt-M`, the timestamp column's control,
@@ -245,6 +252,8 @@ interface EditorOverlayCallbacks {
 	onPerformersPasted?(performers: readonly import('#lib/core/types.js').PerformerRecord[]): void;
 	/** An exact paste into a Musixmatch draft carried recognized Genius headers, and landed in this range. */
 	onGeniusFormattingPasted?(range: TextRange): void;
+	/** Text laid out as an LRC file was pasted exactly, into this range. */
+	onTimedLyricsPasted?(range: TextRange): void;
 	/**
 	 * Play from a line's anchored moment.
 	 *

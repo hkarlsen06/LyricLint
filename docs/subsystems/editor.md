@@ -225,6 +225,9 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   stays byte-for-byte the selection's own slice, including while a decorative widget previews
   an unapplied fix. Decorations never add words to that output. The toolbar's `Copy lyrics`
   deliberately carries no metadata.
+- An `.lrc` file dropped on the lyrics goes to the shell (`onTimedLyricsFileDropped`), with a song
+  dropped beside it, and pasted LRC text is reported after it lands (`onTimedLyricsPasted`). The
+  rules are in `line-anchors.md`, *Timed import*.
 - A replacement paste may recover existing section links from the previous document's heading
   and lyric evidence (see `section-links.md`); it preserves local intent and changes no pasted words.
   A validated carrying clipboard takes precedence over that recovery:

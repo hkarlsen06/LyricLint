@@ -24,6 +24,8 @@
 	let importInput = $state<HTMLInputElement>();
 	let importing = $state(false);
 	let pendingLyrics = $state<File>();
+	/** What an `.lrc` file will keep and leave out, said before it is opened. */
+	let pendingTimes = $state<string[]>();
 	let sourceProfile = $state<ProfileId>('genius');
 	// Printed as it is pressed, the way the editor tray prints its own chords.
 	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
@@ -56,9 +58,24 @@
 	}
 	async function chooseImport(file: File | undefined): Promise<void> {
 		if (!file || importing) return;
-		if (file.name.toLocaleLowerCase().endsWith('.txt')) {
+		const name = file.name.toLocaleLowerCase();
+		if (name.endsWith('.txt')) {
+			pendingTimes = undefined;
 			pendingLyrics = file;
 			sourceProfile = controller.profile;
+			return;
+		}
+		if (name.endsWith('.lrc')) {
+			importing = true;
+			try {
+				const times = await controller.describeTimedLyrics(file);
+				if (!times || !open) return;
+				pendingTimes = times;
+				pendingLyrics = file;
+				sourceProfile = controller.profile;
+			} finally {
+				importing = false;
+			}
 			return;
 		}
 		importing = true;
@@ -133,7 +150,7 @@
 				bind:this={importInput}
 				hidden
 				type="file"
-				accept="application/vnd.lyriclint.scribe+json,.lls,text/plain,.txt"
+				accept="application/vnd.lyriclint.scribe+json,.lls,text/plain,.txt,.lrc"
 				onchange={(event) => {
 					const input = event.currentTarget;
 					void chooseImport(input.files?.[0]);
@@ -159,7 +176,14 @@
 					<!-- The format chosen here is the 'scribe's for good: a written draft
 					     has no control that changes it, so the form says the choice stays
 					     and promises nothing after it. -->
-					<p>The lyrics open exactly as written, and the 'scribe keeps this format.</p>
+					{#if pendingTimes}
+						<div class="draft-menu__times" role="status">
+							{#each pendingTimes as sentence (sentence)}<p>{sentence}</p>{/each}
+						</div>
+						<p>The 'scribe keeps this format.</p>
+					{:else}
+						<p>The lyrics open exactly as written, and the 'scribe keeps this format.</p>
+					{/if}
 					<div class="tool-actions">
 						<button class="button button--contrast" type="submit" disabled={importing}>
 							Open lyrics
@@ -293,6 +317,10 @@
 	   16px floor at every width, as the native select here did. */
 	.draft-menu__lyrics-import :global(.ui-select__trigger) {
 		font-size: var(--font-size-editor);
+	}
+	.draft-menu__times {
+		display: grid;
+		gap: var(--space-2);
 	}
 	.draft-menu__lyrics-import p {
 		margin: 0;

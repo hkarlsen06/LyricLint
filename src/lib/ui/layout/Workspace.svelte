@@ -989,6 +989,7 @@
 		onPerformersPasted: (performers) => controller.adoptPastedPerformers(performers),
 		onGeniusFormattingPasted: (range) => controller.convertPastedGeniusHeaders(range),
 		onSnapshot: publishSnapshot,
+		onTimedLyricsPasted: (range) => void controller.readPastedTimes(range),
 		// Assignment happens inline in the floating card; the right panel keeps
 		// whatever tab the user chose.
 		onAssignRequest: () => {},
@@ -1191,6 +1192,14 @@
 			return true;
 		},
 		// Read on every typed transaction, so it answers off the source rather than
+		// Lyrics that bring their times. The song dragged in with them waits, so
+		// it lands on the draft the lyrics ended up in.
+		onTimedLyricsFileDropped: (file, audio) => {
+			void controller.dropTimedLyrics(file, audio !== undefined).then(() => {
+				if (audio) void controller.media?.attachFile(audio);
+			});
+			return true;
+		},
 		// the mirrored readout and does nothing else.
 		onRequestMediaTime: () => {
 			const player = controller.media?.player;

@@ -4,10 +4,17 @@ import { isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { isSectionHeaderLine, parseDocument } from '#lib/core/parser.js';
 import { recognizedSectionHeaders, sectionTypeForName } from '#lib/conversion/section-types.js';
+import { looksLikeLrc } from '#lib/core/read-lrc.js';
 import { canRetainSectionHeader } from '#lib/conversion/section-placement.js';
 import { contentOffset } from '#lib/conversion/projection.js';
 import { annotationSpansFor } from './annotation-spans.js';
-import type { LinkHole, LinkPassageOccurrence, SectionLink, TextRange } from '#lib/core/types.js';
+import type {
+	LineAnchor,
+	LinkHole,
+	LinkPassageOccurrence,
+	SectionLink,
+	TextRange
+} from '#lib/core/types.js';
 import type { ProfileId } from '#lib/profiles/types.js';
 import { validateLinkPassages } from '#lib/core/link-record.js';
 import {
@@ -387,16 +394,7 @@ function chronologicalAnchors(
 	from: number,
 	to: number
 ): ClipboardMetadata['anchors'] {
-	let prev: number | undefined;
-	let next: number | undefined;
-	for (const anchor of lineAnchorsFor(state)) {
-		const line = state.doc.line(anchor.line);
-		if (line.to < from) {
-			if (prev === undefined || anchor.time > prev) prev = anchor.time;
-		} else if (line.from >= to) {
-			if (next === undefined || anchor.time < next) next = anchor.time;
-		}
-	}
+	const { prev, next } = timesAround(state, from, to);
 	const ordered = [...metadata.anchors].sort((left, right) => left.line - right.line);
 	const kept: ClipboardMetadata['anchors'] = [];
 	let lower = prev;
@@ -407,6 +405,58 @@ function chronologicalAnchors(
 		lower = anchor.time;
 	}
 	return kept;
+}
+
+/** The latest time on a line above the range and the earliest on a line below it. */
+function timesAround(state: EditorState, from: number, to: number) {
+	let prev: number | undefined;
+	let next: number | undefined;
+	for (const anchor of lineAnchorsFor(state)) {
+		const line = state.doc.line(anchor.line);
+		if (line.to < from) {
+			if (prev === undefined || anchor.time > prev) prev = anchor.time;
+		} else if (line.from >= to) {
+			if (next === undefined || anchor.time < next) next = anchor.time;
+		}
+	}
+	return { prev, next };
+}
+
+/**
+ * Put lyrics read from a timed file in place of `range`, with their times, as
+ * one step of history of its own. The times keep to the paste rule above,
+ * except that two lines of the file may share one: a duet or a translation
+ * under its line is sung at the same moment.
+ */
+export function seatTimedLyrics(
+	view: EditorView,
+	range: TextRange,
+	lyrics: { text: string; anchors: readonly LineAnchor[] }
+) {
+	const { state } = view;
+	const { prev, next } = timesAround(state, range.from, range.to);
+	const whole = range.from === 0 && range.to === state.doc.length;
+	// A break at either edge of what was pasted parts it from its neighbours.
+	const replaced = state.sliceDoc(range.from, range.to);
+	const above = range.from > 0 && replaced.startsWith('\n') ? 1 : 0;
+	const below = range.to < state.doc.length && replaced.endsWith('\n') ? 1 : 0;
+	const insert = '\n'.repeat(above) + lyrics.text + '\n'.repeat(below);
+	const starts = lineStartOffsets(insert);
+	const seated = lyrics.anchors.filter(
+		({ time }) => (prev === undefined || time > prev) && (next === undefined || time < next)
+	);
+	view.dispatch({
+		changes: { from: range.from, to: range.to, insert },
+		// Lyrics that arrive whole are read from the top, a passage from its end.
+		selection: { anchor: whole ? 0 : range.from + insert.length },
+		effects: seated.map(({ line, time }) =>
+			anchorLineEffect.of({ pos: range.from + (starts[line - 1 + above] ?? 0), time })
+		),
+		annotations: isolateHistory.of('full'),
+		scrollIntoView: true,
+		userEvent: 'input.atomic'
+	});
+	return { unseated: lyrics.anchors.length - seated.length };
 }
 
 /**
@@ -656,29 +706,36 @@ export function dismissClipboardReview(view: EditorView): void {
 }
 
 /**
- * Genius-formatted lyrics pasted into a Musixmatch draft.
+ * Lyrics pasted in another layout: Genius headers into a Musixmatch draft, or
+ * the text of an LRC file into either.
  *
  * The paste itself is never touched: it lands exact, through CodeMirror's own
  * handler, as its own history step. What changes is that the shell hears about
  * it, with the range it landed in, because every `[Chorus: Mira]` is now a
  * lyric line Musixmatch does not allow. The shell converts those headers as a
- * second step, so one undo returns the exact pasted lines.
+ * second step, so one undo returns the exact pasted lines. An LRC file's times
+ * come out of its lines and onto them the same way.
  */
-function noteGeniusPaste(data: DataTransfer, view: EditorView): void {
+function noteForeignPaste(data: DataTransfer, view: EditorView): void {
 	const state = view.state;
-	if (profileForState(state) !== 'musixmatch' || state.readOnly) return;
-	if (state.selection.ranges.length !== 1) return;
+	if (state.readOnly || state.selection.ranges.length !== 1) return;
 	const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
 	if (!text.includes('[')) return;
-	const language = state.field(editorContextField, false)?.language ?? 'und';
-	if (!recognizedSectionHeaders(parseDocument(text), language)) return;
+	const timed = looksLikeLrc(text);
+	if (!timed) {
+		if (profileForState(state) !== 'musixmatch') return;
+		const language = state.field(editorContextField, false)?.language ?? 'und';
+		if (!recognizedSectionHeaders(parseDocument(text), language)) return;
+	}
 	const from = state.selection.main.from;
 	// After CodeMirror has applied the paste this handler declined. The range is
 	// passed only while it still holds exactly what was pasted.
 	setTimeout(() => {
 		const to = from + text.length;
-		if (to <= view.state.doc.length && view.state.doc.sliceString(from, to) === text)
-			view.state.field(editorCallbacksField, false)?.onGeniusFormattingPasted?.({ from, to });
+		if (to > view.state.doc.length || view.state.doc.sliceString(from, to) !== text) return;
+		const callbacks = view.state.field(editorCallbacksField, false);
+		if (timed) callbacks?.onTimedLyricsPasted?.({ from, to });
+		else callbacks?.onGeniusFormattingPasted?.({ from, to });
 	});
 }
 
@@ -687,7 +744,7 @@ function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 	if (!data) return false;
 	const metadata = metadataFromClipboardHtml(data.getData('text/html'));
 	if (!metadata) {
-		noteGeniusPaste(data, view);
+		noteForeignPaste(data, view);
 		return false;
 	}
 	if (view.state.readOnly || view.state.selection.ranges.length !== 1) return false;

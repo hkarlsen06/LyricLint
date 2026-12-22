@@ -5,6 +5,7 @@ import { otherProfile, type DraftWriting } from '#lib/persistence/writing.js';
 import { generateExport } from '#lib/conversion/export-output.js';
 import { mergeExport, type ExportMerge } from '#lib/core/export-merge.js';
 import { parseDocument } from '#lib/core/parser.js';
+import { describeLrc, looksLikeLrc, readLrc, type LrcReading } from '#lib/core/read-lrc.js';
 import { extractCompletePerformers } from '#lib/performers/import.js';
 import type {
 	AtomicDocumentEdit,
@@ -69,7 +70,7 @@ import { profileSources } from '#lib/profiles/sources.js';
 import { profileLabels, type ProfileId } from '#lib/profiles/types.js';
 import { applyPerformerRecordDelta } from '#lib/editor/extensions/conversion-roster.js';
 import { renamedPerformer, allocatePerformerColor } from '#lib/performers/index.js';
-import { renderProfile } from '#lib/conversion/index.js';
+import { CONVERSION_LIMITS, renderProfile } from '#lib/conversion/index.js';
 import { linkableSectionAt } from '#lib/conversion/link-discovery.js';
 import { recognizedSectionHeaders, sectionType } from '#lib/conversion/section-types.js';
 
@@ -496,7 +497,21 @@ export interface WorkbenchController {
 	 * without overwriting this one. Hand-overs run one at a time.
 	 */
 	openHandoff(fragment: string): Promise<boolean>;
+	/**
+	 * Open a `.txt` or `.lrc` file as a new local draft, without overwriting
+	 * this one. An `.lrc` file's times become the draft's line times.
+	 */
 	importLyrics(file: File, sourceProfile: ProfileId): Promise<boolean>;
+	/** What opening an `.lrc` file will keep and leave out; a refusal is reported. */
+	describeTimedLyrics(file: File): Promise<string[] | undefined>;
+	/**
+	 * An `.lrc` file dropped on the lyrics: it fills an empty draft, which keeps
+	 * the song already attached to it, and otherwise opens as a new one.
+	 * `withSong` says one was dropped beside it and is about to be attached.
+	 */
+	dropTimedLyrics(file: File, withSong?: boolean): Promise<boolean>;
+	/** Move the times of an LRC file just pasted out of its lines and onto them. */
+	readPastedTimes(range?: TextRange): boolean;
 	deleteDraft(id: string): Promise<void>;
 	deleteAllDrafts(): Promise<void>;
 	backupWorkspace(): Promise<void>;
@@ -1056,6 +1071,90 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	}
 
 	/**
+	 * The toast's own way back from a change nobody pressed for. Only that change
+	 * is its to take back: the same draft, still open, with nothing edited since.
+	 * Revisions restart with each draft, so the session is what tells two drafts
+	 * at revision 3 apart.
+	 */
+	function undoWhileUnchanged(steps: number): () => void {
+		const session = draftSession;
+		const revision = editorSession.snapshot.revision;
+		return () => {
+			if (session !== draftSession || editorSession.snapshot.revision !== revision) {
+				feedback.announce('The lyrics changed since. Use Undo to step back through them.');
+				return;
+			}
+			for (let step = 0; step < steps; step++) controller.undo();
+		};
+	}
+
+	/**
+	 * Put a timed file's lyrics in place of `range` and say what was kept, with
+	 * the way back beside it. The file's title names a draft nobody has named,
+	 * and only where the file is the whole of its lyrics.
+	 */
+	function seatTimes(
+		range: TextRange,
+		reading: LrcReading,
+		options: { name?: string; encoding?: string; withSong?: boolean } = {}
+	): boolean {
+		const whole = range.from === 0 && range.to === editorSession.snapshot.text.length;
+		const titleUsed = whole && draft.title === DEFAULT_DRAFT_TITLE;
+		const seated = editorSession.editor.seatTimedLyrics?.(range, reading);
+		if (!seated) return false;
+		const name = reading.title ?? options.name;
+		if (titleUsed && name) void draft.setTitle(name);
+		const said = describeLrc(reading, {
+			titleUsed,
+			encoding: options.encoding,
+			audio: options.withSong || !!media?.player.attached
+		});
+		if (seated.unseated > 0)
+			said.push(
+				`${seated.unseated === 1 ? '1 time does' : `${seated.unseated} times do`} not fit between the lines around the paste and ${seated.unseated === 1 ? 'was' : 'were'} left out.`
+			);
+		const message = said.join(' ');
+		feedback.announce(message);
+		feedback.addToast({
+			message,
+			groupKey: JSON.stringify([
+				'timed-lyrics',
+				controller.draftId,
+				editorSession.snapshot.revision
+			]),
+			actionLabel: 'Undo',
+			duration: CONVERTED_ON_ARRIVAL_DURATION,
+			action: undoWhileUnchanged(1)
+		});
+		return true;
+	}
+
+	/** Read an `.lrc` file, or throw the sentence that says why it cannot be opened. */
+	async function readTimedFile(file: File): Promise<{
+		source: string;
+		reading: LrcReading;
+		encoding?: string;
+	}> {
+		if (file.size > CONVERSION_LIMITS.text * 4)
+			throw new Error('This lyrics file is too large to import.');
+		const { decodeTextFile } = await import('#lib/core/text-encoding.js');
+		const decoded = decodeTextFile(new Uint8Array(await file.arrayBuffer()), controller.language);
+		const reading = readLrc(decoded.text);
+		if (!reading.text) throw new Error('This file has no lyrics in it.');
+		return {
+			source: decoded.text,
+			reading,
+			...(decoded.guessed !== undefined && { encoding: decoded.guessed })
+		};
+	}
+
+	function reportImportFailure(error: unknown): void {
+		feedback.report(
+			error instanceof Error ? error.message : 'The lyrics file could not be imported.'
+		);
+	}
+
+	/**
 	 * `arrived` is the conversion nobody pressed for: it follows a paste, so it
 	 * stays quiet when there was nothing to convert, and its toast stays long
 	 * enough to be read by someone who was looking at the lyrics.
@@ -1069,7 +1168,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
 			return false;
 		}
-		const session = draftSession;
 		const revision = editorSession.snapshot.revision;
 		const converted =
 			result.sections === 1
@@ -1086,16 +1184,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			groupKey: JSON.stringify(['genius-converted', controller.draftId, revision]),
 			actionLabel: 'Undo',
 			duration: arrived ? CONVERTED_ON_ARRIVAL_DURATION : undefined,
-			action: () => {
-				// Only this change is the toast's to take back: the same draft, still
-				// open, with nothing edited since. Revisions restart with each draft,
-				// so the session is what tells two drafts at revision 3 apart.
-				if (session !== draftSession || editorSession.snapshot.revision !== revision) {
-					feedback.announce('The lyrics changed since. Use Undo to step back through them.');
-					return;
-				}
-				for (let step = 0; step < result.steps; step++) controller.undo();
-			}
+			action: undoWhileUnchanged(result.steps)
 		});
 		return true;
 	}
@@ -1838,7 +1927,9 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			if (!(await editorSession.pasteLyrics())) return;
 			// The start tray's button replaces the document without a paste event, so
 			// it asks for the conversion a keyboard paste gets from the editor.
-			if (countGeniusHeadersInLyrics() > 0) controller.convertPastedGeniusHeaders();
+			if (controller.readPastedTimes()) {
+				// Its headers sit among times now, which that conversion leaves alone.
+			} else if (countGeniusHeadersInLyrics() > 0) controller.convertPastedGeniusHeaders();
 			// The press removed its own tray, so the keyboard goes to what it filled.
 			noteArrival();
 		},
@@ -2002,6 +2093,56 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.addToast({ message });
 			}
 		},
+		readPastedTimes(range) {
+			const { text } = editorSession.snapshot;
+			const pasted = range ?? { from: 0, to: text.length };
+			const source = text.slice(pasted.from, pasted.to);
+			if (!looksLikeLrc(source)) return false;
+			return seatTimes(pasted, readLrc(source));
+		},
+		async describeTimedLyrics(file) {
+			try {
+				const { reading, encoding } = await readTimedFile(file);
+				return describeLrc(reading, { titleUsed: true, encoding, audio: false });
+			} catch (error) {
+				reportImportFailure(error);
+				return undefined;
+			}
+		},
+		async dropTimedLyrics(file, withSong = false) {
+			let read;
+			try {
+				read = await readTimedFile(file);
+			} catch (error) {
+				reportImportFailure(error);
+				return false;
+			}
+			// Asked after the file is read, so lyrics typed meanwhile are not replaced.
+			if (controller.isEmpty) {
+				const range = { from: 0, to: editorSession.snapshot.text.length };
+				const name = file.name.replace(/\.lrc$/iu, '').trim();
+				if (seatTimes(range, read.reading, { name, encoding: read.encoding, withSong })) {
+					noteArrival();
+					return true;
+				}
+			}
+			const open = controller.draftId;
+			if (!(await controller.importLyrics(file, controller.profile))) return false;
+			// Kept beside work that went on meanwhile, which the import has said.
+			if (controller.draftId === open) return true;
+			feedback.addToast({
+				message: [
+					"Opened as a new 'scribe. The one you had open is saved.",
+					...describeLrc(read.reading, {
+						titleUsed: true,
+						encoding: read.encoding,
+						audio: withSong
+					})
+				].join(' '),
+				duration: CONVERTED_ON_ARRIVAL_DURATION
+			});
+			return true;
+		},
 		async importLyrics(file, sourceProfile) {
 			const session = draftSession;
 			const source = editorSession.snapshot;
@@ -2010,15 +2151,15 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				source.text === editorSession.snapshot.text &&
 				source.conversion === editorSession.snapshot.conversion;
 			try {
-				if (!file.name.toLocaleLowerCase().endsWith('.txt'))
-					throw new Error('Choose a lyrics file ending in .txt.');
+				const kind = /\.(txt|lrc)$/iu.exec(file.name)?.[1]?.toLowerCase();
+				if (!kind) throw new Error('Choose a lyrics file ending in .txt or .lrc.');
 				if (sourceProfile !== 'genius' && sourceProfile !== 'musixmatch')
 					throw new Error('Choose a supported source format.');
-				const { CONVERSION_LIMITS, importDocument } = await import('#lib/conversion/index.js');
 				if (file.size > CONVERSION_LIMITS.text * 4)
 					throw new Error('This lyrics file is too large to import.');
-				const originalText = await file.text();
-				const text = originalText.replace(/\r\n?/g, '\n');
+				const timed = kind === 'lrc' ? await readTimedFile(file) : undefined;
+				const originalText = timed?.source ?? (await file.text());
+				const text = timed?.reading.text ?? originalText.replace(/\r\n?/g, '\n');
 				const performers =
 					sourceProfile === 'genius'
 						? extractCompletePerformers(parseDocument(text), []).rosterAdditions
@@ -2027,13 +2168,14 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 					performers,
 					text,
 					profile: sourceProfile,
-					language: controller.language
+					language: controller.language,
+					...(timed && { lineAnchors: timed.reading.anchors })
 				});
 				if (!model.ok) throw new Error(model.refusal.message);
 				const timestamp = now();
 				const imported: DraftRecord = {
 					id: idFactory(),
-					title: file.name.slice(0, -4).trim() || DEFAULT_DRAFT_TITLE,
+					title: timed?.reading.title || file.name.slice(0, -4).trim() || DEFAULT_DRAFT_TITLE,
 					text,
 					originalText,
 					language: model.value.defaultLanguage,
@@ -2056,14 +2198,20 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				}
 				await draft.openDraft(imported.id);
 				feedback.announce(
-					`Imported ${imported.title} as ${sourceProfile === 'genius' ? 'Genius' : 'Musixmatch'} lyrics.`
+					[
+						`Imported ${imported.title} as ${sourceProfile === 'genius' ? 'Genius' : 'Musixmatch'} lyrics.`,
+						...(timed
+							? describeLrc(timed.reading, {
+									titleUsed: true,
+									encoding: timed.encoding,
+									audio: false
+								})
+							: [])
+					].join(' ')
 				);
 				return true;
 			} catch (error) {
-				const message =
-					error instanceof Error ? error.message : 'The lyrics file could not be imported.';
-				feedback.announce(message);
-				feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+				reportImportFailure(error);
 				return false;
 			}
 		},

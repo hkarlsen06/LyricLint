@@ -141,7 +141,8 @@ import {
 	applyClipboardReview,
 	dismissClipboardReview,
 	prepareInterpretation,
-	readGeniusFormatting
+	readGeniusFormatting,
+	seatTimedLyrics
 } from './extensions/clipboard-metadata.js';
 import { selectionAnchorPlugin } from './extensions/selection-anchor.js';
 import {
@@ -610,6 +611,12 @@ function audioFileDrop(callbacks: LyricEditorCallbacks): Extension {
 				setAudioDrop(view, false);
 				const dropped = event.dataTransfer ? [...event.dataTransfer.files] : [];
 				const audio = dropped.find(isAudioFile);
+				// CodeMirror would read a timed-lyrics file in as text, times and all.
+				const lyrics = dropped.find((file) => file.name.toLowerCase().endsWith('.lrc'));
+				if (lyrics && callbacks.onTimedLyricsFileDropped?.(lyrics, audio)) {
+					event.preventDefault();
+					return true;
+				}
 				// Nothing audible in it, or a shell with nowhere to put it: hand the
 				// event back untouched so CodeMirror's own drop runs as before.
 				if (!audio || !callbacks.onAudioFileDropped?.(audio)) return false;
@@ -647,12 +654,14 @@ const lyricEditorCallbackKeySet = {
 	onDiagnosticActivateIntent: true,
 	onDiagnosticReviewRequest: true,
 	onAudioFileDropped: true,
+	onTimedLyricsFileDropped: true,
 	onRequestMediaTime: true,
 	onRequestMediaPlayback: true,
 	onRequestMediaSource: true,
 	onMediaSourcePasted: true,
 	onPerformersPasted: true,
 	onGeniusFormattingPasted: true,
+	onTimedLyricsPasted: true,
 	onSeekMedia: true,
 	onLineAnchorsChanged: true,
 	onLyricSyncChange: true,
@@ -721,6 +730,8 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		// `false` when the shell offers none, so the drop falls through to
 		// CodeMirror instead of disappearing.
 		onAudioFileDropped: (file) => read().onAudioFileDropped?.(file) ?? false,
+		onTimedLyricsFileDropped: (file, audio) =>
+			read().onTimedLyricsFileDropped?.(file, audio) ?? false,
 		// Same allow-list, same trap. The anchor pair is read on every typed
 		// transaction and on every press of a gutter marker, so a callback missing
 		// from here would look exactly like a feature that silently does nothing.
@@ -733,6 +744,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		onMediaSourcePasted: (source) => read().onMediaSourcePasted?.(source),
 		onPerformersPasted: (performers) => read().onPerformersPasted?.(performers),
 		onGeniusFormattingPasted: (range) => read().onGeniusFormattingPasted?.(range),
+		onTimedLyricsPasted: (range) => read().onTimedLyricsPasted?.(range),
 		onSeekMedia: (time) => read().onSeekMedia?.(time),
 		onLyricSyncChange: (active, startAt, scoped, reason) =>
 			reason === undefined
@@ -1326,6 +1338,10 @@ export function createLyricEditor(
 		},
 		prepareInterpretation(profile, range) {
 			return prepareInterpretation(view, profile, range);
+		},
+		seatTimedLyrics(range, lyrics) {
+			assertRange(range, view.state.doc.length);
+			return seatTimedLyrics(view, range, lyrics);
 		},
 		readGeniusFormatting(within) {
 			return readGeniusFormatting(view, within);

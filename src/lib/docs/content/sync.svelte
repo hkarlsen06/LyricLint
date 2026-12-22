@@ -130,6 +130,34 @@
 	seconds otherwise.
 </p>
 
+<h2 id="import">Open synced lyrics</h2>
+<p>
+	If you already have the song as an <code>.lrc</code> file, LyricLint keeps its line times. There are
+	three ways to bring it in.
+</p>
+<ul>
+	<li>
+		Press <strong>Open</strong>, then <strong>Import…</strong>, and choose the file. It opens as a new
+		'scribe.
+	</li>
+	<li>
+		Drop the file on the lyrics. An empty 'scribe takes it, and keeps the song you attached. If there
+		are lyrics already, the file opens as a new 'scribe. You can drop the song with it.
+	</li>
+	<li>
+		Paste the file's text. The times move from the text to the lines, and one undo brings back the text
+		as you pasted it.
+	</li>
+</ul>
+<p>
+	LyricLint says how many lines have a time and what it left out. A 'scribe has one time per line, so
+	word-by-word times go, and a line the file lists once with several times is written out at each of
+	them. The song's title names the 'scribe. The artist and the other details in the file are left out.
+</p>
+<p>
+	Line times show beside the lyrics once you <a href={resolve('docs/audio/')}>add the song</a>.
+</p>
+
 <h2 id="export">Export the timings</h2>
 <p>
 	Once lines are timed, the <strong>Song</strong> tab lists <strong>Timed lyrics</strong> under
