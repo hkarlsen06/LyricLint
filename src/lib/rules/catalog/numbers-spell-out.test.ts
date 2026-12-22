@@ -72,6 +72,17 @@ describe('numbers.spell-out', () => {
 		expect(fixInserts(checkRule(rule, '[Verse]\nA 5-star night'))).toEqual(['five']);
 	});
 
+	it('leaves thousands intact, including when the leading digit is small', () => {
+		expect(checkRule(rule, '[Verse]\nI ran 1,000 miles for 10,000 reasons')).toEqual([]);
+	});
+
+	it('requires a complete time suffix before exempting a number', () => {
+		const text = '[Verse]\nAt 5 am I saw 2 amazing stars and 3 amps';
+		expect(applyRuleFixes(rule, text)).toBe(
+			'[Verse]\nAt 5 am I saw two amazing stars and three amps'
+		);
+	});
+
 	it('only matches a standalone digit', () => {
 		expect(checkRule(rule, '[Verse]\nLevel 5A')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\nI have ٥ apples')).toEqual([]);

@@ -138,6 +138,11 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   accepted examples. Keep diagnostic explanations and guidance notes within the same boundary:
   `performer.parenthetical-boundary` checks a wrapper containing one parenthetical, never a
   parenthetical inside a longer styled passage, including one spanning lines.
+- Genius annotation wrappers and IDs belong to the link. Use `annotationAt` on the parsed
+  spans, including multi-line fragments. The number and parenthesis checks skip the ID,
+  and sound-effect checks skip the link brackets and any header with a legend. The sung
+  words remain checkable. A marker or prose-header fix cannot put nested brackets inside
+  the fragment. An unknown marker spanning performer tags is never rewritten as plain text.
 - A correct `[?]` draws no Genius finding. The `unknown.*` rules only correct other spellings of
   the marker; `unknown.unresolved`, which asked the reader to listen again, was retired on
   2026-12-21 as noise.

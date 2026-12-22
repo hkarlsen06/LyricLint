@@ -2,6 +2,7 @@ import type {
 	Diagnostic,
 	DiagnosticFix,
 	LyricLine,
+	ParsedDocument,
 	RuleContext,
 	RuleDefinition,
 	TextRange
@@ -61,6 +62,22 @@ export function replacementFix(
 			edits: [{ from: range.from, to: range.to, insert }]
 		}
 	};
+}
+
+// Parsed Genius links are ordered and never nest. Look up only the
+// candidate offset, even on a paste with thousands of annotated words.
+export function annotationAt(document: ParsedDocument, offset: number) {
+	const { annotations } = document;
+	let low = 0;
+	let high = annotations.length;
+	while (low < high) {
+		const mid = Math.floor((low + high) / 2);
+		const annotation = annotations[mid]!;
+		if (offset < annotation.from) high = mid;
+		else if (offset >= annotation.to) low = mid + 1;
+		else return annotation;
+	}
+	return undefined;
 }
 
 export function hasUnsupportedMarkup(line: LyricLine): boolean {

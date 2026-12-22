@@ -1,7 +1,7 @@
 import type { RuleDefinition } from '#lib/core/types.js';
 import { isEnglishLanguage } from '#lib/languages/registry.js';
 import { isProseHeaderLine } from './section-header-prose.js';
-import { diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
+import { annotationAt, diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
 
 export const numberWords = [
 	'zero',
@@ -26,13 +26,15 @@ function documentedNumericContext(text: string, from: number, to: number): boole
 	// and a height such as `5'9"` is a measurement or a name, so both digits stay.
 	return (
 		/(?:[$€£#:/.-]\s*|\d['’′])$/u.test(before) ||
-		/^(?:\s*(?:%|[:/.-]\d|a\.?m\.?|p\.?m\.?|o['’]clock(?![\p{L}\p{N}_]))|['’′]\d)/iu.test(after)
+		/^(?:\s*(?:%|[:/.-]\d|,\d{3}|[ap]\.?m(?![\p{L}\p{M}\p{N}_])|o['’]clock(?![\p{L}\p{N}_]))|['’′]\d)/iu.test(
+			after
+		)
 	);
 }
 
 export const numbersSpellOutRule: RuleDefinition = {
 	id: 'numbers.spell-out',
-	version: 3,
+	version: 4,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-NUMBERS'],
@@ -51,6 +53,7 @@ export const numbersSpellOutRule: RuleDefinition = {
 				}
 				return matchesOutsideMarkup(line, /(?<![\p{L}\p{N}_])(?:10|[0-9])(?![\p{L}\p{N}_])/gu)
 					.filter((match) => {
+						if (annotationAt(document, match.from)?.idRange.from === match.from) return false;
 						const localFrom = match.from - line.from;
 						return !documentedNumericContext(line.text, localFrom, localFrom + match.text.length);
 					})

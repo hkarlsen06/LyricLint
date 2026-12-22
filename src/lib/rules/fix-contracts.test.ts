@@ -643,3 +643,47 @@ describe('cross-rule safe fixes', () => {
 		expect(batch[0]?.label).toBe('Insert X');
 	});
 });
+
+describe('Genius annotation and performer boundaries', () => {
+	it.each([
+		['unknown.marker', '[I heard (?) again](123456)'],
+		['unknown.improvised-marker', '[I heard\n??? again](123456)'],
+		['section.header-prose', '[I heard\nVERSE 1:\nagain](123456)'],
+		['sound-effect.asterisks', 'I love [music](123456)'],
+		['numbers.spell-out', 'I heard [you](5)'],
+		['punctuation.parenthesis-spacing', '[Sing](123456)ing']
+	])('keeps %s from rewriting annotation syntax in %s', (id, lyric) => {
+		const text = '[Verse]\n' + lyric;
+		const diagnostics = runRules(parseDocument(text), ruleContext());
+		expect(
+			diagnostics.filter((item) => item.ruleId === id).flatMap((item) => item.fixes ?? [])
+		).toEqual([]);
+	});
+
+	it('still checks sung words inside a link and plain markers beside it', () => {
+		const text = '[Verse]\n[Only 5 reasons](5) (?)';
+		const findings = runRules(parseDocument(text), ruleContext()).filter(
+			(item) => item.ruleId === 'numbers.spell-out' || item.ruleId === 'unknown.marker'
+		);
+		const edits = findings.flatMap((finding) => finding.fixes?.[0]?.edit.edits ?? []);
+		expect(applyEdits(text, edits)).toBe('[Verse]\n[Only five reasons](5) [?]');
+	});
+
+	it.each(['(<i>?</i>)', '(<i>??) tonight</i>', '<i>I hear (??</i>) tonight'])(
+		'keeps performer tags intact around %s in a bulk fix',
+		(lyric) => {
+			const text = '[Verse: A & <i>B</i>]\nA sings\n' + lyric + ' (?)';
+			const batch = collectSafeFixes(
+				runRules(parseDocument(text), ruleContext({ performers: ['A', 'B'] }))
+			);
+			const fixed = applyEdits(
+				text,
+				batch.flatMap((fix) => fix.edit.edits)
+			);
+			expect(fixed).toBe(text.slice(0, -3) + '[?]');
+			expect(
+				collectSafeFixes(runRules(parseDocument(fixed), ruleContext({ performers: ['A', 'B'] })))
+			).toEqual([]);
+		}
+	);
+});

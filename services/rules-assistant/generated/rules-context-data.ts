@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.21.0',
-	generatedAt: '2026-12-21T20:55:04.983Z',
-	contentHash: 'b728af743e871b4b1a7c20349835be6f7c8032ba1cf17e81aa7650687610f387',
+	ruleSetVersion: '2026.12.22.0',
+	generatedAt: '2026-12-22T14:36:17.755Z',
+	contentHash: 'c71b1c3925e51d3c144adf9698461f9706560781989cfc8c359f40f7d73bf806',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -923,7 +923,8 @@ export const corpus = {
 			severity: 'warning',
 			detects:
 				'A parenthesized run of question marks (`(?)`, `(??)`) or a bracketed run of two or more (`[??]`, `[???]`) stands where `[?]` belongs',
-			fixBehavior: 'Safely replace the marker with `[?]`',
+			fixBehavior:
+				'Safely replace the marker with `[?]` outside annotations and only when the replacement preserves performer tags',
 			message: 'Use [?] for an incomprehensible lyric.',
 			explanation:
 				'This is an exact recognized unknown marker, so replacing only the marker is mechanically safe.',
@@ -983,7 +984,7 @@ export const corpus = {
 			groupTitle: 'Sound effects',
 			severity: 'warning',
 			detects:
-				'A recognized sound word (`laughs`, `sighs`, `screams`, `applause`, `gunshot`, `beep`, `money counter`, `door`, `phone`, `whistle`, `snap`, `music`) is wrapped in braces or square brackets on a lyric line, or stands alone as a section header, as in `{beep}` or `[Gunshots]`. Any other word in braces is left alone, because it may not be a sound',
+				'A recognized sound word (`laughs`, `sighs`, `screams`, `applause`, `gunshot`, `beep`, `money counter`, `door`, `phone`, `whistle`, `snap`, `music`) is wrapped in braces or square brackets on a lyric line, or stands alone as a closed section header without a legend, as in `{beep}` or `[Gunshots]`. Genius annotation brackets and unrecognized words in braces are left alone',
 			fixBehavior: 'Preview rewrapping the sound in asterisks, as in `*beep*`',
 			message: 'Use asterisks around this likely sound effect.',
 			explanation:
@@ -1216,7 +1217,7 @@ export const corpus = {
 			groupTitle: 'Numbers',
 			severity: 'suggestion',
 			detects:
-				"In English lyrics, a standalone digit from 0 to 10 stands where the word is sung. Left alone: money, times, percentages, dates and compound numbers (`$5`, `5:30`, `5 a.m.`, `5%`, `5.5`, `2-5`, `#1`), the hour before `o'clock`, a height such as `5'9\"`, and the number in a song-part label written as a plain line (`Verse 1:`). A number above 10 is never flagged",
+				"In English lyrics, a standalone digit from 0 to 10 stands where the word is sung. Left alone: money, times, percentages, dates, annotation IDs and compound numbers (`$5`, `5:30`, `5 a.m.`, `5%`, `5.5`, `2-5`, `1,000`, `#1`), the hour before `o'clock`, a height such as `5'9\"`, and the number in a song-part label written as a plain line (`Verse 1:`). A number above 10 is never flagged",
 			fixBehavior:
 				'Preview the spelled-out word, because delivery or a name can make the digit right',
 			message: 'Consider spelling out “5” as “five”.',

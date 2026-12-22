@@ -106,8 +106,8 @@ const previousRuleSet: RuleSetManifest = {
 };
 
 export const currentRuleSet: RuleSetManifest = {
-	version: '2026.12.21.0',
-	publishedAt: '2026-12-21',
+	version: '2026.12.22.0',
+	publishedAt: '2026-12-22',
 	sourceIds: [
 		...previousRuleSet.sourceIds,
 		'G-SYMBOLS',

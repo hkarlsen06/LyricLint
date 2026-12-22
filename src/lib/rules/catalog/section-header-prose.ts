@@ -4,7 +4,7 @@ import {
 	getLanguagePack,
 	reviewedLanguagePacks
 } from '#lib/languages/registry.js';
-import { diagnostic, replacementFix } from './utils.js';
+import { annotationAt, diagnostic, replacementFix } from './utils.js';
 
 /**
  * A whole line that is nothing but a song-part name, optionally numbered and
@@ -117,7 +117,7 @@ export function sectionLeadsWithProseHeader(section: Section, language: string):
 
 export const sectionHeaderProseRule: RuleDefinition = {
 	id: 'section.header-prose',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'warning',
 	fixability: 'safe',
 	sourceIds: ['G-SECTIONS'],
@@ -129,7 +129,7 @@ export const sectionHeaderProseRule: RuleDefinition = {
 			for (const line of section.lines) {
 				const finding =
 					bareLead?.line === line ? bareLead.finding : proseHeader(line, context.language);
-				if (!finding) {
+				if (!finding || annotationAt(document, line.from)) {
 					continue;
 				}
 

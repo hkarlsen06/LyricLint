@@ -1,5 +1,5 @@
 import type { Diagnostic, RuleDefinition } from '#lib/core/types.js';
-import { diagnostic, maskedMarkupText, replacementFix } from './utils.js';
+import { annotationAt, diagnostic, maskedMarkupText, replacementFix } from './utils.js';
 import { scanParentheses } from './syntax-unbalanced-parentheses.js';
 
 const letterOrDigit = /[\p{L}\p{M}\p{N}]/u;
@@ -11,7 +11,7 @@ const explanation =
 
 export const punctuationParenthesisSpacingRule: RuleDefinition = {
 	id: 'punctuation.parenthesis-spacing',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'warning',
 	fixability: 'safe',
 	sourceIds: ['G-ADLIBS'],
@@ -29,6 +29,8 @@ export const punctuationParenthesisSpacingRule: RuleDefinition = {
 				}
 				const masked = maskedMarkupText(line);
 				for (const pair of scan.pairs) {
+					// The parentheses in [Sing](123)ing enclose a link ID.
+					if (annotationAt(document, pair.open)?.idRange.from === pair.open + 1) continue;
 					const beforeOpen = masked[pair.open - line.from - 1];
 					if (beforeOpen !== undefined && letterOrDigit.test(beforeOpen)) {
 						diagnostics.push(

@@ -43,6 +43,11 @@ describe('sound-effect.asterisks', () => {
 		expect(markedText(counter, checkRule(rule, counter))).toEqual(['{money counter}']);
 	});
 
+	it('never offers to replace a performer legend or an unfinished header', () => {
+		expect(checkRule(rule, '[Music: Avery, <i>Blair</i>]\nA line')).toEqual([]);
+		expect(checkRule(rule, '[Music\nA line')).toEqual([]);
+	});
+
 	it('accepts asterisk notation, unknown brace words, and unsafe markup', () => {
 		expect(checkRule(rule, '[Verse]\n*laughs*')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\n{roses}')).toEqual([]);

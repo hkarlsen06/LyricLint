@@ -1,5 +1,5 @@
 import type { RuleDefinition } from '#lib/core/types.js';
-import { diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
+import { annotationAt, diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
 
 /**
  * The forms a Genius reader already reads as "unknown lyric": the parenthesized
@@ -9,22 +9,27 @@ const recognizedUnknownMarker = /\(\s*\?+\s*\)|\[\s*\?{2,}\s*\]/gu;
 
 export const unknownMarkerRule: RuleDefinition = {
 	id: 'unknown.marker',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'warning',
 	fixability: 'safe',
 	sourceIds: ['G-UNKNOWN'],
 	check(document, context) {
 		return document.sections.flatMap((section) =>
 			section.lines.flatMap((line) =>
-				matchesOutsideMarkup(line, recognizedUnknownMarker).map((match) =>
-					diagnostic(
-						this,
-						match,
-						'Use [?] for an incomprehensible lyric.',
-						'This is an exact recognized unknown marker, so replacing only the marker is mechanically safe.',
-						[replacementFix(context, 'safe', 'Replace with [?]', match, '[?]')]
+				matchesOutsideMarkup(line, recognizedUnknownMarker)
+					// Masked tags look like spaces. Replacing them can strip a
+					// voice or leave only half its wrapper. Brackets cannot nest
+					// inside the fragment of a Genius annotation either.
+					.filter((match) => !match.text.includes('<') && !annotationAt(document, match.from))
+					.map((match) =>
+						diagnostic(
+							this,
+							match,
+							'Use [?] for an incomprehensible lyric.',
+							'This is an exact recognized unknown marker, so replacing only the marker is mechanically safe.',
+							[replacementFix(context, 'safe', 'Replace with [?]', match, '[?]')]
+						)
 					)
-				)
 			)
 		);
 	}
@@ -65,7 +70,7 @@ const improvisedUnknownMarker =
 
 export const unknownImprovisedMarkerRule: RuleDefinition = {
 	id: 'unknown.improvised-marker',
-	version: 2,
+	version: 3,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-UNKNOWN'],
@@ -78,7 +83,9 @@ export const unknownImprovisedMarkerRule: RuleDefinition = {
 				const claimed = matchesOutsideMarkup(line, recognizedUnknownMarker);
 				return matchesOutsideMarkup(line, improvisedUnknownMarker)
 					.filter(
-						(match) => !claimed.some((marker) => marker.from <= match.from && marker.to >= match.to)
+						(match) =>
+							!annotationAt(document, match.from) &&
+							!claimed.some((marker) => marker.from <= match.from && marker.to >= match.to)
 					)
 					.map((match) =>
 						diagnostic(
