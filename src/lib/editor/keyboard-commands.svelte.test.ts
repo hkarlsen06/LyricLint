@@ -322,6 +322,56 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		expect(event.defaultPrevented).toBe(false);
 	});
 
+	// The events carry no `keyCode`, so CodeMirror cannot look past the letter to
+	// the key, which is what it does on Windows while Ctrl and Alt are held.
+	describe('with Caps Lock on, as Windows reports it', () => {
+		const press = (init: KeyboardEventInit) => {
+			const event = new KeyboardEvent('keydown', {
+				ctrlKey: true,
+				altKey: true,
+				modifierCapsLock: true,
+				bubbles: true,
+				cancelable: true,
+				...init
+			});
+			document.querySelector('.cm-content')!.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		it('answers every Ctrl+Alt letter', async () => {
+			const onUnknownMarkerRequest = vi.fn(() => true);
+			const onRequestMediaTime = vi.fn(() => 4);
+			const editorCallbacks = callbacks({ onUnknownMarkerRequest, onRequestMediaTime });
+			const { handle } = await mount({
+				text: '[Verse]\none two [?] three',
+				selection: { anchor: 8, head: 11 },
+				editorCallbacks
+			});
+			handle.focus();
+
+			expect(press({ key: 'P', code: 'KeyP' })).toBe(true);
+			expect(editorCallbacks.onAssignRequest).toHaveBeenCalledOnce();
+			expect(press({ key: 'U', code: 'KeyU' })).toBe(true);
+			expect(onUnknownMarkerRequest).toHaveBeenCalledOnce();
+			expect(press({ key: 'M', code: 'KeyM' })).toBe(true);
+			expect(handle.getLineAnchors?.()).toEqual([{ line: 2, time: 4 }]);
+			expect(press({ key: 'B', code: 'KeyB' })).toBe(true);
+			expect(handle.getSnapshot().selection).toEqual({ anchor: 16, head: 19 });
+			expect(press({ key: 'H', code: 'KeyH' })).toBe(true);
+			// Go to line is Mod-Alt-G, which is this chord off the Mac alone.
+			expect(press({ key: 'G', code: 'KeyG' })).toBe(!/Mac/u.test(navigator.platform));
+		});
+
+		it('goes back, not forward, with Shift', async () => {
+			const { handle } = await mount({ text: '[?] one [?] two [?]' });
+			handle.focus();
+			expect(press({ key: 'b', code: 'KeyB', shiftKey: true })).toBe(true);
+			expect(handle.getSnapshot().selection).toEqual({ anchor: 16, head: 19 });
+			expect(press({ key: 'b', code: 'KeyB', shiftKey: true })).toBe(true);
+			expect(handle.getSnapshot().selection).toEqual({ anchor: 8, head: 11 });
+		});
+	});
+
 	it('cycles forward and backward diagnostics with Ctrl+Alt+. and Ctrl+Alt+,', async () => {
 		const issues = [diagnostic(0, 3, 'First issue'), diagnostic(4, 7, 'Second issue')];
 		const { handle } = await mount({

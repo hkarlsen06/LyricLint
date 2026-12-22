@@ -4,7 +4,7 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
 `src/lib/editor/extensions/clipboard-metadata.ts`, `src/lib/editor/create-editor.ts`
 (`audioFileDrop`, `createCallbackProxy`), `src/lib/editor/extensions/update-bridge.ts`,
 `src/lib/editor/extensions/editor-state.ts`, context-derived decoration fields,
-`src/lib/editor/contracts.ts`, `src/lib/conversion/`,
+`src/lib/editor/contracts.ts`, `src/lib/editor/caps-lock-chords.ts`, `src/lib/conversion/`,
 `src/lib/editor/extensions/conversion-state.ts`, `src/lib/editor/extensions/conversion-sections.ts`
 
 ## The rules
@@ -282,3 +282,9 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   offscreen lyric lines. The local `@codemirror/view` patch removes its hidden-view bypass;
   normal height-map, selection and scroll-target handling remain in that owner.
   Revealing the editor still reaches the exact final line. Pin: `conversion.svelte.test.ts`.
+
+- A `Ctrl-Alt` letter answers with Caps Lock on. CodeMirror matches the letter the browser
+  reports and, on Windows, never falls back to the key while Ctrl and Alt are held, so
+  `capsLockChords` (`caps-lock-chords.ts`) reads the same bindings by their small letter. A
+  letter that AltGr typed is never read as a chord. Pin: `keyboard-commands.svelte.test.ts`
+  (*with Caps Lock on, as Windows reports it*).

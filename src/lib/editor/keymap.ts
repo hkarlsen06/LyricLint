@@ -462,18 +462,6 @@ export function lyricLintKeymap(
 		// `G` is taken: `Mod-Alt-g` is go to line, the same chord off the Mac.
 		{ key: 'Ctrl-Alt-b', run: goToUnclearLyric(callbacks, 1), preventDefault: true },
 		{ key: 'Ctrl-Alt-Shift-b', run: goToUnclearLyric(callbacks, -1), preventDefault: true },
-		// The same chord on Windows, where CodeMirror takes Ctrl with Alt for AltGr
-		// and never looks past the shifted letter to the key that wrote it.
-		{
-			any: (view, event) =>
-				event.key === 'B' &&
-				event.ctrlKey &&
-				event.altKey &&
-				event.shiftKey &&
-				!event.metaKey &&
-				!event.getModifierState('AltGraph') &&
-				goToUnclearLyric(callbacks, -1)(view)
-		},
 		// F7 through F9 belong to the transport. F2 and Shift-F2 keep diagnostic
 		// navigation on the function row without asking one key to mean two things.
 		// `.` and `,` remain the cross-platform primaries because they are adjacent

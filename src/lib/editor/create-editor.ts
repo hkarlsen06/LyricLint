@@ -161,6 +161,7 @@ import {
 	requestSectionLink
 } from './keymap.js';
 import { dispatchAtomicEdit } from './transaction-adapter.js';
+import { capsLockChords } from './caps-lock-chords.js';
 import { isLyricsReturnKey } from './lyrics-return-key.js';
 import { lyricSyncActive } from './extensions/lyric-sync.js';
 import {
@@ -860,6 +861,16 @@ export function createLyricEditor(
 		currentTime: () => callbackProxy.onRequestMediaTime?.()
 	});
 
+	// The find keys are the bar's own. CodeMirror's search keymap is kept for
+	// the two commands that need no search state, go to line and select next
+	// occurrence. Its `Mod-Shift-l` (select every match) stays dropped: it
+	// came first and took the chord from `Edit this section only` whenever
+	// text was selected.
+	const bindings = [
+		...findKeymap,
+		...searchKeymap.filter((binding) => binding.key === 'Mod-Alt-g' || binding.key === 'Mod-d'),
+		...lyricLintKeymap(callbackProxy, options.keymapOverrides)
+	];
 	const extensions: Extension[] = [
 		nativeEditorFocus(),
 		history(),
@@ -998,16 +1009,7 @@ export function createLyricEditor(
 		trayClearance,
 		lyricSync(syncOptions),
 		lyricSyncTheme,
-		// The find keys are the bar's own. CodeMirror's search keymap is kept for
-		// the two commands that need no search state, go to line and select next
-		// occurrence. Its `Mod-Shift-l` (select every match) stays dropped: it
-		// came first and took the chord from `Edit this section only` whenever
-		// text was selected.
-		keymap.of([
-			...findKeymap,
-			...searchKeymap.filter((binding) => binding.key === 'Mod-Alt-g' || binding.key === 'Mod-d'),
-			...lyricLintKeymap(callbackProxy, options.keymapOverrides)
-		]),
+		keymap.of([capsLockChords(bindings), ...bindings]),
 		selectionAnchorPlugin(
 			(anchor) => options.onSelectionAnchor?.(anchor),
 			options.selectionSettleDelay
