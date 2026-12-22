@@ -41,8 +41,11 @@ interface EditorSession {
 	 * Resolves true when the document was replaced.
 	 */
 	pasteLyrics(): Promise<boolean>;
-	/** Replace the current selection with Genius's unknown-lyric marker. */
-	insertUnknownMarker(): void;
+	/**
+	 * Replace the current selection with Genius's unknown-lyric marker, keeping
+	 * where the audio stood when it is given.
+	 */
+	insertUnknownMarker(heardAt?: number): void;
 	insertSection(): void;
 	/** Whether find and replace is on screen, as the editor last reported it. */
 	readonly searchOpen: boolean;
@@ -210,7 +213,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 			replaceDocument(text, 'Lyrics pasted from the clipboard.');
 			return true;
 		},
-		insertUnknownMarker() {
+		insertUnknownMarker(heardAt) {
 			const current = snapshot;
 			const from = Math.min(current.selection.anchor, current.selection.head);
 			const to = Math.max(current.selection.anchor, current.selection.head);
@@ -218,7 +221,8 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 			editor.dispatchAtomic({
 				baseRevision: current.revision,
 				edits: [{ from, to, insert: '[?]' }],
-				selectionAfter: { anchor: caret, head: caret }
+				selectionAfter: { anchor: caret, head: caret },
+				...(heardAt !== undefined && { heardAt })
 			});
 			editor.focus();
 			deps.feedback.announce('Unknown lyric marker inserted.');

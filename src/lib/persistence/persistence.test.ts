@@ -13,7 +13,13 @@ import { createMediaRepository } from './media-repository.js';
 import { recoverStartupDraft } from './recovery.js';
 import { createDraftIgnoreStore } from './draft-ignores.js';
 import type { AutosaveSnapshot, DraftRecord, DraftRepository, PerformerRecord } from './types.js';
-import type { CompareBaselineRecord, LineAnchor, LinkHole, SectionLink } from '#lib/core/types.js';
+import type {
+	CompareBaselineRecord,
+	LineAnchor,
+	LinkHole,
+	SectionLink,
+	UnclearMark
+} from '#lib/core/types.js';
 
 const databaseNames = new Set<string>();
 const openDatabases = new Set<LyricLintDatabase>();
@@ -715,6 +721,7 @@ describe('autosave and recovery', () => {
 					detached: [{ headerLine: 1, line: 2, column: 5, endLine: 2, endColumn: 9 }]
 				} satisfies Required<SectionLink>
 			],
+			unclearMarks: [{ from: 8, time: 31.5 } satisfies Required<UnclearMark>],
 			writing: {
 				schema: 1,
 				phase: 'writing',

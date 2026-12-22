@@ -337,6 +337,65 @@ describe('line anchoring while transcribing', () => {
 	});
 });
 
+describe('going back to a [?]', () => {
+	const gaps = 'First line\nSeven silver [?] at noon\nLast [?]';
+	const first = gaps.indexOf('[?]');
+	const second = gaps.lastIndexOf('[?]');
+	const next = '{Control>}{Alt>}b{/Alt}{/Control}';
+	const previous = '{Control>}{Alt>}{Shift>}B{/Shift}{/Alt}{/Control}';
+
+	it('selects each gap in turn, wrapping, and types over it', async () => {
+		const { handle, seek, announcements } = await mount({ text: gaps, mediaTime: () => 0 });
+		handle.focus();
+
+		await userEvent.keyboard(next);
+		expect(handle.getSnapshot().selection).toEqual({ anchor: first, head: first + 3 });
+		expect(announcements.at(-1)).toBe('Unclear lyric 1 of 2, line 2.');
+		await userEvent.keyboard(next);
+		expect(handle.getSnapshot().selection.anchor).toBe(second);
+		await userEvent.keyboard(next);
+		expect(handle.getSnapshot().selection.anchor).toBe(first);
+		await userEvent.keyboard(previous);
+		expect(handle.getSnapshot().selection.anchor).toBe(second);
+		// Moving through the gaps is moving the caret, so the song is left alone.
+		expect(seek).not.toHaveBeenCalled();
+
+		await userEvent.keyboard('sparrows');
+		expect(handle.getSnapshot().text).toContain('Last sparrows');
+	});
+
+	it('plays the gap from before the moment it was written at', async () => {
+		const { handle, seek } = await mount({ text: gaps, mediaTime: () => 0 });
+		handle.setUnclearMarks?.([{ from: first, time: 40 }]);
+		handle.focus();
+		await userEvent.keyboard(next);
+		await userEvent.keyboard('{Control>}{Alt>}{Enter}{/Alt}{/Control}');
+		expect(seek).toHaveBeenCalledWith(34);
+	});
+
+	it('says so when no gap is left', async () => {
+		const { handle, announcements } = await mount({ text: lyric });
+		handle.focus();
+		await userEvent.keyboard(next);
+		expect(announcements.at(-1)).toBe('No [?] in the lyrics.');
+	});
+
+	it('keeps the moment with the marker an atomic edit writes, linked copies untouched', async () => {
+		const linked = '[Chorus]\nTake the way home\n\n[Chorus]\nTake the way home';
+		const { handle } = await mount({ text: linked });
+		handle.linkSections?.({ headers: [0, linked.lastIndexOf('[Chorus]')] });
+		const from = linked.lastIndexOf('way');
+		handle.dispatchAtomic({
+			baseRevision: handle.getSnapshot().revision,
+			edits: [{ from, to: from + 3, insert: '[?]' }],
+			heardAt: 12
+		});
+		const { text } = handle.getSnapshot();
+		expect(text.match(/\[\?\]/gu)).toHaveLength(2);
+		expect(handle.getUnclearMarks?.()).toEqual([{ from: text.lastIndexOf('[?]'), time: 12 }]);
+	});
+});
+
 describe('line anchoring stays out of the way', () => {
 	// The rule the whole design hangs on. Clicking a line is how a caret is
 	// placed, and it is the single most frequent gesture in the editor: a click

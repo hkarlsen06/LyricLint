@@ -22,7 +22,8 @@ import type {
 	EditorHandle,
 	EditorSnapshot,
 	LineAnchor,
-	SectionLink
+	SectionLink,
+	UnclearMark
 } from '#lib/core/types.js';
 import { describe, expect, test, vi } from 'vitest';
 import { createAutosaveController } from '#lib/persistence/autosave.js';
@@ -137,6 +138,7 @@ function setup(options: {
 	let currentSnapshot = snapshot(initial);
 	let lineAnchors: LineAnchor[] = [];
 	let sectionLinks: SectionLink[] = [];
+	let unclearMarks: UnclearMark[] = [];
 	const editor: EditorHandle = {
 		focus() {},
 		getSnapshot: () => currentSnapshot,
@@ -158,6 +160,10 @@ function setup(options: {
 		getSectionLinks: () => copySectionLinks(sectionLinks),
 		setSectionLinks(links) {
 			sectionLinks = copySectionLinks(links);
+		},
+		getUnclearMarks: () => unclearMarks.map((mark) => ({ ...mark })),
+		setUnclearMarks(marks) {
+			unclearMarks = marks.map((mark) => ({ ...mark }));
 		}
 	};
 	const onOpenDraft =
@@ -383,6 +389,58 @@ describe('workbench draft safety', () => {
 		controller.setEditorHandle(editor);
 
 		expect(editor.getLineAnchors?.()).toEqual([{ line: 2, time: 61 }]);
+	});
+
+	// The same hand-off once more: a mounting editor remembers nothing about the
+	// `[?]` markers it was given, and a save must not write that over the draft.
+	test('carries a draft’s [?] moments onto its editor and back into its next save', async () => {
+		const text = '[Verse]\nSeven silver [?] at noon';
+		const unclearMarks = [{ from: text.indexOf('[?]'), time: 40 }];
+		const stored: DraftRecord = { ...draft('draft-a'), text, unclearMarks };
+		const repository = createInMemoryDraftRepository([stored]);
+		const { controller, editor, headless, autosave } = setup({
+			initial: stored,
+			repository,
+			headless: true
+		});
+		expect(controller.unclearLyrics).toMatchObject([{ line: 2, start: 34 }]);
+
+		controller.setEditorHandle(headless);
+		await controller.setTitle('Paper Maps');
+		await autosave.flush();
+		expect((await repository.get('draft-a'))?.unclearMarks).toEqual(unclearMarks);
+
+		controller.setEditorHandle(editor);
+		expect(editor.getUnclearMarks?.()).toEqual(unclearMarks);
+
+		await controller.duplicateDraft('draft-a');
+		expect(controller.unclearLyrics).toMatchObject([{ line: 2, start: 34 }]);
+	});
+
+	test('gives a [?] the audio’s place only once this song has been played', async () => {
+		const first = draft('draft-a');
+		const { controller, editor } = setup({
+			initial: first,
+			repository: createInMemoryDraftRepository([first]),
+			mediaRepository: createInMemoryMediaRepository()
+		});
+		const dispatched = vi.spyOn(editor, 'dispatchAtomic');
+
+		controller.insertUnknownMarker();
+		expect(dispatched.mock.lastCall?.[0]).not.toHaveProperty('heardAt');
+
+		await vi.waitFor(() => expect(controller.media?.restoring).toBe(false));
+		await controller.media?.attachFile(new File([''], 'Song.mp3'));
+		const player = controller.media!.player;
+		player.seek(31);
+		// Parked where another session left it, so it says nothing about this line.
+		controller.insertUnknownMarker();
+		expect(dispatched.mock.lastCall?.[0]).not.toHaveProperty('heardAt');
+
+		player.play();
+		player.pause();
+		controller.insertUnknownMarker();
+		expect(dispatched.mock.lastCall?.[0]).toMatchObject({ heardAt: player.liveTime() });
 	});
 
 	// Section links ride the same hand-off and are lost the same two ways, so they

@@ -1,4 +1,5 @@
 import { defaultKeymap, historyKeymap } from '@codemirror/commands';
+import { searchKeymap } from '@codemirror/search';
 import { EditorState } from '@codemirror/state';
 import { keymap, type KeyBinding } from '@codemirror/view';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -158,6 +159,23 @@ describe('the shortcuts page', () => {
 		expect(bound.length).toBeGreaterThan(0);
 		const missing = bound.filter((key) => !documented.has(normalize(key)));
 		expect(missing).toEqual([]);
+	});
+
+	// Off the Mac `Mod` is Ctrl, so a clash with a `Ctrl-Alt` chord never shows
+	// on a Mac. The find keys and go to line come first and would win. Plain
+	// Escape is shared on purpose: it closes whichever surface is open.
+	test.each(['Ctrl', 'Meta'])('gives no editor key a second meaning with Mod as %s', (mod) => {
+		const expand = (key: string) => normalize(key.replace('Mod', mod));
+		const taken = new Set(
+			searchKeymap
+				// `create-editor.ts` drops this one for `Edit this section only`.
+				.filter((binding) => binding.key !== 'Mod-Shift-l')
+				.flatMap(({ key, shift }) => (key ? [key, ...(shift ? [`Shift-${key}`] : [])] : []))
+				.concat(transportKeys(), workbenchKeys())
+				.map(expand)
+		);
+		const chords = editorKeys().filter((key) => key !== 'Escape');
+		expect(chords.filter((key) => taken.has(expand(key)))).toEqual([]);
 	});
 
 	test('reads the workbench chords through their matchers', () => {

@@ -30,6 +30,8 @@ export const shortcuts = {
 	editing: [
 		{ combos: ['Mod-Shift-h'], action: "Choose a section header for the caret's section" },
 		{ combos: ['Ctrl-Alt-u'], action: 'Write [?] over the selection, or at the caret' },
+		{ combos: ['Ctrl-Alt-b'], action: 'Select the next [?]' },
+		{ combos: ['Ctrl-Alt-Shift-b'], action: 'Select the previous [?]' },
 		{
 			combos: ['Ctrl-Alt-p'],
 			action: "Assign performers to the selected lines, or to the caret's section",
@@ -110,7 +112,7 @@ export const shortcuts = {
 		},
 		{
 			combos: ['Ctrl-Alt-Enter'],
-			action: "Play from the caret's line, or the nearest timed line above it"
+			action: "Play from the caret's line, its [?], or the nearest timed line above it"
 		}
 	],
 	sync: [

@@ -304,6 +304,12 @@ export interface MediaPlayer {
 	readonly name: string | undefined;
 	readonly attached: boolean;
 	readonly playing: boolean;
+	/**
+	 * Whether this attachment has played at all. A song restored with its draft
+	 * sits at the place the last session stopped, which says nothing about the
+	 * line being written now.
+	 */
+	readonly heard: boolean;
 	readonly currentTime: number;
 	/** NaN until the browser has read the file's metadata. */
 	readonly duration: number;
@@ -609,6 +615,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 
 	let name = $state<string | undefined>(undefined);
 	let playing = $state(false);
+	let heard = false;
 	let currentTime = $state(0);
 	let duration = $state(Number.NaN);
 	let rate = $state(1);
@@ -750,6 +757,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 			started() {
 				if (!live()) return;
 				playing = true;
+				heard = true;
 				// A source that is playing has outlived whatever it failed at. The
 				// error was only ever cleared by an attach or a detach, so one refused
 				// press (an expired token since refreshed, a device that came back)
@@ -911,6 +919,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	/** Hand the transport to a source, before that source is told what to load. */
 	function beginAttachment(next: MediaSource, label: string): number {
 		loop = undefined;
+		heard = false;
 		const generation = ++attachmentGeneration;
 		if (active && active !== next) active.clear();
 		active = next;
@@ -976,6 +985,9 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 			// has not landed rather than ask for it twice, and the control has to say
 			// what the user just did rather than what has finished happening.
 			return playing || wantPlaying;
+		},
+		get heard() {
+			return heard;
 		},
 		get currentTime() {
 			return currentTime;
@@ -1085,6 +1097,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 
 		detach() {
 			loop = undefined;
+			heard = false;
 			attachmentGeneration += 1;
 			active?.clear();
 			active = undefined;

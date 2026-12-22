@@ -1,4 +1,4 @@
-import { copyConversionFields, copySectionLinks } from '#lib/persistence/copy.js';
+import { copyConversionFields, copySectionLinks, copyUnclearMarks } from '#lib/persistence/copy.js';
 import { summarizeDraft } from '#lib/persistence/draft-summary.js';
 import type {
 	AutosaveController,
@@ -23,6 +23,7 @@ function cloneDraft(draft: DraftRecord): DraftRecord {
 		editorSelection: draft.editorSelection ? { ...draft.editorSelection } : undefined
 	};
 	if (draft.lineAnchors) copy.lineAnchors = draft.lineAnchors.map((anchor) => ({ ...anchor }));
+	if (draft.unclearMarks) copy.unclearMarks = copyUnclearMarks(draft.unclearMarks);
 	if (draft.sectionLinks) copy.sectionLinks = copySectionLinks(draft.sectionLinks);
 	if (draft.compareBaseline) copy.compareBaseline = { ...draft.compareBaseline };
 	copyConversionFields(draft, copy);

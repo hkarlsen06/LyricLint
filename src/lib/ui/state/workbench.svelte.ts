@@ -19,6 +19,7 @@ import type {
 	EditorHandle,
 	EditorSnapshot,
 	LineAnchor,
+	UnclearMark,
 	PerformerRecord,
 	PerformerRecordDelta,
 	RuleSetManifest,
@@ -34,6 +35,11 @@ import { isLanguageTag } from '#lib/languages/language-tag.js';
 import { randomId } from '#lib/core/random-id.js';
 import type { TimedLyricsFormat } from '#lib/core/timed-lyrics.js';
 import { formatTimedLyrics, timedLyricsExtensions } from '#lib/core/timed-lyrics.js';
+import {
+	formatUnclearLyrics,
+	placeUnclearLyrics,
+	type UnclearLyric
+} from '#lib/core/unclear-lyrics.js';
 import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
@@ -49,7 +55,7 @@ import { replacedWholeDocument } from './whole-document.js';
 import type { RosterMergeSuggestion } from './roster-store.svelte.js';
 import { cloneRoster, createRosterStore } from './roster-store.svelte.js';
 import type { MediaRepository } from '#lib/persistence/media-repository.js';
-import type { MediaPlayer } from './media-player.svelte.js';
+import { formatTime, type MediaPlayer } from './media-player.svelte.js';
 import type { MediaStore } from './media-store.svelte.js';
 import { createMediaStore } from './media-store.svelte.js';
 import { WorkspaceBackupError, type WorkspaceBackupController } from '#lib/persistence/backup.js';
@@ -460,6 +466,12 @@ export interface WorkbenchController {
 	copyCanonical(): Promise<boolean>;
 	pasteLyrics(): Promise<void>;
 	insertUnknownMarker(): void;
+	/** Every `[?]` in the lyrics, in order, each with where playing it starts when known. */
+	readonly unclearLyrics: readonly UnclearLyric[];
+	/** Play from just before this gap. The lyrics and the caret stay where they are. */
+	playUnclearLyric(lyric: UnclearLyric): void;
+	/** Put the gaps on the clipboard as a message somebody else can listen from. */
+	copyUnclearLyrics(): Promise<boolean>;
 	insertSection(): void;
 	readonly searchOpen: boolean;
 	toggleSearch(): void;
@@ -552,6 +564,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	// links, and a save landing in that window would write the blank over the
 	// draft's own.
 	let knownSectionLinks = $state<readonly SectionLink[]>(deps.initialDraft.sectionLinks ?? []);
+	// And for the moments the `[?]` markers remember.
+	let knownUnclearMarks = $state.raw<readonly UnclearMark[]>(deps.initialDraft.unclearMarks ?? []);
 	let metadataEditorReady = true;
 	let exportSession = $state(0);
 	let profileSession = $state(0);
@@ -645,6 +659,11 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 					? (editorSession.editor.getLineAnchors?.() ?? knownLineAnchors)
 					: knownLineAnchors;
 			},
+			get unclearMarks() {
+				return metadataEditorReady
+					? (editorSession.editor.getUnclearMarks?.() ?? knownUnclearMarks)
+					: knownUnclearMarks;
+			},
 			get sectionLinks() {
 				return metadataEditorReady
 					? (editorSession.editor.getSectionLinks?.() ?? knownSectionLinks)
@@ -670,6 +689,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				// preview already waits for.
 				knownLineAnchors = nextDraft.lineAnchors ?? [];
 				knownSectionLinks = nextDraft.sectionLinks ?? [];
+				knownUnclearMarks = nextDraft.unclearMarks ?? [];
 				editorSession.resetRevisionGuard();
 				const openedSnapshot = deps.onOpenDraft?.(nextDraft);
 				if (openedSnapshot) {
@@ -1556,6 +1576,13 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			) {
 				handle.setSectionLinks(knownSectionLinks);
 			}
+			if (
+				knownUnclearMarks.length > 0 &&
+				handle.setUnclearMarks &&
+				handle.getUnclearMarks?.().length === 0
+			) {
+				handle.setUnclearMarks(knownUnclearMarks);
+			}
 			metadataEditorReady = true;
 			// The card that starts expanded asks for its preview before the real
 			// editor exists to draw it. Now that one does, show it.
@@ -1579,6 +1606,9 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.announce(message);
 				feedback.addToast({ message });
 			}
+			// A marker is text, so every change to the set arrives with a snapshot.
+			if (metadataEditorReady)
+				knownUnclearMarks = editorSession.editor.getUnclearMarks?.() ?? knownUnclearMarks;
 			if (nextSnapshot.conversion) {
 				knownLineAnchors = editorSession.editor.getLineAnchors?.() ?? knownLineAnchors;
 				knownSectionLinks = editorSession.editor.getSectionLinks?.() ?? knownSectionLinks;
@@ -1813,7 +1843,34 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			noteArrival();
 		},
 		insertUnknownMarker() {
-			if (controller.profile === 'genius') editorSession.insertUnknownMarker();
+			if (controller.profile !== 'genius') return;
+			const player = media?.player;
+			editorSession.insertUnknownMarker(
+				player?.attached && player.heard ? player.liveTime() : undefined
+			);
+		},
+		get unclearLyrics() {
+			return placeUnclearLyrics(editorSession.snapshot.text, knownUnclearMarks, knownLineAnchors);
+		},
+		playUnclearLyric(lyric) {
+			const player = media?.player;
+			if (!player?.attached || lyric.start === undefined) return;
+			player.seek(lyric.start);
+			player.play();
+			feedback.announce(`Playing from ${formatTime(lyric.start)}.`);
+		},
+		async copyUnclearLyrics() {
+			const lyrics = controller.unclearLyrics;
+			try {
+				await copy(formatUnclearLyrics(draft.title, lyrics, formatTime));
+				feedback.announce(
+					`${lyrics.length} unclear ${lyrics.length === 1 ? 'lyric' : 'lyrics'} copied.`
+				);
+				return true;
+			} catch {
+				feedback.report('Copy failed. Check browser clipboard permission and try again.');
+				return false;
+			}
 		},
 		insertSection() {
 			editorSession.insertSection();
@@ -1916,6 +1973,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			// Each of these four is absent rather than present-and-undefined: the
 			// Scribe file is JSON, and a key written as `null` is a claim the
 			// record never made.
+			if (exported.unclearMarks !== undefined) project.unclearMarks = exported.unclearMarks;
 			if (exported.geniusUrl !== undefined) project.geniusUrl = exported.geniusUrl;
 			if (exported.originalText !== undefined) project.originalText = exported.originalText;
 			if (exported.writing !== undefined) project.writing = exported.writing;
@@ -2073,6 +2131,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				imported.compareBaseline = scribed.compareBaseline;
 			}
 			if (project.lineAnchors.length > 0) imported.lineAnchors = project.lineAnchors;
+			if (project.unclearMarks) imported.unclearMarks = project.unclearMarks;
 			if (project.sectionLinks.length > 0) imported.sectionLinks = project.sectionLinks;
 
 			const opened = await openAsNewDraft(

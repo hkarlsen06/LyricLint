@@ -26,6 +26,7 @@ const input = {
 		}
 	],
 	lineAnchors: [{ line: 2, time: 12.5 }],
+	unclearMarks: [{ from: 8, time: 31.5 }],
 	ignoredDiagnostics: ['second', 'first', 'first'],
 	song: { kind: 'youtube' as const, id: 'dQw4w9WgXcQ', name: 'Mul — Sensommer' }
 };
@@ -68,6 +69,7 @@ describe('LyricLint Scribe format', () => {
 			performers: input.performers,
 			sectionLinks: input.sectionLinks,
 			lineAnchors: input.lineAnchors,
+			unclearMarks: input.unclearMarks,
 			ignoredDiagnostics: ['first', 'second'],
 			song: input.song
 		});

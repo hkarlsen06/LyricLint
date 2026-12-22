@@ -35,6 +35,8 @@ import {
 	formatAnchorTime
 } from './extensions/line-anchors.js';
 import { diagnosticsForState, sortDiagnostics } from './extensions/lint-decorations.js';
+import { unclearTimeAt } from './extensions/unclear-marks.js';
+import { findUnclearLyrics } from '#lib/core/unclear-lyrics.js';
 
 function logicalSelection(view: EditorView): TextRange {
 	const selection = view.state.selection.main;
@@ -356,7 +358,38 @@ function anchorCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView) 
 }
 
 /**
- * Play from the caret's line, or from the nearest timed line above it.
+ * Select the next or previous `[?]`, wrapping at either end, so typing answers
+ * it. Only the caret moves: `Ctrl-Alt-Enter` plays the gap it lands on.
+ */
+function goToUnclearLyric(
+	callbacks: LyricEditorCallbacks,
+	direction: 1 | -1
+): (view: EditorView) => boolean {
+	return (view) => {
+		if (composing(view)) return true;
+		const lyrics = findUnclearLyrics(view.state.doc.toString());
+		if (lyrics.length === 0) return refuse(callbacks, 'No [?] in the lyrics.');
+		const { from, to } = view.state.selection.main;
+		const beyond =
+			direction === 1
+				? lyrics.findIndex((lyric) => lyric.from >= to)
+				: lyrics.findLastIndex((lyric) => lyric.to <= from);
+		const index = beyond === -1 ? (direction === 1 ? 0 : lyrics.length - 1) : beyond;
+		const lyric = lyrics[index]!;
+		view.dispatch({
+			selection: { anchor: lyric.from, head: lyric.to },
+			scrollIntoView: true
+		});
+		return announce(
+			callbacks,
+			`Unclear lyric ${index + 1} of ${lyrics.length}, line ${lyric.line}.`
+		);
+	};
+}
+
+/**
+ * Play from the caret's line, or from the nearest timed line above it. An
+ * untimed line with a `[?]` plays from where that marker was written.
  *
  * Nothing about the document moves, not the caret, not the scroll position.
  * The only thing that happens is that the audio goes somewhere. It used to
@@ -367,7 +400,8 @@ function anchorCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView) 
 function playFromCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView) => boolean {
 	return (view) => {
 		if (composing(view)) return true;
-		const time = anchorTimeAtOrAbove(view.state, view.state.selection.main.head);
+		const { head } = view.state.selection.main;
+		const time = unclearTimeAt(view.state, head) ?? anchorTimeAtOrAbove(view.state, head);
 		if (time === undefined) {
 			return refuse(callbacks, 'No timed line at or above the caret.');
 		}
@@ -424,6 +458,10 @@ export function lyricLintKeymap(
 		// listening, which would swallow the keystroke in an editor that had not
 		// bound it at all. Returning true already prevents the default.
 		{ key: 'Ctrl-Alt-u', run: insertUnknownMarker(callbacks) },
+		// `B` for the blanks the marker above leaves, forward and, shifted, back.
+		// `G` is taken: `Mod-Alt-g` is go to line, the same chord off the Mac.
+		{ key: 'Ctrl-Alt-b', run: goToUnclearLyric(callbacks, 1), preventDefault: true },
+		{ key: 'Ctrl-Alt-Shift-b', run: goToUnclearLyric(callbacks, -1), preventDefault: true },
 		// F7 through F9 belong to the transport. F2 and Shift-F2 keep diagnostic
 		// navigation on the function row without asking one key to mean two things.
 		// `.` and `,` remain the cross-platform primaries because they are adjacent

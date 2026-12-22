@@ -13,6 +13,7 @@ import { normalizeGeniusUrl } from '#lib/core/genius-url.js';
 import {
 	copyCompareBaseline,
 	copySectionLinks,
+	copyUnclearMarks,
 	copyConversionFields
 } from '#lib/persistence/copy.js';
 import {
@@ -34,6 +35,7 @@ import type {
 	DraftIgnoreStore,
 	DraftRecord,
 	LineAnchor,
+	UnclearMark,
 	DraftRepository,
 	DraftSummary,
 	EditorSnapshot,
@@ -91,6 +93,8 @@ interface DraftStoreBindings {
 	readonly performers: readonly PerformerRecord[];
 	/** The editor's live anchors, saved with the text they describe. */
 	readonly lineAnchors: readonly LineAnchor[];
+	/** The editor's remembered `[?]` moments, saved with the text that holds the markers. */
+	readonly unclearMarks: readonly UnclearMark[];
 	/** The editor's live section links, saved with the sections they tie together. */
 	readonly sectionLinks: readonly SectionLink[];
 	onDraftLoaded(draft: DraftRecord): void;
@@ -320,6 +324,8 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		if (compareBaseline !== undefined) {
 			record.compareBaseline = copyCompareBaseline(compareBaseline);
 		}
+		const unclearMarks = copyUnclearMarks(bindings.unclearMarks);
+		if (unclearMarks) record.unclearMarks = unclearMarks;
 		if (storageGeneration !== undefined) record.storageGeneration = storageGeneration;
 		if (storageWriteId !== undefined) record.storageWriteId = storageWriteId;
 		if (bindings.conversion !== undefined) record.conversion = bindings.conversion;

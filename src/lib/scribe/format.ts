@@ -2,7 +2,7 @@ import { parseWriting, beginWriting, type DraftWriting } from '#lib/persistence/
 import { ScribeFormatError } from './contracts.js';
 export { maxScribeBytes, ScribeFormatError } from './contracts.js';
 import { normalizeGeniusUrl } from '#lib/core/genius-url.js';
-import { copySectionLinks } from '#lib/persistence/copy.js';
+import { copySectionLinks, copyUnclearMarks } from '#lib/persistence/copy.js';
 import {
 	hasConversionMetadata,
 	copyConversionEnvelope,
@@ -19,7 +19,8 @@ import type {
 	LineAnchor,
 	PerformerRecord,
 	SectionLink,
-	SerializedSelection
+	SerializedSelection,
+	UnclearMark
 } from '#lib/core/types.js';
 import type { ClipboardMediaSource } from '#lib/editor/contracts.js';
 import { performerColorIds } from '#lib/performers/color.js';
@@ -46,6 +47,8 @@ interface ScribeProject {
 	performers: PerformerRecord[];
 	sectionLinks: SectionLink[];
 	lineAnchors: LineAnchor[];
+	/** Absent when no `[?]` remembers its moment, and in files older than the field. */
+	unclearMarks?: UnclearMark[];
 	ignoredDiagnostics: string[];
 	song?: ClipboardMediaSource;
 }
@@ -65,6 +68,7 @@ export interface ScribeProjectInput {
 	performers: readonly PerformerRecord[];
 	sectionLinks: readonly SectionLink[];
 	lineAnchors: readonly LineAnchor[];
+	unclearMarks?: readonly UnclearMark[];
 	ignoredDiagnostics: readonly string[];
 	song?: ClipboardMediaSource;
 }
@@ -330,6 +334,8 @@ export function serializeScribe(input: ScribeProjectInput): string {
 		lineAnchors: input.conversion ? [] : input.lineAnchors.map((anchor) => ({ ...anchor })),
 		ignoredDiagnostics: [...new Set(input.ignoredDiagnostics)].sort()
 	};
+	const unclearMarks = copyUnclearMarks(input.unclearMarks);
+	if (unclearMarks) project.unclearMarks = unclearMarks;
 	if (input.song !== undefined) project.song = { ...input.song };
 	return `${JSON.stringify(project, null, 2)}\n`;
 }
@@ -473,6 +479,8 @@ export function parseScribe(source: string): ScribeProject {
 		lineAnchors,
 		ignoredDiagnostics: stringArray(value.ignoredDiagnostics, 'ignoredDiagnostics')
 	};
+	const unclearMarks = copyUnclearMarks(value.unclearMarks);
+	if (unclearMarks) project.unclearMarks = unclearMarks;
 	const song = parseSong(value.song);
 	if (song !== undefined) project.song = song;
 	return project;

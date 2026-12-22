@@ -2,7 +2,12 @@
 import { createDraftSummaryReader } from './draft-summary-cache.js';
 import { randomId } from '../core/random-id.js';
 import { assistantDraftAccessKey } from '../assistant/permissions.js';
-import { copyCompareBaseline, copySectionLinks, copyConversionFields } from './copy.js';
+import {
+	copyCompareBaseline,
+	copyConversionFields,
+	copySectionLinks,
+	copyUnclearMarks
+} from './copy.js';
 import {
 	MAX_RECENT_LANGUAGES,
 	RECENT_LANGUAGES_KEY,
@@ -112,6 +117,9 @@ function copyDraft(record: DraftRecord): DraftRecord {
 		}));
 	}
 
+	const unclearMarks = copyUnclearMarks(record.unclearMarks);
+	if (unclearMarks) copy.unclearMarks = unclearMarks;
+
 	if (Array.isArray(record.sectionLinks)) {
 		copy.sectionLinks = copySectionLinks(record.sectionLinks);
 	}
@@ -154,6 +162,10 @@ function createRecord(input: DraftCreateInput): DraftRecord {
 
 	if (input.lineAnchors !== undefined) {
 		record.lineAnchors = input.lineAnchors;
+	}
+
+	if (input.unclearMarks !== undefined) {
+		record.unclearMarks = input.unclearMarks;
 	}
 
 	if (input.sectionLinks !== undefined) {

@@ -226,6 +226,11 @@ export interface AtomicDocumentEdit {
 	baseRevision: number;
 	edits: TextEdit[];
 	selectionAfter?: SerializedSelection;
+	/**
+	 * Where the audio stood when the first edit wrote its `[?]`, for an edit
+	 * that is that marker. The editor keeps the moment with the marker.
+	 */
+	heardAt?: number;
 }
 
 /** A labeled safe or preview-only diagnostic fix. */
@@ -464,6 +469,11 @@ export interface DraftRecord {
 	 * Plain JSON, so `copyDraft` and `exportDraft` are undisturbed.
 	 */
 	lineAnchors?: LineAnchor[];
+	/**
+	 * Where the audio stood when each `[?]` was written with the audio playing
+	 * along, so the gap can be found again in the song. Absent when none is known.
+	 */
+	unclearMarks?: UnclearMark[];
 	/**
 	 * Repeated sections the user has tied together, so editing one edits them all.
 	 *
@@ -1143,6 +1153,10 @@ export interface EditorHandle {
 	settleLinkedEdits?(): void;
 	/** Every line anchor, for the shell to write down. */
 	getLineAnchors?(): LineAnchor[];
+	/** Every remembered `[?]` moment, for the shell to write down. */
+	getUnclearMarks?(): UnclearMark[];
+	/** Replace every remembered `[?]` moment, for a draft being opened. Never an undo step. */
+	setUnclearMarks?(marks: readonly UnclearMark[]): void;
 	/** A lyric line eligible for an explicit timing correction. */
 	getTimingLine?(pos: number): { line: number; text: string } | undefined;
 	/** Correct or clear one line using the same effects as the timestamp gutter. */
@@ -1228,6 +1242,22 @@ export interface EditorHandle {
 export interface LineAnchor {
 	/** 1-based, matching CodeMirror's own line numbering. */
 	line: number;
+	/** Seconds into the attached audio. */
+	time: number;
+}
+
+/**
+ * A `[?]` and the moment in the audio it was written at.
+ *
+ * Not a line time, and never shown or exported as one. The marker is written
+ * after the words went past, so this says roughly where to listen again.
+ *
+ * Written down as an offset into the draft's own text, like the selection: a
+ * line can hold two gaps. A reader that finds no `[?]` there drops the moment.
+ */
+export interface UnclearMark {
+	/** Offset of the marker's opening bracket. */
+	from: number;
 	/** Seconds into the attached audio. */
 	time: number;
 }

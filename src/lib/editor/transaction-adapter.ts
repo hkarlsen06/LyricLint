@@ -13,6 +13,7 @@ import {
 	editorContextField,
 	editorRevisionField
 } from './extensions/editor-state.js';
+import { markUnclearEffect } from './extensions/unclear-marks.js';
 
 function assertIntegerOffset(value: number, label: string): void {
 	if (!Number.isSafeInteger(value) || value < 0) {
@@ -105,7 +106,12 @@ export function dispatchAtomicEdit(
 			throw new Error('The performer roster changed. Review this action again.');
 	}
 	view.dispatch({
-		effects: rosterChanges ? [conversionRosterEffect.of(rosterChanges)] : [],
+		effects: [
+			...(rosterChanges ? [conversionRosterEffect.of(rosterChanges)] : []),
+			...(edit.heardAt === undefined
+				? []
+				: [markUnclearEffect.of({ from: edit.edits[0]!.from, time: edit.heardAt })])
+		],
 		changes: edit.edits.map(({ from, to, insert }) => ({ from, to, insert })),
 		selection: edit.selectionAfter
 			? EditorSelection.single(edit.selectionAfter.anchor, edit.selectionAfter.head)

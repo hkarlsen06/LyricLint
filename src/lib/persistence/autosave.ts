@@ -1,5 +1,10 @@
 import { randomId } from '../core/random-id.js';
-import { copyCompareBaseline, copySectionLinks, copyConversionFields } from './copy.js';
+import {
+	copyCompareBaseline,
+	copyConversionFields,
+	copySectionLinks,
+	copyUnclearMarks
+} from './copy.js';
 import type {
 	AutosaveController,
 	AutosaveOptions,
@@ -64,6 +69,9 @@ function copySnapshot(snapshot: AutosaveSnapshot): DraftRecord {
 			time: anchor.time
 		}));
 	}
+
+	const unclearMarks = copyUnclearMarks(draft.unclearMarks);
+	if (unclearMarks) copy.unclearMarks = unclearMarks;
 
 	if (draft.sectionLinks !== undefined) {
 		copy.sectionLinks = copySectionLinks(draft.sectionLinks);

@@ -1,5 +1,5 @@
 // Rules: docs/subsystems/drafts.md and docs/subsystems/section-links.md. Read both before changing this file, and update them with any behavior change.
-import type { CompareBaselineRecord, SectionLink } from '../core/types.js';
+import type { CompareBaselineRecord, SectionLink, UnclearMark } from '../core/types.js';
 import { validateLinkPassages } from '../core/link-record.js';
 import {
 	copyConversionEnvelope,
@@ -95,4 +95,26 @@ export function copySectionLinks(links: readonly SectionLink[]): SectionLink[] {
  */
 export function copyCompareBaseline(baseline: CompareBaselineRecord): CompareBaselineRecord {
 	return { text: baseline.text, pastedAt: baseline.pastedAt };
+}
+
+/**
+ * The remembered `[?]` moments a record holds, or undefined when it holds none
+ * that can be read. Every reader and copier passes here, files included: a
+ * moment that cannot be read costs one listen, so it is dropped and the draft
+ * kept.
+ */
+export function copyUnclearMarks(marks: unknown): UnclearMark[] | undefined {
+	if (!Array.isArray(marks)) return undefined;
+	const copied = marks.flatMap((mark: Partial<UnclearMark> | null) => {
+		const { from, time } = mark ?? {};
+		return typeof from === 'number' &&
+			Number.isSafeInteger(from) &&
+			from >= 0 &&
+			typeof time === 'number' &&
+			Number.isFinite(time) &&
+			time >= 0
+			? [{ from, time }]
+			: [];
+	});
+	return copied.length > 0 ? copied : undefined;
 }

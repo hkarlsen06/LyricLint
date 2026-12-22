@@ -1,6 +1,6 @@
 import { parseWriting } from './writing.js';
 import { normalizeGeniusUrl } from '../core/genius-url.js';
-import { copyConversionFields } from './copy.js';
+import { copyConversionFields, copyUnclearMarks } from './copy.js';
 import {
 	parseConversionEnvelope,
 	parseConversionRecovery,
@@ -271,6 +271,9 @@ function parseDraft(value: Json): DraftRecord {
 			return { line: anchor.line, time: anchor.time };
 		});
 	}
+
+	const unclearMarks = copyUnclearMarks(value.unclearMarks);
+	if (unclearMarks) draft.unclearMarks = unclearMarks;
 
 	if (value.sectionLinks !== undefined) {
 		if (!Array.isArray(value.sectionLinks)) {

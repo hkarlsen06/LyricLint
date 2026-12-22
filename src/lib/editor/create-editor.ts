@@ -164,6 +164,11 @@ import { dispatchAtomicEdit } from './transaction-adapter.js';
 import { isLyricsReturnKey } from './lyrics-return-key.js';
 import { lyricSyncActive } from './extensions/lyric-sync.js';
 import {
+	setUnclearMarksEffect,
+	unclearMarks,
+	unclearMarksFor
+} from './extensions/unclear-marks.js';
+import {
 	conversionScopeField,
 	conversionSectionLocal,
 	toggleConversionSectionLocal
@@ -987,6 +992,7 @@ export function createLyricEditor(
 			onAnchorsChanged: () => callbackProxy.onLineAnchorsChanged?.()
 		}),
 		lineAnchorTheme,
+		unclearMarks(),
 		sectionLinkTheme,
 		headerRenameReceiptTheme,
 		trayClearance,
@@ -1539,6 +1545,15 @@ export function createLyricEditor(
 		},
 		getLineAnchors() {
 			return lineAnchorsFor(view.state);
+		},
+		getUnclearMarks() {
+			return unclearMarksFor(view.state);
+		},
+		setUnclearMarks(marks) {
+			view.dispatch({
+				effects: setUnclearMarksEffect.of(marks),
+				annotations: Transaction.addToHistory.of(false)
+			});
 		},
 		getTimingLine(pos) {
 			const line = view.state.doc.lineAt(Math.max(0, Math.min(pos, view.state.doc.length)));
