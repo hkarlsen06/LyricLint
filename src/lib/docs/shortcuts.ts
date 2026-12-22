@@ -45,6 +45,11 @@ export const shortcuts = {
 		{ combos: ['Ctrl-Alt-b'], action: 'Select the next [?]' },
 		{ combos: ['Ctrl-Alt-Shift-b'], action: 'Select the previous [?]' },
 		{
+			combos: ['Ctrl-Alt-w'],
+			action: "Open clues for the [?] on the caret's line",
+			context: 'English lyrics'
+		},
+		{
 			combos: ['Ctrl-Alt-p'],
 			action: "Assign performers to the selected lines, or to the caret's section",
 			context: 'Inside one section that has a header'

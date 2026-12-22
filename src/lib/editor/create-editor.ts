@@ -171,6 +171,11 @@ import {
 	unclearMarksFor
 } from './extensions/unclear-marks.js';
 import {
+	setClueMarksEffect,
+	unclearClues,
+	unclearCluesRequest
+} from './extensions/unclear-clues.js';
+import {
 	conversionScopeField,
 	conversionSectionLocal,
 	toggleConversionSectionLocal
@@ -233,6 +238,8 @@ export interface CreateLyricEditorOptions {
 	 * keyboard to the lyrics (`returnToLyrics`).
 	 */
 	windowFind?: boolean;
+	/** The clues card's button and marks. Defaults to off. */
+	unclearClues?: boolean;
 }
 
 /**
@@ -674,6 +681,7 @@ const lyricEditorCallbackKeySet = {
 	onSectionLinkRequest: true,
 	onSectionLinksChanged: true,
 	onUnknownMarkerRequest: true,
+	onUnclearCluesRequest: true,
 	onSearchOpenChange: true
 } as const satisfies Record<keyof LyricEditorCallbacks, true>;
 
@@ -769,6 +777,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		// offers no handler has not bound the key, so the press has to reach
 		// whatever else wants it.
 		onUnknownMarkerRequest: () => read().onUnknownMarkerRequest?.() ?? false,
+		onUnclearCluesRequest: (request) => read().onUnclearCluesRequest?.(request) ?? false,
 		onSearchOpenChange: (open) => read().onSearchOpenChange?.(open)
 	};
 }
@@ -1016,6 +1025,7 @@ export function createLyricEditor(
 		}),
 		lineAnchorTheme,
 		unclearMarks(),
+		...(options.unclearClues ? [unclearClues()] : []),
 		sectionLinkTheme,
 		headerRenameReceiptTheme,
 		trayClearance,
@@ -1566,6 +1576,16 @@ export function createLyricEditor(
 		},
 		getUnclearMarks() {
 			return unclearMarksFor(view.state);
+		},
+		openUnclearClues(range) {
+			const request = unclearCluesRequest(view.state, range.from, callbackProxy);
+			return request ? (callbackProxy.onUnclearCluesRequest?.(request) ?? false) : false;
+		},
+		markUnclearClues(marks) {
+			view.dispatch({
+				effects: setClueMarksEffect.of(marks),
+				annotations: Transaction.addToHistory.of(false)
+			});
 		},
 		setUnclearMarks(marks) {
 			view.dispatch({

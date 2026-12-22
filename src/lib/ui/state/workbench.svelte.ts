@@ -41,6 +41,7 @@ import {
 	placeUnclearLyrics,
 	type UnclearLyric
 } from '#lib/core/unclear-lyrics.js';
+import { cluesAvailable } from '#lib/clues/available.js';
 import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
@@ -471,6 +472,10 @@ export interface WorkbenchController {
 	readonly unclearLyrics: readonly UnclearLyric[];
 	/** Play from just before this gap. The lyrics and the caret stay where they are. */
 	playUnclearLyric(lyric: UnclearLyric): void;
+	/** Whether the clues card reads this draft's language. */
+	readonly unclearCluesOffered: boolean;
+	/** Bring the gap into view and open its clues beside it. */
+	openUnclearClues(lyric: UnclearLyric): void;
 	/** Put the gaps on the clipboard as a message somebody else can listen from. */
 	copyUnclearLyrics(): Promise<boolean>;
 	insertSection(): void;
@@ -1949,6 +1954,14 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			player.seek(lyric.start);
 			player.play();
 			feedback.announce(`Playing from ${formatTime(lyric.start)}.`);
+		},
+		get unclearCluesOffered() {
+			return cluesAvailable(controller.language);
+		},
+		openUnclearClues(lyric) {
+			const range = { from: lyric.from, to: lyric.to };
+			controller.showConversionPassage(range, 'edit');
+			editorSession.editor.openUnclearClues?.(range);
 		},
 		async copyUnclearLyrics() {
 			const lyrics = controller.unclearLyrics;

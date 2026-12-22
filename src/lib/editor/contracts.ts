@@ -47,6 +47,12 @@ export interface RevisionedDiagnostics {
 	items: readonly Diagnostic[];
 }
 
+/** The `[?]` somebody asked for clues about, and where playing it starts, if anything says. */
+export interface UnclearCluesRequest {
+	range: TextRange;
+	play?: { time: number; label: string };
+}
+
 /** One resolved voice group and the lyric range it decorates. */
 export interface VoiceGroupRange extends TextRange {
 	group: VoiceGroup;
@@ -384,6 +390,8 @@ interface EditorOverlayCallbacks {
 	 * being swallowed, which is why its binding carries no `preventDefault`.
 	 */
 	onUnknownMarkerRequest?(): boolean;
+	/** Clues were asked for about one `[?]`. The pane answers this itself, with a card. */
+	onUnclearCluesRequest?(request: UnclearCluesRequest): boolean;
 	/**
 	 * Find and replace opened or closed.
 	 *
@@ -418,6 +426,8 @@ export interface EditorPaneProps {
 	autoHeight?: boolean;
 	/** See `CreateLyricEditorOptions.windowFind`. Defaults to on. */
 	windowFind?: boolean;
+	/** Offer the clues card on a `[?]`. Defaults to off: a figure in an article has no use for it. */
+	unclearClues?: boolean;
 	/** The shell displays deliberate diagnostic presses in its Review surface. */
 	diagnosticsInPanel?: boolean;
 }

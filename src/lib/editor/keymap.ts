@@ -36,6 +36,7 @@ import {
 } from './extensions/line-anchors.js';
 import { diagnosticsForState, sortDiagnostics } from './extensions/lint-decorations.js';
 import { unclearTimeAt } from './extensions/unclear-marks.js';
+import { unclearCluesRequest } from './extensions/unclear-clues.js';
 import { findUnclearLyrics } from '#lib/core/unclear-lyrics.js';
 
 function logicalSelection(view: EditorView): TextRange {
@@ -387,6 +388,23 @@ function goToUnclearLyric(
 	};
 }
 
+/** Open the clues card on the caret line's `[?]`. */
+function openUnclearClues(callbacks: LyricEditorCallbacks): (view: EditorView) => boolean {
+	return (view) => {
+		if (composing(view)) return true;
+		const request = unclearCluesRequest(view.state, view.state.selection.main.head, callbacks);
+		if (!request) {
+			return refuse(
+				callbacks,
+				findUnclearLyrics(view.state.doc.lineAt(view.state.selection.main.head).text).length > 0
+					? 'Clues need English lyrics.'
+					: 'Put the caret on a line with [?] first.'
+			);
+		}
+		return callbacks.onUnclearCluesRequest?.(request) ?? false;
+	};
+}
+
 /**
  * Play from the caret's line, or from the nearest timed line above it. An
  * untimed line with a `[?]` plays from where that marker was written.
@@ -466,6 +484,8 @@ export function lyricLintKeymap(
 		// `G` is taken: `Mod-Alt-g` is go to line, the same chord off the Mac.
 		{ key: 'Ctrl-Alt-b', run: goToUnclearLyric(callbacks, 1), preventDefault: true },
 		{ key: 'Ctrl-Alt-Shift-b', run: goToUnclearLyric(callbacks, -1), preventDefault: true },
+		// `W` for the word: work it out from its rhyme, its length and its sounds.
+		{ key: 'Ctrl-Alt-w', run: openUnclearClues(callbacks) },
 		// F7 through F9 belong to the transport. F2 and Shift-F2 keep diagnostic
 		// navigation on the function row without asking one key to mean two things.
 		// `.` and `,` remain the cross-platform primaries because they are adjacent

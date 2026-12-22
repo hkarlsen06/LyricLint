@@ -1164,6 +1164,10 @@ export interface EditorHandle {
 	getLineAnchors?(): LineAnchor[];
 	/** Every remembered `[?]` moment, for the shell to write down. */
 	getUnclearMarks?(): UnclearMark[];
+	/** Open the clues card over the `[?]` at this range. False where there is none to open. */
+	openUnclearClues?(range: TextRange): boolean;
+	/** Draw what an open clues card is about, or nothing. Never text and never an undo step. */
+	markUnclearClues?(marks: UnclearClueMarks | undefined): void;
 	/** Replace every remembered `[?]` moment, for a draft being opened. Never an undo step. */
 	setUnclearMarks?(marks: readonly UnclearMark[]): void;
 	/** A lyric line eligible for an explicit timing correction. */
@@ -1253,6 +1257,15 @@ export interface LineAnchor {
 	line: number;
 	/** Seconds into the attached audio. */
 	time: number;
+}
+
+/** What an open clues card draws in the lyrics. */
+export interface UnclearClueMarks {
+	gap: TextRange;
+	/** The word the gap is taken to rhyme with. */
+	rhyme?: TextRange;
+	/** The word being tried in the gap. */
+	trying?: string;
 }
 
 /**

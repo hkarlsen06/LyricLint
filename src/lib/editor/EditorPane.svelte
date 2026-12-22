@@ -45,6 +45,7 @@
 		dismissDiagnostic,
 		finishPerformerAssignment,
 		forgetDismissedSelection,
+		openClues,
 		openPerformerPicker,
 		openSectionPicker,
 		openSectionTagPicker,
@@ -58,6 +59,7 @@
 	import type PerformerPickerComponent from './overlays/PerformerPicker.svelte';
 	import type SectionPickerComponent from './overlays/SectionPicker.svelte';
 	import type SectionTagPickerComponent from './overlays/SectionTagPicker.svelte';
+	import type UnclearCluesComponent from './overlays/UnclearClues.svelte';
 	import { conversionForState } from './extensions/conversion-state.js';
 	import { stanzaOutline, stanzaRowAt, taggedSections } from '#lib/conversion/stanzas.js';
 	import { sectionTypeLabel, type SectionType } from '#lib/conversion/section-types.js';
@@ -88,6 +90,7 @@
 		sectionGhosts = true,
 		autoHeight = false,
 		windowFind = true,
+		unclearClues = false,
 		diagnosticsInPanel = false
 	}: EditorPaneProps = $props();
 	let host: HTMLDivElement;
@@ -152,6 +155,7 @@
 	const performerOverlay = $derived(overlay.kind === 'performer' ? overlay : undefined);
 	const sectionOverlay = $derived(overlay.kind === 'section' ? overlay : undefined);
 	const sectionTagOverlay = $derived(overlay.kind === 'sectionTag' ? overlay : undefined);
+	const cluesOverlay = $derived(overlay.kind === 'clues' ? overlay : undefined);
 	const diagnosticOverlay = $derived(overlay.kind === 'diagnostic' ? overlay : undefined);
 	const legend = $derived(performerOverlay?.legend);
 	const pendingVoice = $derived(performerOverlay?.pendingVoice);
@@ -478,6 +482,8 @@
 				if (snapshot.revision !== lastRevision) {
 					lastRevision = snapshot.revision;
 					session = forgetDismissedSelection(session);
+					// The card answers for the lyrics it read, and those have changed.
+					if (session.overlay.kind === 'clues') session = closeOverlay(session);
 				}
 				callbacks.onSnapshot(snapshot);
 			},
@@ -488,6 +494,12 @@
 			onAssignRequest(request) {
 				session = openPerformerPicker(session, request.range, true, request.sectionFrom);
 				callbacks.onAssignRequest(request);
+			},
+			onUnclearCluesRequest(request) {
+				if (!unclearClues) return false;
+				cluePartner = undefined;
+				session = openClues(session, request);
+				return true;
 			},
 			// A headerless draft has no header to write. The same command tags the
 			// stanza the caret is in, and the card opens on that stanza's first line.
@@ -813,6 +825,40 @@
 			.flatMap((section) => (section.header ? [section.header.rawNamePart] : []));
 	}
 
+	// The word an open clues card took the rhyme from. The card opens clear of both
+	// lines, because the pair is what it asks the reader to compare.
+	let cluePartner = $state<TextRange>();
+	const cluesAnchor = $derived.by((): ScreenRect | undefined => {
+		if (!cluesOverlay || !overlayAnchor) return undefined;
+		if (!cluePartner) return overlayAnchor;
+		void scrollTick;
+		const other = rectForRange(cluePartner);
+		const top = Math.min(overlayAnchor.top, other.top);
+		const bottom = Math.max(overlayAnchor.bottom, other.bottom);
+		return { ...overlayAnchor, top, bottom, height: bottom - top };
+	});
+
+	function useClue(word: string, line: number): void {
+		const current = session.overlay;
+		const handle = editor?.handle;
+		if (current.kind !== 'clues' || !handle) return;
+		const { from, to } = current.range;
+		const at = from + word.length;
+		session = closeOverlay(session);
+		try {
+			handle.dispatchAtomic({
+				baseRevision: handle.getSnapshot().revision,
+				edits: [{ from, to, insert: word }],
+				selectionAfter: { anchor: at, head: at }
+			});
+			callbacks.onAnnouncement(`“${word}” written on line ${line}.`);
+		} catch (error) {
+			callbacks.onAnnouncement(
+				error instanceof Error ? error.message : 'The word could not be written.'
+			);
+		}
+	}
+
 	function openSectionTag(at: number, sectionId?: string): void {
 		const view = editor?.view;
 		if (!view) return;
@@ -1040,6 +1086,7 @@
 					sectionGhosts,
 					autoHeight,
 					windowFind,
+					unclearClues,
 					onSelectionAnchor(anchor) {
 						selectionAnchorTick = scrollTick;
 						selectionAnchor = anchor;
@@ -1116,7 +1163,8 @@
 	PerformerPicker: typeof PerformerPickerComponent,
 	SectionPicker: typeof SectionPickerComponent,
 	DiagnosticPopover: typeof DiagnosticPopoverComponent,
-	SectionTagPicker: typeof SectionTagPickerComponent
+	SectionTagPicker: typeof SectionTagPickerComponent,
+	UnclearClues: typeof UnclearCluesComponent
 )}
 	{#if performerOverlay}
 		{#key legend?.step ?? (pendingVoice ? 'section-voice' : sectionVoice ? 'whole-section' : 'selection')}
@@ -1195,6 +1243,22 @@
 			onCancel={() => (session = closeOverlay(session))}
 			{returnFocus}
 		/>
+	{:else if cluesOverlay}
+		{#key cluesOverlay}
+			{@const play = cluesOverlay.play}
+			<UnclearClues
+				text={editor?.handle.getSnapshot().text ?? ''}
+				gap={cluesOverlay.range}
+				profile={context.profile}
+				anchor={cluesAnchor}
+				play={play && { label: play.label, run: () => callbacks.onSeekMedia?.(play.time) }}
+				onRead={(partner) => (cluePartner = partner)}
+				onMark={(marks) => editor?.handle.markUnclearClues?.(marks)}
+				onUse={useClue}
+				onCancel={() => (session = closeOverlay(session))}
+				{returnFocus}
+			/>
+		{/key}
 	{:else if diagnosticOverlay && !diagnosticsInPanel}
 		<DiagnosticPopover
 			diagnostic={diagnosticOverlay.diagnostic}
@@ -1250,6 +1314,7 @@
 						anchor={overlayAnchor}
 						takeFocus={overlay.kind === 'section' ||
 							overlay.kind === 'sectionTag' ||
+							overlay.kind === 'clues' ||
 							(overlay.kind !== 'none' && overlay.takesFocus)}
 						hover={overlay.kind === 'diagnostic'}
 						onDismiss={dismissPendingOverlay}

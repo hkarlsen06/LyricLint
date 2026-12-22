@@ -78,6 +78,16 @@
 							{lead(lyric)}<span class="unclear-lyrics__gap">{unclearMarker}</span>{rest(lyric)}
 						</span>
 					</button>
+					{#if controller.unclearCluesOffered}
+						<button
+							type="button"
+							class="button button--quiet unclear-lyrics__clues"
+							aria-label={`Clues for line ${lyric.line}`}
+							onclick={() => controller.openUnclearClues(lyric)}
+						>
+							Clues
+						</button>
+					{/if}
 					{#if start !== undefined}
 						{#if attached}
 							<button
@@ -124,8 +134,8 @@
 		margin-inline-start: calc(-1 * var(--rail));
 		padding-inline-start: var(--space-2);
 		border-inline-start: calc(2 * var(--border-width)) solid transparent;
-		grid-template-columns: minmax(0, 1fr) auto;
-		gap: var(--space-2);
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: var(--space-1);
 		align-items: center;
 	}
 
@@ -179,6 +189,7 @@
 		font-weight: var(--font-weight-semibold);
 	}
 
+	.unclear-lyrics__clues,
 	.unclear-lyrics__play,
 	.unclear-lyrics__time {
 		font-size: var(--font-size-sm);
@@ -212,6 +223,7 @@
 		}
 
 		.unclear-lyrics__line,
+		.unclear-lyrics__clues,
 		.unclear-lyrics__play {
 			min-height: var(--control-height-touch);
 		}

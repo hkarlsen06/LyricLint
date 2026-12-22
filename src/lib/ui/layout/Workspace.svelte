@@ -1716,6 +1716,7 @@
 					initialRevision={controller.snapshot.revision}
 					context={editorContext}
 					sectionGhosts={false}
+					unclearClues
 					diagnosticsInPanel={phone.current}
 					callbacks={editorCallbacks}
 					bind:handle={editorHandle}

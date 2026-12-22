@@ -5,7 +5,7 @@ import type {
 	StyleSlot,
 	TextRange
 } from '#lib/core/types.js';
-import type { ScreenRect, SelectionAnchor } from './contracts.js';
+import type { ScreenRect, SelectionAnchor, UnclearCluesRequest } from './contracts.js';
 
 /**
  * The legend assignment reached from a `performer.inline-mismatch` diagnostic:
@@ -87,6 +87,8 @@ type OverlayState =
 			onlyHere?: boolean;
 	  }
 	| { kind: 'section'; range: TextRange }
+	/** What the song says about one `[?]`. `range` is the marker itself. */
+	| ({ kind: 'clues' } & UnclearCluesRequest)
 	/**
 	 * The tag of a headerless draft's stanza. `range` is the line the card
 	 * anchors to and `at` where a new boundary would go. `sectionId` names the
@@ -172,6 +174,10 @@ export function beginLegendAssignment(
 
 export function openSectionPicker(session: OverlaySession, range: TextRange): OverlaySession {
 	return withOverlay(session, { kind: 'section', range });
+}
+
+export function openClues(session: OverlaySession, request: UnclearCluesRequest): OverlaySession {
+	return withOverlay(session, { kind: 'clues', ...request });
 }
 
 export function openSectionTagPicker(

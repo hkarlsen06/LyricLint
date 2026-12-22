@@ -40,7 +40,9 @@ describe('UnclearLyrics', () => {
 		const { controller, calls } = createTestWorkbench({ text });
 		await render(UnclearLyrics, { controller });
 
-		const rows = within(screen.getByRole('list')).getAllByRole('button');
+		const rows = within(screen.getByRole('list'))
+			.getAllByRole('button')
+			.filter((button) => button.textContent.trim() !== 'Clues');
 		expect(rows).toHaveLength(2);
 		expect(rows[0]!.textContent?.replace(/\s+/gu, ' ')).toContain('[?] can');
 		// Words ahead of a late gap give way so the gap stays in the row.
@@ -49,6 +51,15 @@ describe('UnclearLyrics', () => {
 
 		await fireEvent.click(rows[0]!);
 		expect(calls.selections.at(-1)).toEqual({ anchor: first, head: first + 3 });
+	});
+
+	test('offers clues on each gap of English lyrics, and on no other', async () => {
+		const { controller } = createTestWorkbench({ text });
+		await render(UnclearLyrics, { controller });
+		expect(screen.getAllByRole('button', { name: /^Clues for line \d+$/u })).toHaveLength(2);
+
+		controller.setLanguage('no');
+		await waitFor(() => expect(screen.queryByRole('button', { name: /^Clues/u })).toBeNull());
 	});
 
 	test('offers to play only a gap whose place is known, and says how to keep one', async () => {
