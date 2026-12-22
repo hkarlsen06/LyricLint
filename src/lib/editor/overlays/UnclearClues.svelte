@@ -592,6 +592,17 @@
 		}
 	}
 
+	/* A phone has no side of the gap tall enough for every word, so the card keeps
+	   its edge of the screen and takes the height it needs. The line it covers is
+	   drawn in it. */
+	@media (pointer: coarse) and (max-width: 46rem) {
+		.anchored {
+			top: var(--space-2) !important;
+			bottom: auto !important;
+			max-height: calc(var(--visual-viewport-height, 100dvh) - 2 * var(--space-2));
+		}
+	}
+
 	@media (prefers-reduced-motion: no-preference) {
 		.beats .landed {
 			animation: land var(--duration-medium) var(--ease-out-quart) backwards;

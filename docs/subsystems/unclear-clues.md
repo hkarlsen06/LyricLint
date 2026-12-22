@@ -24,6 +24,8 @@ Touches: `src/lib/clues/`, `src/lib/editor/extensions/unclear-clues.ts`,
 - Ways in: `Clues` at the end of the caret's line (not on touch, where it would wrap and move the
   lyrics), `Ctrl-Alt-W`, and `Clues` on a row of Song's
   `Unclear lyrics`. None draws or answers during a sync run. The card closes when the lyrics change.
+- Every word on offer is on screen at once. On a phone the card takes the top of the visual viewport
+  instead of the space beside the gap, and scrolls only when a keyboard leaves it too little.
 - `lexicon.txt` is generated. Change `scripts/build-clue-lexicon.mjs` and run it. Slurs are withheld
   by hash (`scripts/clue-lexicon-withheld.txt`). Keep `lexicon-notices.md` with the file.
 - Pinned in `gap-clues.test.ts` and `unclear-clues.svelte.test.ts`.
