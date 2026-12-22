@@ -442,7 +442,8 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 		example: { correct: 'Turn it up!', incorrect: 'Turn it up!!' },
 		authority: 'staff',
 		sourceIds: ['G-QE-MARKS'],
-		note: 'Mechanically checkable, so a candidate for a linter rule, which this entry would then name as checking it.'
+		relatedRuleIds: ['punctuation.doubled-exclamation'],
+		note: 'The linter flags a run after a word and previews a single mark. A run standing on its own is left alone, because it can be a name.'
 	},
 	{
 		id: 'guidance.punctuation.brand-name-marks',

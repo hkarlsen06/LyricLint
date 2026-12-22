@@ -1,8 +1,8 @@
 {
 	"formatVersion": 7,
-	"ruleSetVersion": "2026.12.22.2",
-	"generatedAt": "2026-12-22T15:50:53.463Z",
-	"contentHash": "1f96cd1fea0e7e0a5f5a5706dc935658c11d7d1b45a95a0d1ba58d2503240c45",
+	"ruleSetVersion": "2026.12.22.3",
+	"generatedAt": "2026-12-22T15:51:11.298Z",
+	"contentHash": "5d27e1b2761cb85557e04d3a48e5b4ff8477e4208581257bb3695a4a62ba6d20",
 	"rules": [
 		{
 			"id": "syntax.unbalanced-brackets",
@@ -1034,6 +1034,25 @@
 			"sourceIds": ["G-QE-MARKS"]
 		},
 		{
+			"id": "punctuation.doubled-exclamation",
+			"slug": "punctuation-doubled-exclamation",
+			"title": "More than one exclamation mark",
+			"group": "punctuation",
+			"groupTitle": "Punctuation",
+			"severity": "suggestion",
+			"detects": "Two or more exclamation marks in a row after a word, or after the quotation mark or parenthesis closing it. A run standing on its own is left alone, because it can be a name",
+			"fixBehavior": "Preview a single mark, because a title or name can carry its own",
+			"message": "Use one exclamation mark instead of 2.",
+			"explanation": "Genius keeps a single exclamation mark for an excited delivery, however strong it is. A title or name that carries its own marks can be an exception, so the edit requires preview.",
+			"fix": "preview",
+			"fixLabel": "Keep one exclamation mark",
+			"language": "en",
+			"flaggedExample": "[Verse]\nTurn it up!!",
+			"acceptedExample": "[Verse]\nTurn it up!",
+			"ambiguousExample": "[Verse]\nWe saw !!! last night",
+			"sourceIds": ["G-QE-MARKS"]
+		},
+		{
 			"id": "punctuation.dropped-word-dash",
 			"slug": "punctuation-dropped-word-dash",
 			"title": "A dropped-word dash in the wrong form",
@@ -2006,7 +2025,8 @@
 			"example": { "correct": "Turn it up!", "incorrect": "Turn it up!!" },
 			"authority": "staff",
 			"sourceIds": ["G-QE-MARKS"],
-			"note": "Mechanically checkable, so a candidate for a linter rule, which this entry would then name as checking it."
+			"relatedRuleIds": ["punctuation.doubled-exclamation"],
+			"note": "The linter flags a run after a word and previews a single mark. A run standing on its own is left alone, because it can be a name."
 		},
 		{
 			"id": "guidance.punctuation.brand-name-marks",

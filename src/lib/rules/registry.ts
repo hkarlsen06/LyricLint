@@ -20,6 +20,7 @@ import { performerRedundantMarkupRule } from './catalog/performer-redundant-mark
 import { performerUnusedLegendSlotRule } from './catalog/performer-unused-legend-slot.js';
 import { performerStyleOrderRule } from './catalog/performer-style-order.js';
 import { performerTooManyGroupsRule } from './catalog/performer-too-many-groups.js';
+import { punctuationDoubledExclamationRule } from './catalog/punctuation-doubled-exclamation.js';
 import { punctuationDroppedWordDashRule } from './catalog/punctuation-dropped-word-dash.js';
 import { punctuationLineEndingRule } from './catalog/punctuation-line-ending.js';
 import { punctuationParenthesisSpacingRule } from './catalog/punctuation-parenthesis-spacing.js';
@@ -116,6 +117,7 @@ export const enabledRules: readonly RuleDefinition[] = [
 	capitalizationTitleCaseRule,
 	punctuationLineEndingRule,
 	punctuationQuestionRule,
+	punctuationDoubledExclamationRule,
 	punctuationDroppedWordDashRule,
 	punctuationParenthesisSpacingRule,
 	lineProseDensityRule,

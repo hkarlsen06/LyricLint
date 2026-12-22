@@ -62,7 +62,7 @@ candidate check from the same annotation.
 | `contraction.apostrophe` misses `ballin` and `em`, two of the six examples in `G-CONTRACTIONS` | `em` is a Portuguese and Latin word and would flag real lyrics. `ballin` belongs to Harper's elision handling. The catalog note already says an elision outside the tables is the transcriber's |
 | `numbers.spell-out` suggests `nine` in `Her flight lands at 9` | Whether a bare digit is a time cannot be read from the text |
 | Times: `six o'clock`, `five thirty`, `8 AM` are struck in `G-NUMBERS` and pass | A new rule, and `guidance.numbers.times` already states the convention. Candidate to graduate |
-| Double exclamation marks (`G-QE-MARKS`), plural apostrophes (`G-PLURALS`), a censor mask of other than four asterisks (`G-CENSORED`) | Candidate rules. Each is a stated convention with a catalog entry and no check |
+| Plural apostrophes (`G-PLURALS`), a censor mask of other than four asterisks (`G-CENSORED`) | Candidate rules. Each is a stated convention with a catalog entry and no check |
 | `sound-effect.asterisks` still passes a braced word outside its list | `{roses}` is a reviewed `ambiguous` policy case, and a diagnostic cannot lower its own severity. The list gained the cited annotation's own words. A second rule at suggestion tier is the documented way to cover the rest |
 | German `[Sample]`, `[Scratches]`, and slash forms such as `[Intro/Sample]` draw a manual-review card | They come from the Genius Deutschland header guide (annotations 11362441, 11362322), which is not registered. Registering it is a pack review |
 | Portuguese `Estrofe` is accepted | `G-LANG-PT` lists it. The Genius Brasil header guide (annotation 40923683, editor, 2026-08-03) retires it for `Verso`. Two Genius pages disagree |

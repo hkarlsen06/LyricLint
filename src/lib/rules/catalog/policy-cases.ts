@@ -72,7 +72,7 @@ export interface RulePolicyCase {
 	 * reader's first screen. So the index draws one row per `family` with its
 	 * `language`s as the links, while `groupedRuleReferences()` stays exhaustive,
 	 * so the sitemap, the prerender entries, the structured data and the search
-	 * all still see all 59.
+	 * all still see all 60.
 	 *
 	 * `family` is the collapsed row's own title and `language` is what the reader
 	 * picks from. Both are written here rather than derived from the rule ID,
@@ -522,6 +522,14 @@ export const policyCases: readonly RulePolicyCase[] = [
 		invalid: '[Verse]\nWhere are you',
 		valid: '[Verse]\n<i>Where are you?</i>',
 		ambiguous: '[Verse]\nI wonder why'
+	},
+	{
+		id: 'punctuation.doubled-exclamation',
+		title: 'More than one exclamation mark',
+		invalid: '[Verse]\nTurn it up!!',
+		valid: '[Verse]\nTurn it up!',
+		// A run with no word in front of it can be a name.
+		ambiguous: '[Verse]\nWe saw !!! last night'
 	},
 	{
 		id: 'punctuation.dropped-word-dash',

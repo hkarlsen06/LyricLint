@@ -329,6 +329,14 @@ const contracts: FixContract[] = [
 		kind: 'preview'
 	},
 	{
+		id: 'punctuation.doubled-exclamation',
+		input: '[Verse]\nTurn it up!!',
+		language: 'en',
+		range: [18, 20],
+		expected: '[Verse]\nTurn it up!',
+		kind: 'preview'
+	},
+	{
 		id: 'punctuation.dropped-word-dash',
 		input: '[Verse]\nA word—, then silence',
 		language: 'en',

@@ -101,9 +101,11 @@ for (const width of [1440, 320]) {
 				return heading && header ? heading.y - header.y - header.height : -1;
 			})
 			.toBeGreaterThanOrEqual(0);
-		await expect(entry.locator('.site-sample--invalid pre')).toHaveText('Turn it up!!');
-		await expect(entry.locator('.site-sample--valid pre')).toHaveText('Turn it up!');
-		await expect(entry.locator('.site-meta a[href="https://genius.com/15593987"]')).toBeAttached();
+		await expect(entry.locator(':scope > .site-sample--invalid pre')).toHaveText('Turn it up!!');
+		await expect(entry.locator(':scope > .site-sample--valid pre')).toHaveText('Turn it up!');
+		await expect(
+			entry.locator(':scope > .site-meta a[href="https://genius.com/15593987"]')
+		).toBeAttached();
 		await expect(page.locator('main #voice-order')).toHaveCount(0);
 		await expect(page.locator('main #unmarked-question')).toBeAttached();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

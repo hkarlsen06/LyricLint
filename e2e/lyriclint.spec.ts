@@ -789,7 +789,7 @@ test('sitemap lists every public page including the workbench', async ({ request
 	// costs; the arithmetic is written out so the next mismatch is legible.
 	const rulePages =
 		sitemap.match(/<loc>https:\/\/lyriclint\.com\/guidelines\/checks\/[^/]+\/<\/loc>/gu) ?? [];
-	expect(rulePages).toHaveLength(85);
+	expect(rulePages).toHaveLength(86);
 	// One page per guidance topic, this number moves when `guidanceTopicTitles`
 	// gains a topic with entries, which docs/guidelines.md tells the contributor.
 	// Then the complete guide, the optional essentials and the Musixmatch guide.
@@ -1241,7 +1241,7 @@ test('offline reopen from cache via the service worker', async ({ page, context 
 
 /**
  * The offline snapshot is the app, not the site: `/` and `/workbench/` are precached
- * and the 59 rule reference pages (most of the deploy by bytes, re-fetched
+ * and the 60 rule reference pages (most of the deploy by bytes, re-fetched
  * per visitor per deploy when they were precached) are not. A rules page joins
  * the snapshot by being read, which is the navigation strategy writing what it
  * serves. Both halves are pinned: re-adding the reference to the precache is
