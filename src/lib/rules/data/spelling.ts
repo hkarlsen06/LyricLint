@@ -140,6 +140,11 @@ const subjectFollows = new RegExp(
 /** Words that open a clause after `Cause` where the line or phrase starts with it. */
 const clauseFollows =
 	/^\s+(?:you(?!\s+(?:pain|harm|trouble|grief|hurt|to|no|so|such|any|nothing)(?![\p{L}\p{N}_]))|it(?!\s+to(?![\p{L}\p{N}_]))|there|if|when|nobody|everybody|baby)(?![\p{L}\p{N}_'’])/iu;
+/** What the verb does to someone at the start of a phrase: `cause you tears`, `cause there to be`. */
+const verbObjectFollows =
+	/^\s+(?:you|it|there|nobody|everybody|baby)\s+(?:to|an?|the|more|less|much|endless|all\s+(?:this|that|these|those|the|kinds?|sorts?)|pain|harm|trouble|grief|sorrow|heartaches?|heartbreak|misery|problems?|shame|tears|stress|damage|distress|suffering|anguish|agony|sadness|worry)(?![\p{L}\p{N}_'’])/iu;
+/** `Give me cause`, where the word after the person is the noun. */
+const giftPrecedes = /(?<![\p{L}\p{N}_'’])(?:give|gives|gave|given|giving)\s+\p{L}+\s+$/iu;
 /** What stands in front of the noun or the verb: `the cause we share`, `they cause it`. */
 const nounOrVerbPrecedes =
 	/(?<![\p{L}\p{N}_'’])(?:the|a|an|my|your|his|her|its|our|their|this|that|no|any|every|each|one|some|same|good|great|just|lost|worthy|noble|common|main|only|real|root|whose|which|what|of|for|to|do|does|did|not|never|will|would|can|could|may|might|must|shall|should|\p{L}+n['’]t)\s+$/iu;
@@ -149,7 +154,7 @@ const describedNounPrecedes =
 	/(?<![\p{L}\p{N}_'’])(?:the|a|an|my|your|his|her|its|our|their|this|that|any|every|each|one|some)\s+(?:[\p{L}'’-]+\s+)?(?:\p{L}{3,}(?:ous|ful|less|able|ible)|holy|sacred|losing|higher|greater|bigger|better)\s+$/iu;
 /** Words that neither describe the noun nor govern the verb, so only “because” is left. */
 const rulesOutNounAndVerb =
-	/(?<![\p{L}\p{N}_'’])(?:me|him|them|us|it|mine|yours|hers|ours|theirs|\p{L}+sel(?:f|ves)|now|then|here|there|too|though|tonight|today|tomorrow|yesterday|night|day|again|away|down|up|out|off|in|on|over|back|home|around|alone|anymore|anyway|always|forever)\s+$/iu;
+	/(?<![\p{L}\p{N}_'’])(?:me|him|them|us|it|mine|yours|hers|ours|theirs|\p{L}+sel(?:f|ves)|now|then|here|too|though|tonight|today|tomorrow|yesterday|night|day|again|away|down|up|out|off|in|on|over|back|home|around|alone|anymore|anyway)\s+$/iu;
 
 /**
  * Whether `cause` stands for “because.” The word is also an everyday noun and
@@ -171,10 +176,12 @@ function isCauseConjunction(context: SpellingMatchContext): boolean {
  * Whether `cause` could still be the noun or the verb: `a burning cause we
  * share`, `the trouble you cause I forgive`. No list of adjectives is complete,
  * and a safe fix is applied in bulk, so it takes a word that rules both out.
+ * At the start of a phrase only the verb is left to rule out.
  */
 function isCauseUncertain(context: SpellingMatchContext): boolean {
 	const before = textBefore(context);
-	return !opensClause.test(before) && !rulesOutNounAndVerb.test(before);
+	if (opensClause.test(before)) return verbObjectFollows.test(context.text.slice(context.to));
+	return !rulesOutNounAndVerb.test(before) || giftPrecedes.test(before);
 }
 
 /** Whether two strings are one typo apart, including an adjacent transposition. */

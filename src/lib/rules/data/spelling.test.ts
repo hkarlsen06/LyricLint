@@ -246,6 +246,36 @@ describe('standardized spelling data', () => {
 		}
 	});
 
+	it('asks before it touches a cause that opens a phrase as the verb, or follows an adverb', () => {
+		const safety = (text: string) =>
+			lookupSpellingCandidates(text, { language: 'en' }).map(({ safe }) => safe);
+		for (const text of [
+			'Never meant to break you, cause you tears',
+			'I would never leave you, cause you sorrow',
+			'Cause you all this heartache',
+			'Cause you a world of trouble',
+			'Cause everybody pain',
+			'Cause there to be light',
+			'Give me cause I can believe in',
+			'Is there cause I should worry',
+			'All the pain they always cause I feel',
+			'All the damage we forever cause he mends'
+		]) {
+			expect(safety(text), text).toEqual([false]);
+		}
+		for (const text of [
+			'Cause you know me',
+			'Cause you make me smile',
+			"Cause everybody's gone",
+			'Cause everybody knows',
+			"Cause there ain't no light",
+			"Cause baby I'm yours",
+			'Cause it hurts'
+		]) {
+			expect(safety(text), text).toEqual([true]);
+		}
+	});
+
 	it('leaves other languages their own words', () => {
 		expect(replacements('Ey, ich bin hier', 'de')).toEqual([]);
 		expect(replacements('Ei, ei, was für ein Tag', 'de')).toEqual([]);
