@@ -365,6 +365,11 @@ describe('forms the Musixmatch guideline prints as correct', () => {
 	it('reviews direct speech only when it departs from the printed form', () => {
 		expect(has('She said, "Do it again"', 'punctuation.direct-speech')).toEqual([]);
 		expect(has('Dije: "Vuelve"', 'punctuation.direct-speech', 'es')).toEqual([]);
+		// No French source gives the comma, and the line may already have one.
+		for (const text of ['Il dit: "Reviens"', 'Il dit, "Reviens"']) {
+			const [french] = has(text, 'punctuation.direct-speech', 'fr');
+			expect(french?.explanation, text).toContain('may not fit here');
+		}
 		for (const text of ['She said: "Do it"', 'She said, "do it"', 'She said,"Do it"']) {
 			expect(has(text, 'punctuation.direct-speech'), text).toHaveLength(1);
 		}

@@ -1,8 +1,8 @@
 {
 	"formatVersion": 7,
-	"ruleSetVersion": "2026.12.22.5",
-	"generatedAt": "2026-12-22T16:40:39.045Z",
-	"contentHash": "fc1b73518a7d1784e5adf9a261a79615c129a1d3685f8bc28601af848b615ec9",
+	"ruleSetVersion": "2026.12.22.6",
+	"generatedAt": "2026-12-22T17:31:21.163Z",
+	"contentHash": "1da33d0f34248a141233d89a1f8005dec63867cfe87eec43a0fe6192c46e9772",
 	"rules": [
 		{
 			"id": "syntax.unbalanced-brackets",

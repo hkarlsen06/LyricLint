@@ -635,7 +635,7 @@ const speechRule: RuleDefinition = {
 						lang === 'es'
 							? 'In Spanish, words that someone says come after a colon, a space and an opening quotation mark, unless the colon would end the line. This is not for reported or imagined speech, and names of artists, songs or albums in quotation marks are usually not speech.'
 							: lang === 'fr'
-								? 'In French, Musixmatch avoids colons and semicolons unless they are part of a song title that is sung. Check whether someone is speaking here before you change the mark to a comma.'
+								? 'In French, Musixmatch leaves out colons and semicolons unless they are part of a song title that is sung. The comma it puts before speech in other languages may not fit here, so check the line before you change it.'
 								: 'Words that someone says come after a comma, in quotation marks, and start with a capital letter. Quoted names and phrases do not follow this rule. The German community guide has other advice, so leave the text if you are unsure.',
 						lang === 'es' ? ['MXM-ES-I', 'MXM-ES-Q'] : lang === 'fr' ? ['MXM-FR-I'] : general
 					)
