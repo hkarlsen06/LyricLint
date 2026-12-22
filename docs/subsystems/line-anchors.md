@@ -54,6 +54,9 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   inline end is the overlay scrollbar's lane, measured against the scrollport in
   `line-anchoring.svelte.test.ts`. Everything in the gutter is `aria-hidden` all the way
   down. Do not give a gutter control an accessible name and call it done.
+  Showing or hiding it can wrap a line, so it also changes an empty decoration, which makes
+  CodeMirror read line heights again; without that, a song shorter than the sheet keeps its
+  numbers and times a row off (`line-anchoring.svelte.test.ts`, *the timestamp column arriving*).
 - Song's `Timing` section offers the caret's lyric line under `Time one line by hand`, the accessible timing surface: exact seconds,
   quarter-second corrections, playback-time stamping, and clear-one. It uses the same
   stampable-line predicate and anchor effects as the gutter, saving through the existing hook

@@ -337,6 +337,49 @@ describe('line anchoring while transcribing', () => {
 	});
 });
 
+describe('the timestamp column arriving', () => {
+	// Attaching audio narrows the text without redrawing it, and a short song
+	// fills the sheet either way, so nothing else tells CodeMirror a line now
+	// wraps. The numbers and times below it sat a row high until the next click.
+	it('keeps every line number beside its line when a line starts or stops wrapping', async () => {
+		const { handle } = await mount({
+			text: 'the first line runs longest\nsecond line\nthird line'
+		});
+		const lines = () => [...document.querySelectorAll<HTMLElement>('.cm-content .cm-line')];
+		const content = document.querySelector<HTMLElement>('.cm-content')!;
+		// As the workspace sheet does, so a wrap leaves the content's height alone.
+		content.style.minHeight = '400px';
+		const row = lines()[1]!.getBoundingClientRect().height;
+		const first = () => lines()[0]!.getBoundingClientRect().height;
+		const beside = () => {
+			const offsets = lineNumberElements().map((number, index) =>
+				Math.abs(number.getBoundingClientRect().top - lines()[index]!.getBoundingClientRect().top)
+			);
+			expect(offsets).toHaveLength(3);
+			expect(Math.max(...offsets)).toBeLessThan(row / 2);
+		};
+		// The narrowest editor that still holds the first line on one row, so the
+		// column is what wraps it.
+		const editor = content.closest<HTMLElement>('.cm-editor')!;
+		// CodeMirror drops a resize that comes within 75ms of its last update.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		let width = Math.round(editor.getBoundingClientRect().width);
+		while (first() < row * 1.5) editor.style.width = `${(width -= 4)}px`;
+		editor.style.width = `${width + 4}px`;
+		await vi.waitFor(beside);
+		// Outlast that resize, so it cannot stand in for the column's own measure.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+
+		await withColumn(handle);
+		await vi.waitFor(() => expect(first()).toBeGreaterThan(row * 1.5));
+		await vi.waitFor(beside);
+
+		handle.setMediaPlayhead?.(undefined);
+		await vi.waitFor(() => expect(first()).toBeCloseTo(row, 0));
+		await vi.waitFor(beside);
+	});
+});
+
 describe('going back to a [?]', () => {
 	const gaps = 'First line\nSeven silver [?] at noon\nLast [?]';
 	const first = gaps.indexOf('[?]');

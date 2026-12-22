@@ -1656,6 +1656,8 @@ interface LineAnchorOptions {
 	onAnchorsChanged?(): void;
 }
 
+const remeasureWithColumn = Decoration.set(Decoration.line({}).range(0));
+
 /**
  * The timestamp column, on the far side of the text.
  *
@@ -1685,6 +1687,14 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 		// class costs one attribute and lets CSS collapse the column.
 		EditorView.editorAttributes.of((view) =>
 			hasAudio(view.state) ? { class: 'll-has-audio' } : null
+		),
+		// The column narrows the text, so lines can wrap or unwrap. CodeMirror
+		// reads line heights again when the content is redrawn or grows, and a
+		// class does neither when the lyrics are shorter than the sheet: every
+		// number and time below the wrap sat a row high until the next click.
+		// This draws nothing; a decoration changing is what makes it measure.
+		EditorView.decorations.compute([lineAnchorField], (state) =>
+			hasAudio(state) ? remeasureWithColumn : Decoration.none
 		),
 		// Which line numbers are pressable. Gated on there being audio at all, so
 		// the cursor never promises a seek a draft with no song cannot perform.
