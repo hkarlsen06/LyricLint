@@ -286,13 +286,10 @@ The browser suite disables the runner UI because its scaled iframe places some
 component controls under the runner's resize divider, intercepting native clicks.
 Tests still use Playwright and the same desktop and phone browser instances.
 
-The checked-in Bun patch for SvelteKit 3.1.1 fixes its preload traversal when a dependency is
-first visited through a dynamic import and later through a static import. Previously the first
-visit suppressed the static preload, introducing an avoidable network dependency at startup.
-The traversal tracks both the file and whether JavaScript is being collected; dynamic-only
-JavaScript stays deferred and dynamic CSS discovery remains intact. Focused graph tests cover
-shared dependencies and cycles. Bump SvelteKit with the patch in view and verify that a clean
-frozen Bun install still applies it.
+SvelteKit must preload a dependency that is first visited through a dynamic import and later through
+a static import. Losing that preload adds an avoidable network dependency at startup. SvelteKit
+3.5.0 fixed this upstream, so the repository no longer patches it. `module-preloads.test.ts` runs the
+installed traversal over shared dependencies and cycles.
 
 The editor preload helper reads the emitted chunk graph and inserts only missing hints into
 the prerendered workbench, after Kit's hints and before inline styles. It does not hard-code

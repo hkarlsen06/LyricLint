@@ -1,6 +1,8 @@
---- a/dist/index.js
-+++ b/dist/index.js
-@@ -6463,8 +6463,6 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 472714603988533bff6a1ff122b5035962f80a84..26009ccf7801dfbf61e27105550260c35ea4449c 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -6667,8 +6667,6 @@ class ViewState {
      // Checks if a given viewport covers the visible part of the
      // document and not too much beyond that.
      viewportIsAppropriate({ from, to }, bias = 0) {
@@ -9,9 +11,11 @@
          let { top } = this.heightMap.lineAt(from, QueryType.ByPos, this.heightOracle, 0, 0);
          let { bottom } = this.heightMap.lineAt(to, QueryType.ByPos, this.heightOracle, 0, 0);
          let { visibleTop, visibleBottom } = this;
---- a/dist/index.cjs
-+++ b/dist/index.cjs
-@@ -6468,8 +6468,6 @@
+diff --git a/dist/index.js b/dist/index.js
+index 71fdc3208232c21d0133c49f8f67f8be66557395..e75f70d9737f39c88d4ac5ffef5608fb10e3e006 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -6662,8 +6662,6 @@ class ViewState {
      // Checks if a given viewport covers the visible part of the
      // document and not too much beyond that.
      viewportIsAppropriate({ from, to }, bias = 0) {
