@@ -623,6 +623,7 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 			new InputEvent('beforeinput', {
 				bubbles: true,
 				cancelable: true,
+				isComposing: true,
 				data: '´',
 				inputType: 'insertCompositionText'
 			})
@@ -634,6 +635,7 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 			new InputEvent('beforeinput', {
 				bubbles: true,
 				cancelable: true,
+				isComposing: true,
 				data: '´',
 				inputType: 'insertText'
 			})
