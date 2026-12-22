@@ -620,6 +620,42 @@ Have a look at my heart`;
 		}
 	});
 
+	it.each([
+		[
+			'a word repeated across a line break',
+			'[Verse]\nI can see the harbor, yeah\nYeah, the harbor',
+			[]
+		],
+		[
+			'a word joined across a line break',
+			'[Verse]\nTurn the lanterns way up\nTurn them all around',
+			[]
+		],
+		['a cut-off word', '[Verse]\nWell, f- the weather\nTell the whole neighborh\u2014', []],
+		['a marked elision', "[Verse]\nWe gon' dance, so hol' up", []],
+		['a word repeated inside a line', '[Verse]\nWe found the the harbor', ['the the']],
+		['a misspelling before a joining hyphen', '[Verse]\nA harbr-side dance', ['harbr']]
+	])('judges %s with the real engine', async (_case, text, expected) => {
+		const [{ LocalLinter }, { binary }] = await Promise.all([
+			import('harper.js'),
+			import('harper.js/binary')
+		]);
+		const provider = createHarperDiagnosticProvider(async () => new LocalLinter({ binary }));
+
+		try {
+			const diagnostics = await provider.lint({
+				text,
+				document: parseDocument(text),
+				language: 'en',
+				performers: [],
+				revision: 9
+			});
+			expect(diagnostics.map(({ from, to }) => text.slice(from, to))).toEqual(expected);
+		} finally {
+			await provider.dispose();
+		}
+	});
+
 	it('offers the elision mark first against the real dictionary', async () => {
 		// The stub test above pins the synthesis; this one pins the endorsement
 		// it reads: real Harper answering `Killin` with `Killing` in its list.

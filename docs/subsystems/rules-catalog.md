@@ -185,7 +185,8 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
 - Harper is audited by purpose: `disabledHarperLints` names rules whose job contradicts the
   guidance (censoring, register expansion, typography); the `Regionalism` and `Readability`
   kinds drop whole in `appliesToLyrics`; marked g-drops (`runnin'`) are filtered in the
-  provider; unmarked g-drops get a synthesized elision-mark fix only when Harper's own
+  provider, as are words cut off by a dash (`f-`), the elisions in `markedElisions` (`gon'`),
+  and any finding that crosses a line break; unmarked g-drops get a synthesized elision-mark fix only when Harper's own
   suggestions endorse the `-ing` form (`elisionMarkFixes`). Rules that merely misfire stay on.
 - Pending Harper engine imports belong to the provider's lifetime. Disposal cancels
   construction, and `beforeunload` cancels that initialization attempt before WebKit

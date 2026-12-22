@@ -398,6 +398,31 @@ function isMarkedGDrop(text: string, range: TextRange): boolean {
 	);
 }
 
+/** Contractions sung short and marked with an apostrophe, absent from Harper's dictionary. */
+const markedElisions = new Set(["gon'", "hol'"]);
+
+function isMarkedElision(text: string, range: TextRange): boolean {
+	return isApostropheEdgedDictionaryWord(text, range, markedElisions);
+}
+
+/**
+ * A word broken off by a dash (`f- the world`, `I need your mothe\u2014`) is a
+ * fragment by design, so a nearest-word guess at it is never the lyric. A dash
+ * that joins two words (`oh-ohh`) is followed by a letter and keeps its finding.
+ */
+function isCutOffWord(text: string, range: TextRange): boolean {
+	return /^[-\u2013\u2014](?![\p{L}\p{M}\p{N}])/u.test(text.slice(range.to, range.to + 3));
+}
+
+/**
+ * Lyric lines are separate phrases, but without end punctuation Harper reads on
+ * into the next one and sees a repeated word (`yeah` / `Yeah`) or a split one
+ * (`up` / `Turn`).
+ */
+function crossesLineBreak(text: string, range: TextRange): boolean {
+	return /[\r\n]/u.test(text.slice(range.from, range.to));
+}
+
 /**
  * Apply Harper's overlap removal only after LyricLint has removed findings that
  * do not apply to lyrics.
@@ -674,7 +699,7 @@ export function createHarperDiagnosticProvider(
 					try {
 						if (!appliesToLyrics(lint)) continue;
 						const diagnostic = convertLint(lint, projection, request.text, request.revision);
-						if (!diagnostic) continue;
+						if (!diagnostic || crossesLineBreak(request.text, diagnostic)) continue;
 						const owner = ownership.languageAt(diagnostic.from);
 						if (
 							resolveLanguageTag(owner) !== 'en' ||
@@ -688,7 +713,9 @@ export function createHarperDiagnosticProvider(
 							diagnostic.ruleId === 'spelling.harper' &&
 							(isDigitAttachedSpellingFragment(request.text, diagnostic) ||
 								isApostropheEdgedDictionaryWord(request.text, diagnostic, dictionary) ||
-								isMarkedGDrop(request.text, diagnostic))
+								isMarkedGDrop(request.text, diagnostic) ||
+								isMarkedElision(request.text, diagnostic) ||
+								isCutOffWord(request.text, diagnostic))
 						) {
 							continue;
 						}
