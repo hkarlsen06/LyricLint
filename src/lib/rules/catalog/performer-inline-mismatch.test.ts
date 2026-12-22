@@ -9,8 +9,8 @@ describe('performer.inline-mismatch', () => {
 
 		expect(markedText(text, findings)).toEqual(['<i>Second voice</i>', '<b>third voice</b>']);
 		expect(findings.map((finding) => finding.message)).toEqual([
-			'A styled voice is not yet named in the section legend.',
-			'A styled voice is not yet named in the section legend.'
+			'The section header does not name this italic or bold voice.',
+			'The section header does not name this italic or bold voice.'
 		]);
 		expect(findings.every((finding) => finding.fixes === undefined)).toBe(true);
 		// The claim is about the voice, so the ignore keys on the voice: the

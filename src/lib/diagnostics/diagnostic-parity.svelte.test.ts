@@ -175,8 +175,8 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 	});
 
 	it.each([
-		['mxm.numbers.context', 'Review quantity'],
-		['mxm.structure.instrumental', 'Review instrumental interval'],
+		['mxm.numbers.context', 'Review number'],
+		['mxm.structure.instrumental', 'Review instrumental break'],
 		['mxm.transcription.censor-mask', 'Review censored word'],
 		['mxm.transcription.repeat-placeholder', 'Review repeated passage']
 	])('offers the same implemented decision from %s in both surfaces', async (ruleId, label) => {

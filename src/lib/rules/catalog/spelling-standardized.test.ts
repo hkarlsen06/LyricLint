@@ -236,8 +236,8 @@ describe('spelling.standardized', () => {
 		const findings = checkRule(rule, '[Verse]\ndawg with a choppa');
 
 		expect(findings.map((finding) => finding.message)).toEqual([
-			'Review whether “dawg” matches the pronunciation.',
-			'Review whether “choppa” matches the pronunciation.'
+			'Check whether the singer says “dawg”.',
+			'Check whether the singer says “choppa”.'
 		]);
 		expect(findings.every((finding) => finding.fixes?.[0]?.kind === 'preview')).toBe(true);
 		expect(findings.every((finding) => finding.sourceIds.includes('G-AS-SPOKEN'))).toBe(true);

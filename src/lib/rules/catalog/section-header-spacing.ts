@@ -36,7 +36,7 @@ export const sectionHeaderSpacingRule: RuleDefinition = {
 					this,
 					{ from: section.header.from, to: section.header.to },
 					'Add a blank line before this section header.',
-					'The reviewed Genius guidance places headers above distinct song parts but does not explicitly require a blank line. LyricLint suggests one here to make section changes easier to scan.',
+					'LyricLint suggests a blank line here, so it is easy to see where a new section starts. Genius does not explicitly require a blank line.',
 					[
 						replacementFix(
 							context,

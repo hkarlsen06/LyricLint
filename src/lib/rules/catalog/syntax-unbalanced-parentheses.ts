@@ -41,10 +41,9 @@ export function scanParentheses(line: LyricLine): ParenthesisScan {
 }
 
 const explanation =
-	'Parentheses wrap a vocal sitting behind the lead, so every opening mark needs its closing ' +
-	'half on the same line. Detecting the imbalance is a product-safety check derived from that ' +
-	'convention, not an explicit platform catalog of every malformed case. Where the mark ' +
-	'should close is a judgment about the vocal, so no automatic repair is offered.';
+	'Parentheses go around a background vocal, so each one that opens has to close on the same ' +
+	'line. LyricLint cannot hear where the vocal starts or ends, so add the missing parenthesis ' +
+	'yourself or remove this one.';
 
 export const syntaxUnbalancedParenthesesRule: RuleDefinition = {
 	id: 'syntax.unbalanced-parentheses',

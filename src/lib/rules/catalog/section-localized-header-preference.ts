@@ -134,10 +134,10 @@ export const sectionLocalizedHeaderPreferenceRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`Use the reviewed ${preference.languageName} header “${preference.replacement}” instead of “${header.namePart}”.`,
+					`Use the ${preference.languageName} header “${preference.replacement}” instead of “${header.namePart}”.`,
 					chorusFamily
-						? 'The Norwegian community convention uses Chorus when the song has Pre-Chorus or Post-Chorus sections, and Refreng otherwise. Keep Pre-Chorus and Post-Chorus untranslated.'
-						: `The reviewed ${preference.languageName} header for this song part is “${preference.replacement}”. LyricLint recognizes “${header.namePart}” as an alternate name and suggests the catalog spelling.`,
+						? 'The Norwegian Genius community uses Chorus if the song has a Pre-Chorus or Post-Chorus, and Refreng if it does not. Pre-Chorus and Post-Chorus stay in English.'
+						: `“${header.namePart}” is another name for the same song part. The usual ${preference.languageName} header is “${preference.replacement}”.`,
 					[
 						replacementFix(
 							context,

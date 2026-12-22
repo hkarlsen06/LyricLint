@@ -16,8 +16,8 @@ describe('grammar.spanish-contractions', () => {
 		expect(markedText(text, found)).toEqual(['a el', 'de el']);
 		expect(fixInserts(found)).toEqual(['al', 'del']);
 		expect(found.map((finding) => finding.message)).toEqual([
-			'Contract “a el” to “al” in Spanish.',
-			'Contract “de el” to “del” in Spanish.'
+			'Write “a el” as “al” in Spanish.',
+			'Write “de el” as “del” in Spanish.'
 		]);
 		expect(
 			found.every(

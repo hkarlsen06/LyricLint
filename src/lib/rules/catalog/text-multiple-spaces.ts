@@ -92,7 +92,7 @@ export const textMultipleSpacesRule: RuleDefinition = {
 							this,
 							range,
 							'Use one space between these words.',
-							'Consecutive ordinary spaces between words are mechanically detectable formatting residue. LyricLint offers this as a text-hygiene suggestion, not a platform rule about every intentional space.',
+							'There is more than one space here, which often happens when text is pasted. This is a suggestion from LyricLint, not a rule from Genius or Musixmatch. Leave the spaces if they are there on purpose.',
 							[replacementFix(context, 'safe', 'Use one space', range, ' ')]
 						)
 					);

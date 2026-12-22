@@ -5,9 +5,8 @@ import { scanParentheses } from './syntax-unbalanced-parentheses.js';
 const letterOrDigit = /[\p{L}\p{M}\p{N}]/u;
 
 const explanation =
-	'A parenthesized vocal is a word of its own, so the parenthesis does not sit flush against ' +
-	'the letter beside it. Inserting the space is mechanically safe. This spacing check is ' +
-	'derived from how the reviewed ad-lib examples are set, not an explicit platform rule.';
+	'A vocal in parentheses needs a space between it and the words around it. This follows the ' +
+	'ad-lib examples on Genius, which does not state it as a rule.';
 
 export const punctuationParenthesisSpacingRule: RuleDefinition = {
 	id: 'punctuation.parenthesis-spacing',

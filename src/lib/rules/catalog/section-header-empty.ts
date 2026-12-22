@@ -42,7 +42,7 @@ export const sectionHeaderEmptyRule: RuleDefinition = {
 					// resolve from one path and be refused from the other.
 					{ from: section.from, to: header.to },
 					'This section header is empty.',
-					'The brackets are here, but the song part they open is not named, so this line marks nothing. Choose a reviewed header for the language you are transcribing in; LyricLint writes the name between the brackets you already typed and leaves the rest of the line, a performer legend included, exactly as it is.',
+					'The brackets do not name a song part. Choose a header, and LyricLint writes the name between the brackets. The rest of the line, including any performer names, stays the same.',
 					undefined,
 					headerSourceIds(context.language)
 				)

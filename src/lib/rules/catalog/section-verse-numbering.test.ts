@@ -79,7 +79,7 @@ describe('section.verse-numbering', () => {
 		const text = '[Verse]\nFirst\n\n[Verse]\nSecond\n\n[Verse]\nFirst';
 		const found = findings(text);
 
-		expect(found[0]?.explanation).toContain('3 verse headers and 2 distinct verses');
+		expect(found[0]?.explanation).toContain('3 verse headers and 2 different verses');
 		expect(applyRuleFixes(sectionVerseNumberingRule, text)).toBe(
 			'[Verse 1]\nFirst\n\n[Verse 2]\nSecond\n\n[Verse 1]\nFirst'
 		);

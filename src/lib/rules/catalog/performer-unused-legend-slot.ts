@@ -19,12 +19,12 @@ export const performerUnusedLegendSlotRule: RuleDefinition = {
 				diagnostic(
 					this,
 					{ from: edit.from, to: edit.to },
-					'This performer slot is not used in the section.',
-					'The section legend should describe the performer styles that actually occur in its lyrics. Remove the unused slot to keep the header and formatting in sync.',
+					'No lyrics in this section belong to this name in the header.',
+					'A section header should only name voices that sing in the section. No lyrics here have the same formatting as this name, so remove it from the header, or format the lines this voice sings.',
 					[
 						{
 							kind: 'safe',
-							label: 'Remove unused performer slot',
+							label: 'Remove from the header',
 							edit: {
 								baseRevision: context.revision ?? 0,
 								edits: [edit]

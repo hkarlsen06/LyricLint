@@ -25,8 +25,8 @@ export const unknownMarkerRule: RuleDefinition = {
 						diagnostic(
 							this,
 							match,
-							'Use [?] for an incomprehensible lyric.',
-							'This is an exact recognized unknown marker, so replacing only the marker is mechanically safe.',
+							'Use [?] for a lyric you cannot make out.',
+							'This is another way to mark an unclear lyric, and Genius uses [?]. The fix changes only the mark.',
 							[replacementFix(context, 'safe', 'Replace with [?]', match, '[?]')]
 						)
 					)
@@ -92,7 +92,7 @@ export const unknownImprovisedMarkerRule: RuleDefinition = {
 							this,
 							match,
 							`Genius marks an unclear lyric with [?], not «${match.text}».`,
-							'Bare question marks are an improvised placeholder rather than a recognized marker, and the same characters can be deliberate punctuation, so the replacement is offered for review instead of applied mechanically.',
+							'Question marks can also be normal punctuation. Check that they stand for a lyric you cannot make out before you replace them.',
 							[replacementFix(context, 'preview', 'Replace with [?]', match, '[?]')]
 						)
 					);

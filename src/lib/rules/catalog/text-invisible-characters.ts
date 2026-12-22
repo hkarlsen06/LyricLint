@@ -30,9 +30,9 @@ export const textInvisibleCharactersRule: RuleDefinition = {
 				...diagnostic(
 					this,
 					range,
-					'This line ends with invisible whitespace.',
-					'Trailing spaces survive copying without ever being visible in the editor. Removing them changes nothing a reader can see, and the parser already treats a whitespace-only line as a blank one, so no section boundary moves.',
-					[replacementFix(context, 'safe', 'Remove trailing whitespace', range, '')]
+					'This line ends with spaces you cannot see.',
+					'They follow along when you copy the lyrics. Removing them changes nothing that readers can see.',
+					[replacementFix(context, 'safe', 'Remove the spaces', range, '')]
 				),
 				// Every space between two words is trailing whitespace for as long as
 				// it takes to type the next word, and the pause in the middle of that
@@ -59,7 +59,7 @@ export const textInvisibleCharactersRule: RuleDefinition = {
 					this,
 					range,
 					`This is ${invisible.description}, not the character it looks like.`,
-					`Pasted text carries ${invisible.description} that is indistinguishable from an ordinary space, or from nothing at all, while editing, but it is a different character in the copied markup. LyricLint marks it in the editor so the finding has something visible to point at.`,
+					`Text you paste can bring ${invisible.description} with it. It looks like a normal space, or like nothing at all, but it follows along when you copy the lyrics.`,
 					[replacementFix(context, 'safe', invisible.fixLabel, range, invisible.replacement)]
 				)
 			);

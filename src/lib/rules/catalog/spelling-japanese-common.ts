@@ -29,8 +29,8 @@ export const spellingJapaneseCommonRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						match,
-						`Review “${match.text}” as the standard Japanese spelling “${replacement}”.`,
-						'This is the conventional spelling, but phonetic spelling and intentional lyric stylization can preserve the original form.',
+						`The standard Japanese spelling of “${match.text}” is “${replacement}”.`,
+						'Keep the original if it is a phonetic spelling or the artist writes it this way on purpose.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);
 				})

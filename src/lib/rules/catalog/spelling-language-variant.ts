@@ -25,8 +25,8 @@ export const spellingLanguageVariantRule: RuleDefinition = {
 							diagnostic(
 								this,
 								match,
-								'Review this American spelling against the selected British English variant.',
-								'British English accepts “till,” while American English uses “’til.” This is a consistency review, not an automatic replacement.'
+								'This is the American spelling, but British English is selected.',
+								'British English accepts “till,” while American English uses “’til.” Use the same spelling through the whole song.'
 							)
 					);
 				}
@@ -43,8 +43,8 @@ export const spellingLanguageVariantRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						range,
-						'Review this British spelling against the selected American English variant.',
-						'The temporal use appears to be British “till”; American English prefers “’til.” The rule is manual review because “till” also has unrelated meanings.'
+						'This looks like the British spelling, but American English is selected.',
+						'When it means “until,” American English prefers “’til.” Keep “till” if it means something else here.'
 					);
 				});
 			})

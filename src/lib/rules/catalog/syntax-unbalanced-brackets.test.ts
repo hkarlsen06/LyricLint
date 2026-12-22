@@ -11,7 +11,7 @@ describe('syntax.unbalanced-brackets', () => {
 		expect(finding).toMatchObject({
 			from: text.indexOf('\n'),
 			to: text.indexOf('\n'),
-			message: 'Section header has unbalanced brackets.',
+			message: 'The brackets in this section header do not match.',
 			fixes: [
 				{
 					kind: 'safe',
@@ -27,7 +27,7 @@ describe('syntax.unbalanced-brackets', () => {
 		const text = '[[Verse]\nLine';
 		const [finding] = checkRule(rule, text);
 		expect(markedText(text, [finding!])).toEqual(['[[Verse]']);
-		expect(finding?.message).toBe('Section header has unbalanced brackets.');
+		expect(finding?.message).toBe('The brackets in this section header do not match.');
 		expect(finding?.fixes).toBeUndefined();
 	});
 

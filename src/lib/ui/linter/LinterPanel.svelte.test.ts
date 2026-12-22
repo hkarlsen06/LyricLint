@@ -1700,7 +1700,7 @@ describe('retained-only review', () => {
 			diagnostics: [
 				diagnostic({
 					ruleId: 'mxm.numbers.context',
-					message: 'Confirm this number’s meaning before converting it.',
+					message: 'Check whether this number should be a word or digits.',
 					severity: 'manual-review',
 					from: 10,
 					to: 11
@@ -1708,7 +1708,7 @@ describe('retained-only review', () => {
 			]
 		});
 		const view = await render(LinterPanel, { controller });
-		const finding = screen.getByRole('button', { name: 'Review quantity' });
+		const finding = screen.getByRole('button', { name: 'Review number' });
 		const retained = screen.getByRole('region', { name: 'Retained details needing review' });
 		expect(finding.getBoundingClientRect().bottom).toBeLessThan(
 			retained.getBoundingClientRect().top

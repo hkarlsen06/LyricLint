@@ -14,8 +14,8 @@ export const syntaxUnbalancedBracketsRule: RuleDefinition = {
 				diagnostic(
 					this,
 					issue,
-					'Section header has unbalanced brackets.',
-					'Genius guidance establishes bracketed section headers. Detecting a missing delimiter is also a product-safety rule from the parser contract, not an explicit Genius catalog of every malformed case.',
+					'The brackets in this section header do not match.',
+					'A section header needs an opening and a closing square bracket, and the closing one is missing. Without it, LyricLint cannot read the line as a header.',
 					[replacementFix(context, 'safe', 'Insert the missing closing bracket', issue, ']')]
 				)
 			);
@@ -33,8 +33,8 @@ export const syntaxUnbalancedBracketsRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header,
-					'Section header has unbalanced brackets.',
-					'Genius guidance establishes bracketed section headers. This uneven delimiter count is also a product-safety finding from the parser contract, not an explicit Genius catalog of every malformed case.'
+					'The brackets in this section header do not match.',
+					'A section header needs one opening and one closing square bracket. Add the missing bracket or remove the extra one, so LyricLint can read the line as a header.'
 				)
 			);
 		}

@@ -88,11 +88,11 @@ export const sectionImmediateRepeatSpacingRule: RuleDefinition = {
 					this,
 					section.header ? { from: section.header.from, to: section.header.to } : replacementRange,
 					'Keep an immediately repeated song part under one header.',
-					'This section exactly repeats the song part immediately before it. Genius keeps the repeated lyrics, but places both copies together under the same header without a blank separator.',
+					'This section has the same lyrics as the one right before it. Genius keeps both copies, but puts them together under one header with no blank line between them.',
 					[
 						{
 							kind: 'safe',
-							label: 'Join exact repeated part',
+							label: 'Join the two parts',
 							edit: {
 								baseRevision: context.revision ?? 0,
 								edits: [{ ...replacementRange, insert: separator }]

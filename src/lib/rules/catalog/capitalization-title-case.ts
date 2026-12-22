@@ -63,7 +63,7 @@ export const capitalizationTitleCaseRule: RuleDefinition = {
 						this,
 						{ from: line.from, to: line.to },
 						'This line may be capitalized like a title.',
-						'Lyrics use conventional sentence capitalization rather than capitalizing every word. Review this manually because names, acronyms, and intentional styling can look similar.'
+						'Capitalize a lyric line like a normal sentence, not every word. Leave the capitals that belong to names, acronyms, or the artist’s own style.'
 					)
 				);
 			}

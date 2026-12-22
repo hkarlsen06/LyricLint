@@ -41,8 +41,8 @@ export const performerHeaderRequiredRule: RuleDefinition = {
 				diagnostic(
 					this,
 					range,
-					'Styled vocals are not yet named in a performer legend.',
-					'This section differentiates inline voices, but its header does not yet say who they are. The formatting is worth keeping until the voices are known, since it tells the next transcriber a distinct voice sings here. Add a performer legend when the voices are identified, or remove the formatting only if the section no longer needs differentiation.',
+					'The section header does not say who sings the italic or bold lyrics.',
+					'Italic and bold show that another voice sings here. Keep them even if you do not know who it is, because they help the next transcriber. When you know, add the names to the section header. Remove the formatting only if the section does not need to tell voices apart.',
 					[
 						{
 							kind: 'safe',

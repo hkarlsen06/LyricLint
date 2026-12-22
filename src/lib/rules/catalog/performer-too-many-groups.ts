@@ -18,8 +18,8 @@ export const performerTooManyGroupsRule: RuleDefinition = {
 				diagnostic(
 					this,
 					range,
-					'This section has more voice groups than the four formatting slots.',
-					'The source discusses omitting names when too many vocalists prevent concise formatting and gives a more-than-four example for multiple vocal samples; it does not state a universal five-performer ban. Preserve the import while considering a merged group, another section, or explicitly removing differentiation.'
+					'This header has more voices than the four text styles can show.',
+					'Plain, italic, bold, and bold italic can tell four voices apart. Combine some of the voices, split the section, or leave the names and formatting out. Genius suggests leaving names out when there are too many to show clearly, but sets no fixed limit.'
 				)
 			];
 		});

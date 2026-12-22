@@ -12,7 +12,7 @@ import { styleTags, joinLegendGroups, wrapVoiceSpan } from '#lib/serialization/g
 import { diagnostic } from './utils.js';
 
 const SLOT_ORDER =
-	'Section-local performer groups should appear in plain, italic, bold, then bold-italic order.';
+	'The voices in a section header go in this order: plain, italic, bold, bold italic.';
 
 /**
  * The slot each legend group belongs in, keyed by the slot it occupies now.
@@ -97,13 +97,13 @@ function restyleBody(
 
 function orderLabel(ranked: ReadonlyMap<StyleSlot, StyleSlot>, restyles: boolean): string {
 	if (!restyles) {
-		return 'Reorder legend groups';
+		return 'Reorder the names';
 	}
 	// The only way every group lands in plain is one group moving there alone,
 	// and then nothing is reordered or restyled: the markers simply come off.
 	return [...ranked.values()].every((slot) => slot === 1)
 		? 'Remove performer formatting'
-		: 'Restyle in slot order';
+		: 'Fix the formatting order';
 }
 
 /**
@@ -180,10 +180,10 @@ export const performerStyleOrderRule: RuleDefinition = {
 				diagnostic(
 					this,
 					group,
-					'Performer legend styles are out of slot order.',
+					'The voices in this header are formatted in the wrong order.',
 					fix
-						? `${SLOT_ORDER} Shifting them into order rewrites the legend and the section's formatting as one edit, so every group keeps its own performers.`
-						: `${SLOT_ORDER} This section has to be reordered by hand: its styles cannot be remapped without changing which group a passage belongs to.`,
+						? `${SLOT_ORDER} The fix changes the header and the lyrics together, so every voice keeps its own lines.`
+						: `${SLOT_ORDER} Change this section by hand, because an automatic fix could give lyrics to the wrong voice.`,
 					fix ? [fix] : undefined
 				)
 			];

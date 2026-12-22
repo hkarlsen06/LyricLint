@@ -20,7 +20,6 @@ import type {
 	RuleDefinition,
 	TextRange
 } from '#lib/core/types.js';
-import { languagePolicyGaps } from '#lib/profiles/coverage.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { recognizedSectionHeaders } from '#lib/conversion/section-types.js';
 import {
@@ -119,8 +118,8 @@ const labelsRule: RuleDefinition = {
 			const finding = review(
 				this,
 				line,
-				'Review this bracketed label for Musixmatch.',
-				'Musixmatch keeps section and performer tags outside lyric text. Confirm this is metadata; bracketed vocals and uncertain words must remain until their meaning is known. Switching retains recognized Genius metadata separately.'
+				'This line in brackets looks like a label, not a lyric.',
+				'Musixmatch keeps section and performer names outside the lyrics. If this is a label, take it out of the text. If it is sung, or marks words you are unsure of, leave it until you know.'
 			);
 			if (recognizedSectionHeaders(parseDocument(line.text), context.language))
 				finding.readableAsSection = true;
@@ -155,8 +154,8 @@ const censorRule: RuleDefinition = {
 					review(
 						this,
 						match,
-						'Confirm the audible part of this censored word.',
-						'Musixmatch transcribes audible expletives and represents an audio-censored cutoff with a hyphen. Stars do not establish which letters were heard; listen before replacing them.'
+						'Listen for how much of this censored word you can hear.',
+						'Musixmatch writes swear words out when you can hear them. If the recording cuts the word off, write the part you hear and end it with a hyphen.'
 					)
 				)
 		);
@@ -174,8 +173,8 @@ const soundRule: RuleDefinition = {
 				review(
 					this,
 					match,
-					'Confirm whether this is a sound description.',
-					'Musixmatch excludes descriptions of production sounds but retains sung vocalizations. Asterisks alone do not establish that distinction; keep the text until its role is confirmed.'
+					'Check whether this is a sound effect or something sung.',
+					'Musixmatch leaves out descriptions of sounds in the production, but keeps sounds that are sung. Keep the text until you know which one this is.'
 				)
 			)
 		);
@@ -196,7 +195,7 @@ const unknownRule: RuleDefinition = {
 					this,
 					{ from: match.index, to: match.index + match[0].length },
 					'This word still needs transcription.',
-					'The English Musixmatch FAQ rejects question-mark replacement tokens. Keep this uncertainty visible until listening or research establishes the word; deleting the token or inventing lyrics would lose information.'
+					'Musixmatch does not accept question marks in place of a word in English lyrics. Listen again or look the word up. Leave the mark until you know the word, and do not guess.'
 				)
 			);
 		}
@@ -220,7 +219,7 @@ const stanzaRule: RuleDefinition = {
 						this,
 						{ from: block[0].from, to: block[block.length - 1].to },
 						'This lyric block has more than ten lines.',
-						'Musixmatch limits formatted sections to ten physical lyric lines. Choose a break that follows the music and meaning; soft wraps are not extra lines, and a layout break does not establish a new musical tag.'
+						'Musixmatch allows at most ten lines together. Add a blank line where the music and the meaning have a natural break. A long line that wraps on your screen counts as one line.'
 					)
 				);
 			block = [];
@@ -262,8 +261,8 @@ const lineInitialRule: RuleDefinition = {
 					this,
 					context,
 					range,
-					'Review the lowercase line beginning.',
-					'Musixmatch capitalizes lyric line beginnings. Preserve established name casing and review mixed-language context before changing it.',
+					'This line starts with a lowercase letter.',
+					'Musixmatch starts lyric lines with a capital letter. Keep the lowercase letter if a name is written that way, and take care with lines in several languages.',
 					`Capitalize ${match[1]}`,
 					match[1].toLocaleUpperCase(context.language)
 				)
@@ -289,8 +288,8 @@ const sentenceRule: RuleDefinition = {
 					this,
 					context,
 					range,
-					'Review the lowercase sentence beginning.',
-					'Capitalize the start after a question or exclamation when it begins a new sentence. Names and quoted fragments require context.',
+					'This sentence starts with a lowercase letter.',
+					'Use a capital letter if a new sentence starts after the question mark or exclamation mark. Check names and quoted words before you change them.',
 					`Capitalize ${letter}`,
 					letter.toLocaleUpperCase(context.language)
 				);
@@ -324,8 +323,8 @@ const expressiveCaseRule: RuleDefinition = {
 						review(
 							this,
 							line,
-							'Review this line’s expressive capitalization.',
-							'Musixmatch does not use all-caps for shouting or arbitrary title case. Names, acronyms, German nouns and embedded languages require context; no automatic lowercasing is offered.'
+							'This line may have too many capital letters.',
+							'Musixmatch does not use all capitals for shouting, or a capital letter on every word. Keep the capitals that belong to names, acronyms, German nouns or words in another language, and change the rest yourself.'
 						)
 					]
 				: [];
@@ -357,8 +356,8 @@ const parentheticalRule: RuleDefinition = {
 							this,
 							context,
 							edit,
-							'Review capitalization in these backing vocals.',
-							'Ordinary English backing-vocal openings use lowercase inside a lyric line. Pronouns, names and new sentences keep their grammatical capitals.',
+							'Check the capital letters in these backing vocals.',
+							'In English, backing vocals inside a line start in lowercase. The word “I,” names and new sentences keep their capital letter.',
 							`Lowercase “${document.text.slice(edit.from, edit.to)}”`,
 							edit.insert
 						)
@@ -368,8 +367,8 @@ const parentheticalRule: RuleDefinition = {
 						review(
 							this,
 							match,
-							'The Japanese parenthetical case guidance needs review.',
-							'The Japanese FAQ names parenthetical beginnings among capitalization cases, while the main page requires grammar-dependent capitals. Preserve the authored form until this scope is resolved.',
+							'Musixmatch’s guides disagree about capital letters in these parentheses.',
+							'The Japanese FAQ asks for a capital letter at the start of parentheses, while the main page follows normal grammar. Keep what you have written.',
 							['MXM-MAIN', 'MXM-JA-Q']
 						)
 					];
@@ -397,8 +396,8 @@ const parentheticalRule: RuleDefinition = {
 					review(
 						this,
 						match,
-						'Review capitalization in these backing vocals.',
-						'Musixmatch normally uses grammatical case inside backing-vocal parentheses. A name, a new sentence, or another vocal role can justify the capital; do not lowercase all parenthetical lyrics.',
+						'Check the capital letters in these backing vocals.',
+						'Musixmatch follows normal grammar for backing vocals in parentheses. The capital letter is right for a name, a new sentence or another singer’s part. Otherwise, use lowercase.',
 						[lang === 'en' ? 'MXM-EN-Q' : 'MXM-ES-I']
 					)
 				];
@@ -429,8 +428,8 @@ const terminalRule: RuleDefinition = {
 						this,
 						context,
 						match,
-						`Review this terminal ${name}.`,
-						'Musixmatch excludes commas and non-acronym periods at lyric line endings. Acronyms retain their own punctuation; review names and abbreviations before removal.',
+						`This line ends with a ${name}.`,
+						'Musixmatch leaves commas and periods off the end of a line. Keep a period that belongs to an acronym, and check names and abbreviations before you remove it.',
 						`Remove the ${name}`,
 						''
 					)
@@ -451,8 +450,8 @@ const repeatedMarksRule: RuleDefinition = {
 				review(
 					this,
 					match,
-					'Review repeated question or exclamation marks.',
-					'Musixmatch permits these marks with restraint. Keep the mark needed by grammar or delivery; expressive intent and title punctuation require review.'
+					'There are several question or exclamation marks in a row.',
+					'Musixmatch asks you to use these marks sparingly. Keep the one that the grammar or the singing needs. Leave them all if they belong to a title.'
 				)
 			)
 		);
@@ -470,8 +469,8 @@ const interruptionRule: RuleDefinition = {
 				review(
 					this,
 					match,
-					'Confirm the reason for this line-ending interruption.',
-					'Musixmatch uses a hyphen for an unfinished word and an ellipsis for an unfinished sentence or fade-out. A musical pause alone does not establish either; a Genius dropped-word dash cannot be rewritten from shape alone.'
+					'Check why this line breaks off.',
+					'Musixmatch uses a hyphen for a word that is cut off, and three dots for a sentence that is not finished or fades out. A pause in the music needs neither. Listen before you change the mark.'
 				)
 			)
 		);
@@ -551,11 +550,11 @@ const numericRule: RuleDefinition = {
 						this,
 						match,
 						lang === 'fr'
-							? 'Review this number and the French time exceptions.'
-							: 'Confirm this number’s meaning before converting it.',
-						'Musixmatch generally spells quantities through ten and uses digits above ten, with separate rules for dates, phones, decades, names, fixed expressions and times. Exact times and o’clock differ. A value alone does not prove its role or pronunciation; no numeric rewrite is offered.' +
+							? 'Check how to write this number in French.'
+							: 'Check whether this number should be a word or digits.',
+						'Musixmatch usually writes amounts up to ten as words and higher ones as digits. Dates, phone numbers, decades, names, fixed expressions and times have their own rules, and an exact time is written differently from one with o’clock. Check what the number means here and how it is sung.' +
 							(lang === 'fr'
-								? ' The French source is unclear about precise times and the boundary at ten, so authored wording is retained.'
+								? ' The French guide is unclear about exact times and about the number ten, so keep what you have written in those cases.'
 								: ''),
 						sources
 					)
@@ -599,8 +598,8 @@ const standardizedRule: RuleDefinition = {
 						this,
 						context,
 						match,
-						'Review this standardized slang spelling.',
-						'Musixmatch lists a finite set of standardized forms. Apply this form only if the sung word has that meaning; names, dialect and letter-by-letter delivery must remain as heard.',
+						'Musixmatch spells this slang word differently.',
+						'Use the Musixmatch spelling if this is the word that is sung. Keep yours if it is a name, a dialect word or spelled out letter by letter.',
 						`Use ${insert}`,
 						insert
 					)
@@ -632,12 +631,12 @@ const speechRule: RuleDefinition = {
 					review(
 						this,
 						match,
-						'Confirm this quotation’s role and punctuation.',
+						'Check the punctuation before this quotation.',
 						lang === 'es'
-							? 'Spanish direct speech uses a colon, a space and an opening quotation mark, except when the colon would end a line. Indirect speech and hypothetical words differ; quoted artist, song or album names are not necessarily speech.'
+							? 'In Spanish, words that someone says come after a colon, a space and an opening quotation mark, unless the colon would end the line. This is not for reported or imagined speech, and names of artists, songs or albums in quotation marks are usually not speech.'
 							: lang === 'fr'
-								? 'French Musixmatch guidance restricts colons and semicolons except when they belong to a sung song title. Quotation role needs context; do not apply the general comma rule blindly.'
-								: 'The main Musixmatch page introduces direct speech with a comma, quotation marks and a capital. Quoted names and fragments are different roles. The German community supplement has different, advisory punctuation; preserve ambiguous text.',
+								? 'In French, Musixmatch avoids colons and semicolons unless they are part of a song title that is sung. Check whether someone is speaking here before you change the mark to a comma.'
+								: 'Words that someone says come after a comma, in quotation marks, and start with a capital letter. Quoted names and phrases do not follow this rule. The German community guide has other advice, so leave the text if you are unsure.',
 						lang === 'es' ? ['MXM-ES-I', 'MXM-ES-Q'] : lang === 'fr' ? ['MXM-FR-I'] : general
 					)
 				)
@@ -673,9 +672,9 @@ const instrumentalRule: RuleDefinition = {
 						this,
 						line,
 						!hasBefore || !hasAfter
-							? 'An instrumental marker belongs between lyric sections.'
-							: 'Confirm this instrumental interval.',
-						'Musixmatch uses this marker only for more than fifteen consecutive seconds without qualifying lyrics between separately tagged sections, never inside a section or at a track edge. Whole-track instrumental status is separate. Text or two lyric-start times cannot prove the interval.'
+							? '#INSTRUMENTAL belongs between two sections with lyrics.'
+							: 'Check how long this instrumental break is.',
+						'Musixmatch uses this marker only between two sections, when there are more than fifteen seconds in a row without lyrics. It never goes inside a section or at the start or end of the song. A song with no lyrics at all is marked in another way. Listen to check the length, because LyricLint cannot tell from the text.'
 					)
 				);
 			if (lang === 'ja')
@@ -683,8 +682,8 @@ const instrumentalRule: RuleDefinition = {
 					review(
 						this,
 						line,
-						'The instrumental spacing sources disagree.',
-						'The main Musixmatch page requires a blank after the marker; the Japanese FAQ says it is not needed. The authored spacing is retained and no competing fix is offered.',
+						'Musixmatch’s guides disagree about a blank line after #INSTRUMENTAL.',
+						'The main page asks for a blank line, while the Japanese FAQ says it is not needed. Keep what you have written.',
 						['MXM-MAIN', 'MXM-JA-Q']
 					)
 				);
@@ -693,8 +692,8 @@ const instrumentalRule: RuleDefinition = {
 					diagnostic(
 						this,
 						line,
-						'Review the missing blank after the instrumental marker.',
-						'The main Musixmatch guideline puts a blank line after an interior instrumental marker. Confirm the interval and its section placement before changing layout.',
+						'There is no blank line after #INSTRUMENTAL.',
+						'Musixmatch puts a blank line after the marker when it stands between lyrics. Check that the break belongs here before you add one.',
 						[
 							replacementFix(
 								context,
@@ -724,8 +723,8 @@ const spanishPlacementRule: RuleDefinition = {
 						review(
 							this,
 							line,
-							'Review the placement of these secondary vocals.',
-							'Spanish guidance avoids initial or whole-line backing parentheses and punctuation immediately before them. Confirm lead, background, audience and overlapping roles before moving or unwrapping text; the change can affect timing.'
+							'Check where these backing vocals are placed.',
+							'In Spanish, Musixmatch avoids backing vocals in parentheses at the start of a line or on a line of their own, and punctuation right before them. Listen for who sings what before you move them, because the change can affect the timing.'
 						)
 					]
 				: []
@@ -745,8 +744,8 @@ const spanishAcronymRule: RuleDefinition = {
 				review(
 					this,
 					match,
-					'Confirm whether these letters form an acronym.',
-					'The Spanish FAQ writes acronyms in capitals without separating dots or spaces. Sung individual letters, abbreviations and names are different cases; their role cannot be inferred from punctuation alone.'
+					'Check whether these letters are an acronym.',
+					'In Spanish, Musixmatch writes acronyms in capitals without dots or spaces. Leave the dots if these are single letters that are sung, an abbreviation or a name.'
 				)
 			)
 		);
@@ -774,8 +773,8 @@ const spanishAccentsRule: RuleDefinition = {
 					this,
 					context,
 					match,
-					'Review this Spanish accent convention.',
-					'The Musixmatch Spanish FAQ uses these specified words without a written accent. Check quoted names or embedded-language text before changing the form; this is not a general accent-removal rule.',
+					'Musixmatch writes this Spanish word without an accent.',
+					'This word is on a short list in the Spanish FAQ, and other Spanish accents stay. Keep the accent if the word is part of a quoted name or in another language.',
 					`Use ${insert}`,
 					insert
 				);
@@ -783,6 +782,14 @@ const spanishAccentsRule: RuleDefinition = {
 		);
 	}
 };
+
+/** The FAQ does not say how it counts, so both counts are given where they differ. */
+function lineLengthText(text: string): string {
+	const characters = Array.from(text).length;
+	return characters === text.length
+		? `This line has ${characters}.`
+		: `This line has ${characters} or ${text.length}, because the FAQ does not say how to count special characters.`;
+}
 
 const lineLengthRule: RuleDefinition = {
 	id: 'mxm.format.line-length',
@@ -797,8 +804,8 @@ const lineLengthRule: RuleDefinition = {
 						review(
 							this,
 							line,
-							'Review this line against the Spanish character limit.',
-							`The Spanish FAQ limits lines to 70 characters but does not define the Unicode counting unit. This line has ${line.text.length} UTF-16 units and ${Array.from(line.text).length} Unicode code points. Review musical phrasing and the count; do not split automatically at an arbitrary position.`
+							'This line may be too long for Musixmatch.',
+							`The Spanish FAQ limits lines to 70 characters. ${lineLengthText(line.text)} Listen for a natural place to split it, instead of cutting it at the limit.`
 						)
 					]
 				: []
@@ -818,8 +825,8 @@ const frenchMarksRule: RuleDefinition = {
 				review(
 					this,
 					match,
-					'Review this mark under the French guideline.',
-					'French Musixmatch guidance excludes exclamation marks, colons and semicolons, except punctuation that belongs to a sung song title. Preserve title punctuation; a text-only check cannot establish that exception.'
+					'Musixmatch does not use this mark in French lyrics.',
+					'The French guide leaves out exclamation marks, colons and semicolons. Keep the mark only if it is part of a song title that is sung.'
 				)
 			)
 		);
@@ -841,7 +848,7 @@ const frenchQuestionSpaceRule: RuleDefinition = {
 					context,
 					match,
 					'Remove the space before this question mark.',
-					'The French Musixmatch article specifically places a question mark without a preceding space. This lyric convention differs from some ordinary French publishing typography.',
+					'In French, Musixmatch puts the question mark right after the word. Other French texts often have a space there.',
 					'Remove the space',
 					''
 				)
@@ -864,8 +871,8 @@ const frenchElisionRule: RuleDefinition = {
 					this,
 					context,
 					match,
-					'Review the apostrophe in y a.',
-					'The French Musixmatch FAQ writes this spoken form as y a, without an apostrophe. Preserve unrelated quoted names or embedded languages.',
+					'Write “y a” without an apostrophe.',
+					'The French FAQ writes this spoken form as “y a.” Keep the apostrophe if it is part of a quoted name or in another language.',
 					'Use y a',
 					match.text[0] === 'Y' ? 'Y a' : 'y a'
 				)
@@ -890,8 +897,8 @@ const japaneseWidthRule: RuleDefinition = {
 						this,
 						context,
 						match,
-						'Match this punctuation to the preceding character width.',
-						'The Japanese Musixmatch FAQ uses fullwidth question and exclamation marks after fullwidth characters and ASCII marks after halfwidth characters. Only this mark changes; lyric scripts and other character forms stay exact.',
+						'This mark has a different width from the character before it.',
+						'In Japanese, Musixmatch uses full-width marks (！ ？) after full-width characters and half-width marks (! ?) after half-width characters. The fix changes only this mark.',
 						`Use ${insert}`,
 						insert
 					)
@@ -900,6 +907,12 @@ const japaneseWidthRule: RuleDefinition = {
 		);
 	}
 };
+
+/** What `languagePolicyGaps` records for the assistant, in a transcriber's words. */
+const uncheckedDetails = {
+	ar: 'how to write numbers, dialect words and special spellings in Arabic',
+	ko: 'how to write numbers, spaces, shortened words and Latin letters in Korean'
+} as const;
 
 const sourceCoverageRule: RuleDefinition = {
 	id: 'mxm.policy.language-coverage',
@@ -933,8 +946,8 @@ const sourceCoverageRule: RuleDefinition = {
 			review(
 				this,
 				anchor,
-				'Review the language-specific policy coverage.',
-				`${languagePolicyGaps[lang]} General Musixmatch checks run where their scope applies; no English spelling, number conversion or transliteration fallback is used. This is an evidence gap, not a claim that the lyrics are wrong.`
+				'LyricLint has fewer Musixmatch checks for this language.',
+				`LyricLint has not found Musixmatch rules for ${uncheckedDetails[lang]}, so check those yourself. The general Musixmatch checks still run. This does not mean that something is wrong with your lyrics.`
 			)
 		];
 	}

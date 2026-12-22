@@ -17,7 +17,7 @@ describe('section.localized-header-preference', () => {
 
 		expect(markedText(text, [finding!])).toEqual(['Chorus']);
 		expect(finding).toMatchObject({
-			message: 'Use the reviewed Norwegian header “Refreng” instead of “Chorus”.',
+			message: 'Use the Norwegian header “Refreng” instead of “Chorus”.',
 			fixes: [
 				{
 					kind: 'safe',
@@ -36,9 +36,7 @@ describe('section.localized-header-preference', () => {
 			const text = `[${header}]\nEn natt`;
 			const [finding] = checkRule(rule, text, { language: 'no' });
 			expect(markedText(text, [finding!])).toEqual([header]);
-			expect(finding?.message).toBe(
-				`Use the reviewed Norwegian header “Bro” instead of “${header}”.`
-			);
+			expect(finding?.message).toBe(`Use the Norwegian header “Bro” instead of “${header}”.`);
 			expect(applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? [])).toBe('[Bro]\nEn natt');
 		}
 	});

@@ -9,11 +9,11 @@ describe('performer.redundant-markup', () => {
 
 		expect(markedText(text, [finding!])).toEqual(['</i> <i>']);
 		expect(finding).toMatchObject({
-			message: 'Adjacent performer formatting can be merged.',
+			message: 'This italic or bold is split in two and can be joined.',
 			fixes: [
 				{
 					kind: 'safe',
-					label: 'Merge adjacent formatting',
+					label: 'Join the formatting',
 					edit: { baseRevision: testRevision }
 				}
 			]

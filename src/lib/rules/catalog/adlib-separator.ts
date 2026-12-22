@@ -57,7 +57,7 @@ export const adlibSeparatorRule: RuleDefinition = {
 							this,
 							match,
 							'Separate these ad-libs with commas, or join them with hyphens.',
-							'One ad-lib follows another with nothing between them. A comma separates them as distinct calls and a hyphen combines them into one; which one fits is a phrasing call, so both edits are preview-only.',
+							'These ad-libs have nothing between them. Use a comma if each one stands alone, or a hyphen if they are sung as one.',
 							[
 								replacementFix(
 									context,

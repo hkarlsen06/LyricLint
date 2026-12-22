@@ -39,7 +39,7 @@
 </ul>
 
 <p>
-	Some findings also say <strong>LyricLint reading</strong>. That marks a check that is LyricLint's
+	Some findings also say <strong>LyricLint's advice</strong>. That marks a check that is LyricLint's
 	own interpretation of the sources cited after it, rather than something a source states outright.
 </p>
 
@@ -244,13 +244,13 @@
 <p>Some findings ask a question instead, and answering it hides the finding in the same way:</p>
 
 <ul>
-	<li><strong>It's correct</strong>, for a custom section header you meant to use.</li>
-	<li><strong>The performer is unknown</strong>, for a styled voice you cannot name.</li>
+	<li><strong>It's correct</strong>, for a section header of your own that you meant to use.</li>
+	<li><strong>The performer is unknown</strong>, for an italic or bold voice you cannot name.</li>
 </ul>
 
 <p>
 	To bring one back, open the ignored list at the foot of the <strong>Review</strong> tab (it reads,
-	for example, “2 diagnostics ignored”). Each entry shows where it is, and <strong>Restore</strong> returns
+	for example, “2 findings ignored”). Each entry shows where it is, and <strong>Restore</strong> returns
 	it to the list.
 </p>
 

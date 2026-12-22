@@ -6,7 +6,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
 `src/lib/rules/bulk-fix.ts`, `src/lib/diagnostics/fix-batch.ts`,
 `src/lib/diagnostics/fix-receipt.ts`, `src/lib/ui/linter/FixReceipt.svelte`,
 `src/lib/ui/state/panel-view.svelte.ts`, `src/lib/ui/state/whole-document.ts`,
-`src/lib/rules/harper-ids.ts`
+`src/lib/rules/harper-ids.ts`, `src/lib/diagnostics/reworded-messages.ts`
 
 ## The rules
 
@@ -18,8 +18,12 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   full draft context. Action grouping uses draft, rule and decision rather than caption text;
   unrelated findings never gain a shared Undo merely because their copy matches. Undo refuses
   visibly on another draft, preserving its choices and asking the reader to open the original.
-  `rules/names.ts` owns readable labels shared by feedback and the ignored list. A label change
-  never changes stored rule IDs or per-occurrence choices.
+  `rules/names.ts` owns the names shared by feedback and the ignored list; each is the check's
+  guide title, and `reference.test.ts` compares the two. A name change never changes stored
+  rule IDs or per-occurrence choices.
+- A stored ignore is keyed on the finding's `message`. Rewording a message adds the old wording
+  to `reworded-messages.ts`, or every finding set aside under it comes back. An explanation or a
+  fix label is in no key and can change freely.
 
 - A bracketed Musixmatch label that is a complete Genius header naming a reviewed song part
   carries `readableAsSection`, set by the rule itself, and both surfaces then offer

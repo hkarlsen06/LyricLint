@@ -31,7 +31,7 @@ export const soundEffectAsterisksRule: RuleDefinition = {
 							this,
 							match,
 							'Use asterisks around this likely sound effect.',
-							'The braces wrap a recognized sound-effect phrase. Confirm the contextual classification before replacing the wrapper.',
+							'The words in the curly braces look like a sound effect, and Genius writes those between asterisks. Check that this is a sound and not a lyric before you replace the braces.',
 							[
 								replacementFix(
 									context,
@@ -58,7 +58,7 @@ export const soundEffectAsterisksRule: RuleDefinition = {
 						this,
 						header,
 						'This header looks like a sound effect that should use asterisks.',
-						'The bracketed text matches recognized sound-effect vocabulary, so it may be notation rather than a section header. Confirm before replacing it.',
+						'The words in the brackets look like a sound, not a song part. Check that this is not a section header before you replace it.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, header, replacement)]
 					)
 				);

@@ -62,7 +62,7 @@
 	const mixed = $derived(ignoredCount > 0 && acceptedCount > 0);
 
 	function countOf(total: number): string {
-		return `${total} ${total === 1 ? 'diagnostic' : 'diagnostics'}`;
+		return `${total} ${total === 1 ? 'finding' : 'findings'}`;
 	}
 
 	// One suppression, two answers, and the summary states whichever of them this

@@ -7,7 +7,7 @@ import { diagnostic } from './utils.js';
  * acceptance the picker writes at mint time must carry the exact message the
  * rule will report, or the stored key never matches the finding it answers.
  */
-export const unknownVoiceMessage = 'A styled voice is not yet named in the section legend.';
+export const unknownVoiceMessage = 'The section header does not name this italic or bold voice.';
 
 export const performerInlineMismatchRule: RuleDefinition = {
 	id: 'performer.inline-mismatch',
@@ -32,7 +32,7 @@ export const performerInlineMismatchRule: RuleDefinition = {
 					this,
 					firstSpan,
 					unknownVoiceMessage,
-					'The styled lyrics mark a distinct voice the header does not identify. The formatting itself is worth keeping, since it tells the reader, and the next transcriber, that a separate voice sings here. When the voice is known, choose the section voice and this styled voice to add the missing performer legend without changing the lyrics.'
+					'The formatting shows that a separate voice sings here, but the header does not say who. Keep the formatting, because it helps readers and the next transcriber. When you know who it is, choose the performers for this section to add the missing name to the header. The lyrics stay the same.'
 				);
 				// The claim is about the voice, so its ignore keys on the voice:
 				// answering `The performer is unknown` has to survive every later

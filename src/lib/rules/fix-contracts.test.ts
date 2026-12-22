@@ -33,7 +33,7 @@ const contracts: FixContract[] = [
 		range: [8, 11],
 		expected: '[Verse]\nVoice',
 		kind: 'preview',
-		label: 'Remove markup'
+		label: 'Remove the tags'
 	},
 	{
 		id: 'section.header-language',
@@ -84,7 +84,7 @@ const contracts: FixContract[] = [
 		range: [12, 20],
 		expected: '[Chorus: A, <i>C</i> & <b>B</b>]\nLine',
 		kind: 'preview',
-		label: 'Reorder legend groups'
+		label: 'Reorder the names'
 	},
 	{
 		id: 'performer.style-order',
@@ -102,7 +102,7 @@ const contracts: FixContract[] = [
 		range: [8, 16],
 		expected: '[Verse: A & <i>B</i>]\nOne\n<i>Two</i>',
 		kind: 'preview',
-		label: 'Restyle in slot order'
+		label: 'Fix the formatting order'
 	},
 	{
 		id: 'performer.redundant-markup',

@@ -218,7 +218,7 @@ test.each([360, 390])(
 				...range
 			})
 		);
-		const heading = await screen.findByRole('heading', { name: 'Review quantity' });
+		const heading = await screen.findByRole('heading', { name: 'Review number' });
 		await waitFor(() => expect(heading).toHaveFocus());
 		expect(editor.closest<HTMLElement>('.editor-region')!.inert).toBe(true);
 		expect(editor.closest('.editor-region')).not.toBeVisible();
@@ -480,7 +480,7 @@ test('revealing an ignored finding opens its lyrics without restoring it or focu
 	await fireEvent.click((await screen.findAllByRole('button', { name: /^Go to / }))[0]);
 	await fireEvent.click(screen.getByRole('button', { name: 'Ignore' }));
 	await fireEvent.click(screen.getByRole('button', { name: 'All findings' }));
-	await fireEvent.click(screen.getByRole('button', { name: '1 diagnostic ignored' }));
+	await fireEvent.click(screen.getByRole('button', { name: '1 finding ignored' }));
 	await fireEvent.click(screen.getByRole('button', { name: 'Show [Verse] · Line 2' }));
 	const editor = screen.getByLabelText<HTMLTextAreaElement>('Lyrics editor');
 	await waitFor(() => expect(editor.closest<HTMLElement>('.editor-region')!.inert).toBe(false));
@@ -490,7 +490,7 @@ test('revealing an ignored finding opens its lyrics without restoring it or focu
 	expect(controller.ignoredDiagnosticKeys).toHaveLength(1);
 	await fireEvent.click(navigation.getByRole('button', { name: /^Review/ }));
 	expect(screen.getAllByRole('button', { name: /^Go to / })).toHaveLength(1);
-	expect(screen.getByRole('button', { name: '1 diagnostic ignored' })).toBeTruthy();
+	expect(screen.getByRole('button', { name: '1 finding ignored' })).toBeTruthy();
 });
 
 test('typing away an open phone finding leaves the caret where the user is typing', async () => {

@@ -182,6 +182,10 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   drops covered findings), never teaching `dictionaryWords` a word the catalog thinks is
   wrong. `harper.test.ts` drives the real rule, and the real WASM above 200 characters
   (the readability-dedup ordering must not regress behind a mock).
+- A `message`, an `explanation` and a fix label are written for somebody using LyricLint for the
+  first time: what is wrong, then what to do. No words for how the check works (`preview`,
+  `mechanical`, `reviewed`, `pack`, `slot`, `legend`, `markup`), and italic or bold by name.
+  `harper.ts` words Harper's findings itself (`messageFor`) wherever Harper offers a replacement.
 - Harper runs only the lints in `lyricHarperLints` (`harper-lints.ts`); the rest are off,
   including any an upgrade adds. A lint is listed when it finds a mistake a typist makes and
   a listener cannot hear: a slip of the keys or a sound-alike. Lints about the singer's

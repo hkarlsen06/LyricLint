@@ -20,7 +20,7 @@ describe('syntax.unsupported-voice-markup', () => {
 
 		expect(markedText(text, found)).toEqual(['<u>', '</u>']);
 		expect(found.every((finding) => finding.fixes?.[0]?.kind === 'preview')).toBe(true);
-		expect(found.every((finding) => finding.fixes?.[0]?.label === 'Remove markup')).toBe(true);
+		expect(found.every((finding) => finding.fixes?.[0]?.label === 'Remove the tags')).toBe(true);
 		expect(found.every((finding) => finding.fixes?.[0]?.edit.baseRevision === testRevision)).toBe(
 			true
 		);
@@ -105,10 +105,10 @@ describe('syntax.unsupported-voice-markup', () => {
 		const found = checkRule(rule, text);
 
 		expect(found.map((finding) => finding.fixes?.map((fix) => fix.label))).toEqual([
-			['Replace with <i>', 'Remove markup'],
-			['Replace with <i>', 'Remove markup'],
-			['Replace with <b>', 'Remove markup'],
-			['Replace with <b>', 'Remove markup']
+			['Replace with <i>', 'Remove the tags'],
+			['Replace with <i>', 'Remove the tags'],
+			['Replace with <b>', 'Remove the tags'],
+			['Replace with <b>', 'Remove the tags']
 		]);
 		// Either end of a pair rewrites both tags, and the result is supported.
 		const italic = '[Verse]\n<i>Blair wakes the pines</i> and <strong>Casey answers</strong>';
@@ -135,7 +135,7 @@ describe('syntax.unsupported-voice-markup', () => {
 		expect(parseDocument(reordered).syntaxIssues).toEqual([]);
 		// A bold wrapper around more than the one italic passage is not that slot.
 		const wider = checkRule(rule, '[Verse]\n<b>One and <i>two</i></b>');
-		expect(wider.every((finding) => finding.fixes?.[0]?.label === 'Remove markup')).toBe(true);
+		expect(wider.every((finding) => finding.fixes?.[0]?.label === 'Remove the tags')).toBe(true);
 	});
 
 	it('rewrites a legend slot the same two ways and keeps removal second', () => {
@@ -143,7 +143,7 @@ describe('syntax.unsupported-voice-markup', () => {
 		const [nestedFinding] = checkRule(rule, nested);
 		expect(nestedFinding?.fixes?.map((fix) => fix.label)).toEqual([
 			'Replace with <i><b>…</b></i>',
-			'Remove markup'
+			'Remove the tags'
 		]);
 		expect(applyFix(nested, nestedFinding)).toBe('[Verse: Avery, <i><b>Blair</b></i>]\nA line');
 		expect(checkRule(rule, '[Verse: Avery, <i><b>Blair</b></i>]\nA line')).toEqual([]);
@@ -157,7 +157,7 @@ describe('syntax.unsupported-voice-markup', () => {
 	it('does not offer a legend removal that would empty the slot', () => {
 		const [finding] = checkRule(rule, '[Verse: <u></u>]\nA line');
 
-		expect(finding?.message).toBe('Unsupported performer markup in the section legend.');
+		expect(finding?.message).toBe('A formatting tag in this header cannot show who is singing.');
 		expect(finding?.fixes).toBeUndefined();
 	});
 });

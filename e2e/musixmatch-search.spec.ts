@@ -73,7 +73,7 @@ for (const setting of [
 					await expect(page).toHaveURL(/\/guidelines\/musixmatch\/\?q=numbers$/u);
 				}
 				await search.fill('mxm');
-				const gap = results.filter({ hasText: 'Language-specific evidence still missing' });
+				const gap = results.filter({ hasText: 'A language with fewer Musixmatch checks' });
 				await expect(gap).toHaveCount(1);
 				await expect(gap).toContainText('LyricLint check');
 				await search.fill('zzzzzznomatchingconvention');
@@ -119,17 +119,17 @@ test('standalone Musixmatch check search keeps examples, sources and detail link
 	await expect(results.first()).toBeAttached();
 	await expect(results.filter({ hasNotText: 'LyricLint check' })).toHaveCount(0);
 	const result = results
-		.filter({ hasText: 'A number without established context' })
+		.filter({ hasText: 'A number as a word or as digits' })
 		.locator(':scope > a');
 	await expect(result).toHaveAttribute('href', /q=numbers&scope=rules/u);
 	await result.click();
 	await expect(
-		page.getByRole('heading', { name: 'A number without established context', exact: true })
+		page.getByRole('heading', { name: 'A number as a word or as digits', exact: true })
 	).toBeVisible();
 	const check = page.locator('main');
 	await expect(check.getByText('Requires review under this check', { exact: true })).toBeAttached();
 	await expect(check.getByText('Accepted by this rule', { exact: true })).toBeAttached();
-	await expect(check).toContainText('A value alone does not prove its role or pronunciation');
+	await expect(check).toContainText('Check what the number means here and how it is sung');
 	await expect(check.locator('a[href^="https://"]').first()).toBeAttached();
 });
 

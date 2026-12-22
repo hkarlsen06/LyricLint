@@ -9,11 +9,11 @@ describe('performer.unused-legend-slot', () => {
 
 		expect(markedText(text, [finding!])).toEqual(['A & <i>B</i>']);
 		expect(finding).toMatchObject({
-			message: 'This performer slot is not used in the section.',
+			message: 'No lyrics in this section belong to this name in the header.',
 			fixes: [
 				{
 					kind: 'safe',
-					label: 'Remove unused performer slot',
+					label: 'Remove from the header',
 					edit: { baseRevision: testRevision }
 				}
 			]

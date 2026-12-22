@@ -13,7 +13,7 @@ describe('section.immediate-repeat-spacing', () => {
 			fixes: [
 				{
 					kind: 'safe',
-					label: 'Join exact repeated part',
+					label: 'Join the two parts',
 					edit: { baseRevision: testRevision }
 				}
 			]

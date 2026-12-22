@@ -262,7 +262,7 @@ describe('confirmed semantic review scopes', () => {
 			diagnostics
 				.filter((finding) => finding.ruleId === 'mxm.structure.instrumental')
 				.map((finding) => finding.message)
-		).toEqual(['Review the missing blank after the instrumental marker.']);
+		).toEqual(['There is no blank line after #INSTRUMENTAL.']);
 	});
 	it('does not treat literal markers as facts and restores review after recording or language changes', () => {
 		expect(

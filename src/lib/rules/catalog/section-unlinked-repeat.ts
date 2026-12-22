@@ -172,7 +172,7 @@ export const sectionUnlinkedRepeatRule: RuleDefinition = {
 			const differing = members.length - matching.length;
 			const explanation =
 				matching.length === members.length
-					? `This song part appears ${members.length} times, and every copy already matches or is still empty. Linked, editing one edits them all, so a correction can never land in just one copy.`
+					? `This song part appears ${members.length} times, and every copy already matches or is still empty. If you link them, a change in one changes them all.`
 					: `This song part appears ${members.length} times, and ${differing} of the copies ${differing === 1 ? 'is' : 'are'} sung a little differently. Linking ties only the words they share, and the differences are kept exactly as they are.`;
 			diagnostics.push({
 				...diagnostic(

@@ -16,7 +16,7 @@ describe('repeat.placeholder', () => {
 
 		expect(markedText(text, findings)).toEqual(['Chorus x2']);
 		expect(findings.map((finding) => finding.message)).toEqual([
-			'Write repeated lyrics instead of a section-count placeholder.'
+			'Write out the repeated lyrics instead of a count.'
 		]);
 		expect(findings[0]?.fixes).toBeUndefined();
 	});
@@ -27,7 +27,7 @@ describe('repeat.placeholder', () => {
 
 		expect(markedText(text, findings)).toEqual(['Repeat Chorus', 'Chorus (x2)']);
 		expect(findings.map((finding) => finding.message)).toEqual([
-			'Write repeated lyrics instead of a section-count placeholder.',
+			'Write out the repeated lyrics instead of a count.',
 			'Write the repeated lyrics instead of this placeholder.'
 		]);
 	});

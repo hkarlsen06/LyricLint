@@ -1525,7 +1525,7 @@ describe('EditorPane', () => {
 			ruleId: 'performer.inline-mismatch',
 			from: styledFrom,
 			to: styledTo,
-			message: 'A styled voice is not yet named in the section legend.'
+			message: 'The section header does not name this italic or bold voice.'
 		});
 		const editorCallbacks: LyricEditorCallbacks = {
 			...callbacks(),
@@ -1611,7 +1611,7 @@ describe('EditorPane', () => {
 			ruleId: 'performer.inline-mismatch',
 			from: styledFrom,
 			to: styledTo,
-			message: 'A styled voice is not yet named in the section legend.'
+			message: 'The section header does not name this italic or bold voice.'
 		});
 		const editorCallbacks: LyricEditorCallbacks = {
 			...callbacks(),

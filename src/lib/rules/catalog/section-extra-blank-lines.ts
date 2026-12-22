@@ -69,7 +69,7 @@ export const sectionExtraBlankLinesRule: RuleDefinition = {
 					// No count in the message: it would be rewritten on every line the
 					// user deletes, which is a card replacing itself mid-correction.
 					'Leave one blank line between song parts.',
-					'The reviewed Genius guidance places headers above distinct song parts and does not say how many empty lines go between them. LyricLint keeps the separation to a single blank line so the gaps down a transcription stay even.',
+					'LyricLint suggests one blank line, so the spacing is the same through the whole song. Genius does not say how many empty lines go between song parts.',
 					[replacementFix(context, 'safe', 'Remove extra blank lines', extra, '')]
 				)
 			);

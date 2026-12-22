@@ -191,7 +191,7 @@ describe('Musixmatch transcription and structure', () => {
 		expect(japanese.every((finding) => !finding.fixes)).toBe(true);
 		expect(japanese.some((finding) => finding.sourceIds.includes('MXM-JA-Q'))).toBe(true);
 		expect(has('#INSTRUMENTAL', 'structure.instrumental')[0].message).toContain(
-			'between lyric sections'
+			'between two sections'
 		);
 	});
 });
@@ -320,7 +320,7 @@ describe('Musixmatch formatting and language exceptions', () => {
 	it('uses French lyric punctuation with title exceptions and a narrow elision form', () => {
 		const [mark] = has('Reviens!', 'punctuation.french-marks', 'fr');
 		expect(mark.fixes).toBeUndefined();
-		expect(mark.explanation).toContain('sung song title');
+		expect(mark.explanation).toContain('song title that is sung');
 		const text = 'Tu reviens ?';
 		const [spacing] = has(text, 'punctuation.french-question-space', 'fr');
 		expect(fixedText(text, spacing)).toBe('Tu reviens?');
@@ -348,7 +348,7 @@ describe('Musixmatch formatting and language exceptions', () => {
 			const [gap] = has(text, 'policy.language-coverage', language);
 			expect(gap.severity).toBe('manual-review');
 			expect(gap.fixes).toBeUndefined();
-			expect(gap.explanation).toContain('evidence gap');
+			expect(gap.explanation).toContain('does not mean that something is wrong');
 		}
 		expect(has('', 'policy.language-coverage', 'ar')).toEqual([]);
 	});
@@ -491,7 +491,7 @@ describe('explicit lyric language ranges', () => {
 			languageRanges: [{ from: text.indexOf('ENCORE'), to: text.length, language: 'fr' }]
 		});
 		const [finding] = diagnostics.filter((item) => item.ruleId === 'mxm.format.expressive-case');
-		expect(finding.explanation).toContain('explicit language boundary');
+		expect(finding.explanation).toContain('marked as another language');
 		expect(finding.fixes).toBeUndefined();
 	});
 

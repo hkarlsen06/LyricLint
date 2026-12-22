@@ -783,7 +783,7 @@ describe('Workspace and toolbar', () => {
 		await waitFor(() =>
 			expect(document.activeElement).toBe(
 				screen.getByRole('button', {
-					name: 'Go to “Verse” conflicts with the reviewed French header pack.'
+					name: 'Go to “Verse” is not a header in the selected language, French.'
 				})
 			)
 		);

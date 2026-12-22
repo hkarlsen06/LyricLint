@@ -78,7 +78,7 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 						this,
 						header.ordinalRange,
 						'Number Part headers with Roman numerals.',
-						'The Genius section guide keeps Arabic numbers for verses and labels the parts of a song Part I, Part II, Part III.',
+						'The Genius section guide uses 1, 2, 3 for verses, and writes the parts of a song as Part I, Part II, Part III.',
 						[
 							replacementFix(
 								context,
@@ -98,7 +98,7 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 					this,
 					header.ordinalRange ?? removal,
 					`Do not number ${part} headers.`,
-					'The Genius section guide reserves enumeration for verses.',
+					'The Genius section guide keeps numbers for verses.',
 					[replacementFix(context, 'preview', 'Remove section number', removal, '')],
 					sourceIds
 				)
@@ -120,10 +120,10 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 					diagnostic(
 						this,
 						header.ordinalRange,
-						'Do not number a song with only one distinct verse.',
+						'This song has only one verse, so it needs no number.',
 						loneTerm
-							? `If a song contains only one verse, the reviewed ${pack.displayName} catalog heads it “${loneTerm}”, even when that verse repeats.`
-							: 'If a song contains only one verse, the Genius section guide leaves it unnumbered even when that verse repeats.',
+							? `In ${pack.displayName}, the only verse of a song has the header “${loneTerm}”, even if it repeats.`
+							: 'The Genius section guide does not number the only verse of a song, even if it repeats.',
 						[
 							loneTerm
 								? replacementFix(
@@ -167,7 +167,7 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 						this,
 						header.ordinalRange,
 						`This verse should be numbered ${expected}.`,
-						'Distinct verses are numbered in ascending order; an exact repeated verse keeps the number of its first occurrence.',
+						'Verses are numbered in order. A verse that repeats word for word keeps the number it had the first time.',
 						[
 							replacementFix(
 								context,
@@ -205,13 +205,13 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 		const scope =
 			verses.length === uniqueBodies.size
 				? `This song has ${verses.length} verses, and each one has different words.`
-				: `This song has ${verses.length} verse headers and ${uniqueBodies.size} distinct verses; an exact repeated verse keeps the number of its first occurrence.`;
+				: `This song has ${verses.length} verse headers and ${uniqueBodies.size} different verses. A verse that repeats word for word keeps the number it had the first time.`;
 		const only = wanted.length === 1;
 		const finding = diagnostic(
 			this,
 			{ from: lead.header.from, to: lead.header.to },
 			only ? `This verse should be numbered ${lead.expected}.` : "Number this song's verses.",
-			`${scope} The Genius section guide enumerates distinct verses in ascending order, so a reader can tell which verse is which.`,
+			`${scope} The Genius section guide numbers different verses in order, so readers can tell them apart.`,
 			[
 				{
 					kind: 'preview',

@@ -139,7 +139,7 @@ export const sectionHeaderProseRule: RuleDefinition = {
 						this,
 						range,
 						`Write this section header as ${finding.replacement}.`,
-						`Genius marks song parts with a bracketed header. “${line.text.trim()}” names a reviewed song part but is written as a plain line, so it reads as a lyric and no section is created. The bracketed form keeps the same part name.`,
+						`Genius writes section headers in square brackets. “${line.text.trim()}” is the name of a song part, but without brackets it counts as a line of lyrics.`,
 						[
 							replacementFix(
 								context,

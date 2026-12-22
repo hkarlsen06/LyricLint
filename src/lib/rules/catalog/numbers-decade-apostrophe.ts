@@ -61,7 +61,7 @@ export const numbersDecadeApostropheRule: RuleDefinition = {
 						this,
 						match,
 						`Use ${wordings.map((wording) => `“${wording}”`).join(' or ')} instead of “${match.text}”.`,
-						"An apostrophe stands in for the dropped century, so it goes before the numerals ('90s); an age range or a plain plural takes none (90s). An apostrophe after the numerals reads as a possessive, which a line can genuinely mean, so check the reading before replacing.",
+						"For a decade, the apostrophe goes in front, where the century is left out ('90s). An age range or a plain plural has none (90s). An apostrophe after the number means that something belongs to it. Check which one the line means before you replace it.",
 						wordings.map((wording) =>
 							replacementFix(context, 'preview', `Replace with ${wording}`, match, wording)
 						)

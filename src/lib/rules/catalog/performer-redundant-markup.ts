@@ -36,12 +36,12 @@ export const performerRedundantMarkupRule: RuleDefinition = {
 						diagnostic(
 							this,
 							{ from: closingRange.from, to: openingRange.to },
-							'Adjacent performer formatting can be merged.',
-							'The same performer style is split into adjacent wrappers. Keep one wrapper around the continuous passage to minimize formatting markers.',
+							'This italic or bold is split in two and can be joined.',
+							'The same formatting ends and starts again right away. One pair of tags around the whole passage is enough.',
 							[
 								{
 									kind: 'safe',
-									label: 'Merge adjacent formatting',
+									label: 'Join the formatting',
 									edit: {
 										baseRevision: context.revision ?? 0,
 										edits: [
@@ -86,12 +86,12 @@ export const performerRedundantMarkupRule: RuleDefinition = {
 					diagnostic(
 						this,
 						{ from: closingRange.from, to: openingRange.to },
-						'Adjacent performer formatting can be merged.',
-						'The same performer style ends and immediately starts again on the next line. Keep one wrapper around the continuous passage to minimize formatting markers.',
+						'This italic or bold is split in two and can be joined.',
+						'The same formatting ends here and starts again on the next line. One pair of tags around the whole passage is enough.',
 						[
 							{
 								kind: 'safe',
-								label: 'Merge adjacent formatting',
+								label: 'Join the formatting',
 								edit: {
 									baseRevision: context.revision ?? 0,
 									edits: [

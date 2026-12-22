@@ -20,9 +20,9 @@ export function conversionReviewAction(
 				? { kind: 'sections', label: 'Convert Genius headers to sections' }
 				: undefined;
 		case 'mxm.numbers.context':
-			return { kind: 'quantity', label: 'Review quantity' };
+			return { kind: 'quantity', label: 'Review number' };
 		case 'mxm.structure.instrumental':
-			return { kind: 'instrumental', label: 'Review instrumental interval' };
+			return { kind: 'instrumental', label: 'Review instrumental break' };
 		case 'mxm.transcription.censor-mask':
 			return { kind: 'censor', label: 'Review censored word' };
 		case 'mxm.transcription.repeat-placeholder':

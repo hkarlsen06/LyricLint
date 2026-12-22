@@ -64,8 +64,8 @@ describe('a batch reached from a card is the change the card previewed', () => {
 
 	it('keeps the same label under different rules apart', () => {
 		const diagnostics = [
-			diagnostic('spelling.standardized', 0, 3, [fix('Remove markup', 0, 3, '')]),
-			diagnostic('syntax.unsupported-voice-markup', 10, 13, [fix('Remove markup', 10, 13, '')])
+			diagnostic('spelling.standardized', 0, 3, [fix('Remove the tags', 0, 3, '')]),
+			diagnostic('syntax.unsupported-voice-markup', 10, 13, [fix('Remove the tags', 10, 13, '')])
 		];
 		const source = diagnostics[0];
 

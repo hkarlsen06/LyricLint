@@ -24,14 +24,11 @@ test.describe('Musixmatch guide', () => {
 		const conflict = page.locator('#mx-ja05');
 		await expect(conflict).toContainText('Unresolved source scope');
 		await expect(conflict.getByRole('link', { name: 'Japanese FAQ' })).toBeVisible();
-		await conflict
-			.locator('summary')
-			.filter({ hasText: 'An instrumental interval needing review' })
-			.click();
-		await conflict.getByRole('link', { name: 'An instrumental interval needing review' }).click();
+		await conflict.locator('summary').filter({ hasText: 'An instrumental break to check' }).click();
+		await conflict.getByRole('link', { name: 'An instrumental break to check' }).click();
 		await expect(page).toHaveURL(/\/guidelines\/checks\/mxm-structure-instrumental\//u);
 		await expect(
-			page.getByRole('heading', { name: 'An instrumental interval needing review', exact: true })
+			page.getByRole('heading', { name: 'An instrumental break to check', exact: true })
 		).toBeVisible();
 		await expect(page.getByText('Requires review under this check', { exact: true })).toBeVisible();
 	});

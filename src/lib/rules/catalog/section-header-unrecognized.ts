@@ -76,8 +76,8 @@ export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`Review the custom section header “${header.namePart}”.`,
-					`“${header.namePart}” is not in any reviewed section-header catalog. It may be intentional, but it could also be a typo. Confirm it manually; LyricLint preserves the text and does not guess a replacement.`,
+					`LyricLint does not know the section header “${header.namePart}”.`,
+					'It may be a typo, or a name you chose on purpose. Correct it if it is wrong, or keep it if it is right.',
 					undefined,
 					orderedSourceIds(
 						context.language,

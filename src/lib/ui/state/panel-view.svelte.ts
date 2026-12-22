@@ -284,7 +284,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 
 	function setIgnored(diagnosticKey: string, ignored: boolean, draftId = deps.draftId()): boolean {
 		if (draftId !== deps.draftId()) {
-			const message = "Open the original 'scribe to undo this finding change.";
+			const message = "This was in another 'scribe. Open that one to undo it.";
 			feedback.announce(message);
 			feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
 			return false;
@@ -499,7 +499,9 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 		activeDiagnosticKey = undefined;
 		leadDecision = undefined;
 		if (!edit || edit.baseRevision !== deps.snapshot().revision) {
-			feedback.announce('This fix is stale. Review the current diagnostic before applying it.');
+			feedback.announce(
+				'The lyrics changed after this fix was suggested. Check the finding again before you apply it.'
+			);
 			return false;
 		}
 		const before = deps.snapshot().text;
@@ -907,18 +909,18 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			// the finding was ignored.
 			const accepted = acceptsDiagnosticAsCorrect(diagnostic);
 			const message = accepted
-				? `Marked this “${ruleName(diagnostic.ruleId)}” diagnostic as correct for this 'scribe.`
-				: `Ignored this “${ruleName(diagnostic.ruleId)}” diagnostic for this 'scribe.`;
+				? `Marked as correct in this 'scribe: ${ruleName(diagnostic.ruleId)}.`
+				: `Ignored in this 'scribe: ${ruleName(diagnostic.ruleId)}.`;
 			feedback.announce(message);
 			feedback.addToast({
 				message: accepted
-					? `“${ruleName(diagnostic.ruleId)}” is correct.`
-					: `Ignored “${ruleName(diagnostic.ruleId)}”.`,
+					? `Marked as correct: ${ruleName(diagnostic.ruleId)}.`
+					: `Ignored: ${ruleName(diagnostic.ruleId)}.`,
 				groupKey: JSON.stringify([draftId, diagnostic.ruleId, accepted ? 'accept' : 'ignore']),
 				actionLabel: 'Undo',
 				action: () => {
 					if (!setIgnored(key, false, draftId)) return;
-					feedback.announce(`Restored “${ruleName(diagnostic.ruleId)}”.`);
+					feedback.announce(`Restored: ${ruleName(diagnostic.ruleId)}.`);
 				}
 			});
 		},
@@ -972,7 +974,7 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 			if (!ignoredDiagnosticKeys.includes(key)) return;
 			const draftId = deps.draftId();
 			setIgnored(key, false);
-			const message = `Restored “${ruleName(ignoredDiagnosticRuleId(key))}”.`;
+			const message = `Restored: ${ruleName(ignoredDiagnosticRuleId(key))}.`;
 			feedback.announce(message);
 			feedback.addToast({
 				message,
@@ -984,8 +986,8 @@ export function createPanelView(deps: PanelViewDependencies): PanelView {
 					// puts back the answer that was given rather than an ignore.
 					feedback.announce(
 						ignoredDiagnosticAccepted(key)
-							? `Marked this diagnostic as correct again.`
-							: `Ignored this diagnostic again.`
+							? `Marked as correct again: ${ruleName(ignoredDiagnosticRuleId(key))}.`
+							: `Ignored again: ${ruleName(ignoredDiagnosticRuleId(key))}.`
 					);
 				}
 			});

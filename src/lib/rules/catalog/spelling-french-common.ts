@@ -54,7 +54,7 @@ export const spellingFrenchCommonRule: RuleDefinition = {
 							this,
 							match,
 							`“${match.text}” is a common French spelling error.`,
-							`The reviewed standard spelling is “${replacement}.” The suggestion remains optional because lyrics can preserve intentional forms.`,
+							`The standard spelling is “${replacement}.” Keep the original if the artist writes it this way on purpose.`,
 							[
 								replacementFix(
 									context,

@@ -87,7 +87,7 @@ test('runs real browser worker grammar in the workbench', async () => {
 			expect(controller.snapshot.diagnostics.some((d) => d.ruleId === 'grammar.harper')).toBe(true),
 		{ timeout: 20000 }
 	);
-	expect(screen.getByText(/verb.*number|pronoun.*agree/i)).toBeTruthy();
+	expect(screen.getByText(/Did you mean “have”/)).toBeTruthy();
 });
 
 test('retains true empty coverage and the ready engine across a canceled departure', async () => {

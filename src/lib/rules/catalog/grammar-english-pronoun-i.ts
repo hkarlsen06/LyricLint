@@ -33,8 +33,8 @@ export const grammarEnglishPronounIRule: RuleDefinition = {
 					diagnostic(
 						this,
 						match,
-						'The English first-person pronoun “I” should be capitalized.',
-						'Capitalize the standalone pronoun and its initial letter in contractions such as “I’m,” “I’ve,” “I’d,” and “I’ll.”',
+						'The English word “I” should be a capital letter.',
+						'English writes “I” with a capital letter everywhere, also in “I’m,” “I’ve,” “I’d,” and “I’ll.”',
 						[replacementFix(context, 'preview', 'Capitalize I', match, 'I')]
 					)
 				)

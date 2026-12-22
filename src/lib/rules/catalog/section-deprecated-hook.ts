@@ -63,19 +63,19 @@ export const sectionDeprecatedHookRule: RuleDefinition = {
 				replacements = canonicalReplacements(replacementPack);
 			}
 			const replacementNames = bracketedAlternatives(replacements);
-			const packDescription =
+			const instead =
 				replacementPack === selectedPack
-					? `selected ${replacementPack.displayName}`
-					: `${replacementPack.displayName} fallback`;
+					? `Use ${replacementNames} instead.`
+					: `Use the ${replacementPack.displayName} header ${replacementNames} instead.`;
 			const explanation =
 				replacements.length === 1
-					? `The current Genius section guide replaces [Hook] with ${replacementNames}. This replacement uses the canonical name from the ${packDescription} language pack.`
-					: `The current Genius section guide replaces [Hook] with ${replacementNames}. These replacements use the canonical names from the ${packDescription} language pack; choose the term that matches the song structure.`;
+					? `The Genius section guide has replaced this header. ${instead}`
+					: `The Genius section guide has replaced this header. ${instead} Choose the one that fits this part of the song.`;
 			return [
 				diagnostic(
 					this,
 					header.nameRange,
-					'The [Hook] section name is deprecated.',
+					'Genius no longer uses the header [Hook].',
 					explanation,
 					replacements.map((replacement) =>
 						replacementFix(

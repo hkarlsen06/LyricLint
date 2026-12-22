@@ -9,7 +9,7 @@ describe('performer.too-many-groups', () => {
 
 		expect(markedText(text, findings)).toEqual(['A, <i>B</i>, <b>C</b>, <i><b>D</b></i> & E']);
 		expect(findings.map((finding) => finding.message)).toEqual([
-			'This section has more voice groups than the four formatting slots.'
+			'This header has more voices than the four text styles can show.'
 		]);
 		expect(findings[0]?.fixes).toBeUndefined();
 	});

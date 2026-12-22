@@ -25,7 +25,7 @@ export const lineProseDensityRule: RuleDefinition = {
 						this,
 						line,
 						'This line reads like several lyric lines combined.',
-						'Multiple clauses and a high word count make the transcription look prose-like. There is no fixed character limit; listen for musical line breaks and split only when supported by phrasing.'
+						'This line has many words and several phrases. Listen for pauses in the singing and start a new line there. There is no fixed length limit, so leave the line if it is sung as one.'
 					)
 				];
 			})

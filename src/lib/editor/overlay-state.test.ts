@@ -35,7 +35,7 @@ function diagnostic(overrides: Partial<Diagnostic> = {}): Diagnostic {
 		severity: 'suggestion',
 		from: 12,
 		to: 18,
-		message: 'A styled voice is not yet named in the section legend.',
+		message: 'The section header does not name this italic or bold voice.',
 		explanation: 'The styled passage has no voice in the header.',
 		sourceIds: [],
 		...overrides

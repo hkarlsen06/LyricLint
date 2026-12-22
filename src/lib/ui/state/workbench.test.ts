@@ -1384,7 +1384,7 @@ describe('workbench diagnostic navigation', () => {
 		const mismatch = {
 			...diagnostic,
 			ruleId: 'performer.inline-mismatch',
-			message: 'A styled voice is not yet named in the section legend.'
+			message: 'The section header does not name this italic or bold voice.'
 		};
 
 		controller.assignDiagnosticPerformers(mismatch);
@@ -2383,7 +2383,7 @@ describe('workbench diagnostic navigation', () => {
 			controller.feedback.runToastAction(undo);
 			expect(controller.ignoredDiagnosticKeys).toEqual(before);
 			expect(ignoreStore.list(first.id)).toHaveLength(action === 'ignore' ? 1 : 0);
-			expect(controller.feedback.announcement).toContain('original');
+			expect(controller.feedback.announcement).toContain('another');
 		}
 	);
 
@@ -2532,7 +2532,7 @@ describe('workbench diagnostic navigation', () => {
 		const styled = (fragment: string): Diagnostic => ({
 			...diagnostic,
 			ruleId: 'performer.inline-mismatch',
-			message: 'A styled voice is not yet named in the section legend.',
+			message: 'The section header does not name this italic or bold voice.',
 			from: text.indexOf(fragment),
 			to: text.indexOf(fragment) + fragment.length
 		});
@@ -3898,7 +3898,7 @@ describe('Genius headers held as lyric lines by a Musixmatch draft', () => {
 		controller.openConversionReview({
 			ruleId: 'mxm.transcription.labels',
 			severity: 'manual-review',
-			message: 'Review this bracketed label for Musixmatch.',
+			message: 'This line in brackets looks like a label, not a lyric.',
 			explanation: '',
 			sourceIds: [],
 			from: 0,

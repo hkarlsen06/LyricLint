@@ -29,8 +29,8 @@ export const spellingArabicCommonRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						match,
-						`Review “${match.text}” as the standard Arabic form “${replacement}”.`,
-						'This is a common standard-Arabic spelling correction, but dialect spelling and intentional lyric stylization can preserve the original form.',
+						`The standard Arabic spelling of “${match.text}” is “${replacement}”.`,
+						'Keep the original if it is a dialect spelling or the artist writes it this way on purpose.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);
 				})

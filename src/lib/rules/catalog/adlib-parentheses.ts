@@ -33,7 +33,7 @@ export const adlibParenthesesRule: RuleDefinition = {
 							this,
 							range,
 							'Capitalize this parenthesized ad-lib.',
-							'This is a short recognized ad-lib inside parentheses. The suggestion is contextual and requires preview.',
+							'An ad-lib in parentheses starts with a capital letter, even in the middle of a line.',
 							[
 								replacementFix(
 									context,
@@ -133,7 +133,7 @@ export const adlibParenthesesRule: RuleDefinition = {
 							this,
 							wordRange,
 							'Lowercase this ad-lib or move it into parentheses.',
-							'A capital belongs to the start of a line or of a parenthetical. An ad-lib the singer performs as part of the line stays lowercase after its comma; a vocal sitting behind the lead takes parentheses, and the capital moves inside them.',
+							'If the lead singer sings it as part of the line, keep it lowercase after the comma. If it is a background vocal, put it in parentheses and keep the capital.',
 							[
 								replacementFix(
 									context,

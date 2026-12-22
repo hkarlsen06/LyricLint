@@ -54,7 +54,7 @@ export function runRules(
 							...finding,
 							severity: 'manual-review' as const,
 							fixes: undefined,
-							explanation: `${finding.explanation} This passage crosses an explicit language boundary; review its complete context before changing it.`
+							explanation: `${finding.explanation} Part of this passage is marked as another language, so check the whole passage before you change it.`
 						}
 					];
 				})

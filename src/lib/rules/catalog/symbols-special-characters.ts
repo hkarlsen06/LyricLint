@@ -52,7 +52,7 @@ export const symbolsSpecialCharactersRule: RuleDefinition = {
 								this,
 								match,
 								'Spell out this ampersand unless it belongs to a brand name.',
-								'Genius writes this symbol as “and” in lyric text, while preserving it inside brand names. The surrounding spaces make this look like a word rather than a compact brand, but the replacement still needs review.',
+								'Genius writes this symbol as “and” in lyrics and keeps it only in brand names. Check that it is not part of a brand name before you replace it.',
 								[replacementFix(context, 'preview', 'Replace with and', match, 'and')]
 							)
 						);
@@ -67,7 +67,7 @@ export const symbolsSpecialCharactersRule: RuleDefinition = {
 							this,
 							match,
 							'Spell out this degree sign unless it belongs to a brand name.',
-							'Genius writes this symbol as “degrees” in English lyric text, while preserving it inside brand names. Review the wording before replacing it.',
+							'Genius writes this symbol as “degrees” in English lyrics and keeps it only in brand names. Check that the word fits the line before you replace it.',
 							[replacementFix(context, 'preview', 'Replace with degrees', match, replacement)]
 						)
 					);

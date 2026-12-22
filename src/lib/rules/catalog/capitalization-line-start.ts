@@ -39,7 +39,7 @@ export const capitalizationLineStartRule: RuleDefinition = {
 						this,
 						range,
 						'This lyric line starts with a lowercase letter.',
-						'Conventional capitalization suggests an uppercase line start, but stylization and continuation can be valid; review the preview in context.',
+						'Lyric lines normally start with a capital letter. Leave this one if it continues the line above or the artist writes it in lowercase on purpose.',
 						[
 							replacementFix(
 								context,

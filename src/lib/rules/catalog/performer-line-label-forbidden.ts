@@ -38,7 +38,7 @@ export const performerLineLabelForbiddenRule: RuleDefinition = {
 						this,
 						range,
 						'Do not label individual lyric lines with bracketed performer names.',
-						'Performer identities belong in the section-header legend and are correlated through the four style slots. Removing the label drops the attribution from the lyric, so name the performer in the section header and style the line to keep it.',
+						'Name the performer in the section header instead, and give their lines the same italic or bold as the name. If you only remove the label, the lyrics no longer show who sings this line.',
 						[
 							// The label and the space that separated it from the lyric go
 							// together; any indentation in front of it is left alone.

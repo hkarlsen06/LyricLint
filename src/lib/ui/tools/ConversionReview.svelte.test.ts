@@ -315,8 +315,8 @@ test('previews a censored prefix in its lyric line and retires it when the confi
 
 for (const [rule, title, sourceControl] of [
 	['mxm.transcription.repeat-placeholder', 'Replace repeat placeholder', true],
-	['mxm.numbers.context', 'Review quantity', false],
-	['mxm.structure.instrumental', 'Review instrumental interval', false],
+	['mxm.numbers.context', 'Review number', false],
+	['mxm.structure.instrumental', 'Review instrumental break', false],
 	['mxm.transcription.censor-mask', 'Review censored word', false]
 ] as const) {
 	test(`opens only the ${title} task in Review and refuses a stale target`, async () => {

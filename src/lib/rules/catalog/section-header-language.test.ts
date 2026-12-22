@@ -10,7 +10,7 @@ describe('section.header-language', () => {
 
 		expect(markedText(input, findings)).toEqual(['bridge']);
 		expect(findings[0]).toMatchObject({
-			message: 'Use the reviewed capitalization “Bridge”.',
+			message: 'Write this header as “Bridge”.',
 			fixes: [{ kind: 'safe', label: 'Use Bridge' }]
 		});
 		expect(applyRuleFixes(rule, input)).toBe('[Bridge]\nA lyric');
@@ -62,7 +62,7 @@ describe('section.header-language', () => {
 		expect(checkRule(rule, '[Bro]\nA lyric', { language: 'da' })).toEqual([]);
 		expect(checkRule(rule, '[Bro]\nA lyric', { language: 'no' })).toEqual([]);
 		const [finding] = checkRule(rule, '[Bro]\nA lyric', { language: 'en' });
-		expect(finding?.explanation).toContain('recognized Norwegian Bridge header');
+		expect(finding?.explanation).toContain('Norwegian name for Bridge');
 		expect(finding?.fixes?.map((fix) => fix.label)).toEqual(['Replace with Bridge']);
 	});
 
@@ -75,8 +75,8 @@ describe('section.header-language', () => {
 
 	it("still names another language's header the selected pack cannot translate", () => {
 		const [finding] = checkRule(rule, '[Pausa]\nA lyric', { language: 'en' });
-		expect(finding?.message).toBe('“Pausa” conflicts with the reviewed English header pack.');
-		expect(finding?.explanation).toContain('the reviewed English pack has no term for that part');
+		expect(finding?.message).toBe('“Pausa” is not a header in the selected language, English.');
+		expect(finding?.explanation).toContain('LyricLint has no English name for that part');
 		expect(finding?.fixes).toBeUndefined();
 	});
 

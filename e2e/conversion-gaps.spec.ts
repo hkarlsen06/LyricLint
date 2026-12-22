@@ -86,13 +86,13 @@ for (const width of [1440, 360]) {
 			await expect(region).toHaveCount(0);
 			if (
 				!(await page
-					.getByRole('button', { name: 'Review instrumental interval', exact: true })
+					.getByRole('button', { name: 'Review instrumental break', exact: true })
 					.isVisible())
 			)
 				await page
-					.getByRole('button', { name: 'Go to Confirm this instrumental interval.' })
+					.getByRole('button', { name: 'Go to Check how long this instrumental break is.' })
 					.click();
-			await page.getByRole('button', { name: 'Review instrumental interval', exact: true }).click();
+			await page.getByRole('button', { name: 'Review instrumental break', exact: true }).click();
 			await page.getByRole('combobox', { name: 'Between sections' }).click();
 			await page.getByRole('option', { name: 'Verse → Chorus', exact: true }).click();
 			await page.getByLabel('Starts at (seconds)').fill('2');
@@ -126,13 +126,13 @@ for (const width of [1440, 360]) {
 			await page.getByRole('button', { name: 'Back to Review', exact: true }).click();
 			if (
 				!(await page
-					.getByRole('button', { name: 'Review instrumental interval', exact: true })
+					.getByRole('button', { name: 'Review instrumental break', exact: true })
 					.isVisible())
 			)
 				await page
-					.getByRole('button', { name: 'Go to Confirm this instrumental interval.' })
+					.getByRole('button', { name: 'Go to Check how long this instrumental break is.' })
 					.click();
-			await page.getByRole('button', { name: 'Review instrumental interval', exact: true }).click();
+			await page.getByRole('button', { name: 'Review instrumental break', exact: true }).click();
 			await expect(
 				page.getByRole('checkbox', { name: /^I listened to this recording:/ })
 			).not.toBeChecked();

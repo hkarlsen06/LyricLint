@@ -9,7 +9,7 @@ describe('section.header-unrecognized', () => {
 
 		expect(markedText(text, findings)).toEqual(['Chor']);
 		expect(findings[0]).toMatchObject({
-			message: 'Review the custom section header “Chor”.',
+			message: 'LyricLint does not know the section header “Chor”.',
 			severity: 'manual-review'
 		});
 		expect(findings[0]?.sourceIds.slice(0, 2)).toEqual(['G-SECTIONS', 'G-LANG-NO']);

@@ -41,8 +41,8 @@
 	);
 	const titles = {
 		repeat: 'Replace repeat placeholder',
-		quantity: 'Review quantity',
-		instrumental: 'Review instrumental interval',
+		quantity: 'Review number',
+		instrumental: 'Review instrumental break',
 		censor: 'Review censored word'
 	};
 	const conversion = $derived(controller.snapshot.conversion);

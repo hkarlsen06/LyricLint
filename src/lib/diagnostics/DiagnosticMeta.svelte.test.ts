@@ -229,7 +229,7 @@ describe('the diagnostic meta line', () => {
 		expect(mark.getAttribute('aria-hidden')).toBe('true');
 		expect(mark.querySelector('svg [stroke="currentColor"]')).not.toBeNull();
 		expect(visibleText(screen.container.querySelector('.diagnostic-meta__row')!)).toBe(
-			'Line 47 · LyricLint reading · Page G-LINES'
+			"Line 47 · LyricLint's advice · Page G-LINES"
 		);
 		await screen.unmount();
 	});

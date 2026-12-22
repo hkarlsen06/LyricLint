@@ -32,7 +32,7 @@ export const censoredMaskRule: RuleDefinition = {
 							this,
 							range,
 							'A censored word should use exactly four asterisks.',
-							'This mixes letters with an asterisk mask. Confirm before replacing the entire censored-word candidate so no partial spelling remains.',
+							'This word mixes letters and asterisks. Genius writes the whole censored word as four asterisks, with no letters left. Check that the word is censored before you replace it.',
 							[replacementFix(context, 'preview', 'Use four asterisks', range, '****')]
 						);
 					});

@@ -41,7 +41,7 @@ export const spellingSpanishCommonRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						match,
-						`“${match.text}” is a common Spanish word-division error.`,
+						`“${match.text}” should be more than one word in Spanish.`,
 						`The standard spelling is “${replacement}.”`,
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);

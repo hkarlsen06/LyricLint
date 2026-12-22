@@ -92,8 +92,8 @@ export const performerParentheticalBoundaryRule: RuleDefinition = {
 						diagnostic(
 							this,
 							{ from: span.from, to: span.to },
-							'Keep the parentheses outside this performer formatting.',
-							'This performer wrapper contains only one complete parenthetical. For a separately formatted ad-lib or backing line, the tags wrap the words and leave both parentheses plain. A parenthetical inside a longer styled passage is outside this check; do not split that passage just to move its parentheses outside the formatting.',
+							'Keep the parentheses outside the italic or bold.',
+							'When only an ad-lib or backing vocal is italic or bold, format the words and leave both parentheses plain. If the parentheses are inside a longer italic or bold passage, do not split the passage to move them.',
 							[
 								replacementFix(
 									context,

@@ -556,7 +556,9 @@ test('the unified guide has one entrance and exposes check metadata and language
 	// Scoped to the element rather than by text: the same words are in the
 	// paragraph and in the `<strong>` inside it, so a bare `getByText` resolves
 	// two nodes and fails strict mode.
-	await expect(page.locator('p.site-aside strong')).toContainText('Review “لاكن”');
+	await expect(page.locator('p.site-aside strong')).toContainText(
+		'The standard Arabic spelling of “لاكن”'
+	);
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		'href',
 		'https://lyriclint.com/guidelines/checks/spelling-arabic-common/'
@@ -986,7 +988,7 @@ test.describe('document editing', () => {
 		await replaceDocument(page, '[Verse]\nA lyric');
 
 		const languageConflict = page.getByRole('button', {
-			name: /^Go to “Verse” conflicts with the reviewed Norwegian header pack/u
+			name: /^Go to “Verse” is not a header in the selected language, Norwegian/u
 		});
 		await expect(languageConflict).toHaveCount(0);
 

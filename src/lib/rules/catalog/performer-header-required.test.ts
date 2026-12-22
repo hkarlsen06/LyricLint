@@ -9,7 +9,7 @@ describe('performer.header-required', () => {
 
 		expect(markedText(text, [finding!])).toEqual(['Verse']);
 		expect(finding).toMatchObject({
-			message: 'Styled vocals are not yet named in a performer legend.',
+			message: 'The section header does not say who sings the italic or bold lyrics.',
 			fixes: [
 				{
 					kind: 'safe',

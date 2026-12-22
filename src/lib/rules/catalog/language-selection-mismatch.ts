@@ -29,7 +29,7 @@ export const languageSelectionMismatchRule: RuleDefinition = {
 					this,
 					detected.range,
 					`Lyrics appear to be ${detected.displayName}, but ${selectedName} is selected.`,
-					'Language recognition runs locally using statistical text analysis. Review the selected lyric language; short, mixed-language, and transliterated songs may be inconclusive.'
+					'LyricLint checks the lyrics by the rules of the selected language, so change it if it is wrong. It can guess wrong for short songs, songs in several languages, and lyrics spelled in another alphabet.'
 				),
 				detectedLanguage: {
 					tag: detected.tag,

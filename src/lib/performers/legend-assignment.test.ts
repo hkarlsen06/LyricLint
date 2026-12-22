@@ -14,7 +14,7 @@ function mismatch(text: string, styled: string, overrides: Partial<Diagnostic> =
 		severity: 'suggestion',
 		from,
 		to: from + styled.length,
-		message: 'A styled voice is not yet named in the section legend.',
+		message: 'The section header does not name this italic or bold voice.',
 		explanation: 'The styled lyric is preserved as an unresolved voice.',
 		sourceIds: [],
 		...overrides

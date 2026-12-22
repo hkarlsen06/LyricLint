@@ -18,21 +18,21 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.transcription.censor-mask',
-		title: 'A censor mask without audible letters',
+		title: 'A censored word hidden by asterisks',
 		invalid: 'I hear **** tonight',
 		valid: 'I hear you tonight',
 		ambiguous: 'I hear a cut-'
 	},
 	{
 		id: 'mxm.transcription.sound-description',
-		title: 'An unconfirmed sound description',
+		title: 'A sound effect or something sung',
 		invalid: '*Door closes*',
 		valid: 'The door closes',
 		ambiguous: 'Bang, bang'
 	},
 	{
 		id: 'mxm.transcription.unknown',
-		title: 'A word still needing transcription',
+		title: 'A word that is not written out yet',
 		invalid: 'We hear [?] tonight',
 		valid: 'We hear rain tonight',
 		ambiguous: 'Do we hear rain?'
@@ -61,7 +61,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.format.expressive-case',
-		title: 'Expressive capitals needing review',
+		title: 'Too many capital letters in a line',
 		invalid: 'WE RETURN AGAIN',
 		valid: 'We return again',
 		ambiguous: 'NASA calls'
@@ -75,42 +75,42 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.punctuation.line-ending',
-		title: 'Terminal punctuation needing review',
+		title: 'A comma or period that ends a line',
 		invalid: 'We return.',
 		valid: 'We return',
 		ambiguous: 'We visit the U.S.A.'
 	},
 	{
 		id: 'mxm.punctuation.repeated-marks',
-		title: 'Repeated expressive punctuation',
+		title: 'Several question or exclamation marks',
 		invalid: 'We return!!!',
 		valid: 'We return!',
 		ambiguous: 'Do we return?'
 	},
 	{
 		id: 'mxm.punctuation.interruption',
-		title: 'An unconfirmed interruption',
+		title: 'A line that breaks off',
 		invalid: 'If we could—',
 		valid: 'If we could return',
 		ambiguous: 'We re-return'
 	},
 	{
 		id: 'mxm.numbers.context',
-		title: 'A number without established context',
+		title: 'A number as a word or as digits',
 		invalid: 'Twenty-one stars',
 		valid: 'At dawn',
 		ambiguous: 'The Seventh Door'
 	},
 	{
 		id: 'mxm.spelling.standardized',
-		title: 'A contextual slang spelling',
+		title: 'A slang word Musixmatch spells differently',
 		invalid: 'Imma return',
 		valid: "I'ma return",
 		ambiguous: 'Cause we return'
 	},
 	{
 		id: 'mxm.punctuation.direct-speech',
-		title: 'A quotation with unconfirmed meaning',
+		title: 'Punctuation before a quotation',
 		language: 'es',
 		invalid: 'Dije, "Vuelve"',
 		valid: 'Dije que vuelve',
@@ -118,7 +118,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.structure.instrumental',
-		title: 'An instrumental interval needing review',
+		title: 'An instrumental break to check',
 		invalid: 'We sing\n\n#INSTRUMENTAL\n\nWe return',
 		valid: 'We sing\n\nWe return',
 		ambiguous: 'A quiet night'
@@ -141,7 +141,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.spelling.spanish-accents',
-		title: 'A source-specific Spanish accent',
+		title: 'A Spanish accent Musixmatch leaves out',
 		language: 'es',
 		invalid: 'Sólo canto aquí',
 		valid: 'Solo canto aquí',
@@ -157,7 +157,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.punctuation.french-marks',
-		title: 'Restricted French punctuation',
+		title: 'A mark Musixmatch leaves out in French',
 		language: 'fr',
 		invalid: 'Reviens!',
 		valid: 'Reviens',
@@ -173,7 +173,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.spelling.french-elision',
-		title: 'An apostrophe in the French y a form',
+		title: 'An apostrophe in the French y a',
 		language: 'fr',
 		invalid: "Y'a du vent",
 		valid: 'Y a du vent',
@@ -181,7 +181,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.punctuation.japanese-width',
-		title: 'A Japanese punctuation width mismatch',
+		title: 'A Japanese mark in the wrong width',
 		language: 'ja',
 		invalid: '帰る?',
 		valid: '帰る？',
@@ -189,7 +189,7 @@ export const musixmatchPolicyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'mxm.policy.language-coverage',
-		title: 'Language-specific evidence still missing',
+		title: 'A language with fewer Musixmatch checks',
 		language: 'ar',
 		invalid: 'نعود إلى البيت',
 		valid: '',

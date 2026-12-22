@@ -42,7 +42,7 @@ test('retries actual grammar after a canceled initialization and a fresh lyric e
 	await page.getByRole('textbox', { name: 'Lyrics editor' }).click();
 	await userEvent.keyboard('{End} ');
 	await waitFor(() => expect(attempts).toBe(2));
-	await screen.findByLabelText(/verb.*number|pronoun.*agree/i, undefined, { timeout: 5000 });
+	await screen.findByLabelText(/Did you mean “have”/, undefined, { timeout: 5000 });
 	expect(errors).not.toHaveBeenCalled();
 });
 

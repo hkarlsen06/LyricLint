@@ -149,7 +149,7 @@ describe('rule regressions', () => {
 			severity: 'manual-review',
 			from: 1,
 			to: 5,
-			message: 'Review the custom section header “Chor”.'
+			message: 'LyricLint does not know the section header “Chor”.'
 		});
 		expect(finding?.sourceIds.slice(0, 2)).toEqual(['G-SECTIONS', 'G-LANG-NO']);
 		expect(finding?.fixes).toBeUndefined();
@@ -225,12 +225,12 @@ describe('rule regressions', () => {
 		);
 		expect(finding).toMatchObject({
 			severity: 'suggestion',
-			message: `Use the reviewed Norwegian header “${replacement}” instead of “${input}”.`
+			message: `Use the Norwegian header “${replacement}” instead of “${input}”.`
 		});
 		expect(finding?.explanation).toContain(
 			input === 'Chorus'
-				? 'Norwegian community convention'
-				: `reviewed Norwegian header for this song part is “${replacement}”`
+				? 'Norwegian Genius community'
+				: `usual Norwegian header is “${replacement}”`
 		);
 		expect(finding?.fixes?.[0]).toMatchObject({
 			kind: 'safe',
@@ -247,7 +247,7 @@ describe('rule regressions', () => {
 
 			expect(diagnostics('section.header-unrecognized', input, 'no')).toEqual([]);
 			expect(finding).toMatchObject({
-				message: `Use the reviewed Norwegian header “Bro” instead of “${header}”.`,
+				message: `Use the Norwegian header “Bro” instead of “${header}”.`,
 				sourceIds: ['G-LANG-PURPOSE', 'G-LANG-NO'],
 				fixes: [
 					{
@@ -346,9 +346,7 @@ describe('rule regressions', () => {
 	it('leaves missing-header choice to the contextual section picker', () => {
 		const [finding] = diagnostics('section.header-missing', 'A lyric');
 		expect(finding?.fixes).toBeUndefined();
-		expect(finding?.explanation).toContain(
-			'Genius does not allow blank lines to split one part into smaller stanzas.'
-		);
+		expect(finding?.explanation).toContain('Genius does not allow blank lines inside a song part.');
 	});
 
 	it('previews blank-line removal on the blank line, not the lyric below it', () => {

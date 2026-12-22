@@ -1,7 +1,9 @@
 import type { Diagnostic, StyleSlot, TextRange } from '#lib/core/types.js';
 import { unknownVoiceName } from '#lib/performers/legend-cleanup.js';
 import { unknownVoiceMessage } from '#lib/rules/catalog/performer-inline-mismatch.js';
+import { isHarperRuleId } from '#lib/rules/harper-ids.js';
 import { diagnosticKey } from './order.js';
+import { currentMessage } from './reworded-messages.js';
 
 const CONTEXT_LENGTH = 32;
 
@@ -176,6 +178,13 @@ function sharedEdge(left: string, right: string, fromEnd = false): number {
 	return count;
 }
 
+/**
+ * How `rules/harper.ts` words a finding. A key that reads otherwise holds
+ * Harper's own sentence from before, which cannot be turned into this one, so
+ * the rule and the flagged words decide.
+ */
+const harperWording = /^(?:Did you mean “.+”\?|“.+” (?:may be misspelled|repeats a word)\.)$/u;
+
 function isUnknownVoiceIdentity(value: string): boolean {
 	return (
 		value === 'Unknown italic voice' ||
@@ -195,6 +204,11 @@ function identityPartMatches(
 	partIndex: number
 ): boolean {
 	if (saved[partIndex] === current[partIndex]) return true;
+	if (partIndex === 1) {
+		return isHarperRuleId(saved[0]) && !harperWording.test(saved[1])
+			? saved[0] === current[0]
+			: currentMessage(saved[1]) === current[1];
+	}
 	return (
 		partIndex === 2 &&
 		saved[0] === 'performer.inline-mismatch' &&

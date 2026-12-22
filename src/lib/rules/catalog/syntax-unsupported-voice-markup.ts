@@ -12,7 +12,7 @@ import type {
 } from '#lib/core/types.js';
 import { diagnostic } from './utils.js';
 
-const REMOVE_MARKUP_LABEL = 'Remove markup';
+const REMOVE_MARKUP_LABEL = 'Remove the tags';
 const COMPLETE_TAG = /^<(\/?)([A-Za-z][\w-]*)(?:\s[^>]*)?>$/u;
 const TAG_PREFIX = /^<\/?[A-Za-z][\w-]*/u;
 
@@ -263,8 +263,8 @@ export const syntaxUnsupportedVoiceMarkupRule: RuleDefinition = {
 				diagnostic(
 					this,
 					issue,
-					'Unsupported performer markup.',
-					'Performer differentiation supports plain, italic, bold, and nested bold-italic slots. This literal tag or malformed nesting is preserved for review.',
+					'This formatting tag cannot show who is singing.',
+					'Only plain text, italic (<i>), bold (<b>), and bold italic (<i><b>) tell singers apart. This tag is something else, or it is opened or closed in the wrong place. Use one of the four styles or remove the tag.',
 					markupFixes(context, conversions.get(issue.from), removals.get(issue.from))
 				)
 			);
@@ -276,8 +276,8 @@ export const syntaxUnsupportedVoiceMarkupRule: RuleDefinition = {
 						diagnostic(
 							this,
 							group,
-							'Unsupported performer markup in the section legend.',
-							'The section legend uses markup outside the four supported differentiation slots. It is preserved and requires a previewed correction.',
+							'A formatting tag in this header cannot show who is singing.',
+							'Only plain text, italic (<i>), bold (<b>), and bold italic (<i><b>) tell singers apart. Use one of the four styles for this name or remove the tag.',
 							markupFixes(context, legendConversion(group), legendRemovals(group))
 						)
 					);

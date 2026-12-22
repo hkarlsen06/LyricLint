@@ -48,7 +48,7 @@ export const punctuationLineEndingRule: RuleDefinition = {
 							this,
 							match,
 							`Consider removing the final ${name}.`,
-							'Apple Music excludes final commas and periods; Genius does not state a blanket ban. Keep punctuation needed for quotations, abbreviations or intentional delivery.',
+							'Apple Music leaves commas and periods off the end of a line, while Genius does not forbid them. Keep the mark if it belongs to a quotation or an abbreviation, or if the way the line is sung calls for it.',
 							[replacementFix(context, 'preview', `Remove the ${name}`, match, '')]
 						);
 					});

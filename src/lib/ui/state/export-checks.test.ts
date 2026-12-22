@@ -12,7 +12,7 @@ function finding(from: number, to: number, overrides: Partial<Diagnostic> = {}):
 	return {
 		ruleId: 'mxm.punctuation.line-end',
 		severity: 'warning',
-		message: 'Review this terminal period.',
+		message: 'This line ends with a period.',
 		explanation: '',
 		sourceIds: [],
 		from,

@@ -591,7 +591,7 @@ describe('RightPanel', () => {
 		expect(screen.getByText('Add another section header')).toBeTruthy();
 		expect(screen.getByTestId('live-region').textContent).toContain('Ignored');
 
-		const ignoredToggle = screen.getByRole('button', { name: /diagnostic ignored/ });
+		const ignoredToggle = screen.getByRole('button', { name: /finding ignored/ });
 		await waitFor(() =>
 			expect(document.activeElement).toBe(
 				screen.getByRole('button', { name: 'Go to Add another section header' })
@@ -603,7 +603,7 @@ describe('RightPanel', () => {
 		expect(screen.getByText('Add a section header')).toBeTruthy();
 		// Restoring the last diagnostic takes the footer with it, so focus lands on the
 		// restored diagnostic rather than on a control that no longer exists.
-		expect(screen.queryByRole('button', { name: /diagnostic ignored/ })).toBeNull();
+		expect(screen.queryByRole('button', { name: /finding ignored/ })).toBeNull();
 		await waitFor(() =>
 			expect(document.activeElement).toBe(
 				document.querySelector<HTMLButtonElement>('.diagnostic-list__navigate')
@@ -619,9 +619,7 @@ describe('RightPanel', () => {
 		await fireEvent.click(undoButtons.at(-1)!);
 		expect(controller.ignoredDiagnosticCount).toBe(1);
 		await waitFor(() =>
-			expect(screen.getByTestId('live-region').textContent).toContain(
-				'Ignored this diagnostic again'
-			)
+			expect(screen.getByTestId('live-region').textContent).toContain('Ignored again: ')
 		);
 	});
 
@@ -643,7 +641,7 @@ describe('RightPanel', () => {
 		await render(RightPanel, { controller });
 		findings.forEach((item) => controller.ignoreDiagnostic(item));
 		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
-		await fireEvent.click(screen.getByRole('button', { name: /2 diagnostics ignored/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /2 findings ignored/ }));
 		expect(screen.getByRole('button', { name: 'Show [Verse] · Line 2' })).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Show [Chorus] · Line 5' }));
 		expect(calls.revealed.at(-1)).toEqual({ from: findings[1]!.from, to: findings[1]!.to });
@@ -656,9 +654,9 @@ describe('RightPanel', () => {
 		expect(controller.ignoredDiagnosticCount).toBe(2);
 		controller.onSnapshot({ ...controller.snapshot, revision: 6, diagnostics: [findings[0]!] });
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: '2 diagnostics ignored' })).toBeTruthy()
+			expect(screen.getByRole('button', { name: '2 findings ignored' })).toBeTruthy()
 		);
-		await fireEvent.click(screen.getByRole('button', { name: '2 diagnostics ignored' }));
+		await fireEvent.click(screen.getByRole('button', { name: '2 findings ignored' }));
 		expect(screen.getByRole('button', { name: 'Show [Verse] · Line 2' })).toBeTruthy();
 		expect(screen.getAllByText('No matching finding in the current lyrics')).toHaveLength(1);
 	});
@@ -686,7 +684,7 @@ describe('RightPanel', () => {
 		controller.ignoreDiagnostic(second);
 		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
 
-		await fireEvent.click(screen.getByRole('button', { name: /diagnostics ignored/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /findings ignored/ }));
 		const rows = [...document.querySelectorAll('.ignored-rules__title')].map((row) =>
 			row.textContent?.replace(/\s+/gu, ' ').trim()
 		);
@@ -712,7 +710,7 @@ describe('RightPanel', () => {
 		controller.ignoreDiagnostic(finding);
 		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(1));
 
-		const toggle = screen.getByRole('button', { name: /diagnostic ignored/ });
+		const toggle = screen.getByRole('button', { name: /finding ignored/ });
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
 		expect(toggle.textContent).not.toContain('Show');
 		expect(toggle.querySelector('.ignored-rules__chevron')?.getAttribute('aria-hidden')).toBe(
@@ -724,7 +722,7 @@ describe('RightPanel', () => {
 		const finding = diagnostic({
 			ruleId: 'section.header-unrecognized',
 			severity: 'manual-review',
-			message: 'Review the custom section header “Chor”.'
+			message: 'LyricLint does not know the section header “Chor”.'
 		});
 		const { controller, feedback } = createTestWorkbench({ diagnostics: [finding] });
 		await render(RightPanel, { controller });
@@ -736,14 +734,14 @@ describe('RightPanel', () => {
 
 		await fireEvent.click(accept);
 		expect(controller.ignoredDiagnosticCount).toBe(1);
-		expect(screen.queryByText('Review the custom section header “Chor”.')).toBeNull();
+		expect(screen.queryByText('LyricLint does not know the section header “Chor”.')).toBeNull();
 
 		// The suppression is the ordinary one; what the reader answered is not, so
 		// neither the report nor the footer may call this an ignore.
 		expect(screen.getByTestId('live-region').textContent).toContain(
-			"Marked this “Section headers: header unrecognized” diagnostic as correct for this 'scribe."
+			"Marked as correct in this 'scribe: A header LyricLint does not know."
 		);
-		expect(screen.getByRole('button', { name: '1 diagnostic marked as correct' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: '1 finding marked as correct' })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: /ignored/ })).toBeNull();
 	});
 
@@ -754,7 +752,7 @@ describe('RightPanel', () => {
 		const header = diagnostic({
 			ruleId: 'section.header-unrecognized',
 			severity: 'manual-review',
-			message: 'Review the custom section header “Chor”.',
+			message: 'LyricLint does not know the section header “Chor”.',
 			from: 0,
 			to: 6
 		});
@@ -773,7 +771,7 @@ describe('RightPanel', () => {
 		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
 
 		await fireEvent.click(
-			screen.getByRole('button', { name: '1 diagnostic ignored · 1 marked as correct' })
+			screen.getByRole('button', { name: '1 finding ignored · 1 marked as correct' })
 		);
 		const rowText = () =>
 			[...document.querySelectorAll('.ignored-rules li')].map((row) =>
@@ -789,10 +787,10 @@ describe('RightPanel', () => {
 		await fireEvent.click(within(accepted!).getByRole('button', { name: 'Restore' }));
 
 		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(1));
-		expect(screen.getByText('Review the custom section header “Chor”.')).toBeTruthy();
+		expect(screen.getByText('LyricLint does not know the section header “Chor”.')).toBeTruthy();
 		// Down to one kind, the row's qualifier goes with it: the line above is
 		// already saying which one is left.
-		expect(screen.getByRole('button', { name: '1 diagnostic ignored' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: '1 finding ignored' })).toBeTruthy();
 		expect(rowText().some((row) => row?.includes('Ignored'))).toBe(false);
 	});
 

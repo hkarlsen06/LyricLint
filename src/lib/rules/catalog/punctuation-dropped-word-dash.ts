@@ -21,7 +21,7 @@ export const punctuationDroppedWordDashRule: RuleDefinition = {
 						this,
 						match,
 						'Do not follow an em dash with a comma.',
-						'The comma directly after the em dash is mechanically detectable, but the punctuation change remains preview-only.',
+						'An em dash that marks a dropped word or line has no comma after it.',
 						[replacementFix(context, 'preview', 'Remove the comma', match, '—')]
 					)
 				),
@@ -29,8 +29,8 @@ export const punctuationDroppedWordDashRule: RuleDefinition = {
 					diagnostic(
 						this,
 						match,
-						'Review this double hyphen as a dropped-word dash.',
-						'Two hyphens after a word look like an attempted em dash. Confirm the transcription and punctuation before replacing them.',
+						'This double hyphen may need to be an em dash.',
+						'Genius uses an em dash where a word or line is cut off. Check that this is what you hear before you replace the hyphens.',
 						[replacementFix(context, 'preview', 'Replace with an em dash', match, '—')]
 					)
 				),
@@ -41,8 +41,8 @@ export const punctuationDroppedWordDashRule: RuleDefinition = {
 					diagnostic(
 						this,
 						match,
-						'Review this dash as a dropped-word dash.',
-						'A word that stops short at the end of a line takes an em dash. Confirm the word was cut off before replacing the mark.',
+						'This dash may need to be an em dash.',
+						'A word that is cut off at the end of a line takes an em dash. Check that you hear it cut off before you replace the mark.',
 						[replacementFix(context, 'preview', 'Replace with an em dash', match, '—')]
 					)
 				),
@@ -50,7 +50,7 @@ export const punctuationDroppedWordDashRule: RuleDefinition = {
 					diagnostic(
 						this,
 						match,
-						'Open this contraction with an apostrophe, not an em dash.',
+						'Start this word with an apostrophe, not an em dash.',
 						'An em dash marks a dropped word or line. Letters dropped from the front of a word are marked with an apostrophe.',
 						[replacementFix(context, 'preview', 'Replace with an apostrophe', match, "'")]
 					)

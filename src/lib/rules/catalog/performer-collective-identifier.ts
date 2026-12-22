@@ -232,7 +232,7 @@ export const performerCollectiveIdentifierRule: RuleDefinition = {
 						this,
 						name.range,
 						`Write out the artist names instead of “${name.text}”.`,
-						'Genius staff guidance is that artist names are always written out in section headers, never combined under identifiers like “Both” or “All”. Performers singing the same lines in unison are grouped with ampersands inside one style slot, so the legend names exactly who shares them.',
+						'Genius staff ask for the artist names in section headers, never a word like “Both” or “All”. Join artists who sing the same lines together with “&”, so the header shows exactly who sings them.',
 						expansion
 							? [expansionFix(name, expansion.join(' & '), document.text, context)]
 							: undefined

@@ -91,7 +91,7 @@ export const numbersSpellOutRule: RuleDefinition = {
 							this,
 							match,
 							`Consider spelling out “${match.text}” as “${replacement}”.`,
-							'This small standalone number is outside the reviewed time, money, percentage, date, and compound-number exceptions. Delivery or naming can still matter, so the edit requires preview.',
+							'Genius writes small numbers as words, except in times, prices, percentages, dates, and compound numbers. Keep the digits if they are part of a name or the way the line is sung calls for them.',
 							[
 								replacementFix(
 									context,

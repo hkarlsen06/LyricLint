@@ -10,7 +10,7 @@ describe('performer.style-order', () => {
 	it('reorders the legend without touching the lyrics when the slots are already 1..n', () => {
 		const text = '[Chorus: A, <b>B</b> & <i>C</i>]\nPlain line\n<i>Second voice</i>\n<b>Third</b>';
 
-		expect(fix(text)?.label).toBe('Reorder legend groups');
+		expect(fix(text)?.label).toBe('Reorder the names');
 		expect(fix(text)?.edit.edits).toHaveLength(1);
 		expect(applyRuleFixes(rule, text)).toBe(
 			'[Chorus: A, <i>C</i> & <b>B</b>]\nPlain line\n<i>Second voice</i>\n<b>Third</b>'
@@ -58,7 +58,7 @@ describe('performer.style-order', () => {
 		const text = '[Verse: <i>Blair</i>]\nPlain line\n<i>Styled line</i>';
 		const [finding] = checkRule(rule, text);
 
-		expect(finding?.message).toBe('Performer legend styles are out of slot order.');
+		expect(finding?.message).toBe('The voices in this header are formatted in the wrong order.');
 		expect(finding?.fixes).toBeUndefined();
 		expect(finding?.explanation).toContain('by hand');
 	});

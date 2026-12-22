@@ -307,8 +307,8 @@ test('opens the exact listening decision from a diagnostic, previews it, and ret
 	await page.goto('/workbench/');
 	const source = '[Verse]\nI saw 2 stars';
 	await importPrimary(page, source);
-	await page.getByRole('button', { name: 'Review quantity', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Review quantity' })).toBeFocused();
+	await page.getByRole('button', { name: 'Review number', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Review number' })).toBeFocused();
 	await expect(page.getByLabel('Exact whole-number value', { exact: true })).toHaveCount(0);
 	await expect(page.getByRole('combobox', { name: 'How is it sung?', exact: true })).toHaveCount(0);
 	await page.getByRole('combobox', { name: 'How is this number used?', exact: true }).click();

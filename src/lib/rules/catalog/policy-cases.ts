@@ -24,8 +24,9 @@ export interface RulePolicyCase {
 	 * standing in for one both fail. The diagnostic `message` is written about
 	 * the occurrence in front of the reader (“«definately» is a common English
 	 * spelling error”), so a list of fifty-two of them reads as a dump of linter
-	 * output rather than as a reference; and `ruleName()`'s derived form reads as
-	 * the ID it is built from (“Spelling: english common”).
+	 * output rather than as a reference; and a name derived from the ID reads as
+	 * the ID (“Spelling: english common”). The workbench calls the rule by this
+	 * title too, through the copy in `rules/names.ts`.
 	 *
 	 * It lives on the policy case rather than in a map of its own so that the
 	 * type is what enforces it: a rule ships with a reviewed example or it does
@@ -49,8 +50,8 @@ export interface RulePolicyCase {
 	 * with what is wrong, not with the rule's name.
 	 *
 	 * The register is the middle one of three. The `message` is too specific,
-	 * because it is about the occurrence in front of the reader, and `ruleName()`'s
-	 * derived form is too generic. `reference.test.ts` pins that a title is
+	 * because it is about the occurrence in front of the reader, and a name
+	 * derived from the ID is too generic. `reference.test.ts` pins that a title is
 	 * distinct from its message, unique, and short enough to stay one line in a
 	 * column beside the rule being read.
 	 */
@@ -106,7 +107,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'syntax.unsupported-voice-markup',
-		title: 'Markup that is not italic or bold',
+		title: 'A tag that is not italic or bold',
 		invalid: '[Verse]\n<u>Voice</u>',
 		valid: '[Verse: A & <i>B</i>]\n<i>Voice</i>',
 		ambiguous: '[Verse]\nAT&T'
@@ -147,7 +148,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'text.invisible-characters',
-		title: 'Whitespace you cannot see',
+		title: 'Spaces and characters you cannot see',
 		invalid: '[Verse]\nA lyric ',
 		valid: '[Verse]\nA lyric',
 		// A right-to-left mark is invisible and deliberately preserved.
@@ -216,7 +217,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'section.header-language',
-		title: 'A header from the wrong language pack',
+		title: 'A header from another language',
 		invalid: '[Verse]\nEn natt',
 		valid: '[Vers]\nEn natt',
 		ambiguous: '[Eget parti]\nEn natt',
@@ -232,7 +233,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'section.header-unrecognized',
-		title: 'A header no reviewed catalog knows',
+		title: 'A header LyricLint does not know',
 		invalid: '[Chor]\nEn natt',
 		valid: '[Refreng]\nEn natt',
 		ambiguous: 'En natt',
@@ -240,7 +241,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'performer.header-required',
-		title: 'Styled vocals with no legend',
+		title: 'Italic or bold with no names in the header',
 		invalid: '[Verse]\n<i>Second voice</i>',
 		valid: '[Verse: A & <i>B</i>]\n<i>Second voice</i>',
 		ambiguous: '[Verse]\n<i>Only voice</i>',
@@ -248,14 +249,14 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'performer.style-order',
-		title: 'A legend whose styles are out of order',
+		title: 'Header voices formatted in the wrong order',
 		invalid: '[Chorus: A, <b>B</b> & <i>C</i>]\nLine',
 		valid: '[Chorus: A, <i>B</i> & <b>C</b>]\nLine',
 		ambiguous: '[Chorus: A, <i>B</i>, <b>C</b>, <i><b>D</b></i> & E]\nLine'
 	},
 	{
 		id: 'performer.redundant-markup',
-		title: 'The same voice reopened line after line',
+		title: 'Italic or bold split into pieces',
 		invalid: '[Verse: A & <i>B</i>]\n<i>First</i>\n<i>Second</i>',
 		valid: '[Verse: A & <i>B</i>]\n<i>First\nSecond</i>',
 		ambiguous: '[Verse: A & <i>B</i>]\n<i>First</i>\nPlain\n<i>Second</i>'
@@ -269,14 +270,14 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'performer.unused-legend-slot',
-		title: 'A legend slot the section never uses',
+		title: 'A name in the header with no lyrics',
 		invalid: '[Verse: A & <i>B</i>]\nOnly A sings',
 		valid: '[Verse: A & <i>B</i>]\nA sings\n<i>B sings</i>',
 		ambiguous: '[Verse: A & <i>B</i>]\n<u>Unknown markup</u>'
 	},
 	{
 		id: 'performer.inline-mismatch',
-		title: 'A styled voice missing from the legend',
+		title: 'An italic or bold voice with no name',
 		invalid: '[Verse: A]\n<i>Voice</i>',
 		valid: '[Verse: A & <i>B</i>]\n<i>Voice</i>',
 		ambiguous: '[Verse: A]\n<u>Unknown markup</u>',
@@ -284,7 +285,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'performer.too-many-groups',
-		title: 'More voices than there are style slots',
+		title: 'More voices than there are text styles',
 		invalid: '[Verse: A, <i>B</i>, <b>C</b>, <i><b>D</b></i> & E]\nLine',
 		valid: '[Verse: A, <i>B</i>, <b>C</b> & <i><b>D</b></i>]\nLine',
 		ambiguous: '[Verse: A & B, <i>C</i>]\nLine'
@@ -441,7 +442,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'unknown.marker',
-		title: 'A near-miss of the [?] marker',
+		title: 'A different mark where [?] belongs',
 		invalid: '[Verse]\nI heard (?)',
 		valid: '[Verse]\nI heard [?]',
 		ambiguous: '[Verse]\nI heard ???'
@@ -457,7 +458,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'repeat.placeholder',
-		title: 'A placeholder instead of the repeat',
+		title: 'A repeat that is not written out',
 		invalid: '[Chorus x2]\nWords',
 		valid: '[Chorus]\nWords again',
 		ambiguous: '[Verse]\nI repeat chorus melodies'
@@ -511,7 +512,7 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'punctuation.line-ending',
-		title: 'A period at the end of a line',
+		title: 'A comma or period at the end of a line',
 		invalid: '[Verse]\nA lyric line.',
 		valid: '[Verse]\nA lyric line!',
 		ambiguous: '[Verse]\nA lyric trails off...'
@@ -533,14 +534,14 @@ export const policyCases: readonly RulePolicyCase[] = [
 	},
 	{
 		id: 'punctuation.dropped-word-dash',
-		title: 'A dropped-word dash in the wrong form',
+		title: 'The wrong dash for a cut-off word',
 		invalid: '[Verse]\nA word—, then silence',
 		valid: '[Verse]\nA word—then silence',
 		ambiguous: '[Verse]\nA well--being note'
 	},
 	{
 		id: 'punctuation.parenthesis-spacing',
-		title: 'A parenthesis flush against a letter',
+		title: 'A parenthesis with no space beside it',
 		invalid: '[Verse]\nHold me close(Yeah)',
 		valid: '[Verse]\nHold me close (Yeah)',
 		// A stray mark beside a letter is likely a typo for its other half, so it

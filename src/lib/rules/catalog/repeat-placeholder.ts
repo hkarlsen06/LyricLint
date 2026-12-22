@@ -25,8 +25,8 @@ export const repeatPlaceholderRule: RuleDefinition = {
 					diagnostic(
 						this,
 						rawNameRange,
-						'Write repeated lyrics instead of a section-count placeholder.',
-						'Repeated sections should contain the transcribed lyrics. The placeholder is preserved because expanding it requires the editor to choose the correct source section.'
+						'Write out the repeated lyrics instead of a count.',
+						'A repeated section should have its lyrics written out. LyricLint cannot tell which earlier section is meant, so copy in the right lyrics yourself.'
 					)
 				);
 			}
@@ -40,7 +40,7 @@ export const repeatPlaceholderRule: RuleDefinition = {
 							this,
 							match,
 							'Write the repeated lyrics instead of this placeholder.',
-							'The source asks transcribers to include repeated words. No automatic expansion is offered because the intended earlier section may be ambiguous.'
+							'Repeated words are written out in full. LyricLint cannot tell which earlier section is meant, so copy in the right lyrics yourself.'
 						)
 					);
 				}

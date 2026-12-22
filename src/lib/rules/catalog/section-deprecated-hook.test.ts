@@ -10,7 +10,7 @@ describe('section.deprecated-hook', () => {
 
 		expect(markedText(text, [finding!])).toEqual(['Hook']);
 		expect(finding).toMatchObject({
-			message: 'The [Hook] section name is deprecated.',
+			message: 'Genius no longer uses the header [Hook].',
 			fixes: [
 				{ kind: 'preview', label: 'Replace with Chorus', edit: { baseRevision: testRevision } },
 				{ kind: 'preview', label: 'Replace with Refrain', edit: { baseRevision: testRevision } }
@@ -32,8 +32,7 @@ describe('section.deprecated-hook', () => {
 		const [finding] = checkRule(rule, text, { language: 'no' });
 
 		expect(finding).toMatchObject({
-			explanation:
-				'The current Genius section guide replaces [Hook] with [Refreng]. This replacement uses the canonical name from the selected Norwegian language pack.',
+			explanation: 'The Genius section guide has replaced this header. Use [Refreng] instead.',
 			fixes: [
 				{
 					kind: 'preview',

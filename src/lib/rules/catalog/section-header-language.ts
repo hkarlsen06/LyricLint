@@ -71,8 +71,8 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 					diagnostic(
 						this,
 						header.nameRange,
-						`Use the reviewed capitalization “${canonical}”.`,
-						`This section header matches the reviewed ${selected.displayName} term “${canonical}”, but its letter case does not. Using the catalog spelling keeps section headers consistent.`,
+						`Write this header as “${canonical}”.`,
+						`This is the right ${selected.displayName} header, but its capital letters are different from the usual form. Use the same form everywhere to keep the headers consistent.`,
 						[replacementFix(context, 'safe', `Use ${canonical}`, header.nameRange, canonical)],
 						['G-SECTIONS', ...selected.sourceIds]
 					)
@@ -97,10 +97,10 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`“${header.namePart}” conflicts with the reviewed ${selected.displayName} header pack.`,
+					`“${header.namePart}” is not a header in the selected language, ${selected.displayName}.`,
 					replacements
-						? `This is a recognized ${conflict.pack.displayName} ${conflict.semanticPart} header. The selected reviewed language pack recommends a localized term; custom and unreviewed headers are always preserved.`
-						: `This is a recognized ${conflict.pack.displayName} ${conflict.semanticPart} header, and the reviewed ${selected.displayName} pack has no term for that part. Name the part in the lyric language; custom and unreviewed headers are always preserved.`,
+						? `This is the ${conflict.pack.displayName} name for ${conflict.semanticPart}. Use the ${selected.displayName} name instead, or change the lyric language if the wrong one is selected.`
+						: `This is the ${conflict.pack.displayName} name for ${conflict.semanticPart}, and LyricLint has no ${selected.displayName} name for that part. Write the name in the language of the lyrics yourself, or change the lyric language if the wrong one is selected.`,
 					replacements
 						? replacements.map((replacement) =>
 								replacementFix(

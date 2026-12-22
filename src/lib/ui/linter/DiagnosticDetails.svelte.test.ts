@@ -243,7 +243,7 @@ describe('DiagnosticDetails preview flow', () => {
 				from: 0,
 				to: 2,
 				message: 'This section header is empty.',
-				explanation: 'The brackets are here, but the song part they open is not named.',
+				explanation: 'The brackets do not name a song part.',
 				sourceIds: []
 			},
 			onChooseHeader,
@@ -272,7 +272,7 @@ describe('DiagnosticDetails preview flow', () => {
 				severity: 'suggestion',
 				from: 20,
 				to: 38,
-				message: 'A styled voice is not yet named in the section legend.',
+				message: 'The section header does not name this italic or bold voice.',
 				explanation: 'Choose the section and styled voices.',
 				sourceIds: []
 			},
@@ -299,7 +299,7 @@ describe('DiagnosticDetails preview flow', () => {
 				severity: 'suggestion',
 				from: 20,
 				to: 38,
-				message: 'A styled voice is not yet named in the section legend.',
+				message: 'The section header does not name this italic or bold voice.',
 				explanation: 'Choose the section and styled voices.',
 				sourceIds: []
 			},
@@ -326,7 +326,7 @@ describe('DiagnosticDetails preview flow', () => {
 				severity: 'suggestion',
 				from: 20,
 				to: 38,
-				message: 'A styled voice is not yet named in the section legend.',
+				message: 'The section header does not name this italic or bold voice.',
 				explanation: 'Choose the section and styled voices.',
 				sourceIds: []
 			},

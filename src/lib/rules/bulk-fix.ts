@@ -12,7 +12,7 @@ import { collectFixes, collectSafeFixes } from './results.js';
  * neither one is the change on screen.
  *
  * The label is the right key rather than a lucky one: fix labels are written to
- * name the change ("Replace with I'ma", "Remove markup"), so two fixes share a
+ * name the change ("Replace with I'ma", "Remove the tags"), so two fixes share a
  * label exactly when they read as the same command.
  */
 export function fixBatchKey(diagnostic: Diagnostic, fix: DiagnosticFix): string {

@@ -152,14 +152,14 @@ export const quotesTypewriterRule: RuleDefinition = {
 							const name = mark?.name ?? 'straight double quote';
 							const convention = german
 								? 'German transcriptions quote with „ and “'
-								: 'Nordic transcriptions quote with guillemets';
+								: 'Nordic transcriptions quote with « and »';
 							return diagnostic(
 								this,
 								match,
 								`Use ${replacement} instead of the ${name}.`,
 								fix === 'safe'
-									? `${convention}, and this mark already says which half it is, so it can be replaced mechanically.`
-									: `${convention}. Check whether this mark opens or closes the quotation before replacing it.`,
+									? `${convention}, so this mark should be ${replacement}.`
+									: `${convention}. Check whether this mark opens or closes the quotation before you replace it.`,
 								[replacementFix(context, fix, `Replace with ${replacement}`, match, replacement)],
 								[german ? 'G-DE-QUOTES' : 'G-TYPEWRITER']
 							);
@@ -184,8 +184,8 @@ export const quotesTypewriterRule: RuleDefinition = {
 							match,
 							`Use a straight ${replacement} instead of the ${name}.`,
 							mark.fix === 'preview'
-								? 'A spacing acute accent beside a word can be a mistyped apostrophe. Check the intended mark before replacing it with a straight apostrophe.'
-								: 'The exact curly quote can be replaced mechanically. Lines containing unsupported markup are excluded so the fixer never rewrites uncertain markup.',
+								? 'An accent mark on its own next to a word can be a mistyped apostrophe. Check that an apostrophe belongs here before you replace it.'
+								: 'Genius uses straight quotation marks and apostrophes. The fix changes only this mark.',
 							// The label stays the bare replacement, so the two halves of a
 							// pair share one `Fix all 2` batch in the popover: replacing `“`
 							// and `”` with `"` is the same command, and its diff honestly

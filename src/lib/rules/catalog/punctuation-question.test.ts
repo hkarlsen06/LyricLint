@@ -11,7 +11,7 @@ describe('punctuation.question', () => {
 		expect(finding).toMatchObject({
 			from: text.length,
 			to: text.length,
-			message: 'This clearly interrogative line may need a question mark.',
+			message: 'This line looks like a question and may need a question mark.',
 			fixes: [
 				{
 					kind: 'preview',

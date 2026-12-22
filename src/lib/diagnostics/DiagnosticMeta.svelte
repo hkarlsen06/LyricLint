@@ -117,7 +117,7 @@
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -- lyricLintMark is a local constant, not user content. -->
 					{@html lyricLintMark}
 				</span>
-				LyricLint reading
+				LyricLint's advice
 			</span>
 		{/if}
 		{#if !cited}

@@ -33,8 +33,8 @@ export const spellingKoreanCommonRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						match,
-						`Review “${match.text}” as the standard Korean form “${replacement}”.`,
-						'This common spelling correction is offered as a preview so the transcription can retain intentional lyric styling.',
+						`The standard Korean spelling of “${match.text}” is “${replacement}”.`,
+						'Keep the original if the artist writes it this way on purpose.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);
 				})

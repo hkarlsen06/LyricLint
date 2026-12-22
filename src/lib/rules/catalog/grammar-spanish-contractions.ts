@@ -28,8 +28,8 @@ export const grammarSpanishContractionsRule: RuleDefinition = {
 					return diagnostic(
 						this,
 						match,
-						`Contract “${match.text}” to “${replacement}” in Spanish.`,
-						'Spanish contracts the lowercase prepositions “a” and “de” with the article “el.” Capitalized “El” is left alone because it can belong to a proper name.',
+						`Write “${match.text}” as “${replacement}” in Spanish.`,
+						'Spanish joins “a el” into “al” and “de el” into “del.” A capitalized “El” can be part of a name, so it stays as it is.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);
 				})

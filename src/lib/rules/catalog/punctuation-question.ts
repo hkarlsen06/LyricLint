@@ -86,8 +86,8 @@ export const punctuationQuestionRule: RuleDefinition = {
 					diagnostic(
 						this,
 						range,
-						'This clearly interrogative line may need a question mark.',
-						'The line begins with a strong question construction. Punctuation can still depend on delivery, so insertion is preview-only.',
+						'This line looks like a question and may need a question mark.',
+						'The line starts the way a question does. Leave it as it is if the singer does not sing it as a question.',
 						[replacementFix(context, 'preview', 'Add a question mark', range, '?')]
 					)
 				];

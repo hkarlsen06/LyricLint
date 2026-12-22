@@ -55,7 +55,7 @@ describe('text.invisible-characters', () => {
 		const input = `[Verse]\nA lyric${NBSP}`;
 		const findings = checkRule(rule, input);
 		expect(findings).toHaveLength(1);
-		expect(findings[0]?.fixes?.[0]?.label).toBe('Remove trailing whitespace');
+		expect(findings[0]?.fixes?.[0]?.label).toBe('Remove the spaces');
 	});
 
 	it('never touches joiners or bidi marks', () => {

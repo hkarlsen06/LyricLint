@@ -17,7 +17,6 @@ function lintAt(
 	problem: string,
 	options: {
 		kind?: string;
-		prettyKind?: string;
 		replacement?: string;
 		replacements?: string[];
 		suggestionKind?: number;
@@ -30,7 +29,6 @@ function lintAt(
 		options.replacements ?? (options.replacement === undefined ? [] : [options.replacement]);
 	return {
 		lint_kind: () => options.kind ?? 'Grammar',
-		lint_kind_pretty: () => options.prettyKind ?? 'Grammar',
 		message: () =>
 			options.message ??
 			(options.kind === 'Spelling'
@@ -218,7 +216,7 @@ describe('Harper diagnostic provider', () => {
 			to: text.indexOf('are') + 3,
 			ruleId: 'grammar.harper',
 			severity: 'suggestion',
-			message: 'Use is here.',
+			message: 'Did you mean “is”?',
 			sourceIds: ['T-HARPER'],
 			fixes: [
 				{
@@ -479,6 +477,33 @@ describe('Harper diagnostic provider', () => {
 		).resolves.toEqual([]);
 	});
 
+	it('asks about the better text in plain words, whatever Harper calls the mistake', async () => {
+		const text = '[Verse]\nMy freind found the the harbor\nEvery body left there coats';
+		const [{ LocalLinter }, { binary }] = await Promise.all([
+			import('harper.js'),
+			import('harper.js/binary')
+		]);
+		const provider = createHarperDiagnosticProvider(async () => new LocalLinter({ binary }));
+
+		try {
+			const diagnostics = await provider.lint({
+				text,
+				document: parseDocument(text),
+				language: 'en',
+				performers: [],
+				revision: 9
+			});
+			expect(diagnostics.map(({ message }) => message)).toEqual([
+				'“freind” may be misspelled.',
+				'“the the” repeats a word.',
+				'Did you mean “Everybody”?',
+				'Did you mean “their”?'
+			]);
+		} finally {
+			await provider.dispose();
+		}
+	});
+
 	it('keeps `I has` past the document-wide readability threshold', async () => {
 		const text = `[Verse]
 I has counted every streetlight
@@ -509,7 +534,7 @@ I heard it calling through the wall`;
 				from: text.indexOf('has'),
 				to: text.indexOf('has') + 3,
 				ruleId: 'grammar.harper',
-				message: 'The form of the verb must agree in grammatical number with the pronoun.'
+				message: 'Did you mean “have”?'
 			});
 		} finally {
 			await provider.dispose();

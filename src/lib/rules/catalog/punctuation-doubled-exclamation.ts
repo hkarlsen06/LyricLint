@@ -31,7 +31,7 @@ export const punctuationDoubledExclamationRule: RuleDefinition = {
 						this,
 						match,
 						`Use one exclamation mark instead of ${match.text.length}.`,
-						'Genius keeps a single exclamation mark for an excited delivery, however strong it is. A title or name that carries its own marks can be an exception, so the edit requires preview.',
+						'Genius uses a single exclamation mark, no matter how excited the singer sounds. Keep the extra marks only if they are part of a title or name.',
 						[fix]
 					);
 				})

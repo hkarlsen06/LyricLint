@@ -181,7 +181,7 @@ export const spellingTextingShorthandRule: RuleDefinition = {
 							this,
 							match,
 							`Use ${wordings.map((wording) => `“${wording}”`).join(' or ')} instead of “${match.text}”.`,
-							'Texting shorthand is a way of writing rather than a way of singing: the letters stand in for words the vocal performs in full, and Genius wants the sung words in standardized spelling. Initialisms that are themselves said aloud (ASAP, OK, VIP) are left alone. Check the delivery before replacing this, since an artist who spells the letters out is transcribed as they sing them, as a capitalized acronym.',
+							'This is how people text, not how they sing. Genius wants the words written out the way they are sung. If the singer says the letters themselves, write them as an acronym in capitals.',
 							fixes
 						);
 					})

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { policyCases } from './catalog/policy-cases.js';
+import { musixmatchPolicyCases } from '#lib/profiles/policy-cases.js';
+import { harperRuleIds } from './harper-ids.js';
 import { sourceRegistry } from './data/sources.js';
 import { groupGuidance } from './reference-guide.js';
 import { ruleLookupTables } from './lookup-tables.js';
 import {
 	groupedRuleReferences,
 	ruleFromSlug,
+	ruleName,
 	ruleReferenceFromSlug,
 	ruleReferences,
 	ruleSlug
@@ -50,6 +53,14 @@ describe('rule reference derivation', () => {
 			// sentence about one occurrence.
 			expect(reference.title, reference.id).not.toMatch(/\.$/u);
 		}
+	});
+
+	it('calls a check the same in the workbench as in the guide', () => {
+		// `names.ts` holds its own copy, because the workbench does not load the policy cases.
+		for (const { id, title } of [...policyCases, ...musixmatchPolicyCases]) {
+			expect(ruleName(id), id).toBe(title);
+		}
+		for (const id of harperRuleIds) expect(ruleName(id), id).not.toContain('harper');
 	});
 
 	it('states every family’s convention, and states it once', () => {

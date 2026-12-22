@@ -29,14 +29,14 @@ export const spellingStandardizedRule: RuleDefinition = {
 							candidate.contextGate === 'cousin-meaning'
 								? `If “${candidate.found}” means “because,” use “${candidate.replacement}”.`
 								: candidate.contextGate === 'pronunciation'
-									? `Review whether “${candidate.found}” matches the pronunciation.`
+									? `Check whether the singer says “${candidate.found}”.`
 									: `Use “${candidate.replacement}” instead of “${candidate.found}”.`,
 							candidate.safe
-								? 'The reviewed Genius spelling guide recommends this form.'
+								? 'The Genius spelling guide recommends this form.'
 								: candidate.fuzzy
-									? 'This is one character away from a reviewed Genius spelling. Check the lyric before replacing it.'
+									? 'This is one character away from a spelling in the Genius guide. Check the lyric before you replace it.'
 									: candidate.contextGate === 'pronunciation'
-										? `The spelling guide prefers “${candidate.replacement},” but Genius also says distinct or deliberate pronunciation may be written as heard. Compare the audio before replacing it.`
+										? `The Genius spelling guide prefers “${candidate.replacement},” but you may write a clearly different pronunciation the way you hear it. Listen again before you replace it.`
 										: candidate.contextGate === 'cousin-meaning'
 											? `“${candidate.found}” can also mean “cousin,” so check the lyric before replacing it.`
 											: `This spelling can have another meaning, so check the lyric before replacing it.`,

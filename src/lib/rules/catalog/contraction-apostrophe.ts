@@ -64,7 +64,7 @@ export const contractionApostropheRule: RuleDefinition = {
 						this,
 						match,
 						`“${match.text}” looks like a contraction missing an apostrophe.`,
-						'This list excludes especially ambiguous forms such as “ill” and “well.” Confirm the intended meaning before applying the punctuation.',
+						'A contraction needs an apostrophe where letters are left out. Check that this is the word you hear before you replace it.',
 						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
 					);
 				})

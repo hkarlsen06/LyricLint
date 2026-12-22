@@ -153,4 +153,45 @@ describe('a finding with its own identity text', () => {
 			diagnosticKey(restyled)
 		]);
 	});
+
+	it('keeps a finding ignored after its message is reworded', () => {
+		const text = '[Pause]\nhey middle hey end';
+		const reworded: [ruleId: string, old: string, now: string][] = [
+			[
+				'performer.style-order',
+				'Performer legend styles are out of slot order.',
+				'The voices in this header are formatted in the wrong order.'
+			],
+			[
+				'section.header-language',
+				'“Pausa” conflicts with the reviewed English header pack.',
+				'“Pausa” is not a header in the selected language, English.'
+			],
+			// Harper's own sentence cannot be turned into ours.
+			['spelling.harper', 'Did you mean to spell hey this way?', '“hey” may be misspelled.']
+		];
+		for (const [ruleId, old, now] of reworded) {
+			const key = diagnosticIgnoreKey(diagnostic(8, { ruleId, message: old }), text);
+			const finding = diagnostic(8, { ruleId, message: now });
+			expect([...matchIgnoredDiagnostics([finding], text, [key]).values()], old).toEqual([
+				diagnosticKey(finding)
+			]);
+		}
+	});
+
+	it('does not match a different question about the same words', () => {
+		const text = 'hey middle hey end';
+		for (const [ruleId, old, now] of [
+			[
+				'section.verse-numbering',
+				'This verse should be numbered 2.',
+				'This verse should be numbered 3.'
+			],
+			['grammar.harper', 'Did you mean “their”?', "Did you mean “they're”?"]
+		] as const) {
+			const key = diagnosticIgnoreKey(diagnostic(0, { ruleId, message: old }), text);
+			const finding = diagnostic(0, { ruleId, message: now });
+			expect(matchIgnoredDiagnostics([finding], text, [key]).size, old).toBe(0);
+		}
+	});
 });

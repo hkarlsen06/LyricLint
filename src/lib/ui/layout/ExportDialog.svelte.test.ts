@@ -33,17 +33,17 @@ describe('the export review', () => {
 		expect(output).toHaveValue('She said hold on.\nevery window I pass\n\nHold the line');
 		expect(within(review).getByRole('status')).toHaveTextContent('2 to review');
 		expect(
-			within(review).getByRole('button', { name: 'Review this terminal period.' })
+			within(review).getByRole('button', { name: 'This line ends with a period.' })
 		).toBeVisible();
 		expect(
-			within(review).getByRole('button', { name: 'Review the lowercase line beginning.' })
+			within(review).getByRole('button', { name: 'This line starts with a lowercase letter.' })
 		).toBeVisible();
 	});
 
 	test('fixes a finding in the output and leaves the draft alone', async () => {
 		const { controller, review, output } = await openExport();
 		const original = controller.snapshot;
-		const row = within(review).getByRole('button', { name: 'Review this terminal period.' });
+		const row = within(review).getByRole('button', { name: 'This line ends with a period.' });
 		await userEvent.click(row);
 		expect(row).toHaveAttribute('aria-expanded', 'true');
 		// The open finding is washed in the output as well as underlined.
@@ -54,7 +54,7 @@ describe('the export review', () => {
 		expect(output).toHaveValue('She said hold on\nevery window I pass\n\nHold the line');
 		expect(within(review).getByRole('status')).toHaveTextContent('1 to review');
 		expect(
-			within(review).queryByRole('button', { name: 'Review this terminal period.' })
+			within(review).queryByRole('button', { name: 'This line ends with a period.' })
 		).toBeNull();
 		expect(controller.snapshot).toBe(original);
 		expect(controller.getExport()).toBe(output.value);
@@ -64,7 +64,7 @@ describe('the export review', () => {
 		const { review, output } = await openExport();
 		const before = output.value;
 		await userEvent.click(
-			within(review).getByRole('button', { name: 'Review the lowercase line beginning.' })
+			within(review).getByRole('button', { name: 'This line starts with a lowercase letter.' })
 		);
 
 		await userEvent.click(within(review).getByRole('button', { name: 'Ignore' }));
@@ -76,7 +76,7 @@ describe('the export review', () => {
 	test('settles a fix against what was typed since the last check', async () => {
 		const { review, output } = await openExport();
 		await userEvent.click(
-			within(review).getByRole('button', { name: 'Review this terminal period.' })
+			within(review).getByRole('button', { name: 'This line ends with a period.' })
 		);
 		const fix = within(review).getByRole('button', { name: 'Remove the period' });
 
@@ -95,7 +95,7 @@ describe('the export review', () => {
 	test('keeps a keyboard walk in place when a row leaves', async () => {
 		const { review } = await openExport();
 		await userEvent.click(
-			within(review).getByRole('button', { name: 'Review this terminal period.' })
+			within(review).getByRole('button', { name: 'This line ends with a period.' })
 		);
 		const ignore = within(review).getByRole('button', { name: 'Ignore' });
 		ignore.focus();
@@ -103,7 +103,7 @@ describe('the export review', () => {
 		await userEvent.keyboard('{Enter}');
 
 		const next = within(review).getByRole('button', {
-			name: 'Review the lowercase line beginning.'
+			name: 'This line starts with a lowercase letter.'
 		});
 		await waitFor(() => expect(document.activeElement).toBe(next));
 		await userEvent.click(next);
@@ -118,14 +118,14 @@ describe('the export review', () => {
 
 	test('ignores one of two identical lines without answering the other', async () => {
 		const { review } = await openExport('[Chorus]\nHold on.\nHold on.');
-		const rows = within(review).getAllByRole('button', { name: 'Review this terminal period.' });
+		const rows = within(review).getAllByRole('button', { name: 'This line ends with a period.' });
 		expect(rows).toHaveLength(2);
 		await userEvent.click(rows[0]!);
 
 		await userEvent.click(within(review).getByRole('button', { name: 'Ignore' }));
 
 		expect(
-			within(review).getAllByRole('button', { name: 'Review this terminal period.' })
+			within(review).getAllByRole('button', { name: 'This line ends with a period.' })
 		).toHaveLength(1);
 		expect(within(review).getByRole('status')).toHaveTextContent('1 to review');
 	});
@@ -168,7 +168,7 @@ describe('the export review', () => {
 		// Same box and same wrap, so a mark's line is the word's line.
 		expect(marks.getBoundingClientRect()).toEqual(output.getBoundingClientRect());
 		expect(marks.scrollHeight).toBe(output.scrollHeight);
-		const rows = within(review).getAllByRole('button', { name: 'Review this terminal period.' });
+		const rows = within(review).getAllByRole('button', { name: 'This line ends with a period.' });
 		await userEvent.click(rows.at(-1)!);
 		await waitFor(() => expect(output.scrollTop).toBeGreaterThan(0));
 		await waitFor(() => expect(marks.scrollTop).toBe(output.scrollTop));

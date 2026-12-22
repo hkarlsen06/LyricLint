@@ -111,7 +111,7 @@ describe('typing churn', () => {
 		}
 		// Closed and left alone, it is a header like any other.
 		expect([...settled('[Verse 1]\nA lyric line here')]).toContain(
-			'section.verse-numbering :: Do not number a song with only one distinct verse.'
+			'section.verse-numbering :: This song has only one verse, so it needs no number.'
 		);
 	});
 
@@ -131,7 +131,7 @@ describe('typing churn', () => {
 		const onlyVerseOne = '[Verse 1]\nA plain lyric line here';
 		expect([...whileTyping(onlyVerseOne)]).toEqual([]);
 		expect([...settled(onlyVerseOne)]).toContain(
-			'section.verse-numbering :: Do not number a song with only one distinct verse.'
+			'section.verse-numbering :: This song has only one verse, so it needs no number.'
 		);
 		// And it is gone for good once the second verse exists, which is what the
 		// transcriber was on their way to typing.
@@ -175,8 +175,7 @@ describe('typing churn', () => {
 			canUndo: false,
 			canRedo: false
 		} satisfies EditorSnapshot;
-		const pronoun =
-			'grammar.english-pronoun-i :: The English first-person pronoun “I” should be capitalized.';
+		const pronoun = 'grammar.english-pronoun-i :: The English word “I” should be a capital letter.';
 
 		expect(
 			filterForEditorState(atEnd, diagnostics, [], { settled: false }).map(keyOf)
@@ -197,7 +196,7 @@ describe('typing churn', () => {
 			parsed,
 			buildRuleContext('en', [], currentRuleSet.version, 1)
 		);
-		const trailing = 'text.invisible-characters :: This line ends with invisible whitespace.';
+		const trailing = 'text.invisible-characters :: This line ends with spaces you cannot see.';
 		const at = (offset: number, settled: boolean) =>
 			filterForEditorState(
 				{

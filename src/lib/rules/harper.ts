@@ -50,7 +50,6 @@ interface HarperSuggestion {
 
 interface HarperLint {
 	lint_kind(): string;
-	lint_kind_pretty(): string;
 	message(): string;
 	span(): HarperSpan;
 	suggestions(): HarperSuggestion[];
@@ -232,6 +231,30 @@ function plainMessage(message: string): string {
 	return message.replace(/`([^`]*)`/gu, '$1');
 }
 
+const replacementLabel = 'Replace with ';
+
+/**
+ * Harper writes for somebody proofreading prose, in grammar terms (`the closed
+ * compound`, `grammatical number`). Where it knows a better text, the finding
+ * asks about that text instead, and keeps Harper's own words where it does not.
+ */
+function messageFor(
+	lint: HarperLint,
+	problemText: string,
+	fixes: readonly DiagnosticFix[]
+): string {
+	if (isUnknownWord(lint)) return `“${problemText}” may be misspelled.`;
+	if (isRepeatedWord(lint)) return `“${problemText}” repeats a word.`;
+	const texts = fixes.flatMap((fix) =>
+		fix.label.startsWith(replacementLabel) && fix.label.trim() !== replacementLabel.trim()
+			? [`“${fix.label.slice(replacementLabel.length)}”`]
+			: []
+	);
+	if (texts.length === 0) return plainMessage(lint.message());
+	const last = texts.pop()!;
+	return `Did you mean ${texts.length > 0 ? `${texts.join(', ')} or ` : ''}${last}?`;
+}
+
 function rangesOverlap(left: TextRange, right: TextRange): boolean {
 	return left.from < right.to && right.from < left.to;
 }
@@ -388,12 +411,12 @@ function fixForSuggestion(
 		case 0:
 			if (replacement === problemText) return undefined;
 			return {
-				label: `Replace with ${replacement}`,
+				label: `${replacementLabel}${replacement}`,
 				edit: { ...range, insert: replacement }
 			};
 		case 1:
 			return {
-				label: problemText.length > 0 ? `Remove ${problemText}` : 'Remove text',
+				label: problemText.trim() ? `Remove ${problemText}` : 'Remove the space',
 				edit: { ...range, insert: '' }
 			};
 		case 2:
@@ -434,7 +457,7 @@ function elisionMarkFixes(
 	if (!gForm) return undefined;
 	const fixFor = (insert: string): DiagnosticFix => ({
 		kind: 'preview',
-		label: `Replace with ${insert}`,
+		label: `${replacementLabel}${insert}`,
 		edit: { baseRevision: revision, edits: [{ ...range, insert }] }
 	});
 	return [fixFor(`${problemText}'`), fixFor(gForm.get_replacement_text())];
@@ -493,7 +516,6 @@ function convertLint(
 			for (const suggestion of suggestions) suggestion.free?.();
 		}
 
-		const kindLabel = lint.lint_kind_pretty().trim() || kind;
 		const finding: Diagnostic = {
 			...range,
 			ruleId: ruleIdFor(kind),
@@ -504,8 +526,9 @@ function convertLint(
 			// meeting a half-typed word looks for the nearest words it knows, so
 			// Harper misfires on the way through almost every long one.
 			settlesOn: 'line' as const,
-			message: plainMessage(lint.message()),
-			explanation: `${kindLabel} detected by Harper's local English proofreader. Lyrics often use deliberate fragments, dialect, repetition, and nonstandard spelling, so review this suggestion in context.`,
+			message: messageFor(lint, problemText, fixes),
+			explanation:
+				'This comes from Harper, which checks English spelling and grammar. It does not know what the singer says, so ignore it if the line is right as it is.',
 			sourceIds: [harperSourceId]
 		};
 		if (fixes.length > 0) finding.fixes = fixes;
