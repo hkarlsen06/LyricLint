@@ -55,8 +55,10 @@ const handoffScriptSource = ((): `sha256-${string}` => {
 // later desktop test can inherit that input state. Phone-only files explicitly
 // enable touch before each test and can share an instance. Each mixed-input
 // file gets its own instance so it always begins with a real fine pointer.
+// `touch-emulation-policy.test.ts` fails when a file that emulates touch is in neither list.
 // Rules: docs/subsystems/responsive.md
 const phoneTestFiles = [
+	'src/lib/editor/conversion-linked-phone.svelte.test.ts',
 	'src/lib/editor/linked-scope-phone.svelte.test.ts',
 	'src/lib/ui/layout/MobileCommands.svelte.test.ts',
 	'src/lib/ui/layout/MobileMedia.svelte.test.ts',
