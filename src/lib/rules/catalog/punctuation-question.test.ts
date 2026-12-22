@@ -39,3 +39,28 @@ describe('punctuation.question', () => {
 		expect(checkRule(rule, '[Verse]\n<u>Where are you</u>')).toEqual([]);
 	});
 });
+
+describe('punctuation at the end of the lead vocal', () => {
+	it.each([
+		'Have you ever played "Guess Who?"',
+		'Do you remember “Yahoo!”',
+		'Where are you? (<i>Yeah</i>) (Oh)',
+		'Where are [you?](123456)',
+		'Where are you–'
+	])('does not add a second mark or finish a continuation in %s', (lyric) => {
+		expect(checkRule(rule, '[Verse]\n' + lyric)).toEqual([]);
+	});
+
+	it.each([
+		['Where are you.', 'Where are you?'],
+		['Where are you...', 'Where are you...?'],
+		['Do you live in the U.S.A.', 'Do you live in the U.S.A.?'],
+		['<i>Where are you</i> (Yeah)', '<i>Where are you?</i> (Yeah)']
+	])('punctuates the question in %s once', (lyric, expected) => {
+		const text = '[Verse]\n' + lyric;
+		const [finding] = checkRule(rule, text);
+		const fixed = applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? []);
+		expect(fixed).toBe('[Verse]\n' + expected);
+		expect(checkRule(rule, fixed)).toEqual([]);
+	});
+});

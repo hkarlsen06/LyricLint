@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.22.0',
-	generatedAt: '2026-12-22T14:36:17.755Z',
-	contentHash: 'c71b1c3925e51d3c144adf9698461f9706560781989cfc8c359f40f7d73bf806',
+	ruleSetVersion: '2026.12.22.1',
+	generatedAt: '2026-12-22T14:39:13.946Z',
+	contentHash: '168c45dacde1883de510bbee2d26c067ad0d44867971f24dbb6a42b7c7f45f00',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -1132,8 +1132,9 @@ export const corpus = {
 			groupTitle: 'Punctuation',
 			severity: 'suggestion',
 			detects:
-				'A line opens with a strong English question construction (`What is`, `Where did`, `How can`, `Do you`, `Is it`) and ends with neither a question mark nor an exclamation mark. A line ending in a comma, colon, semicolon or dash reads as continuing and is left alone',
-			fixBehavior: 'Preview adding the question mark, because delivery decides',
+				'A line opens with a strong English question construction (`What is`, `Where did`, `How can`, `Do you`, `Is it`) and the lead vocal lacks a question mark or exclamation mark. A mark inside a closing quote or Genius link counts. A comma, colon, semicolon or dash indicates a continuation',
+			fixBehavior:
+				'Preview the question mark before trailing backing vocals, replacing a sentence period if present',
 			message: 'This clearly interrogative line may need a question mark.',
 			explanation:
 				'The line begins with a strong question construction. Punctuation can still depend on delivery, so insertion is preview-only.',

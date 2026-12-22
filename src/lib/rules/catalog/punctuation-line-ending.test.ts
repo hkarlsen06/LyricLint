@@ -63,3 +63,10 @@ describe('punctuation.line-ending', () => {
 		expect(checkRule(rule, '[Verse.]\nA line')).toEqual([]);
 	});
 });
+
+it('finds a final mark inside Nordic quotes or a styled backing vocal', () => {
+	const text = '[Vers]\n«Vent.»\n(<i>Kom,</i>)\n«Vent...»';
+	expect(applyRuleFixes(rule, text, { language: 'no' })).toBe(
+		'[Vers]\n«Vent»\n(<i>Kom</i>)\n«Vent...»'
+	);
+});

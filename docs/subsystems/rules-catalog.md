@@ -236,6 +236,10 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
 - Native text checks use the original line directly when it contains no markup. Markup masking
   replaces tags with equal-length spaces without retaining a text-keyed result cache. Match and
   fix offsets remain UTF-16 offsets, and unsupported markup still suppresses the same checks.
+- Question punctuation belongs to the lead vocal, before trailing parenthesized backing
+  vocals. A closing quotation mark, performer tag or Genius link can follow the punctuation.
+  A preview can replace a final period while preserving ellipses and dotted initials.
+  Line-ending checks recognize guillemets and closers separated by performer tags.
 - The Nordic quote rule tracks open double quotes on each lyric line, including guillemets
   already in the text. Straight double quotes preview a guillemet based on the open pairs
   and adjacent characters. A curly opener that appears to close an existing guillemet also

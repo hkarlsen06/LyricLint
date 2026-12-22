@@ -1,11 +1,11 @@
 import type { RuleDefinition } from '#lib/core/types.js';
 import { diagnostic, maskedMarkupText, matchesOutsideMarkup, replacementFix } from './utils.js';
 
-const trailingCommaOrPeriod = /[,.](?=["'“”‘’)\]}]*\s*$)/gu;
+const trailingCommaOrPeriod = /[,.](?=[\s"'“”‘’»›)\]}]*$)/gu;
 
 export const punctuationLineEndingRule: RuleDefinition = {
 	id: 'punctuation.line-ending',
-	version: 1,
+	version: 2,
 	defaultSeverity: 'warning',
 	fixability: 'preview',
 	sourceIds: ['APPLE-LINE-PUNCTUATION', 'G-QE-MARKS'],
