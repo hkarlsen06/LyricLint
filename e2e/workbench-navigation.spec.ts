@@ -405,3 +405,42 @@ for (const refusal of ['another tab', 'unavailable storage'] as const) {
 		await expect(page.locator('.navigation-splash')).toHaveCount(0);
 	});
 }
+
+for (const { name, viewport, touch } of [
+	{ name: 'desktop', viewport: { width: 1440, height: 900 }, touch: false },
+	{ name: 'stacked', viewport: { width: 1000, height: 700 }, touch: false },
+	{ name: 'phone', viewport: { width: 390, height: 664 }, touch: true }
+]) {
+	test(`a direct visit draws the sheet in place before any script on ${name}`, async ({
+		browser
+	}) => {
+		const context = await browser.newContext({
+			viewport,
+			hasTouch: touch,
+			isMobile: touch,
+			serviceWorkers: 'block'
+		});
+		const page = await context.newPage();
+		let blocked = true;
+		// The entry script never arrives, as on a connection that dropped.
+		await page.route('**/_app/immutable/entry/start.*', (route) =>
+			blocked ? route.abort() : route.continue()
+		);
+		await page.goto('/workbench/');
+		const pending = page.locator('.workspace-loading__sheet');
+		const before = await pending.boundingBox();
+		const reload = page.getByRole('link', { name: 'Reload' });
+		await expect(reload).toBeHidden();
+		await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
+		await expect(reload).toBeVisible();
+
+		blocked = false;
+		await reload.click();
+		await expect(page.getByRole('textbox', { name: 'Lyrics editor' })).toBeVisible();
+		await expect(pending).toHaveCount(0);
+		const after = await page.locator(touch ? '.editor-region' : '.editor-host').boundingBox();
+		for (const edge of ['x', 'y', 'width', 'height'] as const)
+			expect(Math.abs(after![edge] - before![edge])).toBeLessThanOrEqual(1);
+		await context.close();
+	});
+}

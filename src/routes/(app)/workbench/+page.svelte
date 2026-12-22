@@ -34,6 +34,7 @@
 	import DocumentTitle from '#lib/ui/layout/DocumentTitle.svelte';
 	import TabBusyNotice from '#lib/ui/layout/TabBusyNotice.svelte';
 	import Workspace from '#lib/ui/layout/Workspace.svelte';
+	import WorkspaceLoading from '#lib/ui/layout/WorkspaceLoading.svelte';
 	import { finishWorkbenchNavigation } from '#lib/ui/layout/workbench-navigation.js';
 	import { useFeedbackState } from '#lib/ui/state/feedback.svelte.js';
 	import { receiveHandoffLinks } from '#lib/ui/state/handoff-links.js';
@@ -381,6 +382,8 @@
 	<TabBusyNotice />
 {:else if storageNotice}
 	<div class="boot-message"><p role="status">{storageNotice}</p></div>
+{:else}
+	<WorkspaceLoading />
 {/if}
 
 <!-- Announce pending startup without a visual splash or animation gate. -->

@@ -277,6 +277,15 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   The active native modal owns Escape even when its focused content has just disappeared.
   Baseline replacement focuses its input; applying or cancelling it returns focus to Change baseline.
 
+- A direct visit draws `WorkspaceLoading.svelte` until the workspace exists. It is prerendered, so
+  it needs no script: the chrome frame and the bare sheet, exactly where the workspace draws them,
+  so nothing flashes or moves when the workspace takes over. It is not the startup splash that was
+  removed twice for flashing on quick loads; keep words, marks and motion out of it. The sheet
+  holds no placeholder lyrics, which would read as lost work. After eight seconds a CSS step, not
+  a script, shows `LyricLint is taking a long time to load.` with `Reload`, because a script that
+  never arrived cannot report itself. `e2e/workbench-navigation.spec.ts` (*a direct visit draws
+  the sheet in place…*) holds the two sheets together and pins the way out.
+
 - The workspace reveals its initial viewport's lyric lines and diagnostic rows on load and
   each ’scribe identity change, top-to-bottom, using only temporary opacity. A prepaint mask prevents a flash;
   its two-second limit reveals all content if startup is slow. Interaction immediately reveals
