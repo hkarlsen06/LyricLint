@@ -1099,7 +1099,8 @@ You said we'd drive until the radio gave out (yeah)`;
 		   and `balance` evens out whatever is left. */
 		max-width: 18ch;
 		margin: 0 auto var(--space-5);
-		font-size: var(--lp-display);
+		/* The display size, until its longest word would leave a zoomed phone. */
+		font-size: min(var(--lp-display), 15vw);
 		font-weight: var(--font-weight-semibold);
 		letter-spacing: var(--lp-tracking);
 		line-height: 1.03;
@@ -1144,6 +1145,15 @@ You said we'd drive until the radio gave out (yeah)`;
 		padding-inline: var(--space-6);
 		font-size: var(--font-size-lg);
 		text-decoration: none;
+	}
+
+	/* A phone zoomed for larger text is narrower than the longer label. */
+	@media (max-width: 20rem) {
+		.lp-hero__actions .button,
+		.lp-cta__actions .button {
+			padding-inline: var(--space-3);
+			white-space: normal;
+		}
 	}
 
 	/* Keep fact icons at their own scale inside the links. */
@@ -1292,7 +1302,7 @@ You said we'd drive until the radio gave out (yeah)`;
 		border-radius: var(--radius-panel);
 		margin: 0;
 		background: var(--color-surface);
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
 		list-style: none;
 		overflow: hidden;
 	}

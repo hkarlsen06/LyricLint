@@ -1395,3 +1395,14 @@ test('the rules dialog and workbench tab share one persisted conversation', asyn
 	await expect(assistantPanel.getByRole('button', { name: 'Retry' })).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('pages reflow in a phone window zoomed to 200% for larger text', async ({ page }) => {
+	await page.setViewportSize({ width: 206, height: 400 });
+	for (const path of ['/', '/docs/', '/guidelines/checks/adlib-parentheses/', '/workbench/']) {
+		await page.goto(path);
+		await expect(page.locator('h1').first()).toBeAttached();
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+		).toBeLessThanOrEqual(0);
+	}
+});

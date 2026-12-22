@@ -423,7 +423,8 @@
 		   longer has a surface to keep type legible against. Both go together: the
 		   band either separates pinned chrome from the content moving under it, or it
 		   scrolls away with the document and separates nothing. */
-		/* The guide retains a readable header above its document navigation. */
+		/* The guide retains a readable header above its document navigation, until
+		   larger text wraps it into rows that would hold too much of the screen. */
 		.site[data-shell='document'] .site-header {
 			position: static;
 			border-bottom: none;
@@ -468,6 +469,12 @@
 		.site-header__inner,
 		.site-nav {
 			gap: var(--space-2-5);
+		}
+	}
+
+	@media (max-width: 19rem) {
+		.site .site-header {
+			position: static;
 		}
 	}
 </style>

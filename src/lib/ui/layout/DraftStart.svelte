@@ -173,6 +173,23 @@
 		}
 	}
 
+	/* Shorter still, as a phone zoomed for larger text makes it, the tray meets
+	   the ghost transcription. The tray is the part that acts, so it covers the
+	   ghost instead of being printed over it. */
+	@container draft-sheet (max-height: 21rem) {
+		.draft-start {
+			width: 100%;
+			padding-inline: var(--space-3);
+			border-end-start-radius: var(--radius-panel);
+			border-end-end-radius: var(--radius-panel);
+			background: var(--color-surface);
+			box-shadow: 0 calc(-1 * var(--space-2)) var(--space-3) var(--color-surface);
+		}
+		.draft-start__answers .button {
+			padding-inline: var(--space-2);
+		}
+	}
+
 	/* With the keyboard up the sheet is a few lines tall and the user is about
 	   to type, so the tray keeps the format and the paste and drops the rest.
 	   Media queries cannot see the keyboard; `trackKeyboardInset` can. */

@@ -231,7 +231,8 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   keyboard up (`data-keyboard-inset`) the tray keeps only the format and the paste. It stays
   clear of where a press starts writing, in the sheet's
   lower half, by shedding rows as the sheet gets shorter (the question's hint at 32rem, the
-  typing hint at 27rem). Those tiers
+  typing hint at 27rem). Under 21rem, a phone zoomed for larger text, it covers the ghost
+  transcription instead of being printed over it. Those tiers
   query the sheet's height, not the window's, through a size container on the tray's own
   full-sheet frame, because stacked panels halve the sheet; on the editor region the
   containment would capture the editor's fixed popovers. A floating YouTube player takes the

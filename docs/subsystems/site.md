@@ -98,6 +98,9 @@ Touches: `src/routes/(site)/+page.svelte`, `src/routes/(site)/+layout.svelte`,
   on every button that opens it. Most readers land on a guide page from a search, and the header is
   all that tells them what LyricLint is. Do not return it to `App` or `Open the workbench`.
   Reference copy says what `LyricLint` does and leaves `workbench` to the docs.
+- No page sets a minimum width. A phone zoomed to 200% for larger text is about 206 CSS pixels
+  wide, and the old `20rem` floor cut every page in half there. `e2e/lyriclint.spec.ts`
+  (*pages reflow in a phone window zoomed…*) pins it.
 - On a phone the site header loses fill and border below `46rem`; on a laptop it is sticky
   chrome whose height must equal the workbench toolbar's (pinned in `e2e/lyriclint.spec.ts`)
   and whose gutter is the prose gutter. The nav is chrome and does not underline.
