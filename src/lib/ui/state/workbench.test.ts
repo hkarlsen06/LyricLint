@@ -2053,6 +2053,19 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.feedback.toasts[0]?.duration).toBe(NOTICE_TOAST_DURATION);
 	});
 
+	test('names the touch gesture instead where there is no shortcut to press', async () => {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+		try {
+			const { controller } = setup({ initial: draft('draft-a', '') });
+			await controller.pasteLyrics();
+			expect(controller.feedback.toasts.map((toast) => toast.message)).toEqual([
+				'Touch and hold the lyrics, then choose Paste.'
+			]);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	test('draws the refusal when the clipboard holds no text', async () => {
 		const record = draft('draft-a', '');
 		const { controller } = setup({ initial: record, readClipboard: () => Promise.resolve('   ') });

@@ -191,8 +191,15 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				// caret is the whole of what this path does on screen, and into an
 				// empty document, whose active line is washed either way, that is a
 				// blinking hairline nobody can be expected to read as an answer.
+				//
+				// A touch screen has no shortcut to press, so there it names the
+				// gesture that opens the system's own Paste.
 				editor.focus();
-				report('Press the paste shortcut to paste into the editor.');
+				report(
+					globalThis.matchMedia?.('(pointer: coarse)').matches
+						? 'Touch and hold the lyrics, then choose Paste.'
+						: 'Press the paste shortcut to paste into the editor.'
+				);
 				return false;
 			}
 			if (session !== loadSession || snapshot.text !== source || snapshot.conversion !== conversion)

@@ -285,6 +285,9 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   a script, shows `LyricLint is taking a long time to load.` with `Reload`, because a script that
   never arrived cannot report itself. `e2e/workbench-navigation.spec.ts` (*a direct visit draws
   the sheet in place…*) holds the two sheets together and pins the way out.
+- `Paste lyrics` that the browser refuses puts the caret in the lyrics and names the way that
+  still works: the paste shortcut, or on a touch screen `Touch and hold the lyrics, then choose
+  Paste.` (`workbench.test.ts`).
 
 - The workspace reveals its initial viewport's lyric lines and diagnostic rows on load and
   each ’scribe identity change, top-to-bottom, using only temporary opacity. A prepaint mask prevents a flash;
