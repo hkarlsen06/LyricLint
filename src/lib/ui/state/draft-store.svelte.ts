@@ -44,6 +44,7 @@ import type {
 import type { FeedbackState } from './feedback.svelte.js';
 import { NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 import { cloneRoster } from './roster-store.svelte.js';
+import { hasSavedWork } from '#lib/persistence/recovery.js';
 import { DEFAULT_DRAFT_TITLE } from '#lib/persistence/draft-repository.js';
 
 const maxRecentLanguages = 5;
@@ -247,7 +248,10 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		.finally(() => {
 			creationPreferenceRead = true;
 		});
-	let draftId = $state(deps.initialDraft.id);
+	// A fork changes the saved ID of the same document. A load replaces
+	// the document, so an operation already in progress keeps its own target.
+	let loadedDraft = $state({ id: deps.initialDraft.id });
+	const draftId = $derived(loadedDraft.id);
 	let title = $state(deps.initialDraft.title);
 	let geniusUrl = $state(deps.initialDraft.geniusUrl);
 	let language = $state(deps.initialDraft.language);
@@ -267,13 +271,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 	let sawPendingSave = false;
 	// A deliberate clear of saved work remains a recoverable, guarded save.
 	// Only a new draft that has never been saved can remain transient.
-	let persisted =
-		deps.initialDraft.storageGeneration !== undefined ||
-		deps.initialDraft.text.trim().length > 0 ||
-		!!deps.initialDraft.geniusUrl?.trim() ||
-		hasConversionMetadata(deps.initialDraft.conversion) ||
-		deps.initialDraft.conversionRecovery !== undefined ||
-		deps.initialDraft.originalRecovery !== undefined;
+	let persisted = hasSavedWork(deps.initialDraft);
 
 	const feedback = deps.feedback;
 	const bindings = deps.bindings;
@@ -453,7 +451,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		// opens whatever is left.
 		deps.autosave.noteDraftLoaded?.(nextDraft.id);
 		persisted = isPersisted;
-		draftId = nextDraft.id;
+		loadedDraft = { id: nextDraft.id };
 		title = nextDraft.title;
 		geniusUrl = nextDraft.geniusUrl;
 		language = nextDraft.language;
@@ -712,10 +710,12 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 			feedback.announce(`Renamed 'scribe to ${trimmed}.`);
 		},
 		async duplicateDraft(id) {
+			// Flushing can fork the open draft if another tab saved first.
+			const source = id === draftId ? loadedDraft : { id };
 			try {
 				await flushPendingSaves();
 				if (deps.autosave.status() === 'failed') throw new Error('Unsaved draft');
-				const duplicate = await deps.repository.duplicate(id, deps.idFactory());
+				const duplicate = await deps.repository.duplicate(source.id, deps.idFactory());
 				await store.refreshDrafts();
 				await store.openDraft(duplicate.id);
 				if (draftId === duplicate.id) feedback.announce(`Opened ${duplicate.title}.`);
@@ -817,7 +817,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		storageGeneration = result.draft.storageGeneration;
 		storageWriteId = result.draft.storageWriteId;
 		if (!result.conflicted) return;
-		draftId = result.draft.id;
+		loadedDraft.id = result.draft.id;
 		title = result.draft.title;
 		createdAt = result.draft.createdAt;
 		persisted = true;

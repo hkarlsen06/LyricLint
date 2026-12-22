@@ -163,15 +163,18 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   deletion transaction; a concurrent save wins. Audio, a Genius page link, and rich metadata
   also keep wordless drafts recoverable. Duplicates and Scribe imports can lack a generation.
   Authored writing state (including an edited export), performers, original text or a
-  comparison baseline each protect a wordless draft from the historical sweep. Explicit Delete remains the way to remove saved work.
+  comparison baseline each protect a wordless draft from the historical sweep.
+  The editor shares that check (`hasSavedWork`) so a rename after reload persists.
+  Explicit Delete remains the way to remove saved work.
 - A landed save re-reads the drafts list, bounded by `sawPendingSave`; `noteSaveStatus` in
   `draft-store.svelte.ts` is the one place `saveStatus` is assigned.
 - The list caches derived summaries in memory, never on disk. Committed Dexie mutation keys
   invalidate changed drafts; broad changes rebuild the list. Imports and other connections use
   that same invalidation path, and closing the database releases the cache and its subscription.
 - Duplicate flushes pending edits and opens the new copy through the existing guarded draft
-  loader. The original stays unchanged. A copy that cannot be opened remains saved and the
-  failure is visible and announced. `workbench.test.ts` pins the active copy and independent edits.
+  loader. If flushing forks the open draft, Duplicate follows that copy when the open
+  draft was selected. A different selected row keeps its own ID. The original stays unchanged.
+  A copy that cannot be opened remains saved and the failure is visible and announced. `workbench.test.ts` pins the active copy and independent edits.
 - The way into the list is beside the draft's name (`.draft-switcher`): title field and named Open disclosure, one
   bordered group, popover anchored to the switcher's left edge. Dates are read, not parsed,
   and English like the rest of the chrome.

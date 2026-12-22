@@ -36,6 +36,27 @@ function blankDraft(
 }
 
 /**
+ * Duplicates and Scribe imports can lack a generation even after the lyrics
+ * were deliberately cleared. Startup and the editor must agree that these
+ * rows already exist so the next metadata-only edit is saved too.
+ */
+export function hasSavedWork(draft: DraftRecord): boolean {
+	return (
+		draft.storageGeneration !== undefined ||
+		draft.text.trim().length > 0 ||
+		draft.writing?.phase === 'writing' ||
+		draft.performers.length > 0 ||
+		!!draft.originalText ||
+		draft.compareBaseline !== undefined ||
+		hasConversionMetadata(draft.conversion) ||
+		draft.conversionRecovery !== undefined ||
+		draft.originalRecovery !== undefined ||
+		// Partial rows on disk can have a non-string link.
+		(typeof draft.geniusUrl === 'string' && draft.geniusUrl.trim().length > 0)
+	);
+}
+
+/**
  * Restore the current recoverable draft, then a new draft the user opened and
  * has not written in yet, then the newest draft, then a blank one that is not
  * persisted.
@@ -73,22 +94,7 @@ export async function recoverStartupDraft(
 		// rows this sweep exists to clear. It is a transcription about to start,
 		// and deleting it takes the attachment with it, because `delete` clears
 		// the media record in the same transaction.
-		if (
-			draft.storageGeneration === undefined &&
-			draft.text.trim().length === 0 &&
-			// Duplicates and Scribe imports start without a generation, even
-			// when the lyrics were deliberately cleared before copying.
-			draft.writing?.phase !== 'writing' &&
-			draft.performers.length === 0 &&
-			!draft.originalText &&
-			draft.compareBaseline === undefined &&
-			!hasConversionMetadata(draft.conversion) &&
-			draft.conversionRecovery === undefined &&
-			draft.originalRecovery === undefined &&
-			// Stored partial records can violate DraftRecord; preserve any nonempty link without trusting its runtime type.
-			!(typeof draft.geniusUrl === 'string' && draft.geniusUrl.trim().length > 0) &&
-			(await media?.get(draft.id)) === undefined
-		) {
+		if (!hasSavedWork(draft) && (await media?.get(draft.id)) === undefined) {
 			if (repository.deleteIfUnchanged) {
 				if (!(await repository.deleteIfUnchanged(draft.id, 0))) {
 					const changed = await repository.get(draft.id);

@@ -932,6 +932,41 @@ describe('workbench draft safety', () => {
 		expect((await repository.get(copy.id))?.text).toBe('[Verse]\nChanged only in the copy');
 	});
 
+	test.each(['open', 'other'])(
+		'duplicates the %s draft when flushing forks the open one',
+		async (target) => {
+			Dexie.dependencies.indexedDB = indexedDB;
+			Dexie.dependencies.IDBKeyRange = IDBKeyRange;
+			const db = await openDatabase(`duplicate-conflict-${crypto.randomUUID()}`);
+			const repository = createDraftRepository(db);
+			const autosave = createAutosaveController(repository, { debounceMs: 60_000 });
+			try {
+				const first = await repository.create(draft('draft-a'));
+				const other = await repository.create(draft('draft-b', '[Verse]\nAnother song'));
+				const { controller } = setup({ initial: first, repository, autosave });
+				const local = '[Verse]\nMy pending edit';
+				const remote = '[Verse]\nWritten in the other tab';
+				controller.onSnapshot(snapshot(first, 1, local));
+				await repository.compareAndSave({ ...first, text: remote }, 0);
+
+				await controller.duplicateDraft(target === 'open' ? first.id : other.id);
+
+				const expected = target === 'open' ? local : other.text;
+				expect(controller.snapshot.text).toBe(expected);
+				expect((await repository.get(controller.draftId))?.text).toBe(expected);
+				expect((await repository.get(first.id))?.text).toBe(remote);
+				expect(
+					(await repository.listRecords()).find((row) => row.id.startsWith('autosave:'))?.text
+				).toBe(local);
+				expect(controller.draftId).not.toMatch(/^autosave:/u);
+			} finally {
+				autosave.cancel();
+				closeDatabase(db);
+				await Dexie.delete(db.name);
+			}
+		}
+	);
+
 	test('cancels a draft-specific pending write before delete so flush cannot resurrect it', async () => {
 		const first = draft('draft-a');
 		const second = draft('draft-b');
@@ -1163,6 +1198,20 @@ describe('workbench draft safety', () => {
 		expect(controller.feedback.toasts.map((toast) => toast.message)).toContain(
 			"The 'scribe could not be duplicated."
 		);
+	});
+
+	test('saves a rename after reopening a wordless copy with an edited export', async () => {
+		const initial = {
+			...draft('draft-a', ''),
+			writing: withExportCopy(legacyWriting('genius'), 'Only in the export')
+		};
+		const repository = createInMemoryDraftRepository([initial]);
+		const { controller } = setup({ initial, repository });
+
+		await controller.setTitle('Words for later');
+
+		expect((await repository.get(initial.id))?.title).toBe('Words for later');
+		expect(controller.getExport()).toBe('Only in the export');
 	});
 
 	test('queues the current draft again after rename so an older title cannot win', async () => {
