@@ -69,3 +69,63 @@ it('synchronizes native focus immediately without replacing pointer or compositi
 		outside.remove();
 	}
 });
+
+it.each([
+	['caret', { anchor: 17, head: 17 }],
+	['backwards selection', { anchor: 13, head: 5 }]
+])(
+	'restores the %s when focus returns before selectionchange reports it left',
+	async (_, range) => {
+		let handle: EditorHandle | undefined;
+		const rendered = await render(EditorPane, {
+			props: {
+				initialText: 'First passage\nSecond passage',
+				context: { language: 'en', performers: [], ruleSetVersion: 'test' },
+				callbacks: {
+					onSnapshot: vi.fn(),
+					onAssignRequest: vi.fn(),
+					onSectionHeaderRequest: vi.fn(),
+					onDiagnosticActivate: vi.fn(),
+					onDiagnosticHighlight: vi.fn(),
+					onAnnouncement: vi.fn(),
+					onPerformerRenamed: vi.fn()
+				},
+				onready: (ready: EditorHandle) => {
+					handle = ready;
+				}
+			}
+		});
+		await vi.waitFor(() => expect(handle).toBeDefined());
+		const content = rendered.container.querySelector<HTMLElement>('.cm-content');
+		const view = content && EditorView.findFromDOM(content);
+		if (!view) throw new Error('Editor view missing');
+		const selection = document.getSelection();
+		if (!selection) throw new Error('Native selection missing');
+		const button = document.createElement('button');
+		const field = document.createElement('input');
+		field.value = 'Echo';
+		document.body.append(button, field);
+		try {
+			// A button leaves the native selection in the lyrics, and CodeMirror records it there.
+			view.dispatch({ selection: range });
+			view.focus();
+			const recorded = new Promise((resolve) =>
+				document.addEventListener('selectionchange', resolve, { once: true })
+			);
+			button.focus();
+			await recorded;
+			// A field takes the native selection, and focus comes back before the browser says so.
+			field.focus();
+			field.select();
+			view.focus();
+			const position = (node: Node | null, offset: number) => node && view.posAtDOM(node, offset);
+			expect({
+				anchor: position(selection.anchorNode, selection.anchorOffset),
+				head: position(selection.focusNode, selection.focusOffset)
+			}).toEqual(range);
+		} finally {
+			button.remove();
+			field.remove();
+		}
+	}
+);

@@ -40,7 +40,11 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   before the next key can edit. Pointer entry retains native placement and an active
   composition retains its own selection. The focus extension keeps this handoff local
   to the editor; profile changes never focus the editor or change lyrics for it.
-  `native-focus.svelte.test.ts` pins synchronous entry and the pointer/composition boundaries.
+  The same handler then compares the native selection with the state and corrects it, because
+  CodeMirror trusts a record that is stale until `selectionchange` arrives. Without that,
+  opening Find and pressing Escape at once typed at the start of the lyrics.
+  `native-focus.svelte.test.ts` pins synchronous entry, the stale record and the
+  pointer/composition boundaries.
 
 - Complete Genius header discovery precedes source reconciliation in the committed editor
   transaction. Invertible performer effects update the editor context as well as the shell
