@@ -128,6 +128,21 @@ jobs:
       - name: Install Chromium
         if: matrix.browser == 'chromium'
         run: bunx playwright install --only-shell chromium
+      - name: Read the runner image
+        if: matrix.browser == 'webkit'
+        id: image
+        run: |
+          echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+          echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      # Ubuntu's mirror sometimes sends these 140 MB at 0.2 MB/s; see docs/ci.md.
+      - name: Restore WebKit's Ubuntu packages
+        if: matrix.browser == 'webkit'
+        id: packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/webkit-packages
+          key: webkit-packages-${{ steps.image.outputs.os }}-${{ steps.image.outputs.version }}
+          restore-keys: webkit-packages-${{ steps.image.outputs.os }}-
       - name: Install WebKit and its system libraries
         if: matrix.browser == 'webkit'
         # A stale Google apt index must not block Ubuntu packages; see docs/ci.md.
@@ -135,10 +150,28 @@ jobs:
           for source in /etc/apt/sources.list.d/*; do
             if grep -qsE 'https?://dl\.google\.com/linux/chrome' "$source"; then sudo rm "$source"; fi
           done
+          if [ -d ~/webkit-packages ]; then sudo cp ~/webkit-packages/*.deb /var/cache/apt/archives/; fi
           bunx playwright install webkit &
           download=$!
           bunx playwright install-deps webkit
           wait "$download"
+      # Every branch can read main's cache, and only main's.
+      - name: Collect WebKit's Ubuntu packages
+        if: >-
+          matrix.browser == 'webkit' && matrix.shard == '1/6' &&
+          github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true'
+        id: collect
+        run: |
+          sudo apt-get autoclean
+          rm -rf ~/webkit-packages
+          mkdir ~/webkit-packages
+          cp /var/cache/apt/archives/*.deb ~/webkit-packages/
+      - name: Save WebKit's Ubuntu packages
+        if: steps.collect.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/webkit-packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
       - name: Wait for the built site
         env:
           GH_TOKEN: ${{ github.token }}

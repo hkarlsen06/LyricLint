@@ -213,10 +213,21 @@ measurement failures and output equivalence without imposing timing thresholds o
 
 ## Caches
 
-CI has no dependency or lint cache. Restoring the Bun package cache took 8 to 18 seconds, and a
-clean `bun install` takes 2 to 6. The lint cache never hit, because its key hashed files generated
-during the run. ESLint has its own job instead, so an uncached run is not on the critical path and
+CI has no JavaScript dependency or lint cache. Restoring the Bun package cache took 8 to 18
+seconds, and a clean `bun install` takes 2 to 6. The lint cache never hit, because its key hashed
+files generated during the run. ESLint has its own job instead, so an uncached run is not on the critical path and
 `svelte/no-unused-props`, which reads types from other files, always sees current ones.
+
+The WebKit jobs do cache their Ubuntu packages, about 140 MB of `.deb` files. Ubuntu's Azure mirror
+normally sends them in two seconds. On 22 December it took 13 minutes in one job of run `51085467046`
+and more than 8 in a job of the next run. The first runner fetched WebKit and the built site at full
+speed, so only the mirror was slow. apt gives up on a stalled connection but not on a slow one, so a
+job could use up its 15 minutes before testing anything.
+
+`apt-get update` still runs, and apt checks each cached package against the current index, so an
+outdated or damaged one is downloaded again. The key holds the runner image version, which changes
+about weekly; until `main` saves a new entry, jobs start from the previous one. Only the first WebKit
+shard on `main` saves, because a branch can read `main`'s cache but not another branch's.
 
 ## Browsers
 
