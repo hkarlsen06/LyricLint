@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DocsFigure from '#lib/ui/docs/DocsFigure.svelte';
+	import Keys from '#lib/ui/docs/Keys.svelte';
 </script>
 
 <p>
@@ -9,8 +10,14 @@
 </p>
 <DocsFigure
 	name="docs-preferences"
-	alt="The Preferences tab, listing Grammar checking and Musixmatch tools with their switches, then Workspace backup, Local data, and Reviewed rules, with About LyricLint at the foot."
+	alt="The Preferences tab, listing Keyboard shortcuts, then Grammar checking and Musixmatch tools with their switches, then Workspace backup, Local data, and Reviewed rules."
 />
+
+<h2 id="keyboard-shortcuts">Keyboard shortcuts</h2>
+<p>
+	<strong>Show</strong> opens the list of shortcuts over the lyrics, with the keys of the system you
+	are on. <Keys combo="Mod-/" /> opens the same list from anywhere in the workbench.
+</p>
 
 <h2 id="grammar">Grammar checking</h2>
 <p>

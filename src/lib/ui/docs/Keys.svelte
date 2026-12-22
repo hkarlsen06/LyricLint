@@ -3,15 +3,17 @@
 	 * A shortcut as the reader presses it: the Windows and Linux keys, then the
 	 * Mac keys when they differ. Both are always in the markup, so the page is
 	 * the same for everyone and nothing reflows once a script decides which
-	 * machine it is on.
+	 * machine it is on. The workbench knows, and passes `platform` for one form.
 	 */
-	import { comboDiffersOnMac, formatCombo, type KeyLabel } from '#lib/docs/keys.js';
+	import { comboDiffersOnMac, formatCombo, type KeyLabel, type KeyPlatform } from '#lib/docs/keys.js';
 	import * as Kbd from '#lib/ui/primitives/kbd/index.js';
 
-	let { combo }: { combo: string } = $props();
+	let { combo, platform }: { combo: string; platform?: KeyPlatform } = $props();
 
-	const other = $derived(formatCombo(combo, 'other'));
-	const mac = $derived(comboDiffersOnMac(combo) ? formatCombo(combo, 'mac') : undefined);
+	const other = $derived(formatCombo(combo, platform ?? 'other'));
+	const mac = $derived(
+		!platform && comboDiffersOnMac(combo) ? formatCombo(combo, 'mac') : undefined
+	);
 </script>
 
 {#snippet keys(labels: KeyLabel[])}

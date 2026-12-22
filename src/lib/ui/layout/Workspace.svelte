@@ -55,6 +55,7 @@
 	import { carryHarperDiagnosticsAcrossEdit } from '../state/harper-continuity.js';
 	import { trackKeyboardInset } from '../state/keyboard-inset.js';
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
+	import ShortcutsDialog from './ShortcutsDialog.svelte';
 	import { NOTICE_TOAST_DURATION } from '../state/feedback.svelte.js';
 	type NativeRules = typeof import('#lib/rules/engine.js').runRules;
 	import MediaVideo from '../media/MediaVideo.svelte';
@@ -988,8 +989,8 @@
 	const editorCallbacks: LyricEditorCallbacks = {
 		onPerformersPasted: (performers) => controller.adoptPastedPerformers(performers),
 		onGeniusFormattingPasted: (range) => controller.convertPastedGeniusHeaders(range),
-		onSnapshot: publishSnapshot,
 		onTimedLyricsPasted: (range) => void controller.readPastedTimes(range),
+		onSnapshot: publishSnapshot,
 		// Assignment happens inline in the floating card; the right panel keeps
 		// whatever tab the user chose.
 		onAssignRequest: () => {},
@@ -1191,7 +1192,6 @@
 			void media.attachFile(file);
 			return true;
 		},
-		// Read on every typed transaction, so it answers off the source rather than
 		// Lyrics that bring their times. The song dragged in with them waits, so
 		// it lands on the draft the lyrics ended up in.
 		onTimedLyricsFileDropped: (file, audio) => {
@@ -1200,6 +1200,7 @@
 			});
 			return true;
 		},
+		// Read on every typed transaction, so it answers off the source rather than
 		// the mirrored readout and does nothing else.
 		onRequestMediaTime: () => {
 			const player = controller.media?.player;
@@ -1333,6 +1334,7 @@
 			void controller.feedback.addToast({ message, duration: NOTICE_TOAST_DURATION })
 	};
 
+	let shortcutsDialog = $state<ReturnType<typeof ShortcutsDialog>>();
 	let syncing = $state(false);
 	// What a run stopped early left asked, as the editor reports it.
 	let retime = $state<{ changed: number }>();
@@ -1757,6 +1759,7 @@
 				onRevealIgnored: revealIgnoredFinding,
 				onShowEditor: showEditorFromLinking,
 				onShowFixedLine: showFixedLine,
+				onShowShortcuts: () => shortcutsDialog?.show(),
 				renderVideo: false
 			}}
 		>
@@ -1862,6 +1865,7 @@
      pointer or the keyboard is on. It is here rather than in the app layout so
      that a workspace rendered on its own, which is how every component test
      renders it, still has somewhere to draw. -->
+<ShortcutsDialog bind:this={shortcutsDialog} />
 <ControlTooltip />
 
 <style>

@@ -1,6 +1,10 @@
+// Rules: docs/subsystems/docs.md and docs/subsystems/shell.md
+/** The systems the workbench binds different keys on. */
+export type ShortcutSystem = 'mac' | 'windows' | 'linux';
+
 /**
- * Every key the workbench binds, as the shortcuts page prints it: one list per
- * page section, keyed by that section's catalog id. Combos are CodeMirror-style
+ * Every key the workbench binds, as the shortcuts page and the workbench's own
+ * list print it: one list per section, keyed by the page section's catalog id. Combos are CodeMirror-style
  * (`Mod` is Command on a Mac and Ctrl elsewhere). `shortcuts.test.ts` fails when
  * the editor keymap, the sync keymap, the window transport, or one of the
  * workbench's own window chords binds a key this list does not name.
@@ -8,8 +12,10 @@
 export interface Shortcut {
 	combos: readonly string[];
 	action: string;
-	/** Where or when the key answers, or the platforms it is limited to. */
+	/** Where or when the key answers. */
 	context?: string;
+	/** The only systems that bind it. Absent means all of them. */
+	systems?: readonly ShortcutSystem[];
 }
 
 export type ShortcutSection = 'workbench' | 'editing' | 'findings' | 'playback' | 'sync';
@@ -21,6 +27,7 @@ export const shortcuts = {
 			action: 'Return to the lyrics, at the caret',
 			context: 'Focus anywhere outside the lyrics'
 		},
+		{ combos: ['Mod-/'], action: 'Show or close this list of shortcuts' },
 		{ combos: ['Ctrl-Alt-n'], action: "Start a new 'scribe" },
 		{
 			combos: ['Ctrl-Alt-o'],
@@ -33,7 +40,7 @@ export const shortcuts = {
 		{
 			combos: ['Alt-u'],
 			action: 'Write [?] over the selection, or at the caret',
-			context: 'Windows and Linux only'
+			systems: ['windows', 'linux']
 		},
 		{ combos: ['Ctrl-Alt-b'], action: 'Select the next [?]' },
 		{ combos: ['Ctrl-Alt-Shift-b'], action: 'Select the previous [?]' },
@@ -45,7 +52,8 @@ export const shortcuts = {
 		{
 			combos: ['Alt-p'],
 			action: "Assign performers to the selected lines, or to the caret's section",
-			context: 'Windows and Linux only'
+			context: 'Inside one section that has a header',
+			systems: ['windows', 'linux']
 		},
 		{
 			combos: ['Mod-Shift-l'],
@@ -66,8 +74,8 @@ export const shortcuts = {
 		{ combos: ['Mod-g', 'F3'], action: 'Next match' },
 		{ combos: ['Mod-Shift-g', 'Shift-F3'], action: 'Previous match' },
 		{ combos: ['Mod-z'], action: 'Undo' },
-		{ combos: ['Mod-Shift-z'], action: 'Redo', context: 'Mac and Linux' },
-		{ combos: ['Mod-y'], action: 'Redo', context: 'Windows and Linux' }
+		{ combos: ['Mod-Shift-z'], action: 'Redo', systems: ['mac', 'linux'] },
+		{ combos: ['Mod-y'], action: 'Redo', systems: ['windows', 'linux'] }
 	],
 	findings: [
 		{
@@ -104,12 +112,28 @@ export const shortcuts = {
 			action: 'Play or pause',
 			context: 'Focus outside the lyrics, text fields, and buttons'
 		},
-		{ combos: ['Ctrl-k'], action: 'Play or pause', context: 'Mac only' },
-		{ combos: ['Ctrl-j'], action: 'Back', context: 'Mac only' },
-		{ combos: ['Ctrl-l'], action: 'Forward', context: 'Mac only' },
-		{ combos: ['Alt-k'], action: 'Play or pause', context: 'Windows and Linux only' },
-		{ combos: ['Alt-j'], action: 'Back', context: 'Windows and Linux only' },
-		{ combos: ['Alt-l'], action: 'Forward', context: 'Windows and Linux only' },
+		{ combos: ['Ctrl-k'], action: 'Play or pause', systems: ['mac'] },
+		{
+			combos: ['Ctrl-j'],
+			action: 'Back to the previous timed line, or 2 seconds',
+			systems: ['mac']
+		},
+		{
+			combos: ['Ctrl-l'],
+			action: 'Forward to the next timed line, or 2 seconds',
+			systems: ['mac']
+		},
+		{ combos: ['Alt-k'], action: 'Play or pause', systems: ['windows', 'linux'] },
+		{
+			combos: ['Alt-j'],
+			action: 'Back to the previous timed line, or 2 seconds',
+			systems: ['windows', 'linux']
+		},
+		{
+			combos: ['Alt-l'],
+			action: 'Forward to the next timed line, or 2 seconds',
+			systems: ['windows', 'linux']
+		},
 		{
 			combos: ['Escape'],
 			action: "Load the 'scribe's remembered streaming song",
@@ -144,3 +168,51 @@ export const shortcuts = {
 		}
 	]
 } satisfies Record<ShortcutSection, readonly Shortcut[]>;
+
+/** The sections in reading order, under the shortcuts page's own headings. */
+export const shortcutSections = [
+	{ id: 'workbench', title: 'Around the workbench' },
+	{ id: 'editing', title: 'Editing' },
+	{ id: 'findings', title: 'Findings' },
+	{ id: 'playback', title: 'Playback' },
+	{ id: 'sync', title: 'Timing and sync' }
+] as const satisfies readonly { id: ShortcutSection; title: string }[];
+
+const systemNames = { mac: 'Mac', windows: 'Windows', linux: 'Linux' } satisfies Record<
+	ShortcutSystem,
+	string
+>;
+
+/** `Windows and Linux only`, for a reader who may be on any of them. */
+export function systemsLabel(shortcut: Shortcut): string | undefined {
+	return shortcut.systems && `${shortcut.systems.map((id) => systemNames[id]).join(' and ')} only`;
+}
+
+export function currentSystem(platform = globalThis.navigator?.platform ?? ''): ShortcutSystem {
+	if (/Mac|iPhone|iPad|iPod/iu.test(platform)) return 'mac';
+	return /^Win/iu.test(platform) ? 'windows' : 'linux';
+}
+
+/**
+ * The keys one system answers to. What another system calls the same action
+ * under the same condition is one row here, with every key that does it.
+ */
+export function shortcutsFor(
+	system: ShortcutSystem
+): { id: ShortcutSection; title: string; shortcuts: Shortcut[] }[] {
+	return shortcutSections.map(({ id, title }) => {
+		const rows = new Map<string, Shortcut>();
+		const bound: readonly Shortcut[] = shortcuts[id];
+		for (const { combos, action, context, systems } of bound) {
+			if (systems && !systems.includes(system)) continue;
+			const key = JSON.stringify([action, context]);
+			const row = rows.get(key);
+			rows.set(key, {
+				combos: [...(row?.combos ?? []), ...combos],
+				action,
+				...(context !== undefined && { context })
+			});
+		}
+		return { id, title, shortcuts: [...rows.values()] };
+	});
+}

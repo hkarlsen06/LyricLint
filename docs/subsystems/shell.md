@@ -15,7 +15,8 @@ Touches: `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/DocumentToolba
 `src/lib/ui/layout/ExportChecks.svelte`, `src/lib/ui/state/export-checks.ts`,
 `src/lib/core/export-merge.ts`, `src/lib/conversion/export-output.ts`,
 `src/lib/editor/extensions/search-replace.ts`, `src/lib/editor/extensions/find-matches.ts`,
-`src/lib/editor/lyrics-return-key.ts`, `src/lib/ui/state/draft-keys.ts`
+`src/lib/editor/lyrics-return-key.ts`, `src/lib/ui/state/draft-keys.ts`,
+`src/lib/ui/layout/ShortcutsDialog.svelte`, `src/lib/ui/state/shortcuts-key.ts`
 
 ## Where each surface lives
 
@@ -389,6 +390,15 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   key, exclude Shift and Meta, and are never read while AltGr is held. Pins:
   `lyrics-return.svelte.test.ts`, `lyrics-return-key.test.ts`, `draft-keys.test.ts`,
   `DocumentToolbar.svelte.test.ts`, `shortcuts.test.ts` (*the workbench chords*).
+- `Mod-/` opens the list of shortcuts over the workbench and closes it (`ShortcutsDialog.svelte`,
+  `isShortcutsKey`), and so does `Show` in Preferences. The editor tray has no room for a control
+  that writes nothing. The key is matched by the character it types, because the slash moves
+  between keyboards and its US position is a Nordic keyboard's minus. A Mac reports `7` for
+  Command, Shift and 7, the slash of those keyboards, so that press counts too. The list is
+  `shortcutsFor(currentSystem())` over the same `src/lib/docs/shortcuts.ts` the shortcuts page prints, so a
+  key that binds without being listed fails `shortcuts.test.ts`. It shows one system's keys only.
+  The list takes focus so the arrow keys scroll it, and closing returns focus to where it was.
+  Pins: `shortcuts.test.ts`, `ShortcutsDialog.svelte.test.ts`.
 - Undo and redo answer from the whole window. `create-editor.ts` binds the editor's own
   history chords at the window (`windowHistory`, on the `windowFind` gate) and stands down
   for a text field or contenteditable, which covers the lyrics and leaves every field its

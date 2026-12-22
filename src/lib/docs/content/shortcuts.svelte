@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { shortcuts, type ShortcutSection } from '#lib/docs/shortcuts.js';
+	import { shortcuts, systemsLabel, type Shortcut, type ShortcutSection } from '#lib/docs/shortcuts.js';
 	import Keys from '#lib/ui/docs/Keys.svelte';
 	import * as Table from '#lib/ui/primitives/table/index.js';
 </script>
@@ -16,7 +16,7 @@
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
-			{#each shortcuts[section] as shortcut (shortcut.action + shortcut.combos.join())}
+			{#each shortcuts[section] as readonly Shortcut[] as shortcut (shortcut.action + shortcut.combos.join())}
 				<Table.Row>
 					<Table.Cell>
 						{#each shortcut.combos as combo, index (combo)}{#if index > 0},&#32;{/if}<Keys
@@ -24,7 +24,9 @@
 							/>{/each}
 					</Table.Cell>
 					<Table.Cell>{shortcut.action}</Table.Cell>
-					<Table.Cell>{shortcut.context ?? ''}</Table.Cell>
+					<Table.Cell>
+						{[shortcut.context, systemsLabel(shortcut)].filter(Boolean).join('. ')}
+					</Table.Cell>
 				</Table.Row>
 			{/each}
 		</Table.Body>
@@ -33,7 +35,10 @@
 
 <p>
 	Where a Mac uses different keys, both are shown: the Windows and Linux keys first, then the Mac
-	keys. Hover a control in the workbench to see its shortcut in its tooltip.
+	keys. The workbench has this list too, with only the keys of the system you are on: press
+	<Keys combo="Mod-/" />, or <strong>Show</strong> under <strong>Keyboard shortcuts</strong> in
+	<strong>Preferences</strong>. If your keyboard types the slash with Shift and 7, as a Norwegian one
+	does, hold Shift and press 7 for it. Hover a control in the workbench to see its shortcut in its tooltip.
 </p>
 
 <h2 id="workbench">Around the workbench</h2>

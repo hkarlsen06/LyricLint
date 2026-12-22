@@ -33,6 +33,7 @@
 		onRevealIgnored,
 		onShowEditor,
 		onShowFixedLine,
+		onShowShortcuts,
 		renderVideo = true
 	}: {
 		controller: WorkbenchController;
@@ -49,6 +50,7 @@
 		onShowEditor?: () => void | Promise<void>;
 		/** Jump to a line the last fix changed. A phone opens Write on it. */
 		onShowFixedLine?: (line: number) => void;
+		onShowShortcuts?: () => void;
 		renderVideo?: boolean;
 	} = $props();
 
@@ -266,7 +268,7 @@
 						<LazyContent
 							name="Preferences"
 							load={() => import('../tools/PreferencesPanel.svelte')}
-							panelProps={{ controller }}
+							panelProps={{ controller, onShowShortcuts }}
 						/>
 					{/if}
 				</Tabs.Content>

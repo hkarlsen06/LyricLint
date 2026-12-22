@@ -21,9 +21,11 @@ Touches: `src/lib/docs/catalog.ts`, `src/lib/docs/content/`, `src/lib/docs/keys.
   visible label of every control, steps as ordered lists. A claim about a feature matches the
   current code and the routed subsystem doc. User-facing copy says 'scribe, never draft.
 - The shortcuts page renders `shortcuts.ts`, and `shortcuts.test.ts` fails when the editor
-  keymap, sync mode or the window transport binds a key the list does not document.
+  keymap, sync mode or the window transport binds a key the list does not document. A key only
+  some systems bind says so in `systems`, which the workbench's own list filters by.
 - `Keys` renders both the Windows/Linux and the Mac form of a combo in fixed markup. The site
-  is prerendered, so detecting the platform after hydration would swap text under the reader.
+  is prerendered, so detecting the platform after hydration would swap text under the reader. The
+  workbench is not, and passes `platform` for one form.
 - The shadcn components under `src/lib/ui/primitives/<name>/` are shadcn-svelte's API and file
   shape ported onto `bits-ui`, styled with semantic tokens in their own `<style>` blocks. The
   project has no Tailwind and does not add one. Port a part when a page uses it, not before.

@@ -5,6 +5,8 @@
 	import { Switch } from 'bits-ui';
 	import { onMount } from 'svelte';
 	import { dismissOnOutside } from '#lib/interaction/dismiss.js';
+	import { currentSystem } from '#lib/docs/shortcuts.js';
+	import Keys from '#lib/ui/docs/Keys.svelte';
 	import { isEnglishLanguage } from '#lib/languages/registry.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import SourceLink from '#lib/diagnostics/SourceLink.svelte';
@@ -14,7 +16,11 @@
 		storagePersistence
 	} from '../state/storage-persistence.svelte.js';
 
-	let { controller }: { controller: WorkbenchController } = $props();
+	let {
+		controller,
+		onShowShortcuts
+	}: { controller: WorkbenchController; onShowShortcuts?: () => void } = $props();
+	const keyPlatform = currentSystem() === 'mac' ? 'mac' : 'other';
 	let confirmDeleteAll = $state(false);
 	let resetButton = $state<HTMLButtonElement>();
 	let backupInput = $state<HTMLInputElement>();
@@ -77,6 +83,25 @@
 />
 
 <div class="panel-content panel-sections preferences-panel">
+	{#if onShowShortcuts}
+		<section aria-labelledby="shortcuts-heading">
+			<div class="toggle-field preferences-panel__heading">
+				<h2 id="shortcuts-heading">Keyboard shortcuts</h2>
+				<button
+					type="button"
+					class="button"
+					aria-label="Show keyboard shortcuts"
+					aria-haspopup="dialog"
+					aria-keyshortcuts={keyPlatform === 'mac' ? 'Meta+/' : 'Control+/'}
+					onclick={onShowShortcuts}
+				>
+					Show
+				</button>
+			</div>
+			<p>Or press <Keys combo="Mod-/" platform={keyPlatform} /> anywhere in the workbench.</p>
+		</section>
+	{/if}
+
 	{#if isEnglishLanguage(controller.language)}
 		<section aria-labelledby="grammar-heading">
 			<div class="toggle-field preferences-panel__heading">

@@ -296,6 +296,7 @@ export const docsPages: readonly DocsPage[] = [
 		summary:
 			'Turn grammar checking and Musixmatch tools on or off, back up your workspace, and manage what this browser stores.',
 		sections: [
+			{ id: 'keyboard-shortcuts', title: 'Keyboard shortcuts' },
 			{ id: 'grammar', title: 'Grammar checking' },
 			{ id: 'musixmatch-tools', title: 'Musixmatch tools' },
 			{ id: 'backup', title: 'Workspace backup' },
