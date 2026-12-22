@@ -458,6 +458,10 @@ export function lyricLintKeymap(
 		// listening, which would swallow the keystroke in an editor that had not
 		// bound it at all. Returning true already prevents the default.
 		{ key: 'Ctrl-Alt-u', run: insertUnknownMarker(callbacks) },
+		// For the keyboards where AltGr+U types a letter (`ú`, or the Polish `€`).
+		// Windows reports Ctrl with Alt as that same AltGr, so the letter wins and
+		// the marker needs a key of its own, as `Alt-p` is for performers.
+		{ key: 'Alt-u', run: insertUnknownMarker(callbacks) },
 		// `B` for the blanks the marker above leaves, forward and, shifted, back.
 		// `G` is taken: `Mod-Alt-g` is go to line, the same chord off the Mac.
 		{ key: 'Ctrl-Alt-b', run: goToUnclearLyric(callbacks, 1), preventDefault: true },

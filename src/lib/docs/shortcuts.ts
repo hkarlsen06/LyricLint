@@ -30,6 +30,11 @@ export const shortcuts = {
 	editing: [
 		{ combos: ['Mod-Shift-h'], action: "Choose a section header for the caret's section" },
 		{ combos: ['Ctrl-Alt-u'], action: 'Write [?] over the selection, or at the caret' },
+		{
+			combos: ['Alt-u'],
+			action: 'Write [?] over the selection, or at the caret',
+			context: 'Windows and Linux only'
+		},
 		{ combos: ['Ctrl-Alt-b'], action: 'Select the next [?]' },
 		{ combos: ['Ctrl-Alt-Shift-b'], action: 'Select the previous [?]' },
 		{

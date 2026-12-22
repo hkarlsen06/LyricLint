@@ -372,6 +372,45 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		});
 	});
 
+	// Chrome and Firefox on Windows report a letter written with AltGr, or with
+	// Ctrl and Alt standing in for it, as AltGraph with neither Ctrl nor Alt.
+	// Older browsers left both set.
+	it('leaves every letter AltGr types alone, and writes [?] with Alt+U', async () => {
+		const onUnknownMarkerRequest = vi.fn(() => true);
+		const { handle } = await mount({
+			text: '[Verse]\none two',
+			selection: { anchor: 8, head: 8 },
+			editorCallbacks: callbacks({ onUnknownMarkerRequest, onRequestMediaTime: () => 4 })
+		});
+		handle.focus();
+		const press = (init: KeyboardEventInit) => {
+			const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+			document.querySelector('.cm-content')!.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		for (const [key, code] of [
+			['ú', 'KeyU'], // US-International
+			['Ú', 'KeyU'],
+			['€', 'KeyU'], // Polish
+			['µ', 'KeyM'], // Norwegian, German, US-International
+			['€', 'KeyE'], // Norwegian, German
+			['ń', 'KeyN'], // Polish
+			['ł', 'KeyL'] // Polish
+		]) {
+			expect(press({ key, code, modifierAltGraph: true }), `${key} alone`).toBe(false);
+			expect(
+				press({ key, code, modifierAltGraph: true, ctrlKey: true, altKey: true }),
+				`${key} with Ctrl and Alt`
+			).toBe(false);
+		}
+		expect(onUnknownMarkerRequest).not.toHaveBeenCalled();
+		expect(handle.getLineAnchors?.()).toEqual([]);
+
+		expect(press({ key: 'u', code: 'KeyU', altKey: true })).toBe(true);
+		expect(onUnknownMarkerRequest).toHaveBeenCalledOnce();
+	});
+
 	it('cycles forward and backward diagnostics with Ctrl+Alt+. and Ctrl+Alt+,', async () => {
 		const issues = [diagnostic(0, 3, 'First issue'), diagnostic(4, 7, 'Second issue')];
 		const { handle } = await mount({

@@ -288,3 +288,9 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   `capsLockChords` (`caps-lock-chords.ts`) reads the same bindings by their small letter. A
   letter that AltGr typed is never read as a chord. Pin: `keyboard-commands.svelte.test.ts`
   (*with Caps Lock on, as Windows reports it*).
+- A letter typed with AltGr always wins over a chord. Chrome and Firefox on Windows report
+  AltGr, and Ctrl with Alt standing in for it, as `AltGraph` with neither Ctrl nor Alt, so the
+  two cannot be told apart and a chord on such a key is out of reach. `Alt-U` writes `[?]` for
+  the layouts that put a character on AltGr+U (US-International, Polish), and replaces
+  CodeMirror's redo of a selection there. Firefox on a Mac sets `AltGraph` whenever Option is
+  held, so the flag alone is not proof of AltGr there.

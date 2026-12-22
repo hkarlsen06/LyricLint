@@ -54,6 +54,10 @@
 	These work with the caret in the lyrics, except find, undo and redo, which answer from anywhere.
 	Standard text editing keys, such as selecting and moving by word, work as in any editor.
 </p>
+<p>
+	On keyboard layouts where Ctrl and Alt together (AltGr) type characters, use Alt+U to write
+	<code>[?]</code> and Alt+P to assign performers.
+</p>
 {@render table('editing', 'Editing shortcuts')}
 
 <h2 id="findings">Findings</h2>
