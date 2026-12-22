@@ -15,6 +15,10 @@ import { createConversionEnvelope } from '#lib/persistence/conversion.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { renderProfile, resolveDecision } from '#lib/conversion/index.js';
 
+// A Mac undoes with Command.
+const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+const UNDO = mac ? '{Meta>}z{/Meta}' : '{Control>}z{/Control}';
+
 function context(): EditorDisplayContext {
 	return {
 		language: 'en',
@@ -1085,8 +1089,8 @@ describe('paste', () => {
 		expect(text()).toBe(song);
 
 		content().focus();
-		await userEvent.keyboard('{Control>}z{/Control}');
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
+		await userEvent.keyboard(UNDO);
 
 		expect(text()).toBe('');
 		expect(handle.getLineAnchors?.()).toEqual([]);

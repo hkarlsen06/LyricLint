@@ -11,6 +11,13 @@ import { derivedHeardSeconds, washRestDelayMs } from './extensions/line-anchors.
 import { tapOffsetSeconds } from './extensions/lyric-sync.js';
 import EditorPane from './EditorPane.svelte';
 
+// A Mac undoes with Command and prints its own symbols for a chord.
+const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+const UNDO = mac ? '{Meta>}z{/Meta}' : '{Control>}z{/Control}';
+const REDO = mac ? '{Meta>}{Shift>}z{/Shift}{/Meta}' : '{Control>}y{/Control}';
+const PLAY_CAPTION = mac ? '⌃⌥⏎' : 'Ctrl+Alt+Enter';
+const ANCHOR_CAPTION = mac ? '⌃⌥M' : 'Ctrl+Alt+M';
+
 afterEach(() => {
 	vi.useRealTimers();
 });
@@ -619,7 +626,7 @@ describe('the timestamp column', () => {
 		await vi.waitFor(() => {
 			expect(box()?.textContent).toContain('Play from 0:10');
 		});
-		expect(box()?.querySelector('kbd')?.textContent).toBe('Ctrl+Alt+Enter');
+		expect(box()?.querySelector('kbd')?.textContent).toBe(PLAY_CAPTION);
 
 		// A timed line's pencil opens the ± pair, which is not `Ctrl-Alt-M`'s
 		// write, so it names no keystroke it does not perform, caret or no caret.
@@ -643,7 +650,7 @@ describe('the timestamp column', () => {
 		handle.setSelection({ anchor: caretOnSecondLine, head: caretOnSecondLine });
 		await vi.waitFor(() => {
 			hover(cellFor('second line').querySelector('.ll-time-stamp')!);
-			expect(box()?.querySelector('kbd')?.textContent).toBe('Ctrl+Alt+M');
+			expect(box()?.querySelector('kbd')?.textContent).toBe(ANCHOR_CAPTION);
 		});
 
 		// No native titles beside the box: two tooltips for one control is the
@@ -680,7 +687,7 @@ describe('the timestamp column', () => {
 				'Play from this line'
 			);
 		});
-		expect(document.querySelector('.control-tooltip kbd')?.textContent).toBe('Ctrl+Alt+Enter');
+		expect(document.querySelector('.control-tooltip kbd')?.textContent).toBe(PLAY_CAPTION);
 
 		// A true leave retires the box.
 		anchored?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
@@ -2136,11 +2143,11 @@ describe('sync mode', () => {
 		await userEvent.keyboard('  ');
 		expect(reportedCaret()).toBe(longer.indexOf('second line'));
 
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
 		expect(reportedCaret()).toBe(longer.indexOf('first line'));
 
-		await userEvent.keyboard('{Control>}y{/Control}');
+		await userEvent.keyboard(REDO);
 		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('second line'));
 		expect(reportedCaret()).toBe(longer.indexOf('second line'));
 
@@ -2148,10 +2155,10 @@ describe('sync mode', () => {
 		// snapshot agree at both ends.
 		await userEvent.keyboard('{Backspace}');
 		expect(reportedCaret()).toBe(longer.indexOf('first line'));
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('second line'));
 		expect(reportedCaret()).toBe(longer.indexOf('second line'));
-		await userEvent.keyboard('{Control>}y{/Control}');
+		await userEvent.keyboard(REDO);
 		expect(handle.getSnapshot().selection.head).toBe(longer.indexOf('first line'));
 		expect(reportedCaret()).toBe(longer.indexOf('first line'));
 	});
@@ -2194,7 +2201,7 @@ describe('sync mode', () => {
 		await userEvent.keyboard(' ');
 		handle.setLyricSync?.(false);
 
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 
 		expect(handle.getLineAnchors?.()).toEqual([]);
 		expect(handle.getSnapshot().text).toBe(`${song} again`);
@@ -3628,7 +3635,7 @@ describe('a retime that is stopped early', () => {
 
 		await userEvent.keyboard('{Backspace}');
 		expect(handle.getSnapshot().text).toBe(text.replace('first line\n', 'first line'));
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 
 		expect(handle.getSnapshot().text).toBe(text);
 		expect(retimes.at(-1)).toEqual({ changed: 2 });
@@ -3760,7 +3767,7 @@ describe('timing in the undo history', () => {
 			{ line: 2, time: 24 }
 		]);
 
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 		expect(handle.getSnapshot().text).toBe(chorus);
 		expect(handle.getLineAnchors?.()).toEqual(heard);
 
@@ -3788,7 +3795,7 @@ describe('timing in the undo history', () => {
 		expect(handle.getSnapshot().text).toBe('[Chorus]rst line\nsecond line');
 		expect(handle.getUndoDepth?.()).toBe(1);
 
-		await userEvent.keyboard('{Control>}z{/Control}');
+		await userEvent.keyboard(UNDO);
 
 		expect(handle.getSnapshot().text).toBe(chorus);
 		expect(handle.getLineAnchors?.()).toEqual(heard);
