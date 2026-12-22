@@ -98,13 +98,18 @@ interface Entry {
 	after: Row[];
 }
 
+/** The longest correction a file can ask for, in milliseconds: more is not one. */
+const longestOffset = 3_600_000;
+/** What a 'scribe holds. A small file can repeat its way past any amount of memory. */
+const longestText = 1_000_000;
+
 /** One row per line break, whatever wrote the file. `\r\r\n` is one break too. */
 function physicalLines(source: string): string[] {
 	return (
 		source
 			.replace(/^\uFEFF/u, '')
 			.replaceAll('\0', '')
-			.replace(/\r+\n|\r|\u2028|\u2029/gu, '\n')
+			.replace(/(?<!\r)\r+\n|\r|\u2028|\u2029/gu, '\n')
 			// The file's own last line break is not a blank line under its last line.
 			.trimEnd()
 			.split('\n')
@@ -115,20 +120,25 @@ function physicalLines(source: string): string[] {
 /**
  * Whether pasted text is an LRC file rather than lyrics that mention a time.
  * A quarter of its lines have to open with one, so a note such as `[1:23]`
- * among a song's lines stays the note it is.
+ * among a song's lines stays the note it is. Whole seconds are how a person
+ * writes a time down, so without a fraction anywhere it takes two such lines
+ * and more than half of them: a short passage around one note is still lyrics.
  */
 export function looksLikeLrc(source: string): boolean {
 	if (!/\[\s*\d{1,3}:\d/u.test(source)) return false;
 	let timed = 0;
 	let lyric = 0;
+	let precise = false;
 	for (const line of physicalLines(source)) {
 		if (!line || tagLine.test(line)) continue;
 		const { times, rest } = takeStamps(line);
 		if (!rest) continue;
 		lyric += 1;
-		if (times.length > 0) timed += 1;
+		if (times.length === 0) continue;
+		timed += 1;
+		precise ||= /^\s*\[[^\]]*\d[.,]\d|^\s*\[\s*\d+:\d+:\d/u.test(line);
 	}
-	return timed > 0 && timed * 4 >= lyric;
+	return precise ? timed * 4 >= lyric : timed > 1 && timed * 2 > lyric;
 }
 
 /**
@@ -161,6 +171,9 @@ function settleBlanks(rows: readonly Row[]): Row[] {
  * at each of them, in time order, because a 'scribe holds one time per line.
  * Untimed lines keep their place: a section header stays above the timed line
  * after it, anything else stays below the timed line before it.
+ *
+ * Throws the sentence to show when the lines written out are more than a
+ * 'scribe holds.
  */
 export function readLrc(source: string): LrcReading {
 	const entries: Entry[] = [];
@@ -189,7 +202,11 @@ export function readLrc(source: string): LrcReading {
 			const value = tag![2]!.trim();
 			if (!value) continue;
 			if (name === 'ti') title = value;
-			else if (name === 'offset' && /^[+-]?\d+(?:\.\d+)?$/u.test(value))
+			else if (
+				name === 'offset' &&
+				/^[+-]?\d+(?:\.\d+)?$/u.test(value) &&
+				Math.abs(Number(value)) <= longestOffset
+			)
 				report.offset = Number(value);
 			else details.add(tagLabels.get(name) ?? 'other file details');
 		}
@@ -220,6 +237,12 @@ export function readLrc(source: string): LrcReading {
 		if (!previous || waiting.length > 0 || isSectionHeaderLine(text)) waiting.push({ text });
 		else previous.after.push({ text });
 	}
+
+	const written = entries.reduce(
+		(sum, { times, text }) => sum + times.length * (text.length + 1),
+		0
+	);
+	if (written > longestText) throw new Error('This lyrics file is too large to import.');
 
 	const seconds = (time: number) => Math.max(0, Math.round(time * 1000 - report.offset) / 1000);
 	const sung = entries.flatMap((entry) => {

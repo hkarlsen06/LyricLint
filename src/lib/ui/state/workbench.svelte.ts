@@ -2098,7 +2098,14 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			const pasted = range ?? { from: 0, to: text.length };
 			const source = text.slice(pasted.from, pasted.to);
 			if (!looksLikeLrc(source)) return false;
-			return seatTimes(pasted, readLrc(source));
+			let reading;
+			try {
+				reading = readLrc(source);
+			} catch {
+				// Too much to write out. The paste stays exactly as it landed.
+				return false;
+			}
+			return seatTimes(pasted, reading);
 		},
 		async describeTimedLyrics(file) {
 			try {

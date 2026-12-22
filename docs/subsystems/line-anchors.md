@@ -222,13 +222,16 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
 - A paste lands exactly, then `readPastedTimes` moves the times onto the lines as a second step of
   history (`seatTimedLyrics`), so one undo returns the pasted text. A paste counts as LRC when a
   quarter of its lines open with a time (`looksLikeLrc`), so a `[1:23]` note in ordinary lyrics
-  stays a note. A pasted time that would run backwards against the timed lines around it is left
+  stays a note. When no time has a fraction it takes two timed lines and more than half of them, so
+  a short passage around one note is left alone too. A pasted time that would run backwards against the timed lines around it is left
   off and counted aloud.
 - A line with several times is written out at each. Lines go in time order, and lines that share a
   time are all kept. An untimed header stays above the next timed line; any other untimed line stays
   below the previous one. A header takes no time. Blank rows become one stanza break, except in a
   file that writes one after nearly every line.
-- A positive `offset` makes the times earlier, and no time goes below zero. The title names an
+- A positive `offset` makes the times earlier, and no time goes below zero. An `offset` over an hour
+  is left out. A file whose repeats write out past a 'scribe's limit is refused, and a paste of one
+  stays as it landed. The title names an
   unnamed draft. The file's text is kept in `originalText`.
 - `core/text-encoding.ts` reads UTF-8 and UTF-16 with certainty. Any older encoding is a guess from
   the bytes and the draft's language, and the message names it.

@@ -198,6 +198,20 @@ describe('readLrc', () => {
 	test('times an unclear line like any other', () => {
 		expect(timed('[00:01.00][?]')).toEqual([[1, '[?]']]);
 	});
+
+	test('takes no offset that cannot be a correction to a song', () => {
+		for (const offset of ['9'.repeat(26), `-${'9'.repeat(400)}`]) {
+			const read = readLrc(`[offset:${offset}]\n[00:01.00]One`);
+			expect(read.anchors).toEqual([{ line: 1, time: 1 }]);
+			expect(read.report.offset).toBe(0);
+			expect(describeLrc(read, { titleUsed: true }).join(' ')).toContain('other file details');
+		}
+	});
+
+	test('refuses a file whose repeated lines would fill the memory', () => {
+		const source = '[00:01.00]'.repeat(2_000) + 'la '.repeat(1_000);
+		expect(() => readLrc(source)).toThrow('This lyrics file is too large to import.');
+	});
 });
 
 describe('looksLikeLrc', () => {
@@ -206,5 +220,15 @@ describe('looksLikeLrc', () => {
 		expect(looksLikeLrc('[Verse 1]\nOne\nTwo\nThree\nFour\n[1:23] what is this\nFive')).toBe(false);
 		expect(looksLikeLrc('[Verse 1: Mira]\nOne at 12:30')).toBe(false);
 		expect(looksLikeLrc('[00:12.00]')).toBe(false);
+	});
+
+	// `[1:23]` is how a person writes a time down; a file writes `[01:23.00]`.
+	test('leaves a note with a time in it, however short the passage around it', () => {
+		expect(looksLikeLrc('[1:23] what is this')).toBe(false);
+		expect(looksLikeLrc('[01:23] what is this')).toBe(false);
+		expect(looksLikeLrc('[Verse 1]\nOne\n[1:23] what is this\nTwo')).toBe(false);
+		expect(looksLikeLrc('[0:15] One\nTwo\nThree\n[0:45] Four\nFive\nSix')).toBe(false);
+		expect(looksLikeLrc('[01:23.40]One')).toBe(true);
+		expect(looksLikeLrc('[00:12]One\n[00:16]Two\nThree')).toBe(true);
 	});
 });
