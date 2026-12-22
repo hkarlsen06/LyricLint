@@ -122,6 +122,8 @@
 </p>
 <p>
 	<Keys combo="Ctrl-Alt-Enter" /> plays from the caret's line, or from the nearest timed line above it.
+	On an untimed line with a <code>[?]</code>, it plays from
+	<a href="{resolve('docs/audio/')}#unclear">where you wrote the mark</a>.
 </p>
 <p>
 	Back and forward in the player step between timed lines that are within 10 seconds, and move 2

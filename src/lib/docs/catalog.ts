@@ -229,9 +229,25 @@ export const docsPages: readonly DocsPage[] = [
 			{ id: 'attach', title: 'Attach audio' },
 			{ id: 'transport', title: 'Pause, replay, and step' },
 			{ id: 'loop', title: 'Repeat a passage' },
+			{ id: 'unclear', title: 'Go back to unclear lyrics' },
 			{ id: 'local-files', title: 'Local files' }
 		],
-		keywords: ['player', 'transport', 'escape', 'replay', 'mp3', 'media', 'loop', 'speed', 'slow']
+		keywords: [
+			'player',
+			'transport',
+			'escape',
+			'replay',
+			'mp3',
+			'media',
+			'loop',
+			'speed',
+			'slow',
+			'unclear',
+			'unknown',
+			'inaudible',
+			'question mark',
+			'[?]'
+		]
 	},
 	{
 		slug: 'audio-sources',

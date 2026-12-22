@@ -84,6 +84,36 @@
 	sync the lyrics clears it.
 </p>
 
+<h2 id="unclear">Go back to unclear lyrics</h2>
+<ol>
+	<li>
+		When you cannot make out a word, press <Keys combo="Ctrl-Alt-u" />, or the
+		<strong>[?]</strong> button above the lyrics. LyricLint writes <code>[?]</code> and remembers where
+		the song was.
+	</li>
+	<li>
+		Later, press <Keys combo="Ctrl-Alt-b" /> to select the next <code>[?]</code>. Add
+		<Keys combo="Shift" /> to go to the previous one.
+	</li>
+	<li>
+		Press <Keys combo="Ctrl-Alt-Enter" /> to hear it again. Playback starts 6 seconds before the place
+		it remembers, or at the start of the line if the line is <a href={resolve('docs/sync/')}>timed</a
+		>.
+	</li>
+	<li>Type the words. They replace the <code>[?]</code>.</li>
+</ol>
+<p>
+	The <strong>Song</strong> tab lists every <code>[?]</code> left under
+	<strong>Unclear lyrics</strong>. Press a line to select its <code>[?]</code>, or the time beside it
+	to play from there. <strong>Copy list</strong> copies the lines and their times, so you can ask somebody
+	else to listen.
+</p>
+<p>
+	A <code>[?]</code> has no time if you typed or pasted it, or wrote it before you had played the
+	song. To give it one, select it while you listen and press <Keys combo="Ctrl-Alt-u" /> again. These
+	times stay out of the lyrics and out of the timed files you export.
+</p>
+
 <h2 id="local-files">Local files</h2>
 <Alert.Root>
 	<Alert.Title>Local audio never leaves your device</Alert.Title>

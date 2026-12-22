@@ -60,7 +60,10 @@
 <p>Above the lyrics, a row of named buttons replaces the desktop's keyboard shortcuts:</p>
 <ul>
 	<li><strong>Section</strong> inserts a section header.</li>
-	<li><strong>[?]</strong> marks lyrics you cannot make out.</li>
+	<li>
+		<strong>[?]</strong> marks lyrics you cannot make out. The Song tab under
+		<strong>Tools</strong> <a href="{resolve('docs/audio/')}#unclear">lists the marks</a>.
+	</li>
 	<li><strong>Find</strong> opens find and replace.</li>
 	<li>The music note attaches or changes the audio.</li>
 </ul>
