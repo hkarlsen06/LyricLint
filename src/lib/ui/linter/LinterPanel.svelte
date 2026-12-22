@@ -266,9 +266,15 @@
 {:else}
 	<div class="panel-content linter-panel" class:linter-panel--focused={mobile && reviewFocused}>
 		{#if mobile && reviewFocused}
-			<button type="button" class="button button--quiet mobile-review-back" onclick={onReviewList}>
-				All findings
-			</button>
+			<div class="mobile-review-return">
+				<button
+					type="button"
+					class="button button--quiet mobile-review-back"
+					onclick={onReviewList}
+				>
+					All findings
+				</button>
+			</div>
 		{/if}
 		{#if controller.visibleDiagnostics.length > 0 || hiddenByFilters > 0}
 			<h2 class="linter-panel__heading">
@@ -755,10 +761,16 @@
 			display: none;
 		}
 
-		.mobile-review-back {
-			align-self: flex-start;
-			margin: var(--space-2) var(--panel-inset) 0;
-			margin-inline-start: calc(var(--panel-inset) - var(--control-padding-inline));
+		/* Pinned over the finding it leads out of, with the pager on the same row
+		   (`DiagnosticList`): a finding taller than the pane scrolls under it. */
+		.mobile-review-return {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			flex: none;
+			padding: var(--space-2) var(--panel-inset) 0;
+			padding-inline-start: calc(var(--panel-inset) - var(--control-padding-inline));
+			background: var(--color-chrome);
 		}
 	}
 </style>

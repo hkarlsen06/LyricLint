@@ -508,12 +508,15 @@
 			let port = card.parentElement;
 			while (port && port.scrollHeight <= port.clientHeight) port = port.parentElement;
 			if (!port) return;
-			// A sticky header inside the port, the tab strip on a narrow desktop,
-			// covers the top of what it scrolls.
-			const header = Array.from(port.children).find(
-				(child) => !child.contains(card) && getComputedStyle(child).position === 'sticky'
-			);
-			const covered = header?.getBoundingClientRect().height ?? 0;
+			// A sticky header above the list covers the top of what it scrolls: the
+			// tab strip on a narrow desktop, the way back to the list on a phone.
+			let covered = 0;
+			for (let node: Element = currentList; node !== port; node = node.parentElement!) {
+				let header = node.previousElementSibling;
+				while (header && getComputedStyle(header).position !== 'sticky')
+					header = header.previousElementSibling;
+				covered += header?.getBoundingClientRect().height ?? 0;
+			}
 			const view = port.getBoundingClientRect();
 			const box = card.getBoundingClientRect();
 			const top = view.top + covered;
@@ -1019,11 +1022,16 @@
 		right: var(--panel-inset);
 		z-index: 1;
 	}
+	/* Pinned with that row, so a long finding scrolls under both. It takes the
+	   row's own height back, so the finding starts where the row ends. */
 	:global(.linter-panel--focused) > .diagnostic-list__pager {
-		position: absolute;
+		position: sticky;
 		top: var(--space-2);
-		right: var(--panel-inset);
 		z-index: 1;
+		height: var(--pager-step);
+		margin: calc(-1 * var(--pager-step)) var(--panel-inset) 0;
+		align-self: flex-end;
+		flex: none;
 	}
 	.diagnostic-list__pager > :global(.button) {
 		width: var(--pager-step);

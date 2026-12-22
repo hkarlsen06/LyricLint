@@ -44,7 +44,8 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   cluster menus stay closed. A decision with several places draws its place stepper under
   the meta line, so it is in view above the bottom navigation when the decision opens, and
   the rows keep the order they were drawn in until Review is shown again. All findings
-  returns to the list. Typing that removes the open finding never moves the editor's
+  returns to the list. Its row, with the pager, is pinned to the top of the pane and the finding
+  scrolls under it (*the way out of a phone finding stays in view…*). Typing that removes the open finding never moves the editor's
   selection or focus (see the diagnostics rules). `e2e/mobile-workbench.spec.ts` pins the
   fix flow.
 - A phone draws the last fix's receipt (see the diagnostics rules) on whichever of its two

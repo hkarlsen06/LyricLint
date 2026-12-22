@@ -471,6 +471,28 @@ test('phone review steps through a decision’s places and sets one aside', asyn
 	await expectLyrics(page, '[Verse]\nImma go\nImma stay');
 });
 
+test('the way out of a phone finding stays in view while the finding scrolls', async ({ page }) => {
+	await openWorkspace(page);
+	await replaceLyrics(page, 'Verse 1:\nI dont know where im going');
+	await mobileNavigation(page)
+		.getByRole('button', { name: /^Review/u })
+		.click();
+	await page.getByRole('button', { name: /^Go to “dont”/u }).click();
+	const back = page.getByRole('button', { name: 'All findings', exact: true });
+	const next = page.getByRole('button', { name: 'Next decision', exact: true });
+	const previous = page.getByRole('button', { name: 'Previous decision', exact: true });
+	for (const step of [previous, next, next]) {
+		if (await step.isDisabled()) continue;
+		await step.click();
+		await expect(back).toBeInViewport({ ratio: 1 });
+		await expect(next).toBeInViewport({ ratio: 1 });
+	}
+	// The end of a long explanation is reached with the row still pinned.
+	await page.locator('.diagnostic-card--expanded .diagnostic-actions').scrollIntoViewIfNeeded();
+	await expect(back).toBeInViewport({ ratio: 1 });
+	await expect(next).toBeInViewport({ ratio: 1 });
+});
+
 test('phone language search keeps the touch font and target floor', async ({ page }) => {
 	await openWorkspace(page);
 	await page.getByRole('button', { name: 'Document', exact: true }).click();
