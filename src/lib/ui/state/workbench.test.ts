@@ -947,7 +947,7 @@ describe('workbench draft safety', () => {
 				const local = '[Verse]\nMy pending edit';
 				const remote = '[Verse]\nWritten in the other tab';
 				controller.onSnapshot(snapshot(first, 1, local));
-				await repository.compareAndSave({ ...first, text: remote }, 0);
+				await repository.compareAndSave!({ ...first, text: remote }, 0);
 
 				await controller.duplicateDraft(target === 'open' ? first.id : other.id);
 

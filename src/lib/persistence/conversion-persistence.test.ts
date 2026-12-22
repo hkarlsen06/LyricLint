@@ -537,7 +537,7 @@ it('keeps an edited export on a recovery when the original becomes readable', as
 		.add({ ...draft, conversion: { ...draft.conversion!, schema: 99 } });
 	await repository.setCurrent(draft.id);
 	const standIn = await recoverStartupDraft(repository);
-	const saved = await repository.compareAndSave(
+	const saved = await repository.compareAndSave!(
 		{
 			...standIn,
 			writing: {
