@@ -1,3 +1,4 @@
+import { endsWithAbbreviation } from './punctuation-line-ending.js';
 import { scanParentheses } from './syntax-unbalanced-parentheses.js';
 import type { LyricLine, RuleDefinition } from '#lib/core/types.js';
 import {
@@ -45,7 +46,7 @@ function leadVocal(line: LyricLine, visible: string): string {
 
 export const punctuationQuestionRule: RuleDefinition = {
 	id: 'punctuation.question',
-	version: 3,
+	version: 4,
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['G-QE-MARKS'],
@@ -78,8 +79,8 @@ export const punctuationQuestionRule: RuleDefinition = {
 				if (/[?!,:;—–-][\s"'“”‘’»›]*$/u.test(ending)) return [];
 
 				// A sentence period gives way to the question mark. Ellipses and
-				// the last dot in U.S.A. or a.m. belong to the text.
-				const period = lead.endsWith('.') && !/(?:\.\.|\.\p{L}\.)$/u.test(lead);
+				// the last dot in U.S.A., a.m. or Mr. belong to the text.
+				const period = lead.endsWith('.') && !lead.endsWith('..') && !endsWithAbbreviation(lead);
 				const range = { from: period ? offset - 1 : offset, to: offset };
 				return [
 					diagnostic(

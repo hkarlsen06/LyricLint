@@ -7,7 +7,11 @@ describe('punctuation.doubled-exclamation', () => {
 		['Turn it up!!', '!!', 'Turn it up!'],
 		['Hey!!! Over here', '!!!', 'Hey! Over here'],
 		['She yelled "Run"!!', '!!', 'She yelled "Run"!'],
-		['(<i>Louder!!</i>)', '!!', '(<i>Louder!</i>)']
+		['(<i>Louder!!</i>)', '!!', '(<i>Louder!</i>)'],
+		// Spanish opens the exclamation too, and the two ends match.
+		['¡¡Qué noche!!', '!!', '¡Qué noche!'],
+		['¡Oye! <i>¡¡¡Vamos!!!</i>', '!!!', '¡Oye! <i>¡Vamos!</i>'],
+		['¡Vamos!!', '!!', '¡Vamos!']
 	])('previews one mark in %s', (line, marks, fixed) => {
 		const text = `[Verse]\n${line}`;
 		const findings = checkRule(rule, text);

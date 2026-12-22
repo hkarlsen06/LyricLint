@@ -55,6 +55,9 @@ describe('punctuation at the end of the lead vocal', () => {
 		['Where are you.', 'Where are you?'],
 		['Where are you...', 'Where are you...?'],
 		['Do you live in the U.S.A.', 'Do you live in the U.S.A.?'],
+		['Where are you going, Mr.', 'Where are you going, Mr.?'],
+		['Did you get your Ph.D.', 'Did you get your Ph.D.?'],
+		['Are you k. o.', 'Are you k. o.?'],
 		['<i>Where are you</i> (Yeah)', '<i>Where are you?</i> (Yeah)']
 	])('punctuates the question in %s once', (lyric, expected) => {
 		const text = '[Verse]\n' + lyric;

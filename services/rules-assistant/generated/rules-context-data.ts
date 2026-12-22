@@ -3,9 +3,9 @@ import type { AssistantCorpus } from './rules-context';
 
 export const corpus = {
 	formatVersion: 7,
-	ruleSetVersion: '2026.12.22.3',
-	generatedAt: '2026-12-22T15:51:11.298Z',
-	contentHash: '5d27e1b2761cb85557e04d3a48e5b4ff8477e4208581257bb3695a4a62ba6d20',
+	ruleSetVersion: '2026.12.22.4',
+	generatedAt: '2026-12-22T16:33:34.862Z',
+	contentHash: 'd0c794599f1fe7a8ff96cbef475d40d4c7df18871964b59ef99dd7fec3204fae',
 	rules: [
 		{
 			id: 'syntax.unbalanced-brackets',
@@ -1155,7 +1155,7 @@ export const corpus = {
 			groupTitle: 'Punctuation',
 			severity: 'suggestion',
 			detects:
-				'Two or more exclamation marks in a row after a word, or after the quotation mark or parenthesis closing it. A run standing on its own is left alone, because it can be a name',
+				'Two or more exclamation marks in a row after a word, or after the quotation mark or parenthesis closing it. The fix also shortens the `¡¡` that opened it. A run standing on its own is left alone, because it can be a name',
 			fixBehavior: 'Preview a single mark, because a title or name can carry its own',
 			message: 'Use one exclamation mark instead of 2.',
 			explanation:
