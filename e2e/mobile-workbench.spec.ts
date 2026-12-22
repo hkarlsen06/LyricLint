@@ -491,6 +491,15 @@ test('the way out of a phone finding stays in view while the finding scrolls', a
 	await page.locator('.diagnostic-card--expanded .diagnostic-actions').scrollIntoViewIfNeeded();
 	await expect(back).toBeInViewport({ ratio: 1 });
 	await expect(next).toBeInViewport({ ratio: 1 });
+	// Setting the last one aside shows the sentence that says so, clear of the row.
+	const ignore = page.getByRole('button', { name: 'Ignore', exact: true });
+	for (let left = await page.locator('.diagnostic-list > li').count(); left > 0; left--) {
+		await ignore.click();
+		await expect(page.locator('.diagnostic-list > li')).toHaveCount(left - 1);
+	}
+	const done = await page.getByText('All findings set aside', { exact: true }).boundingBox();
+	const row = await back.boundingBox();
+	expect(done!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
 });
 
 test('phone language search keeps the touch font and target floor', async ({ page }) => {

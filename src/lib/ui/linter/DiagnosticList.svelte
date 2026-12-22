@@ -527,6 +527,13 @@
 		});
 	});
 
+	// The last answer on a phone empties a pane that is still scrolled to it, and
+	// the pinned way back would cover the sentence that says the review is done.
+	const showFromTop: Attachment<HTMLElement> = (element) => {
+		if (!focusedOnly) return;
+		for (let port = element.parentElement; port; port = port.parentElement) port.scrollTop = 0;
+	};
+
 	function open(row: Decision, member: Diagnostic): void {
 		collapsedKey = undefined;
 		chosenDecision = row.key;
@@ -657,7 +664,10 @@
 	}
 
 	function ignoreAndMoveFocus(diagnostic: Diagnostic, trigger: HTMLButtonElement): void {
-		void runRemovingAction(trigger, () => onIgnore(diagnostic), '.ignored-rules__toggle');
+		// A phone's way on is back to the list; the ignored toggle sits lower, and
+		// focusing it would scroll the pane past its own message.
+		const fallback = focusedOnly ? '.mobile-review-back' : '.ignored-rules__toggle';
+		void runRemovingAction(trigger, () => onIgnore(diagnostic), fallback);
 	}
 
 	function setLanguageAndMoveFocus(language: string, trigger: HTMLButtonElement): void {
@@ -674,6 +684,7 @@
 		class:diagnostic-list__empty--clean={emptyState.clean}
 		class:diagnostic-list__empty--settled={emptyState.settled}
 		class:diagnostic-list__empty--waiting={emptyState.waiting}
+		{@attach showFromTop}
 	>
 		{#if emptyState.waiting}
 			<BookOpenIcon class="diagnostic-list__empty-mark" aria-hidden="true" />
