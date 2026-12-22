@@ -45,6 +45,49 @@ test('keeps phone identity and copy visible while document commands dismiss thre
 	expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
 });
 
+async function phoneHeader(width: number, tools: boolean) {
+	await page.viewport(width, 844);
+	const { controller } = createTestWorkbench({ text: '[Verse]\nThe words' });
+	controller.setTitle('Long Way Home');
+	controller.setMusixmatchToolsEnabled(tools);
+	await render(DocumentToolbar, { controller });
+	const copy = await screen.findByRole('button', { name: tools ? 'Copy Genius' : 'Copy lyrics' });
+	const box = (element: Element) => element.getBoundingClientRect();
+	const title = screen.getByLabelText("'Scribe title");
+	const open = screen.getByText('Open');
+	const trigger = screen.getByRole('button', { name: 'Document' });
+	return { controller, copy, box, title, open, trigger };
+}
+
+// With the format tag and Export hidden, the copy sat alone on the second row.
+test.each([360, 390, 430])('puts the copy on the title row of a %ipx phone', async (width) => {
+	const { controller, copy, box, title, open, trigger } = await phoneHeader(width, false);
+	const before = box(copy).toJSON();
+	const middle = (element: Element) => box(element).top + box(element).height / 2;
+	expect(Math.abs(middle(copy) - middle(title))).toBeLessThan(1);
+	expect(box(copy).left).toBeGreaterThanOrEqual(box(trigger).right);
+	expect(box(copy).right).toBeLessThanOrEqual(width);
+	expect(box(title).width).toBeGreaterThan(80);
+
+	// A failed save gets its own line, so nothing in the row runs together.
+	controller.setSaveStatus('failed');
+	const status = screen.getByRole('img', { name: /^Autosave status/ });
+	await waitFor(() => expect(status.textContent).toContain('Save failed'));
+	expect(box(status).top).toBeGreaterThanOrEqual(box(title).bottom);
+	expect(box(open).right).toBeLessThanOrEqual(box(trigger).left);
+	expect(box(title).width).toBeGreaterThan(80);
+	expect(box(copy).toJSON()).toEqual(before);
+});
+
+test.each([
+	{ width: 390, tools: true, why: 'the format tag and Export draw' },
+	{ width: 320, tools: false, why: 'the title would be cut to a few letters' }
+])('keeps a command row at $width px when $why', async ({ width, tools }) => {
+	const { copy, box, title } = await phoneHeader(width, tools);
+	expect(box(copy).top).toBeGreaterThanOrEqual(box(title).bottom);
+	expect(box(copy).right).toBeLessThanOrEqual(width);
+});
+
 // Focusing the lyrics on a phone raises the keyboard, and a rename asked for none.
 test('commits a phone title with Enter without focusing the lyrics', async () => {
 	await page.viewport(390, 844);

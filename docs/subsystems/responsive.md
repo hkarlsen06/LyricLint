@@ -81,7 +81,10 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
 - Document and Selection language remain separate commands within Write, inside the phone Document disclosure. Closing the language modal returns to its trigger; Escape then closes Document and returns to Document without opening the keyboard.
 - Mobile document commands live behind the named Document disclosure; identity, the fixed
   format tag, and Copy or Paste remain visible. A new draft's format question or line sits at the foot of the
-  Write view's sheet. The toolbar reserves an identity row and a command
+  Write view's sheet. In a Genius 'scribe with `Musixmatch tools` off there is no tag or Export,
+  so Copy joins the title row and the lyrics get the second one; under 22.5rem wide it stays on
+  its own row, because the title would be cut to a few letters. A failed save takes a line under
+  the title there and never moves Copy (`MobileCommands.svelte.test.ts`). Otherwise the toolbar reserves an identity row and a command
   row, with Document resting muted beside Open and the truncated title; switching formats in
   one click never moves the Copy target. The command row starts with the format tag and Export (default tier) as one group and ends
   with the contrast Copy, both outputs without glyphs. Export stays clear of the Document

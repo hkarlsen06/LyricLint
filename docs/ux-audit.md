@@ -759,7 +759,7 @@ Confidence is High except PHONE-11 and PHONE-13 (Medium).
 PHONE-4 is paid after every fix in the core review loop and is rated S to M. PHONE-3 decides how
 many lines a phone transcriber sees while typing. PHONE-1 and PHONE-2, the phone's linking review,
 are closed by the dialog described under Section linking. PHONE-5, PHONE-6 and PHONE-8 are fixed
-in the second round.
+in the second round. PHONE-3 is partly done: without Musixmatch tools, Copy is on the title row.
 
 ## Assistant and reference
 

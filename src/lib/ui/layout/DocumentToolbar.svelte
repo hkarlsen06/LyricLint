@@ -312,6 +312,7 @@
 
 <header
 	class:document-toolbar--phone={phone.current}
+	class:document-toolbar--one-row={phone.current && !controller.showsFormatTools}
 	class="document-toolbar"
 	aria-label="Document controls"
 >
@@ -777,6 +778,28 @@
 		min-width: 0;
 		max-width: none;
 		font-size: var(--font-size-editor);
+	}
+	/* The second row is for the format tag and Export. Without them the copy sat
+	   alone on it, so it joins the title and the lyrics get the row. Narrower
+	   phones keep both rows, because the title would be down to a few letters. */
+	@media (min-width: 22.5rem) {
+		.document-toolbar--one-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: start;
+		}
+		/* A failed save takes a line of its own under the title: beside it, Open and
+		   Document ran into each other, and the copy must not move. */
+		.document-toolbar--one-row .document-toolbar__identity {
+			flex-wrap: wrap;
+		}
+		/* The title group's border, so the copy sits level with it. */
+		.document-toolbar--one-row .document-toolbar__commands {
+			padding-block: var(--border-width);
+		}
+		.document-toolbar--one-row .save-status.failed {
+			flex-basis: 100%;
+			padding: 0 var(--space-3) var(--space-1);
+		}
 	}
 	.document-toolbar--phone :global(button),
 	.document-toolbar--phone :global(summary),
