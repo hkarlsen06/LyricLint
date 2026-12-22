@@ -75,7 +75,7 @@ candidate check from the same annotation.
 | `[2:04 ?]`, struck in the Transcription Techniques guide (annotation 37825298) | A new check from an unregistered guide |
 | Six Genius sources still carry a `contentHash` nobody can recompute | Nothing in the repository says how they were computed. The version history replaced them as the change detector. `G-AS-SPOKEN` lost its hash when the annotation changed |
 | Musixmatch `contentHash` values and `docs/platform-guidelines-sources.json` | They identify the 2026-09-16 retrievals, which is what that manifest records. `MXM-FR-I` and `MXM-BULK` were re-read and their `lastVerifiedAt` moved |
-| Harper stays at 2.7.0 | 3.2.0 adds `Gonna`, `Gotta`, `Wanna`, and `WillGonna`, on by default. They cannot be disabled ahead of the upgrade, because `harper.test.ts` pins every disabled name against the shipped engine. The note above `disabledHarperLints` carries the list |
+| Harper stays at 2.7.0 | 3.2.0 adds `Gonna`, `Gotta`, `Wanna`, and `WillGonna`, on by default. `harper-lints.ts` lists the lints that run, so an upgrade leaves new ones off |
 
 ## 3. The Nordic guide pages lag the guillemet convention
 

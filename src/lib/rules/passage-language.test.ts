@@ -160,7 +160,7 @@ describe('passage language checking boundary', () => {
 			import('harper.js/binary')
 		]);
 		const provider = createHarperDiagnosticProvider(async () => new LocalLinter({ binary }));
-		const text = '[Verse]\n😀 <i>Bonjour</i>\n\nI has counted every streetlight';
+		const text = '[Verse]\n😀 <i>Exemple</i>\n\nI has counted every streetlight';
 		try {
 			const request = {
 				text,
@@ -169,21 +169,21 @@ describe('passage language checking boundary', () => {
 				performers: [],
 				revision: 0
 			};
-			const baseline = '[Verse]\nBonjour\nOther words';
+			const baseline = '[Verse]\nExemple\nOther words';
 			const before = await provider.lint({
 				...request,
 				text: baseline,
 				document: parseDocument(baseline)
 			});
-			expect(before.map((d) => baseline.slice(d.from, d.to))).toContain('Bonjour');
+			expect(before.map((d) => baseline.slice(d.from, d.to))).toContain('Exemple');
 			for (const language of ['zz-Latn-custom', 'fr']) {
 				const findings = await provider.lint({
 					...request,
 					languageRanges: [
-						{ from: text.indexOf('Bonjour'), to: text.indexOf('Bonjour') + 7, language }
+						{ from: text.indexOf('Exemple'), to: text.indexOf('Exemple') + 7, language }
 					]
 				});
-				expect(findings.some((d) => text.slice(d.from, d.to) === 'Bonjour')).toBe(false);
+				expect(findings.some((d) => text.slice(d.from, d.to) === 'Exemple')).toBe(false);
 				expect(
 					findings.map((d) => ({ word: text.slice(d.from, d.to), message: d.message }))
 				).toContainEqual(expect.objectContaining({ word: 'has' }));
@@ -192,8 +192,8 @@ describe('passage language checking boundary', () => {
 				...request,
 				languageRanges: [
 					{
-						from: text.indexOf('Bonjour') + 2,
-						to: text.indexOf('Bonjour') + 3,
+						from: text.indexOf('Exemple') + 2,
+						to: text.indexOf('Exemple') + 3,
 						language: 'zz-Latn-custom'
 					}
 				]

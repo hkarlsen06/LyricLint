@@ -9,6 +9,7 @@ import type {
 	TextRange,
 	RuleContext
 } from '#lib/core/types.js';
+import { isAccidentalRepeat, isTypingSlip, lyricHarperLints } from './harper-lints.js';
 import { HarperInitializationCanceled } from './harper-cancellation.js';
 import { resolveLanguageTag } from '#lib/languages/registry.js';
 import { decadeApostropheTokenPattern } from './catalog/numbers-decade-apostrophe.js';
@@ -58,6 +59,7 @@ interface HarperLint {
 
 interface HarperEngine {
 	lint(text: string, options: { language: 'plaintext'; dedup: boolean }): Promise<HarperLint[]>;
+	getDefaultLintConfig(): Promise<Record<string, boolean | null>>;
 	setLintConfig(config: Record<string, boolean>): Promise<void>;
 	clearWords(): Promise<void>;
 	importWords(words: string[]): Promise<void>;
@@ -80,92 +82,6 @@ export interface HarperDiagnosticProvider {
 }
 
 type HarperEngineFactory = (signal: AbortSignal) => Promise<HarperEngine | undefined>;
-
-/**
- * Harper lints switched off because what they advise is what the reviewed
- * Genius guidance refuses. This is a curated refusal, not a tuning: every
- * entry names a rule whose *purpose* contradicts transcription policy, and a
- * rule that merely misfires sometimes stays on behind the preview tier and
- * the card's own review-in-context explanation.
- *
- * - `AvoidCurses` censors. Its leading suggestions for an uncensored vocal
- *   are `****` and euphemisms, and lyrics are transcribed exactly as
- *   performed, censored only where the recording itself censors.
- * - The expanders rewrite informal register into prose. The catalog owns
- *   that decision per token: `spelling.texting-shorthand` expands only what
- *   nobody sings the letters of, and `spelling.standardized` answers `cuz`
- *   and `tho` behind reviewed gates. Harper's blanket family therefore
- *   either duplicates a native rule, which already wins the shared range,
- *   or contradicts a reviewed refusal: `OMG` stays as sung, and a `cuz` that
- *   means cousin is not `because`.
- * - `CauseItIsBecause` fires on the *preferred* form. `'Cause it is` reaches
- *   Harper with its elision apostrophe tokenized away as punctuation and
- *   comes back `Prefer because it is`, a finding on the exact spelling the
- *   reviewed data standardizes toward.
- * - `FootInchMinuteSecondSymbols` wants Unicode primes in `5'2"`. Lyric
- *   typography belongs to the quotes rules, and Genius lyrics are plain
- *   text. `UnclosedQuotes` falls with it: the inch mark that refusal keeps
- *   in the document is a quotation mark Harper can never see closed, so
- *   every height in a lyric would be reported as sloppy quoting.
- * - `FedUpWith` and `InOnTheCards` prefer one dialect's idiom over
- *   another's without arriving under the `Regionalism` kind that
- *   `appliesToLyrics` drops whole, so they are named here instead.
- *
- * Every name is pinned against the real engine's own config in
- * `harper.test.ts`, so a Harper upgrade that renames one fails loudly there
- * instead of silently re-enabling it.
- *
- * That pin catches a rename and not an addition. Harper 3.2.0 adds `Gonna`,
- * `Gotta`, `Wanna` and `WillGonna`, on by default, and each rewrites a
- * spelling the lyric guidance keeps as sung. They do not exist in the 2.7.0
- * this ships, so the pin refuses them today: they join this list in the same
- * commit as the upgrade.
- */
-export const disabledHarperLints: readonly string[] = [
-	'AvoidCurses',
-	// Initialism expanders.
-	'AsFarAsIKnow',
-	'AsSoonAsPossible',
-	'BeRightBack',
-	'ByTheWay',
-	'ExplainLikeImFive',
-	'ForWhatItsWorth',
-	'ForYourInformation',
-	'IDontKnow',
-	'IfIRecallCorrectly',
-	'IfIUnderstandCorrectly',
-	'IfYouKnowYouKnow',
-	'InCaseYouMissedIt',
-	'InMyHumbleOpinion',
-	'InMyOpinion',
-	'InRealLife',
-	'LetMeKnow',
-	'NeverMind',
-	'OhMyGod',
-	'PleaseTakeALook',
-	'Really',
-	'TalkToYouLater',
-	'ToBeHonest',
-	// Informal-register expanders.
-	'Cybersec',
-	'ExpandBecause',
-	'ExpandControl',
-	'ExpandThough',
-	'ExpandThrough',
-	// Fires on the reviewed-preferred `'Cause`.
-	'CauseItIsBecause',
-	// Measurement primes are not lyric typography, and the inch mark that
-	// refusal keeps is a quote Harper can never see closed.
-	'FootInchMinuteSecondSymbols',
-	'UnclosedQuotes',
-	// Dialect preference outside the Regionalism kind.
-	'FedUpWith',
-	'InOnTheCards'
-];
-
-const harperLintConfig: Record<string, boolean> = Object.fromEntries(
-	disabledHarperLints.map((name) => [name, false])
-);
 
 interface HarperProjection {
 	text: string;
@@ -316,20 +232,6 @@ function plainMessage(message: string): string {
 	return message.replace(/`([^`]*)`/gu, '$1');
 }
 
-function appliesToLyrics(lint: HarperLint): boolean {
-	// Readability measures such as sentence length assume prose. A lyric can run
-	// through many physical lines without sentence punctuation, so those findings
-	// describe the transcription form rather than a problem in the lyrics.
-	//
-	// Regionalism prefers one dialect's form over another's (`take a look`
-	// over `have a look`, `to date` over `till date`), and a lyric performed
-	// in a dialect is transcribed in it. The kind is dropped whole rather than
-	// rule by rule, so a Harper upgrade that adds a new dialect preference
-	// stays quiet without an edit to `disabledHarperLints`.
-	const kind = lint.lint_kind();
-	return kind !== 'Readability' && kind !== 'Regionalism';
-}
-
 function rangesOverlap(left: TextRange, right: TextRange): boolean {
 	return left.from < right.to && right.from < left.to;
 }
@@ -398,13 +300,6 @@ function isMarkedGDrop(text: string, range: TextRange): boolean {
 	);
 }
 
-/** Contractions sung short and marked with an apostrophe, absent from Harper's dictionary. */
-const markedElisions = new Set(["gon'", "hol'"]);
-
-function isMarkedElision(text: string, range: TextRange): boolean {
-	return isApostropheEdgedDictionaryWord(text, range, markedElisions);
-}
-
 /**
  * A word broken off by a dash (`f- the world`, `I need your mothe\u2014`) is a
  * fragment by design, so a nearest-word guess at it is never the lyric. A dash
@@ -412,6 +307,51 @@ function isMarkedElision(text: string, range: TextRange): boolean {
  */
 function isCutOffWord(text: string, range: TextRange): boolean {
 	return /^[-\u2013\u2014](?![\p{L}\p{M}\p{N}])/u.test(text.slice(range.to, range.to + 3));
+}
+
+/**
+ * A capital inside a phrase, or anywhere past a word's first letter, marks a
+ * name or an acronym (`Quavo`, `DeNiro`, `AXL`). Harper knows few of them, and a
+ * dictionary guess at a name is never the name.
+ */
+function isWrittenAsName(text: string, range: TextRange): boolean {
+	const token = text.slice(range.from, range.to);
+	if (/^.+\p{Lu}/u.test(token)) return true;
+	if (!/^\p{Lu}/u.test(token)) return false;
+	const lineBefore = text.slice(text.lastIndexOf('\n', range.from - 1) + 1, range.from);
+	return !/(?:^|[.?!:…\-\u2014(["'“‘«])\s*$/u.test(lineBefore);
+}
+
+/**
+ * Harper splits at hyphens and edge apostrophes, so a sung syllable run
+ * (`do-dily-di`), a hyphenated phrase (`ménage-à-trois`) or a clipped word
+ * (`'nother`) reaches its dictionary in pieces that are not words.
+ */
+function isPartOfLargerWord(text: string, range: TextRange): boolean {
+	return (
+		/[-'’]$/u.test(text.slice(Math.max(0, range.from - 1), range.from)) ||
+		/^-[\p{L}\p{M}\p{N}]/u.test(text.slice(range.to, range.to + 3))
+	);
+}
+
+/** Harper's dictionary check, as opposed to a lint about a particular word or phrase. */
+function isUnknownWord(lint: HarperLint): boolean {
+	return lint.lint_kind() === 'Spelling' && /^Did you mean(?: to spell)? /u.test(lint.message());
+}
+
+/**
+ * `She don't` and `he pull up` are how the line is sung. `I has` is a slip for
+ * `I had`, one key over, and the only disagreement worth asking about.
+ */
+function isSungDisagreement(lint: HarperLint, text: string, range: TextRange): boolean {
+	return (
+		/^The form of the verb must agree/u.test(lint.message()) &&
+		!/(?<![\p{L}\p{N}'’])I has$/u.test(text.slice(Math.max(0, range.from - 3), range.to))
+	);
+}
+
+function isRepeatedWord(lint: HarperLint): boolean {
+	return lint.lint_kind() === 'Repetition' && /repeat this word/u.test(lint.message());
 }
 
 /**
@@ -424,14 +364,10 @@ function crossesLineBreak(text: string, range: TextRange): boolean {
 }
 
 /**
- * Apply Harper's overlap removal only after LyricLint has removed findings that
- * do not apply to lyrics.
- *
- * Harper deduplicates before returning its results. A long transcription with
- * no terminal punctuation produces one document-wide Readability finding, and
- * that finding used to swallow every useful finding inside it before
- * `appliesToLyrics` could discard the prose-only result. Preserve Harper's
- * first-finding-wins ordering among the diagnostics that survive our filter.
+ * Apply Harper's overlap removal only after LyricLint has dropped the findings
+ * that do not apply to lyrics. Harper would do it first, and a dropped finding
+ * would take a useful one it overlaps down with it. Harper's own order decides
+ * between the ones that remain.
  */
 function deduplicateApplicableDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[] {
 	const accepted: Diagnostic[] = [];
@@ -521,6 +457,17 @@ function convertLint(
 		const seenEdits = new Set<string>();
 		const suggestions = lint.suggestions();
 		try {
+			if (isPartOfLargerWord(original, range)) return undefined;
+			if (isSungDisagreement(lint, original, range)) return undefined;
+			if (isRepeatedWord(lint) && !isAccidentalRepeat(problemText)) return undefined;
+			if (isUnknownWord(lint)) {
+				if (isWrittenAsName(original, range)) return undefined;
+				const intended = suggestions.findIndex((suggestion) =>
+					isTypingSlip(problemText, suggestion.get_replacement_text())
+				);
+				if (intended === -1) return undefined;
+				suggestions.unshift(...suggestions.splice(intended, 1));
+			}
 			for (const suggestion of suggestions) {
 				const fix = fixForSuggestion(suggestion, range, problemText);
 				if (!fix) continue;
@@ -642,10 +589,8 @@ export function createHarperDiagnosticProvider(
 	let lintTail = Promise.resolve();
 
 	function engine(): Promise<HarperEngine | undefined> {
-		// The audited refusals are applied before the first lint ever runs: the
-		// config is a property of the engine, not of any one document, and a
-		// finding produced under the default config would censor or formalize a
-		// lyric on the engine's very first answer.
+		// The lint selection is applied before the first lint ever runs: the config
+		// is a property of the engine, not of any one document.
 		enginePromise ??= createEngine(
 			ownerSignal ? AbortSignal.any([lifetime.signal, ownerSignal()]) : lifetime.signal
 		).then(async (harper) => {
@@ -653,7 +598,12 @@ export function createHarperDiagnosticProvider(
 				enginePromise = undefined;
 				return undefined;
 			}
-			await harper.setLintConfig(harperLintConfig);
+			const allowed = new Set(lyricHarperLints);
+			await harper.setLintConfig(
+				Object.fromEntries(
+					Object.keys(await harper.getDefaultLintConfig()).map((name) => [name, allowed.has(name)])
+				)
+			);
 			return harper;
 		});
 		return enginePromise;
@@ -688,8 +638,7 @@ export function createHarperDiagnosticProvider(
 				const projection = projectLyricsForHarper(request.document, request);
 				const lints = await harper.lint(projection.text, {
 					language: 'plaintext',
-					// Harper's overlap removal has to run after LyricLint drops prose-only
-					// findings, or one document-wide Readability lint hides everything in it.
+					// See `deduplicateApplicableDiagnostics`.
 					dedup: false
 				});
 
@@ -697,7 +646,6 @@ export function createHarperDiagnosticProvider(
 				const diagnostics: Diagnostic[] = [];
 				for (const lint of lints) {
 					try {
-						if (!appliesToLyrics(lint)) continue;
 						const diagnostic = convertLint(lint, projection, request.text, request.revision);
 						if (!diagnostic || crossesLineBreak(request.text, diagnostic)) continue;
 						const owner = ownership.languageAt(diagnostic.from);
@@ -714,7 +662,6 @@ export function createHarperDiagnosticProvider(
 							(isDigitAttachedSpellingFragment(request.text, diagnostic) ||
 								isApostropheEdgedDictionaryWord(request.text, diagnostic, dictionary) ||
 								isMarkedGDrop(request.text, diagnostic) ||
-								isMarkedElision(request.text, diagnostic) ||
 								isCutOffWord(request.text, diagnostic))
 						) {
 							continue;

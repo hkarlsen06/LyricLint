@@ -227,7 +227,7 @@ describe('Workspace native checker startup', () => {
 			import('harper.js/binary')
 		]);
 		const provider = createHarperDiagnosticProvider(async () => new LocalLinter({ binary }));
-		const text = '[Verse]\nBonjour\nCuz you stay\nI has counted every streetlight';
+		const text = '[Verse]\nExemple\nCuz you stay\nI has counted every streetlight';
 		const { controller } = createTestWorkbench({ text });
 		controller.setGrammarCheckEnabled(true);
 		try {
@@ -240,9 +240,9 @@ describe('Workspace native checker startup', () => {
 			await waitFor(() =>
 				expect(controller.editor.dispatchConversionAction).toBeTypeOf('function')
 			);
-			const bonjour = () =>
-				controller.snapshot.diagnostics.filter((d) => text.slice(d.from, d.to) === 'Bonjour');
-			await waitFor(() => expect(bonjour().length).toBeGreaterThan(0));
+			const exemple = () =>
+				controller.snapshot.diagnostics.filter((d) => text.slice(d.from, d.to) === 'Exemple');
+			await waitFor(() => expect(exemple().length).toBeGreaterThan(0));
 			for (const language of ['zz-Latn-custom', 'fr']) {
 				expect(
 					controller.applyConversionAction({
@@ -251,7 +251,7 @@ describe('Workspace native checker startup', () => {
 						language
 					})
 				).toBe(true);
-				await waitFor(() => expect(bonjour()).toEqual([]));
+				await waitFor(() => expect(exemple()).toEqual([]));
 				await waitFor(() =>
 					expect(
 						controller.snapshot.diagnostics.some((d) => text.slice(d.from, d.to) === 'has')
@@ -262,12 +262,12 @@ describe('Workspace native checker startup', () => {
 				).toBe(true);
 				expect(controller.snapshot.text).toBe(text);
 				controller.editor.undo();
-				await waitFor(() => expect(bonjour().length).toBeGreaterThan(0));
+				await waitFor(() => expect(exemple().length).toBeGreaterThan(0));
 				controller.editor.redo();
-				await waitFor(() => expect(bonjour()).toEqual([]));
+				await waitFor(() => expect(exemple()).toEqual([]));
 				expect(controller.snapshot.text).toBe(text);
 				controller.editor.undo();
-				await waitFor(() => expect(bonjour().length).toBeGreaterThan(0));
+				await waitFor(() => expect(exemple().length).toBeGreaterThan(0));
 			}
 		} finally {
 			await cleanup();

@@ -38,9 +38,8 @@ const sources: SourceReference[] = [
 		authority: 'external'
 	},
 	{
-		// Re-reviewed on 2026-12-18 against the 2.7.0 that package.json ships:
-		// every lint `harper.ts` disables still exists under that name. The
-		// note above `disabledHarperLints` carries what the 3.x line adds.
+		// Re-reviewed on 2026-12-18 against the 2.7.0 that package.json ships.
+		// `harper-lints.ts` lists the lints that run; an upgrade's new ones stay off.
 		id: 'T-HARPER',
 		url: 'https://github.com/Automattic/harper',
 		pageTitle: 'Harper',

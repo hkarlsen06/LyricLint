@@ -182,12 +182,17 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   drops covered findings), never teaching `dictionaryWords` a word the catalog thinks is
   wrong. `harper.test.ts` drives the real rule, and the real WASM above 200 characters
   (the readability-dedup ordering must not regress behind a mock).
-- Harper is audited by purpose: `disabledHarperLints` names rules whose job contradicts the
-  guidance (censoring, register expansion, typography); the `Regionalism` and `Readability`
-  kinds drop whole in `appliesToLyrics`; marked g-drops (`runnin'`) are filtered in the
-  provider, as are words cut off by a dash (`f-`), the elisions in `markedElisions` (`gon'`),
-  and any finding that crosses a line break; unmarked g-drops get a synthesized elision-mark fix only when Harper's own
-  suggestions endorse the `-ing` form (`elisionMarkFixes`). Rules that merely misfire stay on.
+- Harper runs only the lints in `lyricHarperLints` (`harper-lints.ts`); the rest are off,
+  including any an upgrade adds. A lint is listed when it finds a mistake a typist makes and
+  a listener cannot hear: a slip of the keys or a sound-alike. Lints about the singer's
+  words, grammar or dialect, or about style, stay off. `I has` is the one disagreement kept.
+- An unknown word is reported only when `isTypingSlip` says a known word is one slip away.
+  Slang and names are never listed: a capital inside a phrase marks a name, and a respelling
+  that changes the sound is not a slip. Judge a change here on songs it was not tuned on.
+- The provider also drops marked g-drops (`runnin'`), words cut off by a dash (`f-`), pieces
+  of a hyphenated or apostrophe-led word, repeats other than function words, and any finding
+  that crosses a line break. Unmarked g-drops get a synthesized elision-mark fix only when
+  Harper's own suggestions endorse the `-ing` form (`elisionMarkFixes`).
 - Pending Harper engine imports belong to the provider's lifetime. Disposal cancels
   construction, and `beforeunload` cancels that initialization attempt before WebKit
   stops allowing the old document to create workers or fetch WASM. `pagehide` is too

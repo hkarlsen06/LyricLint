@@ -5,10 +5,10 @@ import type { Diagnostic, PerformerRecord } from '#lib/core/types.js';
 import {
 	createHarperDiagnosticProvider,
 	createWorkerEngine,
-	disabledHarperLints,
 	mergeHarperDiagnostics,
 	projectLyricsForHarper
 } from './harper.js';
+import { isTypingSlip, lyricHarperLints } from './harper-lints.js';
 import { spellingTextingShorthandRule } from './catalog/spelling-texting-shorthand.js';
 import { checkRule } from './rule-test-utils.js';
 
@@ -31,7 +31,11 @@ function lintAt(
 	return {
 		lint_kind: () => options.kind ?? 'Grammar',
 		lint_kind_pretty: () => options.prettyKind ?? 'Grammar',
-		message: () => options.message ?? `Review \`${problem}\`.`,
+		message: () =>
+			options.message ??
+			(options.kind === 'Spelling'
+				? `Did you mean to spell \`${problem}\` this way?`
+				: `Review \`${problem}\`.`),
 		span: () => ({ start, end: start + problem.length }),
 		suggestions: () =>
 			replacements.map((replacement) => ({
@@ -51,6 +55,10 @@ function engineReturning(
 		lint: vi.fn(async (text: string, options: { language: 'plaintext'; dedup: boolean }) =>
 			makeLints(text, options)
 		),
+		getDefaultLintConfig: vi.fn(async (): Promise<Record<string, boolean | null>> => ({
+			SpellCheck: null,
+			AvoidCurses: null
+		})),
 		setLintConfig: vi.fn(async (config: Record<string, boolean>) => {
 			void config;
 		}),
@@ -98,6 +106,40 @@ describe('Harper lyric projection', () => {
 			'       \n     Argentina in the      and the     \nStill in my 20s'
 		);
 		expect([...projection.text].length).toBe([...source].length);
+	});
+});
+
+describe('isTypingSlip', () => {
+	it.each([
+		['freind', 'friend'],
+		['tonigth', 'tonight'],
+		['goverment', 'government'],
+		['tommorow', 'tomorrow'],
+		['dissapeared', 'disappeared'],
+		['truely', 'truly'],
+		['seperate', 'separate'],
+		['dont', "don't"],
+		['thats', "that's"],
+		['walkin', 'walking'],
+		['december', 'December']
+	])('reads %s as a slip for %s', (typed, known) => {
+		expect(isTypingSlip(typed, known)).toBe(true);
+	});
+
+	it.each([
+		['greazy', 'greasy'],
+		['hustla', 'hustle'],
+		['steppa', 'steppe'],
+		['spitter', 'sitter'],
+		['repping', 'rapping'],
+		['soo', 'so'],
+		['looove', 'love'],
+		['sleeeping', 'sleeping'],
+		['bruh', 'brush'],
+		['waps', "wasp's"],
+		['jane', 'Jane']
+	])('leaves %s alone though %s is close', (typed, known) => {
+		expect(isTypingSlip(typed, known)).toBe(false);
 	});
 });
 
@@ -292,12 +334,12 @@ describe('Harper diagnostic provider', () => {
 		// a fix that appends a second apostrophe and re-creates the finding
 		// forever. The curly form and the leading-apostrophe form (`'til`) take
 		// the same path; a token with no adjacent apostrophe must still pass.
-		const text = "[Verse]\nStay 'til my lil' homie ’cause we sing";
+		const text = "[Verse]\nStay 'til my lil' homie ’cause my freind";
 		const engine = engineReturning((projected) => [
 			lintAt(projected, 'til', { kind: 'Spelling', replacement: "'til" }),
 			lintAt(projected, 'lil', { kind: 'Spelling', replacement: "lil'" }),
 			lintAt(projected, 'cause', { kind: 'Spelling', replacement: 'because' }),
-			lintAt(projected, 'sing', { kind: 'Spelling', replacement: 'sting' })
+			lintAt(projected, 'freind', { kind: 'Spelling', replacement: 'friend' })
 		]);
 		const provider = createHarperDiagnosticProvider(async () => engine);
 
@@ -311,12 +353,12 @@ describe('Harper diagnostic provider', () => {
 
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0]).toMatchObject({
-			from: text.indexOf('sing'),
+			from: text.indexOf('freind'),
 			ruleId: 'spelling.harper'
 		});
 	});
 
-	it('switches the audited refusals off once, before the first lint', async () => {
+	it('runs only the listed lints, chosen once before the first lint', async () => {
 		const engine = engineReturning(() => []);
 		const provider = createHarperDiagnosticProvider(async () => engine);
 		const text = '[Verse]\nClean line';
@@ -332,36 +374,10 @@ describe('Harper diagnostic provider', () => {
 		await provider.lint(request);
 
 		expect(engine.setLintConfig).toHaveBeenCalledOnce();
-		expect(engine.setLintConfig).toHaveBeenCalledWith(
-			Object.fromEntries(disabledHarperLints.map((name) => [name, false]))
-		);
+		expect(engine.setLintConfig).toHaveBeenCalledWith({ SpellCheck: true, AvoidCurses: false });
 		expect(engine.setLintConfig.mock.invocationCallOrder[0]).toBeLessThan(
 			engine.lint.mock.invocationCallOrder[0]
 		);
-	});
-
-	it('drops dialect-preference findings arriving under the Regionalism kind', async () => {
-		// `have a look` against `take a look` is a fact about dialects, not about
-		// the lyric, and a regionalism performed is the transcription.
-		const text = '[Verse]\nHave a look at my heart';
-		const engine = engineReturning((projected) => [
-			lintAt(projected, 'Have', {
-				kind: 'Regionalism',
-				replacement: 'Take',
-				message: 'American English prefers `take a look` over `have a look`.'
-			})
-		]);
-		const provider = createHarperDiagnosticProvider(async () => engine);
-
-		await expect(
-			provider.lint({
-				text,
-				document: parseDocument(text),
-				language: 'en',
-				performers: [],
-				revision: 1
-			})
-		).resolves.toEqual([]);
 	});
 
 	it('drops a spelling guess at a g-drop the transcription marks with an apostrophe', async () => {
@@ -463,29 +479,7 @@ describe('Harper diagnostic provider', () => {
 		).resolves.toEqual([]);
 	});
 
-	it('drops prose readability findings that do not apply to lyrics', async () => {
-		const text = '[Verse]\nUnder city lights we walk\nWhere the stars and skyline meet';
-		const engine = engineReturning((projected) => [
-			lintAt(projected, 'Under city lights we walk', {
-				kind: 'Readability',
-				prettyKind: 'Readability',
-				message: 'This sentence is 41 words long.'
-			})
-		]);
-		const provider = createHarperDiagnosticProvider(async () => engine);
-
-		await expect(
-			provider.lint({
-				text,
-				document: parseDocument(text),
-				language: 'en',
-				performers: [],
-				revision: 1
-			})
-		).resolves.toEqual([]);
-	});
-
-	it('keeps a real agreement finding past the document-wide readability threshold', async () => {
+	it('keeps `I has` past the document-wide readability threshold', async () => {
 		const text = `[Verse]
 I has counted every streetlight
 You said we drive all night
@@ -634,7 +628,20 @@ Have a look at my heart`;
 		['a cut-off word', '[Verse]\nWell, f- the weather\nTell the whole neighborh\u2014', []],
 		['a marked elision', "[Verse]\nWe gon' dance, so hol' up", []],
 		['a word repeated inside a line', '[Verse]\nWe found the the harbor', ['the the']],
-		['a misspelling before a joining hyphen', '[Verse]\nA harbr-side dance', ['harbr']]
+		['a sung syllable run', '[Verse]\nDo-dily-di, da-da-day', []],
+		['slang and respellings', '[Verse]\nThe hustla in a greazy bando, holla at the mandem', []],
+		['names', '[Verse]\nRiding out with Zaytoven and DeNiro', []],
+		["the singer's grammar", "[Verse]\nShe don't know, he pull up in a hour", []],
+		["the singer's style", '[Verse]\nAll of the lanterns, red or blue, uh', []],
+		['a marked possessive that is right', "[Verse]\nYou know it's time, it's light", []],
+		[
+			'a slip of the keys',
+			'[Verse]\nMy freind will remeber tommorow',
+			['freind', 'remeber', 'tommorow']
+		],
+		['a missing capital', '[Verse]\nWe flew to london in december', ['london', 'december']],
+		['a missing apostrophe', '[Verse]\nThey arent dancin tonight', ['arent', 'dancin']],
+		['a sound-alike', '[Verse]\nWe left there coats, we should of stayed', ['there', 'should of']]
 	])('judges %s with the real engine', async (_case, text, expected) => {
 		const [{ LocalLinter }, { binary }] = await Promise.all([
 			import('harper.js'),
@@ -685,32 +692,15 @@ Have a look at my heart`;
 		}
 	});
 
-	it('names real Harper lints and leaves no censoring or expanding rule enabled', async () => {
-		// Two loud failures a Harper upgrade must produce rather than silently
-		// undoing the audit: a renamed rule no longer exists in the engine's own
-		// config, and a newly added censoring or register-formalizing rule is
-		// enabled without an entry in `disabledHarperLints`.
+	it('names only lints the real engine has', async () => {
 		const [{ LocalLinter }, { binary }] = await Promise.all([
 			import('harper.js'),
 			import('harper.js/binary')
 		]);
-		const linter = new LocalLinter({ binary });
-		const config = await linter.getDefaultLintConfig();
-		const descriptions = await linter.getLintDescriptions();
+		const config = await new LocalLinter({ binary }).getDefaultLintConfig();
 
-		for (const name of disabledHarperLints) {
-			expect(config, `Harper no longer knows the lint ${name}`).toHaveProperty(name);
-		}
-
-		const uncovered = Object.entries(descriptions)
-			.filter(
-				([name, description]) =>
-					config[name] !== false &&
-					!disabledHarperLints.includes(name) &&
-					/censor|euphemism|expands an initialism|informal/iu.test(description)
-			)
-			.map(([name]) => name);
-		expect(uncovered).toEqual([]);
+		expect(lyricHarperLints.filter((name) => !(name in config))).toEqual([]);
+		expect(new Set(lyricHarperLints).size).toBe(lyricHarperLints.length);
 	});
 
 	it('still keeps only the first of applicable overlapping findings', async () => {
