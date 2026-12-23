@@ -43,7 +43,9 @@
 
 	let lexicon = $state.raw<Lexicon>();
 	let failed = $state(false);
+	let card = $state<HTMLElement>();
 	let field = $state<HTMLInputElement>();
+	const line = $derived(text.slice(0, gap.from).split('\n').length);
 
 	/** -1 is no rhyme at all, which is also where an unlikely one starts. */
 	let partnerIndex = $state(-1);
@@ -110,8 +112,7 @@
 
 	function use(): void {
 		const word = trying;
-		const line = reading?.line;
-		if (word && line) void leave(() => onUse(word, line));
+		if (word) void leave(() => onUse(word, line));
 	}
 
 	function step(by: 1 | -1): void {
@@ -120,23 +121,32 @@
 		attempt(written(list[(next + list.length) % list.length]!.word));
 	}
 
+	/** The field, or the card around it where that would raise a phone's keyboard. */
+	function takeFocus(): void {
+		(matchMedia('(pointer: coarse)').matches ? card : field)?.focus({ preventScroll: true });
+	}
+
 	function handleKeydown(event: KeyboardEvent): void {
 		if (event.key === 'Escape') void leave(onCancel);
 		else if (event.key === 'Enter' && event.ctrlKey && event.altKey) play?.run();
 		else if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
 		else if (event.key === 'ArrowDown') step(1);
 		else if (event.key === 'ArrowUp') step(-1);
-		else if (event.key === 'Enter' && event.target === field) use();
-		else return;
+		else if (event.key === 'Enter' && (event.target === field || event.target === card)) use();
+		else {
+			// A letter typed anywhere in the card is a sound. The browser writes it where
+			// the focus is once this returns.
+			if ([...event.key].length === 1 && event.key !== ' ') field?.focus();
+			return;
+		}
 		event.preventDefault();
 		event.stopPropagation();
 	}
 
-	onMount(() => {
-		let left = false;
-		// A finger has not asked for a keyboard; it gets one by pressing the field.
-		if (!matchMedia('(pointer: coarse)').matches) field?.focus();
-		mark();
+	let left = false;
+
+	function read(): void {
+		failed = false;
 		loadLexicon().then(
 			(loaded) => {
 				if (left) return;
@@ -150,6 +160,12 @@
 			},
 			() => (failed = true)
 		);
+	}
+
+	onMount(() => {
+		takeFocus();
+		mark();
+		read();
 		return () => {
 			left = true;
 			onMark(undefined);
@@ -194,6 +210,7 @@
 {/snippet}
 
 <div
+	bind:this={card}
 	class="clues"
 	class:anchored={anchor}
 	style={anchor ? anchoredPosition(anchor) : undefined}
@@ -204,11 +221,24 @@
 	{@attach dismissOnOutside(onCancel)}
 >
 	<p id="ll-clues-title" class="title">
-		{reading ? `Clues for line ${reading.line}` : 'Clues'}
+		Clues for line {line}
 	</p>
 
 	{#if failed}
-		<p class="note" role="alert">The word list did not load. Close this and try again.</p>
+		<p class="note failure" role="alert">
+			The word list did not load.
+			<button
+				type="button"
+				class="button"
+				onclick={() => {
+					// The press takes this button away, and the focus with it.
+					takeFocus();
+					read();
+				}}
+			>
+				Try again
+			</button>
+		</p>
 	{:else if reading}
 		<!-- The two lines as they are sung: a dot for each syllable, a ring for each one missing. -->
 		<div class="scansion" aria-hidden="true">
@@ -273,7 +303,9 @@
 			</div>
 		{:else}
 			<span class="none">
-				{reading && reading.after.length > 0 ? 'Not at the end of its line' : 'No line nearby'}
+				{#if reading}
+					{reading.after.length > 0 ? 'Not at the end of its line' : 'No line nearby'}
+				{/if}
 			</span>
 		{/if}
 
@@ -477,7 +509,8 @@
 		box-shadow: inset 0 0 0 calc(1.5 * var(--border-width)) var(--color-accent);
 	}
 
-	.echo {
+	.echo,
+	.failure {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);

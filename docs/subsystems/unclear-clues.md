@@ -31,8 +31,15 @@ Touches: `src/lib/clues/`, `src/lib/editor/extensions/unclear-clues.ts`,
   instead of the space beside the gap, and scrolls only when a keyboard leaves it too little.
 - `lexicon.txt` is generated. Change `scripts/build-clue-lexicon.mjs` and run it. Slurs, insults for a
   group of people and sexual violence are withheld by hash (`scripts/clue-lexicon-withheld.txt`).
-  Swearing, sex and clinical words (`scripts/clue-lexicon-frank.txt`) are the file's last block and
+  Swearing, sex, clinical words and descriptions of people that read badly unasked (`scripts/clue-lexicon-frank.txt`) are the file's last block and
   come up only for a typed sound, never for a rhyme alone.
 - Both sources ask for their notices with every copy, so `lexicon-notices.md` opens the file.
-- The live region says how many words fit and which one is being tried. Focus stays in the field.
+- An open card holds the focus, whatever opened it: the field, or on touch the card itself, so no
+  keyboard comes up unasked. A letter typed anywhere in the card goes to the field. Nothing may send
+  the focus to the lyrics while the card opens, because the `[?]` is selected there and typing would
+  replace it. Song therefore asks the shell for the passage with the `clues` intent, and the shell
+  opens the card last, in place of focusing the lyrics (`Workspace.svelte`).
+- The live region says how many words fit and which one is being tried.
+- A word list that sends nothing for ten seconds is given up on (`load-lexicon.ts`). The card says so
+  and offers `Try again`; reopening the card tries again too.
 - Pinned in `gap-clues.test.ts`, `unclear-clues.svelte.test.ts` and `e2e/unclear-clues.spec.ts`.

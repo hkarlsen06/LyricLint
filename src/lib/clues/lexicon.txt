@@ -7272,8 +7272,6 @@ holders hO1ldRz
 hollow ha1lO
 holy hO1lE
 homes hO1mz
-homosexual hO2mOse1kSu2wul
-homosexuality hO2mOse2kSxq1lutE2
 honestly a1nustlE
 honesty a1nustE
 honey hu1nE
@@ -13854,9 +13852,6 @@ castings kq1stiNz
 castles kq1sulz
 castoff kq1sto2f
 castoffs kq1sto2fs
-castrate kq1strA2t
-castrated kq1strA2tid
-castrates kq1strA2ts
 castrating kq1strA2tiN
 casually kq1ZuwulE
 casuals kq1Zuwulz
@@ -15338,8 +15333,6 @@ cringe kri1nj
 cringed kri1njd
 cringes kri1njiz
 cringing kri1njiN
-crippled kri1puld
-crippling kri1puliN
 crises krI1sEz
 crisper kri1spR
 crisply kri1splE
@@ -18454,9 +18447,6 @@ fomented fO1mentid
 fomenting fO1mentiN
 fonder fa1ndR
 fondest fa1ndust
-fondle fo1ndul
-fondled fo1nduld
-fondling fa1nduliN
 fondly fa1ndlE
 fondness fa1ndnus
 foodstuff fx1dstu2f
@@ -19694,7 +19684,6 @@ handcuffing hq1ndku2fiN
 handcuffs hq1ndku2fs
 handedness hq1ndudnus
 handfuls hq1ndfU2lz
-handicapped hq1ndEkq2pt
 handicapping hq1ndEkq2piN
 handicaps hq1ndEkq2ps
 handicraft hq1ndEkrq2ft
@@ -20025,10 +20014,8 @@ hibernate hI1bRnA2t
 hibernation hI2bRnA1Sun
 hiccup hi1kup
 hiccups hi1kups
-hick hi1k
 hickories hi1kREz
 hickory hi1kRE
-hicks hi1ks
 hideaway hI1duwA2
 hierarchies hI1ra2rkEz
 hieroglyphic hI2rOgli1fik
@@ -20167,7 +20154,6 @@ homogenized hOma1junI2zd
 homonym ho1munim
 homonyms ho1munimz
 homophobic hO2mufO1bik
-homosexuals hO2mOse1kSx2ulz
 hone hO1n
 honed hO1nd
 hones hO1nz
@@ -20872,10 +20858,8 @@ infestation i2nfe1stA1Sun
 infestations i2nfe2stA1Sunz
 infested i2nfe1stid
 infests i2nfe1sts
-infidel i1nfide2l
 infidelities i2nfide1litEz
 infidelity i2nfide1litE
-infidels i1nfidelz
 infield i1nfE2ld
 infiltrate i1nfiltrA2t
 infiltrated i1nfiltrA2tid
@@ -21942,7 +21926,6 @@ lentils le1ntulz
 leopard le1pRd
 leopards le1pRdz
 leotard lE1uta2rd
-leprosy le1prusE
 lesbians le1zbEunz
 lesion lE1Zun
 lesions lE1Zunz
@@ -24318,7 +24301,6 @@ packer pq1kR
 packers pq1kRz
 pact pq1kt
 pacts pq1kts
-paddies pq1dEz
 paddle pq1dul
 paddled pq1duld
 paddles pq1dulz
@@ -24892,10 +24874,6 @@ pervades pRvA1dz
 pervading pRvA1diN
 pervasive pRvA1siv
 perversion pRvR1Zun
-pervert pR1vRt
-perverted pRvR1tid
-perverting pRvR1tiN
-perverts pR1vRts
 pesky pe1skE
 pessimism pe1sumi2zum
 pessimist pe1sumust
@@ -25619,7 +25597,6 @@ preyed prA1d
 preying prA1iN
 preys prA1z
 priceless prI1slus
-prick pri1k
 pricked pri1kt
 prickly pri1klE
 prided prI1did
@@ -25991,7 +25968,6 @@ pusher pU1SR
 pushers pU1SRz
 pushover pU1SO2vR
 pushy pU1SE
-pusses pU1siz
 putative pyx1tutiv
 putrid pyx1trid
 putter pu1tR
@@ -27640,7 +27616,6 @@ schemed skE1md
 schemer skE1mR
 scheming skE1miN
 schizophrenia ski2tsufrE1nEu
-schizophrenic Si2zufre1nik
 scholarly ska1lRlE
 scholarship ska1lRSi2p
 scholarships ska1lRSi2ps
@@ -32449,7 +32424,6 @@ yoga yO1gu
 yogurt yO1gRt
 yoke yO1k
 yoked yO1kt
-yokel yO1kel
 yokes yO1ks
 yolk yO1k
 yolks yO1ks
@@ -32641,7 +32615,6 @@ attuned utx1nd
 audiovisual o2dEOvi1Zxul
 auspice o1spis
 auspices o1spisiz
-autistic oti1stik
 autonomously o2ta1nOmuslE
 autoworker o1tOwRkR
 autoworkers o1tOwRkRz
@@ -33308,7 +33281,6 @@ dynamism dI1numi2zum
 dysfunction disfu1NkSun
 dysfunctional disfu1NkSunul
 dysfunctions disfu1NkSunz
-dyslexic disle1ksik
 earmuff i1rmu2f
 earmuffs i1rmu2fs
 earphone i1rfO2n
@@ -33651,8 +33623,6 @@ grayish grA1iS
 greenish grE1niS
 gridlock gri1dla2k
 gridlocks gri1dla2ks
-gringo gri1NgO
-gringos gri1NgOz
 groundhog grW1ndha2g
 groundswell grW1ndswe2l
 groupie grx1pE
@@ -34611,8 +34581,6 @@ pussyfoot pU1sEfU1t
 pussyfooted pU1sEfU1tid
 pussyfooting pU1sEfU1tiN
 pussyfoots pU1sEfU1ts
-pygmies pi1gmEz
-pygmy pi1gmE
 pylon pI1la2n
 pylons pI1la2nz
 quad kwa1d
@@ -34908,8 +34876,6 @@ showrooms SO1rx2mz
 shrewdly Srx1dlE
 shutdowns Su1tdW2nz
 shyly SI1lE
-shyster SI1stR
-shysters SI1stRz
 sidekick sI1dki2k
 sightings sI1tiNz
 sightseeing sI1tsE1iN
@@ -35465,6 +35431,7 @@ ass q1s
 asses q1suz
 asshole q1shOl
 assholes q1shOlz
+autistic oti1stik
 bastard bq1stRd
 bastards bq1stRdz
 bimbo bi1mbO
@@ -35489,6 +35456,9 @@ butt bu1t
 buttock bu1tuk
 buttocks bu1tuks
 butts bu1ts
+castrate kq1strA2t
+castrated kq1strA2tid
+castrates kq1strA2ts
 circumcise sR1kumsI2z
 circumcised sR1kumsI2zd
 circumcision sR2kumsi1Zun
@@ -35506,6 +35476,7 @@ crappy krq1pE2
 craps krq1ps
 dick di1k
 dicks di1ks
+dyslexic disle1ksik
 ejaculate ijq1kyxlA2t
 ejaculation Ejq2kyxlA1Sun
 enema e1numu
@@ -35519,6 +35490,9 @@ excrement e1kskrumunt
 fecal fE1kul
 feces fE1sE2z
 fetish fe1tiS
+fondle fo1ndul
+fondled fo1nduld
+fondling fa1nduliN
 foreskin fO1rski2n
 fuck fu1k
 fucked fu1kt
@@ -35537,10 +35511,14 @@ grope grO1p
 groped grO1pt
 gropes grO1ps
 groping grO1piN
+handicapped hq1ndEkq2pt
 harlot ha1rlut
 herpes hR1pEz
 holocaust ha1luko2st
 holocausts ho1luko2sts
+homosexual hO2mOse1kSu2wul
+homosexuality hO2mOse2kSxq1lutE2
+homosexuals hO2mOse1kSx2ulz
 hooker hU1kR
 hookers hU1kRz
 horny ho1rnE
@@ -35548,6 +35526,7 @@ hysterectomies hi2stRe1ktumE
 hysterectomy hi2stRe1ktumE
 intercourse i1ntRko2rs
 jackass jq1kq2s
+leprosy le1prusE
 libido lubE1dO
 lingerie la1nZRA2
 masochism mq1sukizum
@@ -35579,6 +35558,10 @@ peeing pE1iN
 pees pE1z
 penis pE1nis
 penises pE1nisiz
+pervert pR1vRt
+perverted pRvR1tid
+perverting pRvR1tiN
+perverts pR1vRts
 phallic fq1lik
 pimp pi1mp
 pimping pi1mpiN
@@ -35595,7 +35578,6 @@ pornographer po2rna1grufR
 pornographers po2rna1grufRz
 pornographic po2rnugrq1fik
 pornography porna1grufE
-pricks pri1ks
 prostitute pra1stutx2t
 prostitutes pra1stutx2ts
 prostitution pra2stutx1Sun
@@ -35603,6 +35585,7 @@ puberty pyx1bRtE
 pubic pyx1bik
 pus pu1s
 puss pU1s
+pusses pU1siz
 pussies pU1sEz
 pussy pU1sE
 rectal re1ktul
@@ -35610,6 +35593,7 @@ rectum re1ktum
 sadism sA1dizum
 sadist sA1dust
 sadistic sudi1stik
+schizophrenic Si2zufre1nik
 semen sE1mun
 sexed se1kst
 shit Si1t

@@ -187,7 +187,7 @@ export interface WorkbenchController {
 	openConversionReview(diagnostic: Diagnostic): void;
 	editRetainedRepeatHeader(sectionId: string): void;
 	readonly conversionPassageRequest:
-		{ readonly range: TextRange; readonly intent: 'view' | 'edit' } | undefined;
+		{ readonly range: TextRange; readonly intent: 'view' | 'edit' | 'clues' } | undefined;
 	openSectionDetails(sectionId: string, origin?: 'editor' | 'review'): void;
 	dismissSectionDetails(): void;
 	/** Set while something outside Song has asked for its Sections list and it has not drawn yet. */
@@ -195,7 +195,8 @@ export interface WorkbenchController {
 	/** Open Song at its Sections list, where every stanza carries its tag. */
 	openSections(): void;
 	sectionsShown(): void;
-	showConversionPassage(range: TextRange, intent?: 'view' | 'edit'): void;
+	/** `clues` ends in the clues card for the `[?]` at the range, and `edit` in the lyrics. */
+	showConversionPassage(range: TextRange, intent?: 'view' | 'edit' | 'clues'): void;
 	applyConversionAction(
 		action: import('#lib/conversion/decisions.js').ConversionAction,
 		rosterChanges?: PerformerRecordDelta
@@ -1958,9 +1959,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			return isEnglishLanguage(controller.language);
 		},
 		openUnclearClues(lyric) {
-			const range = { from: lyric.from, to: lyric.to };
-			controller.showConversionPassage(range, 'edit');
-			editorSession.editor.openUnclearClues?.(range);
+			controller.showConversionPassage({ from: lyric.from, to: lyric.to }, 'clues');
 		},
 		async copyUnclearLyrics() {
 			const lyrics = controller.unclearLyrics;

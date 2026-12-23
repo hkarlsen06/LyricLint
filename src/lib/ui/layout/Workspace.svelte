@@ -145,7 +145,10 @@
 					workspaceElement
 						?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
 						?.focus({ preventScroll: true });
-				else controller.editor.focus();
+				// The card takes the focus itself. Sending it to the lyrics as well would
+				// put what is typed next over the selected `[?]`.
+				else if (request.intent !== 'clues' || !controller.editor.openUnclearClues?.(request.range))
+					controller.editor.focus();
 			});
 		}
 		previousPassageRequest = request;
