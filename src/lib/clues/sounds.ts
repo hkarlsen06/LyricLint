@@ -13,6 +13,8 @@ export interface LexiconWord {
 	said: string;
 	/** 0 is the most common class of words, 3 the rarest the file holds. */
 	rarity: number;
+	/** Swearing, sex and the clinic: offered for a typed sound, never for a rhyme alone. */
+	frank: boolean;
 	syllables: number;
 }
 
@@ -46,7 +48,10 @@ function soundsAlike(left: string, right: string): boolean {
  * American speech has mostly merged `caught` into `cot`, and the dictionary
  * writes either at random, so the two are one sound except before an R.
  */
-function ending(said: string, from: 'stress' | 'last'): string {
+function ending(written: string, from: 'stress' | 'last'): string {
+	// The dictionary stresses the end of `tomorrow` and not of `sorrow`. Nobody
+	// sings it: `shadow`, `follow` and `window` rhyme from their first syllable.
+	const said = written.replace(/(?<=1[rldn]{1,2}O)2$/u, '');
 	const stressed = Math.max(said.lastIndexOf('1'), said.lastIndexOf('2')) - 1;
 	let start = from === 'stress' ? stressed : -1;
 	if (start < 0) {
@@ -153,16 +158,22 @@ function spelledOut(word: string): string {
 	return last === -1 ? `${said}u1` : `${said.slice(0, last + 1)}1${said.slice(last + 1)}`;
 }
 
+/** The file's blocks after its notices: four classes of words by how common they are, then the frank ones. */
+const frankBlock = 4;
+
 /** Read the generated word file. */
 export function parseLexicon(text: string): Lexicon {
 	const words: LexiconWord[] = [];
 	const said = new Map<string, string>();
-	for (const [rarity, block] of text.trim().split('\n\n').entries()) {
+	const [, ...blocks] = text.trim().split('\n\n');
+	for (const [index, block] of blocks.entries()) {
+		const frank = index === frankBlock;
+		const rarity = frank ? 2 : index;
 		for (const line of block.split('\n')) {
 			const space = line.indexOf(' ');
 			const word = line.slice(0, space);
 			const sounds = line.slice(space + 1);
-			words.push({ word, said: sounds, rarity, syllables: syllableCount(sounds) });
+			words.push({ word, said: sounds, rarity, frank, syllables: syllableCount(sounds) });
 			said.set(word.toLocaleLowerCase(), sounds);
 		}
 	}

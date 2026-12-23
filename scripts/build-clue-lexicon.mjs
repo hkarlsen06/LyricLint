@@ -4,8 +4,8 @@
  * the output is committed, and nothing fetches it at build time.
  *
  * Pronunciations are the CMU Pronouncing Dictionary's and the word choice is
- * SCOWL's, both read from pinned npm packages. Their notices are in
- * `src/lib/clues/lexicon-notices.md`.
+ * SCOWL's, both read from pinned npm packages. Both licences ask for their
+ * notices with every copy, so `src/lib/clues/lexicon-notices.md` opens the file.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -40,22 +40,43 @@ const tiers = [10, 20, 35, 40];
 
 /** What lyrics say and neither list has, or has only as a rare word. */
 const sung = {
-	"ain't": 'A1nt', "'bout": 'bW1t', "can't": 'kq1nt', "'cause": 'ku1z', "couldn't": 'kU1dunt',
-	"didn't": 'di1dunt', "doesn't": 'du1zunt', "don't": 'dO1nt', finna: 'fi1nu', gonna: 'go1nu',
-	gotta: 'ga1tu', "he's": 'hE1z', homie: 'hO1mE', "I'd": 'I1d', "I'll": 'I1l', "I'm": 'I1m',
-	"it's": 'i1ts', "I've": 'I1v', kinda: 'kI1ndu', nah: 'na1', ooh: 'x1', "she's": 'SE1z',
-	"that's": 'Dq1ts', "they're": 'De1r', "'til": 'ti1l', tryna: 'trI1nu', wanna: 'wa1nu',
-	"we'll": 'wE1l', "we're": 'wi1r', "we've": 'wE1v', "what's": 'wu1ts', "won't": 'wO1nt',
-	"wouldn't": 'wU1dunt', "y'all": 'yo1l', yeah: 'yq1', "you'll": 'yx1l', "you're": 'yU1r',
-	"you've": 'yx1v'
+	"ain't": 'A1nt', "aren't": 'a1rnt', "'bout": 'bW1t', "can't": 'kq1nt', "'cause": 'ku1z',
+	"c'mon": 'kuma1n', "couldn't": 'kU1dunt', "didn't": 'di1dunt', "doesn't": 'du1zunt',
+	"don't": 'dO1nt', "'em": 'um', finna: 'fi1nu', "gon'": 'go1n', gonna: 'go1nu', gotcha: 'ga1cu',
+	gotta: 'ga1tu', "hadn't": 'hq1dunt', "hasn't": 'hq1zunt', "haven't": 'hq1vunt', "he's": 'hE1z',
+	hella: 'he1lu', "here's": 'hi1rz', homie: 'hO1mE', "I'd": 'I1d', "I'll": 'I1l', "I'm": 'I1m',
+	"I'ma": 'I1mu', "isn't": 'i1zunt', "it's": 'i1ts', "I've": 'I1v', kinda: 'kI1ndu',
+	"let's": 'le1ts', "lil'": 'li1l', nah: 'na1', ooh: 'x1', oughta: 'o1tu', outta: 'W1tu',
+	"'round": 'rW1nd', "she's": 'SE1z', "shouldn't": 'SU1dunt', sorta: 'so1rtu', "that's": 'Dq1ts',
+	"there's": 'De1rz', "they'd": 'DA1d', "they'll": 'DA1l', "they're": 'De1r', "'til": 'ti1l',
+	tryna: 'trI1nu', wanna: 'wa1nu', "wasn't": 'wa1zunt', "we'd": 'wE1d', "we'll": 'wE1l',
+	"we're": 'wi1r', "we've": 'wE1v', "weren't": 'wR1unt', "what's": 'wu1ts', "who's": 'hx1z',
+	"won't": 'wO1nt', "wouldn't": 'wU1dunt', ya: 'yu1', "y'all": 'yo1l', yeah: 'yq1',
+	"you'd": 'yx1d', "you'll": 'yx1l', "you're": 'yU1r', "you've": 'yx1v'
 }; // prettier-ignore
 
-/** Slurs, as SHA-256 prefixes: a card must not propose one, and this file need not spell them. */
-const withheld = new Set(
-	readFileSync(new URL('./clue-lexicon-withheld.txt', import.meta.url), 'utf8')
-		.trim()
-		.split('\n')
-);
+const readList = (name) =>
+	new Set(
+		readFileSync(new URL(name, import.meta.url), 'utf8')
+			.trim()
+			.split('\n')
+	);
+
+/**
+ * Slurs, insults for a group of people, and sexual violence, as SHA-256
+ * prefixes: a card must not propose one, and this file need not spell them.
+ */
+const withheld = readList('./clue-lexicon-withheld.txt');
+
+/**
+ * Swearing, sex and the clinic. Lyrics are full of the first two, so the words
+ * are here, in the last block. The card offers one only for a sound somebody
+ * typed, never for a rhyme alone.
+ */
+const frank = readList('./clue-lexicon-frank.txt');
+
+/** What SCOWL counts as a word and no singer does: plurals of letters, and scraps. */
+const scraps = new Set(['en', 'er', 'es', 'fer', 'ifs', 'ins', 'ohs', 're', 'sic']);
 
 const work = mkdtempSync(join(tmpdir(), 'clue-lexicon-'));
 try {
@@ -84,26 +105,39 @@ try {
 			.join('');
 
 	const taken = new Set(Object.keys(sung));
+	const frankBlock = [];
 	const blocks = tiers.map((tier) => {
 		const words = ['english', 'american'].flatMap((list) =>
 			JSON.parse(readFileSync(join(roots.words, `${list}-words-${tier}.json`), 'utf8'))
 		);
 		return [...new Set(words)]
 			.filter((word) => {
-				if (taken.has(word) || !dictionary[word]) return false;
+				if (taken.has(word) || !dictionary[word] || scraps.has(word)) return false;
 				if (word.length === 1 && !'ai'.includes(word)) return false;
 				if (!/[aeiouy]/u.test(word)) return false;
 				if (withheld.has(createHash('sha256').update(word).digest('hex').slice(0, 12)))
 					return false;
 				taken.add(word);
-				return true;
+				if (!frank.has(word)) return true;
+				frankBlock.push(`${word} ${encode(dictionary[word])}`);
+				return false;
 			})
 			.sort()
 			.map((word) => `${word === 'i' ? 'I' : word} ${encode(dictionary[word])}`);
 	});
 	blocks[0].unshift(...Object.entries(sung).map(([word, said]) => `${word} ${said}`));
 
-	const text = blocks.map((block) => block.join('\n')).join('\n\n');
+	blocks.push(frankBlock.sort());
+
+	const notices = readFileSync(
+		new URL('../src/lib/clues/lexicon-notices.md', import.meta.url),
+		'utf8'
+	);
+	const header = notices
+		.trimEnd()
+		.replace(/^(?=.)/gmu, '# ')
+		.replace(/^$/gmu, '#');
+	const text = [header, ...blocks.map((block) => block.join('\n'))].join('\n\n');
 	writeFileSync(new URL('../src/lib/clues/lexicon.txt', import.meta.url), `${text}\n`);
 	console.log(blocks.map((block) => block.length).join(' + '), 'words,', text.length, 'bytes');
 } finally {

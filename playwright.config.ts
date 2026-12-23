@@ -33,7 +33,8 @@ export default defineConfig({
 				'**/language-dialog.spec.ts',
 				'**/immediate-reload.spec.ts',
 				'**/draft-menu.spec.ts',
-				'**/main-format-export.spec.ts'
+				'**/main-format-export.spec.ts',
+				'**/unclear-clues.spec.ts'
 			],
 			use: { ...devices['iPhone 13'], browserName: 'webkit' }
 		}

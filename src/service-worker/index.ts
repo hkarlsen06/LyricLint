@@ -36,7 +36,11 @@ const immutablePaths = new Set(build);
 // workbench actually loads it (the immutable strategy writes on sight), so the
 // offline promise still covers it without every landing-page visitor paying for
 // it at install.
-const precachedImmutable = build.filter((asset) => !asset.endsWith('.wasm'));
+//
+// The clues card's word list goes the same way: most people never open the card.
+// Once somebody has, a new version keeps their copy, so it still opens offline.
+const isWordList = (asset: string) => /\/lexicon\.[^/]*\.txt$/u.test(asset);
+const precachedImmutable = build.filter((asset) => !asset.endsWith('.wasm') && !isWordList(asset));
 
 /**
  * Only the app's own pages are precached: the workbench, and the front page the
@@ -140,6 +144,9 @@ async function precacheApplication(): Promise<void> {
 				asset,
 				held: await copyForward(cache, olderCaches, asset)
 			}))
+		);
+		await Promise.all(
+			build.filter(isWordList).map((asset) => copyForward(cache, olderCaches, asset))
 		);
 		// A missing CacheStorage entry can still be held by the HTTP cache:
 		// the page loads its chunks before it registers this worker. Hashed

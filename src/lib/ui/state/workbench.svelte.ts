@@ -32,7 +32,7 @@ import type {
 } from '#lib/core/types.js';
 import { conversionReviewAction, type ConversionReviewKind } from '#lib/conversion/review.js';
 import { SvelteDate, SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { isLanguageTag } from '#lib/languages/language-tag.js';
+import { isEnglishLanguage, isLanguageTag } from '#lib/languages/language-tag.js';
 import { randomId } from '#lib/core/random-id.js';
 import type { TimedLyricsFormat } from '#lib/core/timed-lyrics.js';
 import { formatTimedLyrics, timedLyricsExtensions } from '#lib/core/timed-lyrics.js';
@@ -41,7 +41,6 @@ import {
 	placeUnclearLyrics,
 	type UnclearLyric
 } from '#lib/core/unclear-lyrics.js';
-import { cluesAvailable } from '#lib/clues/available.js';
 import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
@@ -1956,7 +1955,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			feedback.announce(`Playing from ${formatTime(lyric.start)}.`);
 		},
 		get unclearCluesOffered() {
-			return cluesAvailable(controller.language);
+			return isEnglishLanguage(controller.language);
 		},
 		openUnclearClues(lyric) {
 			const range = { from: lyric.from, to: lyric.to };

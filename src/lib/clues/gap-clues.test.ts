@@ -24,6 +24,8 @@ describe('how words are said', () => {
 		['night', 'ride', 2],
 		['light', 'nights', 2],
 		['window', 'tomorrow', 1],
+		['sorrow', 'tomorrow', 3],
+		['store', 'far', 0],
 		['street', 'moon', 0]
 	])('%s and %s rhyme at strength %i', (left, right, strength) => {
 		expect(rhymeStrength(lexicon.say(left), lexicon.say(right))).toBe(strength);
@@ -132,6 +134,18 @@ describe('words that fit', () => {
 	test('no clue gives no words', () => {
 		expect(words({ heard: '' })).toEqual([]);
 		expect(words({ heard: 'thunder' })[0]).toBe('thunder');
+	});
+
+	test('a frank word waits for its sound to be typed', () => {
+		expect(words({ rhyme: 'duck', heard: '' })).not.toContain('fuck');
+		expect(words({ rhyme: 'duck', heard: 'f' })).toContain('fuck');
+	});
+
+	test('the file opens with the notices its sources ask for', () => {
+		const [head] = readFileSync(new URL('./lexicon.txt', import.meta.url), 'utf8').split('\n\n');
+		const notices = readFileSync(new URL('./lexicon-notices.md', import.meta.url), 'utf8');
+		expect(head!.replace(/^# ?/gmu, '')).toBe(notices.trimEnd());
+		expect(lexicon.words[0]!.word).not.toContain('#');
 	});
 
 	test('no withheld word is in the file', () => {

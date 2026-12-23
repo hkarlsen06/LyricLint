@@ -397,7 +397,7 @@ function openUnclearClues(callbacks: LyricEditorCallbacks): (view: EditorView) =
 			return refuse(
 				callbacks,
 				findUnclearLyrics(view.state.doc.lineAt(view.state.selection.main.head).text).length > 0
-					? 'Clues need English lyrics.'
+					? 'Clues know English words only, and these lyrics are set to another language.'
 					: 'Put the caret on a line with [?] first.'
 			);
 		}

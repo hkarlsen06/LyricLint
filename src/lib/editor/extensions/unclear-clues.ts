@@ -1,9 +1,9 @@
 // Rules: docs/subsystems/unclear-clues.md. Read it before changing this file, and update it with any behavior change.
 import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import { cluesAvailable } from '#lib/clues/available.js';
 import type { TextRange, UnclearClueMarks } from '#lib/core/types.js';
 import { findUnclearLyrics } from '#lib/core/unclear-lyrics.js';
+import { isEnglishLanguage } from '#lib/languages/language-tag.js';
 import type { LyricEditorCallbacks, UnclearCluesRequest } from '../contracts.js';
 import { editorCallbacksField, editorComposingField, editorContextField } from './editor-state.js';
 import { FixPreviewWidget } from './fix-preview.js';
@@ -64,7 +64,8 @@ export function unclearCluesRequest(
 	pos: number,
 	callbacks: LyricEditorCallbacks | undefined
 ): UnclearCluesRequest | undefined {
-	if (!cluesAvailable(state.field(editorContextField, false)?.language)) return undefined;
+	// The word list is English.
+	if (!isEnglishLanguage(state.field(editorContextField, false)?.language ?? '')) return undefined;
 	if (lyricSyncActive(state)) return undefined;
 	const range = gapAt(state, pos);
 	if (!range) return undefined;

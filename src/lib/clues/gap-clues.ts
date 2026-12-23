@@ -278,6 +278,7 @@ export function solveGap(lexicon: Lexicon, question: ClueQuestion): ClueAnswer[]
 	const found: (ClueAnswer & { score: number })[] = [];
 	const weak: typeof found = [];
 	for (const entry of lexicon.words) {
+		if (entry.frank && heard === '') continue;
 		if (question.syllables !== undefined && Math.min(entry.syllables, 4) !== question.syllables)
 			continue;
 		if (entry.word.toLocaleLowerCase() === question.rhyme?.toLocaleLowerCase()) continue;

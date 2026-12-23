@@ -13,6 +13,8 @@ import { portugueseLanguagePack } from './pt.js';
 import { swedishLanguagePack } from './sv.js';
 import type { LanguagePack } from './types.js';
 
+export { isEnglishLanguage } from './language-tag.js';
+
 export const reviewedLanguagePacks: readonly LanguagePack[] = [
 	englishLanguagePack,
 	norwegianLanguagePack,
@@ -39,11 +41,6 @@ const inventoryByTag = new Map(languageSourceInventory.map((entry) => [entry.tag
 
 function baseTag(tag: string): string {
 	return tag.trim().toLowerCase().replaceAll('_', '-').split('-')[0] ?? 'und';
-}
-
-/** Whether a BCP-47-like tag names English, including regional variants. */
-export function isEnglishLanguage(tag: string): boolean {
-	return /^en(?:-|$)/iu.test(tag.trim().replaceAll('_', '-'));
 }
 
 /** Resolve a BCP-47-like tag to the supported base tag, or `und` when unknown. */
