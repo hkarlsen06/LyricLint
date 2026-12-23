@@ -140,7 +140,8 @@ export async function sidesMakeup(
  * A format that cannot be cut gets the benefit of the doubt, and the press finds out.
  */
 export async function findSides(file: Blob, seconds: number): Promise<boolean> {
-	const most = matchMedia('(pointer: coarse)').matches ? limits.touch : limits.computer;
+	const touch = globalThis.matchMedia?.('(pointer: coarse)').matches;
+	const most = touch ? limits.touch : limits.computer;
 	if (file.size === 0 || file.size > most.bytes || !(seconds <= most.seconds)) return false;
 	try {
 		const sample = await sampleAudio(file, seconds);
