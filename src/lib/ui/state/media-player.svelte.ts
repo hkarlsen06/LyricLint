@@ -21,7 +21,7 @@ import type {
 	MusicKitLoader
 } from './media-apple.js';
 import { configureAppleMusic, createAppleMusicSource, loadMusicKit } from './media-apple.js';
-import { makeSides, measureSides } from './stereo-sides.js';
+import { findSides, makeSides } from './stereo-sides.js';
 
 /**
  * How far a resume backs up before it starts, in seconds.
@@ -486,7 +486,7 @@ export interface AudioElement extends EventTarget {
 }
 
 interface SidesEngine {
-	measure: typeof measureSides;
+	find: typeof findSides;
 	make: typeof makeSides;
 }
 
@@ -498,6 +498,8 @@ interface FileSourceDependencies {
 	/** Whether the sides are still being made. Changing over afterwards is an instant. */
 	sidesPending(pending: boolean): void;
 	sidesFailed(): void;
+	/** A press found that there is nothing at the sides after all. */
+	sidesMissing(): void;
 	createAudio: () => AudioElement;
 	createObjectUrl: (file: Blob) => string;
 	revokeObjectUrl: (url: string) => void;
@@ -553,10 +555,10 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 	let objectUrl: string | undefined;
 	let pendingSeek: number | undefined;
 
-	/** The attached file, and whether its length is still awaited to read it for sides. */
+	/** The attached file, and whether its length is still awaited to look for sides. */
 	let attached: Blob | undefined;
 	let unread = false;
-	let makeup: number | undefined;
+	let offered = false;
 	/** What was last asked for. `current` is what is playing. */
 	let sidesOnly = false;
 	/** Counts the presses, so an older one can tell that it no longer matters. */
@@ -577,9 +579,9 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		const file = attached;
 		if (!unread || file === undefined || !Number.isFinite(seconds)) return;
 		unread = false;
-		void deps.sides.measure(file, seconds).then((found) => {
-			if (found === undefined || file !== attached) return;
-			makeup = found;
+		void deps.sides.find(file, seconds).then((found) => {
+			if (!found || file !== attached) return;
+			offered = true;
 			deps.sidesChanged(false);
 		});
 	}
@@ -594,7 +596,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		dropSides();
 		attached = undefined;
 		unread = false;
-		makeup = undefined;
+		offered = false;
 		deps.sidesChanged(undefined);
 		deps.sidesPending(false);
 	}
@@ -606,9 +608,17 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		making = undefined;
 	}
 
-	async function prepareSides(to: AudioElement, file: Blob, gain: number): Promise<void> {
-		const made = await deps.sides.make(file, gain, () => sidesOnly && file === attached);
+	async function prepareSides(to: AudioElement, file: Blob): Promise<void> {
+		const seconds = element().duration;
+		const made = await deps.sides.make(file, seconds, () => sidesOnly && file === attached);
 		if (file !== attached) return;
+		if (made === 'none') {
+			// The few pieces read earlier could not tell. The button goes, and says why.
+			const asked = sidesOnly;
+			forgetSides();
+			if (asked) deps.sidesMissing();
+			return;
+		}
 		if (!made) {
 			making = undefined;
 			return;
@@ -767,8 +777,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 
 		setSidesOnly(on) {
 			const file = attached;
-			const gain = makeup;
-			if (file === undefined || gain === undefined || on === sidesOnly) return;
+			if (file === undefined || !offered || on === sidesOnly) return;
 			sidesOnly = on;
 			deps.sidesChanged(on);
 			deps.sidesPending(on && sidesUrl === undefined);
@@ -786,7 +795,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 			settled = settled.then(async () => {
 				if (!wanted()) return;
 				try {
-					if (on) await (making ??= prepareSides(sides, file, gain));
+					if (on) await (making ??= prepareSides(sides, file));
 					if (wanted()) deps.sidesPending(false);
 					if (wanted()) await handOver(on ? sides : element(), wanted);
 				} catch {
@@ -1097,11 +1106,13 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	function file(): FileSource {
 		fileSource ??= createFileSource({
 			events: eventsFor(() => fileSource),
-			sides: deps.sides ?? { measure: measureSides, make: makeSides },
+			sides: deps.sides ?? { find: findSides, make: makeSides },
 			sidesChanged: (on) => (sidesOnly = on),
 			sidesPending: (pending) => (sidesPending = pending),
 			sidesFailed: () =>
 				deps.feedback.report('This browser could not play the sides on their own.'),
+			sidesMissing: () =>
+				deps.feedback.report('This song has nothing at its sides to play on its own.'),
 			createAudio,
 			createObjectUrl,
 			revokeObjectUrl

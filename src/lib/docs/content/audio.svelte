@@ -92,8 +92,9 @@
 	it again to hear the whole mix. The song keeps its place.
 </p>
 <p>
-	The button shows for local stereo files of up to 10 minutes. A mono file has no sides, a few files
-	do not say exactly how long they are, which the sides need, and browsers do not let LyricLint change
+	The button shows for local stereo files of up to 10 minutes. On a phone or tablet, which have less
+	memory, the limit is 7 minutes and 30 MB. A mono file has no sides, a few files do not say exactly
+	how long they are, which the sides need, and browsers do not let LyricLint change
 	the sound of YouTube, Apple Music, or Spotify. Backing vocals mixed in the middle go out with the
 	lead, and the lead's echo often stays.
 </p>

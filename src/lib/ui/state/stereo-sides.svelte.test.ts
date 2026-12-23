@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { makeSides, measureSides, sidesFile, sidesMakeup } from './stereo-sides.js';
+import { describe, expect, it, vi } from 'vitest';
+import { findSides, makeSides, sidesFile, sidesMakeup } from './stereo-sides.js';
 
 // Needs a browser for its decoder; nothing here makes a sound.
 const rate = 44_100;
@@ -59,6 +59,17 @@ function wav(...channels: Float32Array[]): File {
 	return new File([head, samples], 'take.wav', { type: 'audio/wav' });
 }
 
+/** Six seconds of a tone in the middle, and in the wide ones another at the sides. */
+const recordings = import.meta.glob<string>('./test-audio/*', {
+	query: '?url',
+	import: 'default',
+	eager: true
+});
+async function found(name: string): Promise<boolean> {
+	const response = await fetch(recordings[`./test-audio/${name}`]!);
+	return findSides(new File([await response.blob()], name), 6);
+}
+
 describe('the sides of a stereo mix', () => {
 	const left = mix(lead, backing);
 	const right = mix(lead, backing, -1);
@@ -77,13 +88,20 @@ describe('the sides of a stereo mix', () => {
 	});
 
 	it('puts every moment where the song has it', async () => {
-		// A click a second on one side only, through the decoder at both rates.
+		// A click a second at the sides, through the decoder at both rates.
 		const clicks = new Float32Array(length);
 		for (let second = 0; second < seconds; second += 1)
 			clicks.fill(0.5, second * rate, second * rate + 20);
-		const made = await makeSides(wav(clicks, silence), 1);
+		const made = await makeSides(
+			wav(
+				clicks,
+				clicks.map((sample) => -sample / 2)
+			),
+			seconds
+		);
+		if (!(made instanceof Blob)) throw new Error('No sides were made.');
 		const reader = new OfflineAudioContext(1, 1, rate);
-		const [out] = [(await reader.decodeAudioData(await made!.arrayBuffer())).getChannelData(0)];
+		const [out] = [(await reader.decodeAudioData(await made.arrayBuffer())).getChannelData(0)];
 		for (let second = 1; second < seconds; second += 1) {
 			const around = out.subarray((second - 0.5) * rate, (second + 0.5) * rate);
 			const loudest = around.reduce(
@@ -94,17 +112,69 @@ describe('the sides of a stereo mix', () => {
 		}
 	});
 
-	it('reads a stereo file, and finds nothing in one that has no sides', async () => {
-		expect(await measureSides(wav(left, right), seconds)).toBeGreaterThan(1);
-		expect(await measureSides(wav(lead), seconds)).toBeUndefined();
-		expect(await measureSides(wav(lead, lead), seconds)).toBeUndefined();
+	it('offers a stereo file, and nothing for one that has no sides', async () => {
+		expect(await findSides(wav(left, right), seconds)).toBe(true);
+		expect(await findSides(wav(lead), seconds)).toBe(false);
+		expect(await findSides(wav(lead, lead), seconds)).toBe(false);
 		// What a lossy codec leaves between two identical channels is not a backing vocal.
-		expect(await measureSides(wav(lead, mix(lead, backing, 0.01)), seconds)).toBeUndefined();
-		expect(await measureSides(wav(lead, silence), seconds)).toBeUndefined();
-		expect(await measureSides(wav(silence, silence), seconds)).toBeUndefined();
-		expect(await measureSides(new File(['not audio'], 'x.mp3'), seconds)).toBeUndefined();
-		expect(await measureSides(wav(left, right), 3600)).toBeUndefined();
+		expect(await findSides(wav(lead, mix(lead, backing, 0.01)), seconds)).toBe(false);
+		expect(await findSides(wav(lead, silence), seconds)).toBe(false);
+		expect(await findSides(wav(silence, silence), seconds)).toBe(false);
+		expect(await findSides(wav(left, right, silence), seconds)).toBe(false);
+		expect(await findSides(new File(['not audio'], 'x.mp3'), seconds)).toBe(false);
+		expect(await findSides(wav(left, right), 3600)).toBe(false);
+	});
+
+	it('asks less of a phone than of a computer', async () => {
+		const wide = new File([wav(left, right)], 'take.wav');
+		const heavy = new File([wide, new Uint8Array(31 * 1024 * 1024)], 'take.wav');
+		expect([await findSides(wide, 8 * 60), await findSides(heavy, seconds)]).toEqual([true, true]);
+		const media = vi.spyOn(window, 'matchMedia');
+		media.mockImplementation((query) =>
+			Object.assign(new EventTarget(), {
+				matches: query === '(pointer: coarse)',
+				media: query,
+				onchange: null,
+				addListener() {},
+				removeListener() {}
+			})
+		);
+		expect([
+			await findSides(wide, seconds),
+			await findSides(wide, 8 * 60),
+			await findSides(heavy, seconds)
+		]).toEqual([true, false, false]);
+		media.mockRestore();
+	});
+
+	it.each(['wide.mp3', 'wide.m4a', 'wide.flac', 'wide.opus'])('tells that %s is wide', (name) =>
+		expect(found(name)).resolves.toBe(true)
+	);
+	it.each(['narrow.mp3', 'narrow.m4a', 'narrow.flac'])('tells that %s is not', (name) =>
+		expect(found(name)).resolves.toBe(false)
+	);
+
+	it('finds out on the press what a few pieces could not tell', async () => {
+		expect(await makeSides(wav(left, right), seconds)).toBeInstanceOf(Blob);
+		expect(await makeSides(wav(lead, lead), seconds)).toBe('none');
 		// The player and the decoder disagree about where things are in it.
-		expect(await measureSides(wav(left, right), seconds + 0.5)).toBeUndefined();
+		expect(await makeSides(wav(left, right), seconds + 0.5)).toBe('none');
+		expect(await makeSides(wav(left, right), seconds, () => false)).toBeUndefined();
+	});
+
+	it('looks at small pieces and never reads the whole song', async () => {
+		const file = wav(left, right);
+		let most = 0;
+		class Watched extends File {
+			override slice(from = 0, to = this.size, type?: string): Blob {
+				most = Math.max(most, to - from);
+				return super.slice(from, to, type);
+			}
+			override arrayBuffer(): Promise<ArrayBuffer> {
+				throw new Error('The whole song was read.');
+			}
+		}
+		expect(await findSides(new Watched([file], 'take.wav'), seconds)).toBe(true);
+		expect(most).toBeLessThan(file.size / 2);
 	});
 });

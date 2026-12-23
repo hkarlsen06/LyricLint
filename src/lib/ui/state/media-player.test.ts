@@ -667,9 +667,35 @@ it('keeps repeating when provider ticks skip the entire short passage', () => {
 });
 
 describe('playing only the sides of a mix', () => {
+	/** Whether a press is being handled, which is when a phone hands out playback. */
+	let pressing = false;
+
 	/** A stub that answers a new file and a seek the way an element does, a moment later. */
-	function answering(): StubAudio {
-		const audio = new StubAudio();
+	class AnsweringAudio extends StubAudio {
+		/** How long it takes to seek, and to start. */
+		slow = 0;
+		/** Set for an element that will not start, whatever it is told. */
+		refuses = false;
+		/** A phone's rule: only an element a press has touched may play on its own. */
+		allowed = false;
+		seeking = false;
+		startedWhileSeeking = false;
+
+		override load(): void {
+			if (pressing) this.allowed = true;
+		}
+		override async play(): Promise<void> {
+			if (pressing) this.allowed = true;
+			if (this.refuses || !this.allowed) throw new DOMException('No', 'NotAllowedError');
+			if (this.seeking) this.startedWhileSeeking = true;
+			await super.play();
+			if (this.slow) await new Promise((resolve) => setTimeout(resolve, this.slow));
+			this.currentTime += 0.001;
+		}
+	}
+
+	function answering(): AnsweringAudio {
+		const audio = new AnsweringAudio();
 		for (const [property, event] of [
 			['src', 'loadedmetadata'],
 			['currentTime', 'seeked']
@@ -679,23 +705,28 @@ describe('playing only the sides of a mix', () => {
 				get: () => value,
 				set(next: unknown) {
 					value = next;
-					queueMicrotask(() => audio.dispatchEvent(new Event(event)));
+					const answer = () => {
+						if (property === 'currentTime') audio.seeking = false;
+						audio.dispatchEvent(new Event(event));
+					};
+					if (property === 'currentTime' && audio.paused) audio.seeking = true;
+					if (audio.slow) setTimeout(answer, audio.slow);
+					else queueMicrotask(answer);
 				}
 			});
 		}
-		const play = audio.play.bind(audio);
-		audio.play = async () => {
-			await play();
-			audio.currentTime += 0.001;
-		};
 		return audio;
 	}
 
-	type Make = (file: Blob, makeup: number, wanted?: () => boolean) => Promise<Blob | undefined>;
+	type Make = (
+		file: Blob,
+		seconds: number,
+		wanted?: () => boolean
+	) => Promise<Blob | 'none' | undefined>;
 	function stereo(make: Make = async () => new Blob(['sides'])) {
-		const elements: StubAudio[] = [];
+		const elements: AnsweringAudio[] = [];
 		const feedback = createFeedbackState();
-		const measure = vi.fn(async (): Promise<number | undefined> => 2);
+		const find = vi.fn(async () => true);
 		const made = vi.fn(make);
 		/** The files being held: every address given out and not yet taken back. */
 		const held = new Set<string>();
@@ -713,32 +744,38 @@ describe('playing only the sides of a mix', () => {
 				return url;
 			},
 			revokeObjectUrl: (url) => held.delete(url),
-			sides: { measure, make: made }
+			sides: { find, make: made }
 		});
+		/** Everything a person does here is a press. */
+		const during = (act: () => void) => {
+			pressing = true;
+			act();
+			pressing = false;
+		};
 		const attach = async () => {
 			player.attach(new File(['x'], 'track.mp3'));
 			elements[0]!.setDuration(200);
-			await vi.waitFor(() => expect(measure).toHaveBeenCalled());
+			await vi.waitFor(() => expect(find).toHaveBeenCalled());
 			await Promise.resolve();
 		};
 		/** Long enough for a change-over, which waits a sixth of a second for its moment. */
 		const settled = () => new Promise((resolve) => setTimeout(resolve, 260));
 		const press = async (on: boolean) => {
-			player.setSidesOnly(on);
+			during(() => player.setSidesOnly(on));
 			expect(player.sidesOnly).toBe(on);
 			await settled();
 		};
-		return { elements, player, feedback, measure, made, held, attach, press, settled };
+		return { elements, player, feedback, find, made, held, attach, during, press, settled };
 	}
 	const state = (audio: StubAudio) => [audio.paused, audio.playbackRate];
 
 	it('carries on in the sides from the same place, and back in the song itself', async () => {
-		const { elements, player, made, attach, press } = stereo();
+		const { elements, player, made, attach, during, press } = stereo();
 		expect(player.sidesOnly).toBeUndefined();
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
 		player.setRate(0.75);
-		player.play();
+		during(() => player.play());
 		elements[0]!.currentTime = 40;
 		player.setLoopStart();
 		// Nothing is made, and no second element exists, for a song nobody asks about.
@@ -769,14 +806,14 @@ describe('playing only the sides of a mix', () => {
 	});
 
 	it('ends on the last of several quick presses', async () => {
-		const { elements, player, attach, settled } = stereo();
+		const { elements, player, attach, during, settled } = stereo();
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.play();
-		for (const on of [true, false, true, false, true]) player.setSidesOnly(on);
+		during(() => player.play());
+		for (const on of [true, false, true, false, true]) during(() => player.setSidesOnly(on));
 		await settled();
 		expect(elements.map((audio) => audio.paused)).toEqual([true, false]);
-		for (const on of [false, true, false]) player.setSidesOnly(on);
+		for (const on of [false, true, false]) during(() => player.setSidesOnly(on));
 		await settled();
 		expect(elements.map((audio) => audio.paused)).toEqual([false, true]);
 		expect(player.playing).toBe(true);
@@ -784,13 +821,13 @@ describe('playing only the sides of a mix', () => {
 
 	it('stays paused when it is paused while the sides are being made', async () => {
 		let finish: (made: Blob) => void = () => {};
-		const { elements, player, attach, settled } = stereo(
+		const { elements, player, attach, during, settled } = stereo(
 			() => new Promise((resolve) => (finish = resolve))
 		);
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.play();
-		player.setSidesOnly(true);
+		during(() => player.play());
+		during(() => player.setSidesOnly(true));
 		await vi.waitFor(() => expect(elements).toHaveLength(2));
 		// The song plays on meanwhile.
 		expect([player.sidesPending, elements[0]!.paused]).toEqual([true, false]);
@@ -803,7 +840,7 @@ describe('playing only the sides of a mix', () => {
 
 	it('offers nothing for a file without sides', async () => {
 		const mono = stereo();
-		mono.measure.mockResolvedValue(undefined);
+		mono.find.mockResolvedValue(false);
 		await mono.attach();
 		mono.player.setSidesOnly(true);
 		expect(mono.player.sidesOnly).toBeUndefined();
@@ -811,10 +848,10 @@ describe('playing only the sides of a mix', () => {
 	});
 
 	it('goes back to the whole mix with the next song, and lets the sides go', async () => {
-		const { elements, player, held, attach, press } = stereo();
+		const { elements, player, held, attach, during, press } = stereo();
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.play();
+		during(() => player.play());
 		await press(true);
 		player.attach(new File(['y'], 'next.mp3'));
 		expect([player.sidesOnly, player.playing, player.sidesPending]).toEqual([
@@ -823,7 +860,7 @@ describe('playing only the sides of a mix', () => {
 			false
 		]);
 		expect([...held]).toEqual(['blob:3']);
-		player.play();
+		during(() => player.play());
 		expect(elements.map((audio) => audio.paused)).toEqual([false, true]);
 	});
 
@@ -842,26 +879,28 @@ describe('playing only the sides of a mix', () => {
 
 	it('stops making the sides when it is pressed again, and can start over', async () => {
 		const decoded: (() => void)[] = [];
-		const { player, made, held, attach, settled } = stereo(async (_file, _makeup, wanted) => {
-			await new Promise<void>((resolve) => decoded.push(resolve));
-			return wanted?.() ? new Blob(['sides']) : undefined;
-		});
+		const { player, made, held, attach, during, settled } = stereo(
+			async (_file, _makeup, wanted) => {
+				await new Promise<void>((resolve) => decoded.push(resolve));
+				return wanted?.() ? new Blob(['sides']) : undefined;
+			}
+		);
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.play();
-		player.setSidesOnly(true);
+		during(() => player.play());
+		during(() => player.setSidesOnly(true));
 		await vi.waitFor(() => expect(decoded).toHaveLength(1));
-		player.setSidesOnly(false);
+		during(() => player.setSidesOnly(false));
 		expect([player.sidesPending, player.playing]).toEqual([false, true]);
 		decoded[0]!();
 		await settled();
 		expect(held.size).toBe(1);
 
 		// Changing one's mind before the decoder is done keeps the work under way.
-		player.setSidesOnly(true);
+		during(() => player.setSidesOnly(true));
 		await vi.waitFor(() => expect(decoded).toHaveLength(2));
-		player.setSidesOnly(false);
-		player.setSidesOnly(true);
+		during(() => player.setSidesOnly(false));
+		during(() => player.setSidesOnly(true));
 		decoded[1]!();
 		await vi.waitFor(() => expect(held.size).toBe(2));
 		await settled();
@@ -874,12 +913,12 @@ describe('playing only the sides of a mix', () => {
 
 	it('drops sides that arrive after their song has gone', async () => {
 		let finish: (made: Blob) => void = () => {};
-		const { player, made, held, attach, settled } = stereo(
+		const { player, made, held, attach, during, settled } = stereo(
 			() => new Promise((resolve) => (finish = resolve))
 		);
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.setSidesOnly(true);
+		during(() => player.setSidesOnly(true));
 		await vi.waitFor(() => expect(made).toHaveBeenCalled());
 		player.detach();
 		finish(new Blob(['sides']));
@@ -887,15 +926,107 @@ describe('playing only the sides of a mix', () => {
 		expect(held.size).toBe(0);
 	});
 
+	/** Playing at 40 seconds with the sides on offer, as most of these begin. */
+	async function playingAt40(make?: Make) {
+		const stage = stereo(make);
+		await stage.attach();
+		await vi.waitFor(() => expect(stage.player.sidesOnly).toBe(false));
+		stage.during(() => stage.player.play());
+		stage.player.seek(40);
+		return stage;
+	}
+
+	it('may still play the sides on a phone once they took their time', async () => {
+		let finish: (made: Blob) => void = () => {};
+		const { elements, player, during, settled } = await playingAt40(
+			() => new Promise((resolve) => (finish = resolve))
+		);
+		during(() => player.setSidesOnly(true));
+		await settled();
+		// The press is long over by now, and the element it touched may go ahead.
+		finish(new Blob(['sides']));
+		await settled();
+		expect(player.sidesOnly).toBe(true);
+		expect(elements.map((audio) => audio.paused)).toEqual([true, false]);
+	});
+
+	it('changes the speed of the sides while they play, and of the song after them', async () => {
+		const { elements, player, press } = await playingAt40();
+		await press(true);
+		player.setRate(0.5);
+		expect(elements[1]!.playbackRate).toBe(0.5);
+		await press(false);
+		expect(state(elements[0]!)).toEqual([false, 0.5]);
+	});
+
+	it('follows a playhead that is moved while the other file finds its place', async () => {
+		const { elements, player, during, press } = await playingAt40();
+		await press(true);
+		await press(false);
+		const sides = elements[1]!;
+		sides.slow = 120;
+		during(() => player.setSidesOnly(true));
+		await vi.waitFor(() => expect(sides.seeking).toBe(true));
+		player.seek(100);
+		await vi.waitFor(
+			() => expect(elements.map((audio) => audio.paused)).toEqual([true, false]),
+			3000
+		);
+		expect(Math.abs(player.liveTime() - 100)).toBeLessThan(0.5);
+		// It was sent to the new place and waited for, not started on its way there.
+		expect(sides.startedWhileSeeking).toBe(false);
+	});
+
+	it('follows a playhead that is moved while the other file starts', async () => {
+		const { elements, player, during, press } = await playingAt40();
+		await press(true);
+		await press(false);
+		const sides = elements[1]!;
+		sides.slow = 120;
+		during(() => player.setSidesOnly(true));
+		await vi.waitFor(() => expect(sides.paused).toBe(false));
+		player.seek(100);
+		await vi.waitFor(
+			() => expect(elements.map((audio) => audio.paused)).toEqual([true, false]),
+			3000
+		);
+		expect(Math.abs(player.liveTime() - 100)).toBeLessThan(0.5);
+	});
+
+	it('stands stopped in the same place when the song will not start again', async () => {
+		const { elements, player, press } = await playingAt40();
+		await press(true);
+		elements[0]!.refuses = true;
+		const place = player.liveTime();
+		await press(false);
+		expect([player.playing, player.sidesOnly]).toEqual([false, false]);
+		expect(elements.map((audio) => audio.paused)).toEqual([true, true]);
+		expect(Math.abs(player.liveTime() - place)).toBeLessThan(0.5);
+	});
+
+	it('takes the offer back, and says why, when a press finds nothing there', async () => {
+		const { elements, player, feedback, during, settled } = await playingAt40(async () => 'none');
+		const report = vi.spyOn(feedback, 'report');
+		during(() => player.setSidesOnly(true));
+		await settled();
+		expect(report).toHaveBeenCalledWith('This song has nothing at its sides to play on its own.');
+		expect([player.sidesOnly, player.sidesPending, player.playing]).toEqual([
+			undefined,
+			false,
+			true
+		]);
+		expect(elements[0]!.paused).toBe(false);
+	});
+
 	it('says so when the sides cannot be made, and stays on the whole mix', async () => {
-		const { elements, player, feedback, attach } = stereo(() =>
+		const { elements, player, feedback, attach, during } = stereo(() =>
 			Promise.reject(new Error('refused'))
 		);
 		const report = vi.spyOn(feedback, 'report');
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
-		player.play();
-		player.setSidesOnly(true);
+		during(() => player.play());
+		during(() => player.setSidesOnly(true));
 		await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
 		expect([player.sidesOnly, elements[0]!.paused]).toEqual([false, false]);
 	});

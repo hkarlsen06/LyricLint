@@ -20,8 +20,8 @@ function store(
 		file?: File;
 		/** Injectable so a test can hold a reconnect open while it looks at the row. */
 		pickFile?: () => Promise<{ file: File; handle?: FileSystemFileHandle } | undefined>;
-		/** What reading the file finds: the gain for its sides, or nothing for mono. */
-		sides?: number;
+		/** Whether reading the file finds sides. */
+		sides?: boolean;
 		/** Injectable so a test can keep the sides from getting ready. */
 		makeSides?: () => Promise<Blob>;
 	} = {}
@@ -36,7 +36,7 @@ function store(
 		feedback,
 		createAudio: () => audio.asMediaElement(),
 		sides: {
-			measure: async () => options.sides,
+			find: async () => options.sides ?? false,
 			make: options.makeSides ?? (async () => new Blob())
 		},
 		createObjectUrl: () => 'blob:test',
@@ -1289,7 +1289,7 @@ describe('MediaStrip attribution', () => {
 });
 
 it('offers a way out while the sides take their time, without moving the row', async () => {
-	const { player, audio, media } = store({ sides: 2, makeSides: () => new Promise(() => {}) });
+	const { player, audio, media } = store({ sides: true, makeSides: () => new Promise(() => {}) });
 	player.attach(new File(['x'], 'track.mp3'));
 	audio.setDuration(125);
 	await render(MediaStrip, { props: { media } });
@@ -1310,7 +1310,7 @@ it('offers a way out while the sides take their time, without moving the row', a
 });
 
 it('offers the sides of a stereo file, and nothing for one without', async () => {
-	const stereo = store({ sides: 2 });
+	const stereo = store({ sides: true });
 	stereo.player.attach(new File(['x'], 'track.mp3'));
 	stereo.audio.setDuration(125);
 	const view = await render(MediaStrip, { props: { media: stereo.media } });

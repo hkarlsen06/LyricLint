@@ -2,6 +2,7 @@
 
 Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-store.svelte.ts`,
 `src/lib/ui/state/media-shortcuts.ts`, `src/lib/ui/state/stereo-sides.ts`,
+`src/lib/ui/state/audio-excerpts.ts`,
 `src/lib/ui/state/keyboard-inset.ts`,
 `src/lib/ui/media/MediaStrip.svelte`, `src/lib/ui/media/MediaTransport.svelte`,
 `src/lib/ui/media/MediaPicker.svelte`,
@@ -86,11 +87,17 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   source state never decides whether a search should close (`MediaPicker.svelte.test.ts`).
 - Side-control labels use the same cue lookup as transport: outside the 10s cue reach they
   name the 2s nudge, even when other lines are timed (`MediaStrip.svelte.test.ts`).
-- `Sides only` (`stereo-sides.ts`) plays what a stereo file's two channels do not share. It draws only
-  once the file has been decoded and found to have sides: never for mono, two identical channels, one
-  empty channel, a file over 10 minutes or 150 MB, a file whose player and decoder lengths differ by
-  more than 0.1s, or a streaming source, whose sound this page never receives. `player.sidesOnly` is
-  `undefined` for all of those.
+- `Sides only` (`stereo-sides.ts`) plays what a stereo file's two channels do not share. It never
+  draws for mono, two identical channels, one empty channel, surround, raw AAC, an Ogg file whose own
+  length differs from the player's by more than 0.1s, or a streaming source, whose sound this page
+  never receives. Nor over 10 minutes or 150 MB, or on touch over 7 minutes or 30 MB, because a press
+  decodes the whole song (measured in WebKit: about 25 MB a minute, and five times the file).
+  `player.sidesOnly` is `undefined` for all of those.
+- **Attaching a song never decodes it.** `findSides` reads the header and decodes a few pieces of
+  about a second (`audio-excerpts.ts`), so somebody who never presses the button pays nothing. Where
+  no piece can be cut (ALAC, WebM) or only the opening can (Ogg), the button draws and the press
+  finds out. A press that finds nothing, or a length more than 0.1s off, says so and takes the button
+  away.
 - The sides are a second file, made on the device by the first press and played by a second plain
   `Audio` element. **Never route a playing element through Web Audio.** In WebKit the sound then sits
   0.1 to 1.2s from the element's `currentTime`, for the rest of that element's life, and lyrics are

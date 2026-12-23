@@ -1,3 +1,5 @@
+import { sampleAudio } from './audio-excerpts.js';
+
 /**
  * Hearing what a stereo mix keeps out of the middle.
  *
@@ -13,9 +15,14 @@
  * Rules: docs/subsystems/media.md.
  */
 
-/** Longer files are not read: decoding one can take more memory than a phone has. */
-const longestSeconds = 10 * 60;
-const largestBytes = 150 * 1024 * 1024;
+/**
+ * Decoding a whole song takes about 25 MB a minute, and five times the file on
+ * top. A phone reloads a page that asks for too much, so it is asked for less.
+ */
+const limits = {
+	computer: { seconds: 10 * 60, bytes: 150 * 1024 * 1024 },
+	touch: { seconds: 7 * 60, bytes: 30 * 1024 * 1024 }
+};
 
 /** Enough of the spectrum to weigh loudness, at a fifth of the memory. */
 const readingRate = 8000;
@@ -81,7 +88,9 @@ function loudnessFilter(sampleRate: number): (sample: number) => number {
 export async function sidesMakeup(
 	left: Float32Array,
 	right: Float32Array,
-	sampleRate: number
+	sampleRate: number,
+	/** Weigh one stretch in this many, which a whole song has enough of. */
+	every = 1
 ): Promise<number | undefined> {
 	const weighLeft = loudnessFilter(sampleRate);
 	const weighRight = loudnessFilter(sampleRate);
@@ -90,7 +99,7 @@ export async function sidesMakeup(
 	const blocks: { left: number; right: number; side: number }[] = [];
 	let rested = performance.now();
 
-	for (let start = 0; start < left.length; start += blockLength) {
+	for (let start = 0; start < left.length; start += blockLength * every) {
 		const end = Math.min(left.length, start + blockLength);
 		const block = { left: 0, right: 0, side: 0 };
 		for (let index = start; index < end; index += 1) {
@@ -124,19 +133,39 @@ export async function sidesMakeup(
 	return under > faintestSides ? undefined : 10 ** (Math.min(under, mostMakeup) / 20);
 }
 
-/** Read a file the browser can decode. `undefined` also means it could not be read. */
-export async function measureSides(file: Blob, seconds: number): Promise<number | undefined> {
-	if (file.size === 0 || file.size > largestBytes || !(seconds <= longestSeconds)) return undefined;
+/**
+ * Whether a file has sides worth offering, told from a few short pieces of it.
+ * This runs for everyone who attaches a song, so it never decodes the whole one.
+ *
+ * A format that cannot be cut gets the benefit of the doubt, and the press finds out.
+ */
+export async function findSides(file: Blob, seconds: number): Promise<boolean> {
+	const most = matchMedia('(pointer: coarse)').matches ? limits.touch : limits.computer;
+	if (file.size === 0 || file.size > most.bytes || !(seconds <= most.seconds)) return false;
 	try {
-		const reader = new OfflineAudioContext(2, 1, readingRate);
-		const audio = await reader.decodeAudioData(await file.arrayBuffer());
-		// The sides are placed by the decoder's times and the song by the player's.
-		if (Math.abs(audio.duration - seconds) > lengthSlack) return undefined;
+		const sample = await sampleAudio(file, seconds);
+		if (!sample) return false;
+		const { channels = 2, length = seconds, pieces, opening } = sample;
 		// Surround has a channel of its own for the voice, and the two at the front are not a mix.
-		if (audio.numberOfChannels !== 2) return undefined;
-		return await sidesMakeup(audio.getChannelData(0), audio.getChannelData(1), audio.sampleRate);
+		if (channels !== 2 || Math.abs(length - seconds) > lengthSlack) return false;
+		if (pieces.length === 0) return true;
+
+		let decoded = 0;
+		for (const piece of pieces) {
+			const reader = new OfflineAudioContext(2, 1, readingRate);
+			try {
+				const audio = await reader.decodeAudioData(await piece.arrayBuffer());
+				if (audio.numberOfChannels !== 2) return false;
+				decoded += 1;
+				const [left, right] = [audio.getChannelData(0), audio.getChannelData(1)];
+				if ((await sidesMakeup(left, right, audio.sampleRate)) !== undefined) return true;
+			} catch {
+				// One piece in many is cut in a place its decoder will not start from.
+			}
+		}
+		return decoded > 0 && opening === true;
 	} catch {
-		return undefined;
+		return false;
 	}
 }
 
@@ -220,22 +249,24 @@ export async function sidesFile(
 }
 
 /**
- * Make the sides of a file `measureSides` has found some in, or stop with
- * `undefined` once nobody wants them. A browser's decoder cannot be stopped, so
- * the question is asked when it is done, and somebody may want them again by then.
+ * Make the sides of a file, or answer `none` for one that turns out to have
+ * nothing there. `undefined` is that nobody wants them any more: a browser's
+ * decoder cannot be stopped, so the question is asked when it is done, and
+ * somebody may want them again by then.
  */
 export async function makeSides(
 	file: Blob,
-	makeup: number,
+	seconds: number,
 	wanted?: () => boolean
-): Promise<Blob | undefined> {
+): Promise<Blob | 'none' | undefined> {
 	const reader = new OfflineAudioContext(2, 1, playingRate);
 	const audio = await reader.decodeAudioData(await file.arrayBuffer());
-	return sidesFile(
-		audio.getChannelData(0),
-		audio.getChannelData(1),
-		audio.sampleRate,
-		makeup,
-		wanted
-	);
+	if (wanted?.() === false) return undefined;
+	// The sides are placed by the decoder's times and the song by the player's.
+	if (audio.numberOfChannels !== 2 || Math.abs(audio.duration - seconds) > lengthSlack)
+		return 'none';
+	const [left, right] = [audio.getChannelData(0), audio.getChannelData(1)];
+	const makeup = await sidesMakeup(left, right, audio.sampleRate, seconds > 60 ? 4 : 1);
+	if (makeup === undefined) return 'none';
+	return sidesFile(left, right, audio.sampleRate, makeup, wanted);
 }
