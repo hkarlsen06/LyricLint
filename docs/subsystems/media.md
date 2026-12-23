@@ -1,7 +1,8 @@
 # The transport: playback, its keys, the strip, and what the song tells the draft
 
 Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-store.svelte.ts`,
-`src/lib/ui/state/media-shortcuts.ts`, `src/lib/ui/state/keyboard-inset.ts`,
+`src/lib/ui/state/media-shortcuts.ts`, `src/lib/ui/state/stereo-sides.ts`,
+`src/lib/ui/state/keyboard-inset.ts`,
 `src/lib/ui/media/MediaStrip.svelte`, `src/lib/ui/media/MediaTransport.svelte`,
 `src/lib/ui/media/MediaPicker.svelte`,
 `src/lib/ui/media/MediaPickerBody.svelte`,
@@ -85,6 +86,24 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   source state never decides whether a search should close (`MediaPicker.svelte.test.ts`).
 - Side-control labels use the same cue lookup as transport: outside the 10s cue reach they
   name the 2s nudge, even when other lines are timed (`MediaStrip.svelte.test.ts`).
+- `Sides only` (`stereo-sides.ts`) plays what a stereo file's two channels do not share. It draws only
+  once the file has been decoded and found to have sides: never for mono, two identical channels, one
+  empty channel, a file over 10 minutes or 150 MB, a file whose player and decoder lengths differ by
+  more than 0.1s, or a streaming source, whose sound this page never receives. `player.sidesOnly` is
+  `undefined` for all of those.
+- The sides are a second file, made on the device by the first press and played by a second plain
+  `Audio` element. **Never route a playing element through Web Audio.** In WebKit the sound then sits
+  0.1 to 1.2s from the element's `currentTime`, for the rest of that element's life, and lyrics are
+  timed by that clock. `e2e/sides-only.spec.ts` counts live contexts and measures the sound.
+- Only the element that is heard counts for events and the clock (`current()`). A change-over seeks the
+  silent one a little ahead, starts it when the other gets there, then pauses the other, so going back
+  is the untouched song. The song plays on while its sides are made (`sidesPending`). A new attachment
+  and a sync run both return to the whole mix.
+- The makeup gain is one number for the whole file (BS.1770 loudness, over the moments with something
+  at the sides). It does not follow the music; a limiter only catches the peaks.
+- The player row never scrolls beside an open panel at 1100px and up. By its own width, the row first
+  drops the words `Sides only` and shortens the file's name, then drops the name, which the audio
+  dialog leads with. Pinned for the ordinary window in `e2e/sides-only.spec.ts`.
 - A replay passage is explicit and session-scoped: Loop, End here, then press the active range to stop.
   It clears on source changes, outside seeks, and sync entry; pausing stays inside the passage
   (`media-player.test.ts`, `MediaStrip.svelte.test.ts`).

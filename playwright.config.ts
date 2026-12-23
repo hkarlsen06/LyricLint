@@ -34,6 +34,7 @@ export default defineConfig({
 				'**/immediate-reload.spec.ts',
 				'**/draft-menu.spec.ts',
 				'**/main-format-export.spec.ts',
+				'**/sides-only.spec.ts',
 				'**/unclear-clues.spec.ts'
 			],
 			use: { ...devices['iPhone 13'], browserName: 'webkit' }

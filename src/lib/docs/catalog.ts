@@ -229,6 +229,7 @@ export const docsPages: readonly DocsPage[] = [
 			{ id: 'attach', title: 'Attach audio' },
 			{ id: 'transport', title: 'Pause, replay, and step' },
 			{ id: 'loop', title: 'Repeat a passage' },
+			{ id: 'sides', title: 'Hear the backing vocals' },
 			{ id: 'unclear', title: 'Go back to unclear lyrics' },
 			{ id: 'clues', title: 'Get clues for a missing word' },
 			{ id: 'local-files', title: 'Local files' }
@@ -241,6 +242,8 @@ export const docsPages: readonly DocsPage[] = [
 			'mp3',
 			'media',
 			'loop',
+			'backing vocals',
+			'ad-libs',
 			'clues',
 			'rhyme',
 			'syllables',

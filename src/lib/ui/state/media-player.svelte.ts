@@ -21,6 +21,7 @@ import type {
 	MusicKitLoader
 } from './media-apple.js';
 import { configureAppleMusic, createAppleMusicSource, loadMusicKit } from './media-apple.js';
+import { makeSides, measureSides } from './stereo-sides.js';
 
 /**
  * How far a resume backs up before it starts, in seconds.
@@ -259,6 +260,8 @@ interface MediaPlayerDependencies {
 	feedback: FeedbackState;
 	/** Injectable so tests drive a stub instead of a real decoder. */
 	createAudio?: () => AudioElement;
+	/** How a local file's sides are found and made. Injectable: both need a real decoder. */
+	sides?: SidesEngine;
 	createObjectUrl?: (file: Blob) => string;
 	revokeObjectUrl?: (url: string) => void;
 	/**
@@ -416,6 +419,15 @@ export interface MediaPlayer {
 	setLoopStart(): void;
 	finishLoop(): void;
 	clearLoop(): void;
+	/**
+	 * Whether only the sides of the mix are playing, or `undefined` where there is
+	 * nothing to separate: a mono file, one the browser could not read, and every
+	 * streaming source, whose sound this page never receives.
+	 */
+	readonly sidesOnly: boolean | undefined;
+	/** Whether the sides are still being made. The song plays on as it was meanwhile. */
+	readonly sidesPending: boolean;
+	setSidesOnly(on: boolean): void;
 	setCuePoints(times: readonly number[]): void;
 	/** Move by `seconds`, clamped to the track. Never starts or stops playback. */
 	nudge(seconds: number): void;
@@ -465,6 +477,7 @@ export interface AudioElement extends EventTarget {
 	src: string;
 	currentTime: number;
 	readonly duration: number;
+	readonly paused: boolean;
 	playbackRate: number;
 	play(): Promise<void>;
 	pause(): void;
@@ -472,8 +485,19 @@ export interface AudioElement extends EventTarget {
 	removeAttribute(name: string): void;
 }
 
+interface SidesEngine {
+	measure: typeof measureSides;
+	make: typeof makeSides;
+}
+
 interface FileSourceDependencies {
 	events: MediaSourceEvents;
+	sides: SidesEngine;
+	/** `undefined` until the file is known to have sides worth hearing. */
+	sidesChanged(on: boolean | undefined): void;
+	/** Whether the sides are still being made. Changing over afterwards is an instant. */
+	sidesPending(pending: boolean): void;
+	sidesFailed(): void;
 	createAudio: () => AudioElement;
 	createObjectUrl: (file: Blob) => string;
 	revokeObjectUrl: (url: string) => void;
@@ -481,10 +505,32 @@ interface FileSourceDependencies {
 
 interface FileSource extends MediaSource {
 	load(file: Blob, startAt?: number): void;
+	setSidesOnly(on: boolean): void;
+}
+
+const pause = (seconds: number) =>
+	new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
+
+/** Wait for an element to answer, but not for ever. */
+function heardFrom(audio: AudioElement, name: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const settle = (act: () => void) => () => {
+			clearTimeout(timer);
+			audio.removeEventListener(name, arrived);
+			audio.removeEventListener('error', failed);
+			act();
+		};
+		const arrived = settle(resolve);
+		const failed = settle(() => reject(new Error(`No ${name} from the audio element.`)));
+		const timer = setTimeout(failed, 5000);
+		audio.addEventListener(name, arrived);
+		audio.addEventListener('error', failed);
+	});
 }
 
 /**
- * A local file, played by one media element.
+ * A local file, played by one media element, and by a second one while only its
+ * sides are playing.
  *
  * One element for the lifetime of the source and a swapped `src`, rather than an
  * element per file: a fresh element per attachment leaks decoders and loses the
@@ -499,18 +545,133 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 	let objectUrl: string | undefined;
 	let pendingSeek: number | undefined;
 
-	function element(): AudioElement {
-		if (audio) return audio;
+	/** The attached file, and whether its length is still awaited to read it for sides. */
+	let attached: Blob | undefined;
+	let unread = false;
+	let makeup: number | undefined;
+	/** What was last asked for. `current` is what is playing. */
+	let sidesOnly = false;
+	/** Counts the presses, so an older one can tell that it no longer matters. */
+	let presses = 0;
+	let settled = Promise.resolve();
+	/** The sides, as a file in an element of its own. Made by the first press for a song. */
+	let sidesAudio: AudioElement | undefined;
+	let sidesUrl: string | undefined;
+	let making: Promise<void> | undefined;
+	let onSides = false;
+
+	/** The element that is heard, and the only one whose events and clock count. */
+	const current = () => (onSides && sidesAudio ? sidesAudio : element());
+
+	function readSides(seconds: number): void {
+		const file = attached;
+		if (!unread || file === undefined || !Number.isFinite(seconds)) return;
+		unread = false;
+		void deps.sides.measure(file, seconds).then((found) => {
+			if (found === undefined || file !== attached) return;
+			makeup = found;
+			deps.sidesChanged(false);
+		});
+	}
+
+	function forgetSides(): void {
+		presses += 1;
+		settled = Promise.resolve();
+		sidesOnly = false;
+		// Its own report would come once it no longer counts.
+		if (onSides && !current().paused) events.stopped();
+		onSides = false;
+		if (sidesAudio) release(sidesAudio);
+		if (sidesUrl !== undefined) deps.revokeObjectUrl(sidesUrl);
+		sidesUrl = undefined;
+		making = undefined;
+		attached = undefined;
+		unread = false;
+		makeup = undefined;
+		deps.sidesChanged(undefined);
+		deps.sidesPending(false);
+	}
+
+	async function prepareSides(to: AudioElement, file: Blob, gain: number): Promise<void> {
+		const made = await deps.sides.make(file, gain);
+		if (file !== attached) return;
+		sidesUrl = deps.createObjectUrl(made);
+		const ready = heardFrom(to, 'loadedmetadata');
+		to.src = sidesUrl;
+		await ready;
+	}
+
+	/**
+	 * Carry on in the other element from where this one is. The one that is playing
+	 * plays until the other has started, so its clock is right throughout.
+	 */
+	async function handOver(to: AudioElement, wanted: () => boolean): Promise<void> {
+		const from = current();
+		if (from === to) return;
+		let ahead = 0.15;
+		for (let tries = 1; ; tries += 1) {
+			to.playbackRate = from.playbackRate;
+			// Playing, the other one waits a little way ahead for this one to get there.
+			const lead = from.paused ? 0 : ahead * from.playbackRate;
+			const target = Math.min(from.currentTime + lead, element().duration);
+			const placed = heardFrom(to, 'seeked');
+			to.currentTime = target;
+			await placed;
+			if (!wanted()) return;
+			const early = target - from.currentTime;
+			// The playhead was moved meanwhile, or this one is slow to seek.
+			const missed = from.paused ? Math.abs(early) > 0.01 : early < -0.1 || early > lead + 0.01;
+			if (missed && tries < 6) {
+				ahead = Math.min(2, ahead * 2);
+				continue;
+			}
+			if (missed) to.currentTime = from.currentTime;
+			if (from.paused) break;
+			if (early > 0) await pause(early / from.playbackRate);
+			if (!wanted()) return;
+			await to.play();
+			const apart = Math.abs(from.currentTime - to.currentTime) > 0.5;
+			if (wanted() && !from.paused && (!apart || tries >= 6)) break;
+			// Paused or moved in the instant it took to start.
+			to.pause();
+			if (!wanted()) return;
+		}
+		onSides = to === sidesAudio;
+		from.pause();
+		events.timeChanged(to.currentTime);
+	}
+
+	function createElement(): AudioElement {
 		const created = deps.createAudio();
-		created.preload = 'metadata';
 		// Rates below 1 are unusable without it, and Safari spells it differently.
 		created.preservesPitch = true;
-		created.addEventListener('timeupdate', () => events.timeChanged(created.currentTime));
+		const heard = (act: () => void) => () => {
+			if (created === current()) act();
+		};
+		created.addEventListener(
+			'timeupdate',
+			heard(() => events.timeChanged(created.currentTime))
+		);
+		created.addEventListener('play', heard(events.started));
+		created.addEventListener('pause', heard(events.stopped));
+		created.addEventListener('ended', heard(events.ended));
+		created.addEventListener(
+			'error',
+			heard(() => events.failed('That file could not be played.'))
+		);
+		return created;
+	}
+
+	function element(): AudioElement {
+		if (audio) return audio;
+		const created = (audio = createElement());
+		created.preload = 'metadata';
 		// A held seek is applied on whichever of these arrives first: both mean the
 		// browser now knows how long the track is, which is what `currentTime` was
 		// waiting for. Clearing it here is what keeps it from firing twice.
 		const applyPendingSeek = () => {
 			events.durationChanged(created.duration);
+			readSides(created.duration);
 			if (pendingSeek === undefined) return;
 			created.currentTime = clamp(pendingSeek, 0, created.duration);
 			pendingSeek = undefined;
@@ -518,12 +679,13 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		};
 		created.addEventListener('loadedmetadata', applyPendingSeek);
 		created.addEventListener('durationchange', applyPendingSeek);
-		created.addEventListener('play', () => events.started());
-		created.addEventListener('pause', () => events.stopped());
-		created.addEventListener('ended', () => events.ended());
-		created.addEventListener('error', () => events.failed('That file could not be played.'));
-		audio = created;
 		return created;
+	}
+
+	function release(media: AudioElement): void {
+		media.pause();
+		media.removeAttribute('src');
+		media.load();
 	}
 
 	function releaseUrl(): void {
@@ -536,7 +698,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		kind: 'file',
 
 		get time() {
-			return audio ? audio.currentTime : 0;
+			return audio ? current().currentTime : 0;
 		},
 		get duration() {
 			return audio ? audio.duration : Number.NaN;
@@ -548,45 +710,90 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		load(file, startAt) {
 			const media = element();
 			media.pause();
+			forgetSides();
 			releaseUrl();
 			objectUrl = deps.createObjectUrl(file);
 			media.src = objectUrl;
 			// Held rather than assigned: `currentTime` does not stick until the
 			// browser has read the file.
 			pendingSeek = startAt;
+			attached = file;
+			unread = true;
 			events.ratesChanged(playbackRates);
 		},
 
 		play() {
 			// A rejected play is a decode failure the `error` listener already
 			// reports; nothing here should surface an unhandled rejection for it.
-			void Promise.resolve(element().play()).catch(() => events.stopped());
+			void Promise.resolve(current().play()).catch(() => events.stopped());
 		},
 
 		pause() {
-			element().pause();
+			current().pause();
 		},
 
 		seek(seconds) {
-			element().currentTime = seconds;
+			current().currentTime = seconds;
 		},
 
 		setRate(rate) {
 			if (audio) audio.playbackRate = rate;
+			if (sidesAudio) sidesAudio.playbackRate = rate;
+		},
+
+		setSidesOnly(on) {
+			const file = attached;
+			const gain = makeup;
+			if (file === undefined || gain === undefined || on === sidesOnly) return;
+			sidesOnly = on;
+			deps.sidesChanged(on);
+			deps.sidesPending(on && sidesUrl === undefined);
+			const press = ++presses;
+			const wanted = () => press === presses;
+			if (!sidesAudio) {
+				sidesAudio = createElement();
+				sidesAudio.preload = 'auto';
+				// A phone lets an element play on its own only once a press has touched
+				// it, and by the time the sides are made this press is over.
+				sidesAudio.load();
+			}
+			const sides = sidesAudio;
+			// One at a time, so that two presses never drive the two elements at once.
+			settled = settled.then(async () => {
+				if (!wanted()) return;
+				try {
+					if (on) await (making ??= prepareSides(sides, file, gain));
+					if (wanted()) deps.sidesPending(false);
+					if (wanted()) await handOver(on ? sides : element(), wanted);
+				} catch {
+					if (!wanted()) return;
+					if (on) {
+						making = undefined;
+						sidesOnly = false;
+						deps.sidesPending(false);
+						deps.sidesChanged(false);
+						deps.sidesFailed();
+					} else {
+						// The song itself is always there to go back to, paused where this was.
+						onSides = false;
+						sides.pause();
+						element().currentTime = sides.currentTime;
+						events.stopped();
+					}
+				}
+			});
 		},
 
 		clear() {
-			if (audio) {
-				audio.pause();
-				audio.removeAttribute('src');
-				audio.load();
-			}
+			if (audio) release(audio);
+			forgetSides();
 			releaseUrl();
 			pendingSeek = undefined;
 		},
 
 		destroy() {
 			source.clear();
+			sidesAudio = undefined;
 			audio = undefined;
 		}
 	};
@@ -626,6 +833,8 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	let availableRates = $state<readonly number[]>(playbackRates);
 	let cuePoints = $state<readonly number[]>([]);
 	let loop = $state<{ start: number; end?: number } | undefined>();
+	let sidesOnly = $state<boolean | undefined>();
+	let sidesPending = $state(false);
 	/**
 	 * What the user has asked for, as against what the source is doing.
 	 *
@@ -864,6 +1073,11 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	function file(): FileSource {
 		fileSource ??= createFileSource({
 			events: eventsFor(() => fileSource),
+			sides: deps.sides ?? { measure: measureSides, make: makeSides },
+			sidesChanged: (on) => (sidesOnly = on),
+			sidesPending: (pending) => (sidesPending = pending),
+			sidesFailed: () =>
+				deps.feedback.report('This browser could not play the sides on their own.'),
 			createAudio,
 			createObjectUrl,
 			revokeObjectUrl
@@ -1199,6 +1413,16 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 		},
 		clearLoop() {
 			loop = undefined;
+		},
+
+		get sidesOnly() {
+			return sidesOnly;
+		},
+		get sidesPending() {
+			return sidesPending;
+		},
+		setSidesOnly(on) {
+			if (active === fileSource) fileSource?.setSidesOnly(on);
 		},
 
 		setCuePoints(times) {

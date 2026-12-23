@@ -20,6 +20,8 @@ function store(
 		file?: File;
 		/** Injectable so a test can hold a reconnect open while it looks at the row. */
 		pickFile?: () => Promise<{ file: File; handle?: FileSystemFileHandle } | undefined>;
+		/** What reading the file finds: the gain for its sides, or nothing for mono. */
+		sides?: number;
 	} = {}
 ) {
 	const audio = new StubAudio();
@@ -31,6 +33,10 @@ function store(
 	const player = createMediaPlayer({
 		feedback,
 		createAudio: () => audio.asMediaElement(),
+		sides: {
+			measure: async () => options.sides,
+			make: async () => new Blob()
+		},
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: youtube.load,
@@ -1278,6 +1284,33 @@ describe('MediaStrip attribution', () => {
 			animation.finish();
 		}
 	);
+});
+
+it('offers the sides of a stereo file, and nothing for one without', async () => {
+	const stereo = store({ sides: 2 });
+	stereo.player.attach(new File(['x'], 'track.mp3'));
+	stereo.audio.setDuration(125);
+	const view = await render(MediaStrip, { props: { media: stereo.media } });
+	const button = page.getByRole('button', { name: 'Sides only' });
+	await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+	const before = button.element().getBoundingClientRect();
+	await button.click();
+	await expect.element(button).toHaveAttribute('aria-pressed', 'true');
+	const after = button.element().getBoundingClientRect();
+	expect([after.left, after.width]).toEqual([before.left, before.width]);
+
+	// Timing a lyric needs the lead, so a run starts on the whole mix.
+	await view.rerender({ sync: { active: true, toggle: () => {}, tap: () => {} } });
+	await expect.element(button).not.toBeInTheDocument();
+	expect(stereo.player.sidesOnly).toBe(false);
+	await view.unmount();
+
+	const mono = store();
+	mono.player.attach(new File(['x'], 'track.mp3'));
+	mono.audio.setDuration(125);
+	await render(MediaStrip, { props: { media: mono.media } });
+	await expect.element(page.getByRole('button', { name: 'Loop from here' })).toBeVisible();
+	await expect.element(button).not.toBeInTheDocument();
 });
 
 it('sets and cancels a replay passage in the transport', async () => {

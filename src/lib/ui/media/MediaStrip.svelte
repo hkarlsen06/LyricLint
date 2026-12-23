@@ -5,6 +5,8 @@
 	import ListIcon from 'phosphor-svelte/lib/ListIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import CursorClickIcon from 'phosphor-svelte/lib/CursorClickIcon';
+	import ArrowsOutLineHorizontalIcon from 'phosphor-svelte/lib/ArrowsOutLineHorizontalIcon';
+	import HourglassMediumIcon from 'phosphor-svelte/lib/HourglassMediumIcon';
 	import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon';
 	import TextAlignLeftIcon from 'phosphor-svelte/lib/TextAlignLeftIcon';
 	import TimerIcon from 'phosphor-svelte/lib/TimerIcon';
@@ -193,7 +195,10 @@
 	}
 
 	$effect(() => {
-		if (sync?.active) player.clearLoop();
+		if (!sync?.active) return;
+		player.clearLoop();
+		// Lines are timed to the whole song, and the way back out leaves the row.
+		player.setSidesOnly(false);
 	});
 
 	// NaN until the browser has read the file's metadata, and a scrubber with no
@@ -481,6 +486,33 @@
 									: ''}
 							</span>
 						</div>
+						{#if player.sidesOnly !== undefined}
+							<button
+								type="button"
+								class="button media-strip__sides"
+								class:button--quiet={!player.sidesOnly}
+								aria-pressed={player.sidesOnly}
+								aria-busy={player.sidesPending}
+								onclick={() => player.setSidesOnly(!player.sidesOnly)}
+								{@attach describeControl(() => ({
+									label: player.sidesPending
+										? 'Sides only: getting them ready'
+										: player.sidesOnly
+											? 'Sides only: press to hear the whole mix'
+											: 'Sides only: take out the middle, where the lead usually is'
+								}))}
+							>
+								{#if player.sidesPending}
+									<HourglassMediumIcon aria-hidden="true" size={14} weight="bold" />
+								{:else}
+									<ArrowsOutLineHorizontalIcon aria-hidden="true" size={14} weight="bold" />
+								{/if}
+								<span class="media-strip__sides-label">Sides only</span>
+							</button>
+							<span class="sr-only" aria-live="polite">
+								{player.sidesPending ? 'Getting the sides ready. The song plays on.' : ''}
+							</span>
+						{/if}
 					{/if}
 
 					{#if follow?.available}
@@ -1351,6 +1383,45 @@
 		align-items: center;
 		gap: var(--space-1);
 		flex: none;
+	}
+
+	.media-strip__sides {
+		position: relative;
+		flex: none;
+	}
+
+	/* Beside an open panel on a laptop the row runs out of room, and the scrubber
+	   and the step back are worth more than words are. First the button keeps only
+	   its icon, with the name for assistive technology and the tooltip. Then the
+	   file's name goes, which the audio dialog leads with. A phone gives these a
+	   row of their own. */
+	@media (pointer: fine), (min-width: 46.01rem) {
+		.media-strip__controls {
+			container: media-controls / inline-size;
+		}
+
+		@container media-controls (max-width: 57rem) {
+			.media-strip__sides-label {
+				position: absolute;
+				overflow: hidden;
+				width: 1px;
+				height: 1px;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
+		}
+
+		@container media-controls (max-width: 57rem) {
+			.media-strip__name {
+				max-width: 6rem;
+			}
+		}
+
+		@container media-controls (max-width: 46rem) {
+			.media-strip__name {
+				display: none;
+			}
+		}
 	}
 
 	.media-strip__options,
