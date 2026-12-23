@@ -201,6 +201,18 @@
 		player.setSidesOnly(false);
 	});
 
+	// Most songs are ready before a second word could be read. One that is not, on
+	// a slow phone, says so and offers the way out.
+	let sidesSlow = $state(false);
+	$effect(() => {
+		if (!player.sidesPending) return;
+		const timer = setTimeout(() => (sidesSlow = true), 600);
+		return () => {
+			clearTimeout(timer);
+			sidesSlow = false;
+		};
+	});
+
 	// NaN until the browser has read the file's metadata, and a scrubber with no
 	// range is a control that cannot be aimed, so it waits rather than pretending
 	// to span a second.
@@ -487,30 +499,36 @@
 							</span>
 						</div>
 						{#if player.sidesOnly !== undefined}
+							{@const cancels = player.sidesPending && sidesSlow}
 							<button
 								type="button"
 								class="button media-strip__sides"
 								class:button--quiet={!player.sidesOnly}
-								aria-pressed={player.sidesOnly}
+								aria-pressed={cancels ? undefined : player.sidesOnly}
 								aria-busy={player.sidesPending}
 								onclick={() => player.setSidesOnly(!player.sidesOnly)}
 								{@attach describeControl(() => ({
 									label: player.sidesPending
-										? 'Sides only: getting them ready'
+										? 'Sides only: getting them ready. Press to cancel'
 										: player.sidesOnly
 											? 'Sides only: press to hear the whole mix'
 											: 'Sides only: take out the middle, where the lead usually is'
 								}))}
 							>
-								{#if player.sidesPending}
+								{#if cancels}
 									<HourglassMediumIcon aria-hidden="true" size={14} weight="bold" />
 								{:else}
 									<ArrowsOutLineHorizontalIcon aria-hidden="true" size={14} weight="bold" />
 								{/if}
-								<span class="media-strip__sides-label">Sides only</span>
+								<span class="media-strip__sides-label">
+									<span class:is-hidden={cancels} aria-hidden={cancels}>Sides only</span>
+									<span class:is-hidden={!cancels} aria-hidden={!cancels}>
+										Cancel<span class="sr-only"> sides only</span>
+									</span>
+								</span>
 							</button>
 							<span class="sr-only" aria-live="polite">
-								{player.sidesPending ? 'Getting the sides ready. The song plays on.' : ''}
+								{cancels ? 'Getting the sides ready. The song plays on.' : ''}
 							</span>
 						{/if}
 					{/if}
@@ -1390,6 +1408,19 @@
 		flex: none;
 	}
 
+	/* The two labels share a cell, so the row stands still as they change. */
+	.media-strip__sides-label {
+		display: inline-grid;
+	}
+
+	.media-strip__sides-label > span {
+		grid-area: 1 / 1;
+	}
+
+	.media-strip__sides-label > .is-hidden {
+		visibility: hidden;
+	}
+
 	/* Beside an open panel on a laptop the row runs out of room, and the scrubber
 	   and the step back are worth more than words are. First the button keeps only
 	   its icon, with the name for assistive technology and the tooltip. Then the
@@ -1401,7 +1432,7 @@
 		}
 
 		@container media-controls (max-width: 57rem) {
-			.media-strip__sides-label {
+			.media-strip__sides .media-strip__sides-label {
 				position: absolute;
 				overflow: hidden;
 				width: 1px;

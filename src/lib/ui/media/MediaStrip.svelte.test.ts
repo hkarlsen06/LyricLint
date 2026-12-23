@@ -22,6 +22,8 @@ function store(
 		pickFile?: () => Promise<{ file: File; handle?: FileSystemFileHandle } | undefined>;
 		/** What reading the file finds: the gain for its sides, or nothing for mono. */
 		sides?: number;
+		/** Injectable so a test can keep the sides from getting ready. */
+		makeSides?: () => Promise<Blob>;
 	} = {}
 ) {
 	const audio = new StubAudio();
@@ -35,7 +37,7 @@ function store(
 		createAudio: () => audio.asMediaElement(),
 		sides: {
 			measure: async () => options.sides,
-			make: async () => new Blob()
+			make: options.makeSides ?? (async () => new Blob())
 		},
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
@@ -1284,6 +1286,27 @@ describe('MediaStrip attribution', () => {
 			animation.finish();
 		}
 	);
+});
+
+it('offers a way out while the sides take their time, without moving the row', async () => {
+	const { player, audio, media } = store({ sides: 2, makeSides: () => new Promise(() => {}) });
+	player.attach(new File(['x'], 'track.mp3'));
+	audio.setDuration(125);
+	await render(MediaStrip, { props: { media } });
+	const button = page.getByRole('button', { name: 'Sides only' });
+	await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+	await document.fonts.ready;
+	const before = button.element().getBoundingClientRect();
+	await button.click();
+	const cancel = page.getByRole('button', { name: 'Cancel sides only' });
+	await expect.element(cancel).toBeVisible();
+	await expect.element(page.getByText(/Getting the sides ready/u)).toBeInTheDocument();
+	const waiting = cancel.element().getBoundingClientRect();
+	expect([waiting.left, waiting.width]).toEqual([before.left, before.width]);
+	await cancel.click();
+	await expect.element(button).toHaveAttribute('aria-pressed', 'false');
+	await expect.element(cancel).not.toBeInTheDocument();
+	expect(player.sidesPending).toBe(false);
 });
 
 it('offers the sides of a stereo file, and nothing for one without', async () => {

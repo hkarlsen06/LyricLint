@@ -313,6 +313,9 @@
 		void (controller?.flushAutosave() ?? Promise.resolve())
 			.catch((error: unknown) => console.error('The final autosave flush failed.', error))
 			.finally(() => {
+				// After the flush, which writes down where the song was. Nothing off this
+				// page can stop a song, and its files are held until the player lets go.
+				controller?.media?.destroy();
 				if (database) closeDatabase(database);
 				guard?.release();
 			});

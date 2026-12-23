@@ -5,7 +5,8 @@ import {
 	cueStepReach,
 	formatTime,
 	nudgeSeconds,
-	resumeRewindSeconds
+	resumeRewindSeconds,
+	type MediaPlayer
 } from './media-player.svelte.js';
 import { StubAudio } from './media-test-audio.js';
 import { remoteLoadTimeoutMs } from './media-remote-policy.js';
@@ -685,12 +686,14 @@ describe('playing only the sides of a mix', () => {
 		return audio;
 	}
 
-	function stereo(make: () => Promise<Blob> = async () => new Blob(['sides'])) {
+	type Make = (file: Blob, makeup: number, wanted?: () => boolean) => Promise<Blob | undefined>;
+	function stereo(make: Make = async () => new Blob(['sides'])) {
 		const elements: StubAudio[] = [];
 		const feedback = createFeedbackState();
 		const measure = vi.fn(async (): Promise<number | undefined> => 2);
 		const made = vi.fn(make);
-		const revoked = vi.fn();
+		/** The files being held: every address given out and not yet taken back. */
+		const held = new Set<string>();
 		let urls = 0;
 		const player = createMediaPlayer({
 			feedback,
@@ -699,8 +702,12 @@ describe('playing only the sides of a mix', () => {
 				elements.push(audio);
 				return audio.asMediaElement();
 			},
-			createObjectUrl: () => `blob:${(urls += 1)}`,
-			revokeObjectUrl: revoked,
+			createObjectUrl() {
+				const url = `blob:${(urls += 1)}`;
+				held.add(url);
+				return url;
+			},
+			revokeObjectUrl: (url) => held.delete(url),
 			sides: { measure, make: made }
 		});
 		const attach = async () => {
@@ -716,7 +723,7 @@ describe('playing only the sides of a mix', () => {
 			expect(player.sidesOnly).toBe(on);
 			await settled();
 		};
-		return { elements, player, feedback, measure, made, revoked, attach, press, settled };
+		return { elements, player, feedback, measure, made, held, attach, press, settled };
 	}
 	const state = (audio: StubAudio) => [audio.paused, audio.playbackRate];
 
@@ -799,7 +806,7 @@ describe('playing only the sides of a mix', () => {
 	});
 
 	it('goes back to the whole mix with the next song, and lets the sides go', async () => {
-		const { elements, player, revoked, attach, press } = stereo();
+		const { elements, player, held, attach, press } = stereo();
 		await attach();
 		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
 		player.play();
@@ -810,9 +817,69 @@ describe('playing only the sides of a mix', () => {
 			false,
 			false
 		]);
-		expect(revoked.mock.calls.flat()).toEqual(expect.arrayContaining(['blob:1', 'blob:2']));
+		expect([...held]).toEqual(['blob:3']);
 		player.play();
 		expect(elements.map((audio) => audio.paused)).toEqual([false, true]);
+	});
+
+	it.each([
+		['the song is taken away', (player: MediaPlayer) => player.detach()],
+		['the workbench closes', (player: MediaPlayer) => player.destroy()]
+	])('holds no file once %s', async (_, leave) => {
+		const { player, held, attach, press } = stereo();
+		await attach();
+		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
+		await press(true);
+		expect(held.size).toBe(2);
+		leave(player);
+		expect(held.size).toBe(0);
+	});
+
+	it('stops making the sides when it is pressed again, and can start over', async () => {
+		const decoded: (() => void)[] = [];
+		const { player, made, held, attach, settled } = stereo(async (_file, _makeup, wanted) => {
+			await new Promise<void>((resolve) => decoded.push(resolve));
+			return wanted?.() ? new Blob(['sides']) : undefined;
+		});
+		await attach();
+		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
+		player.play();
+		player.setSidesOnly(true);
+		await vi.waitFor(() => expect(decoded).toHaveLength(1));
+		player.setSidesOnly(false);
+		expect([player.sidesPending, player.playing]).toEqual([false, true]);
+		decoded[0]!();
+		await settled();
+		expect(held.size).toBe(1);
+
+		// Changing one's mind before the decoder is done keeps the work under way.
+		player.setSidesOnly(true);
+		await vi.waitFor(() => expect(decoded).toHaveLength(2));
+		player.setSidesOnly(false);
+		player.setSidesOnly(true);
+		decoded[1]!();
+		await vi.waitFor(() => expect(held.size).toBe(2));
+		await settled();
+		expect([player.sidesOnly, player.sidesPending, made.mock.calls.length]).toEqual([
+			true,
+			false,
+			2
+		]);
+	});
+
+	it('drops sides that arrive after their song has gone', async () => {
+		let finish: (made: Blob) => void = () => {};
+		const { player, made, held, attach, settled } = stereo(
+			() => new Promise((resolve) => (finish = resolve))
+		);
+		await attach();
+		await vi.waitFor(() => expect(player.sidesOnly).toBe(false));
+		player.setSidesOnly(true);
+		await vi.waitFor(() => expect(made).toHaveBeenCalled());
+		player.detach();
+		finish(new Blob(['sides']));
+		await settled();
+		expect(held.size).toBe(0);
 	});
 
 	it('says so when the sides cannot be made, and stays on the whole mix', async () => {

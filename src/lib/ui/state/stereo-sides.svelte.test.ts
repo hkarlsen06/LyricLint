@@ -31,7 +31,7 @@ function level(samples: Float32Array, from = 0, to = seconds): number {
 async function sidesOf(left: Float32Array, right: Float32Array, makeup: number) {
 	const file = await sidesFile(left.slice(), right.slice(), rate, makeup);
 	return Float32Array.from(
-		new Int16Array(await file.slice(44).arrayBuffer()),
+		new Int16Array(await file!.slice(44).arrayBuffer()),
 		(sample) => sample / 32_767
 	);
 }
@@ -83,7 +83,7 @@ describe('the sides of a stereo mix', () => {
 			clicks.fill(0.5, second * rate, second * rate + 20);
 		const made = await makeSides(wav(clicks, silence), 1);
 		const reader = new OfflineAudioContext(1, 1, rate);
-		const [out] = [(await reader.decodeAudioData(await made.arrayBuffer())).getChannelData(0)];
+		const [out] = [(await reader.decodeAudioData(await made!.arrayBuffer())).getChannelData(0)];
 		for (let second = 1; second < seconds; second += 1) {
 			const around = out.subarray((second - 0.5) * rate, (second + 0.5) * rate);
 			const loudest = around.reduce(

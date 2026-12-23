@@ -193,3 +193,33 @@ test('a stereo file can play only its sides, and a mono one never offers it', as
 	await attach(page, 'narrow.wav', tones(1));
 	await expect(sides).toHaveCount(0);
 });
+
+test('leaving the workbench stops the song and lets its files go', async ({ page }) => {
+	await listen(page);
+	await page.addInitScript(() => Reflect.deleteProperty(window, 'showOpenFilePicker'));
+	await page.goto('/workbench/');
+	await expect(page.locator('.boot-screen')).not.toBeVisible();
+	await page.getByRole('textbox', { name: 'Lyrics editor' }).fill('[Verse]\nPaper lanterns');
+	await attach(page, 'wide.wav', tones(2));
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
+	const sides = page.getByRole('button', { name: 'Sides only' });
+	await sides.click();
+	const state = () =>
+		page.evaluate(() => {
+			const { elements } = window.listener;
+			return [
+				elements.filter((element) => !element.paused).length,
+				elements.filter((element) => element.hasAttribute('src')).length
+			];
+		});
+	await expect.poll(state).toEqual([1, 2]);
+
+	const tools = page
+		.getByRole('navigation', { name: 'Workbench views' })
+		.getByRole('button', { name: 'Tools', exact: true });
+	if (await tools.isVisible()) await tools.click();
+	await page.getByRole('tab', { name: 'Preferences', exact: true }).click();
+	await page.getByRole('link', { name: 'About LyricLint', exact: true }).click();
+	await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+	await expect.poll(state).toEqual([0, 0]);
+});

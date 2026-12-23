@@ -97,8 +97,10 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   timed by that clock. `e2e/sides-only.spec.ts` counts live contexts and measures the sound.
 - Only the element that is heard counts for events and the clock (`current()`). A change-over seeks the
   silent one a little ahead, starts it when the other gets there, then pauses the other, so going back
-  is the untouched song. The song plays on while its sides are made (`sidesPending`). A new attachment
-  and a sync run both return to the whole mix.
+  is the untouched song. A new attachment and a sync run both return to the whole mix.
+- The song plays on while its sides are made (`sidesPending`). After 600ms the button reads `Cancel`
+  under an hourglass, and a press at any time stops the work. The made file is let go with its song:
+  another source, detaching, another 'scribe, or leaving the workbench, which also stops the song.
 - The makeup gain is one number for the whole file (BS.1770 loudness, over the moments with something
   at the sides). It does not follow the music; a limiter only catches the peaks.
 - The player row never scrolls beside an open panel at 1100px and up. By its own width, the row first

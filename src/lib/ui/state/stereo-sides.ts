@@ -150,14 +150,16 @@ const attack = 0.0015;
  * The sides as a WAV: one channel, because both ears hear the same thing.
  *
  * `left` and `right` are overwritten. A long song is already the most memory
- * this page ever holds, so the work is done in the arrays it came in.
+ * this page ever holds, so the work is done in the arrays it came in. Stops with
+ * `undefined` once nobody wants it.
  */
 export async function sidesFile(
 	left: Float32Array,
 	right: Float32Array,
 	sampleRate: number,
-	makeup: number
-): Promise<Blob> {
+	makeup: number,
+	wanted: () => boolean = () => true
+): Promise<Blob | undefined> {
 	let rested = performance.now();
 	const rest = async () => {
 		if (performance.now() - rested < 8) return;
@@ -180,6 +182,7 @@ export async function sidesFile(
 			right[index] = gain;
 		}
 		await rest();
+		if (!wanted()) return undefined;
 	}
 
 	// And backward, so that it is already down when the peak arrives.
@@ -193,6 +196,7 @@ export async function sidesFile(
 			samples[index] = Math.round(left[index]! * gain * 32_767);
 		}
 		await rest();
+		if (!wanted()) return undefined;
 	}
 
 	const header = new DataView(new ArrayBuffer(44));
@@ -215,9 +219,23 @@ export async function sidesFile(
 	return new Blob([header, samples], { type: 'audio/wav' });
 }
 
-/** Make the sides of a file `measureSides` has found some in. */
-export async function makeSides(file: Blob, makeup: number): Promise<Blob> {
+/**
+ * Make the sides of a file `measureSides` has found some in, or stop with
+ * `undefined` once nobody wants them. A browser's decoder cannot be stopped, so
+ * the question is asked when it is done, and somebody may want them again by then.
+ */
+export async function makeSides(
+	file: Blob,
+	makeup: number,
+	wanted?: () => boolean
+): Promise<Blob | undefined> {
 	const reader = new OfflineAudioContext(2, 1, playingRate);
 	const audio = await reader.decodeAudioData(await file.arrayBuffer());
-	return sidesFile(audio.getChannelData(0), audio.getChannelData(1), audio.sampleRate, makeup);
+	return sidesFile(
+		audio.getChannelData(0),
+		audio.getChannelData(1),
+		audio.sampleRate,
+		makeup,
+		wanted
+	);
 }

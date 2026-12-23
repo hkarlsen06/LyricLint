@@ -581,10 +581,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		// Its own report would come once it no longer counts.
 		if (onSides && !current().paused) events.stopped();
 		onSides = false;
-		if (sidesAudio) release(sidesAudio);
-		if (sidesUrl !== undefined) deps.revokeObjectUrl(sidesUrl);
-		sidesUrl = undefined;
-		making = undefined;
+		dropSides();
 		attached = undefined;
 		unread = false;
 		makeup = undefined;
@@ -592,9 +589,20 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 		deps.sidesPending(false);
 	}
 
+	function dropSides(): void {
+		if (sidesAudio) release(sidesAudio);
+		if (sidesUrl !== undefined) deps.revokeObjectUrl(sidesUrl);
+		sidesUrl = undefined;
+		making = undefined;
+	}
+
 	async function prepareSides(to: AudioElement, file: Blob, gain: number): Promise<void> {
-		const made = await deps.sides.make(file, gain);
+		const made = await deps.sides.make(file, gain, () => sidesOnly && file === attached);
 		if (file !== attached) return;
+		if (!made) {
+			making = undefined;
+			return;
+		}
 		sidesUrl = deps.createObjectUrl(made);
 		const ready = heardFrom(to, 'loadedmetadata');
 		to.src = sidesUrl;
@@ -768,7 +776,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 				} catch {
 					if (!wanted()) return;
 					if (on) {
-						making = undefined;
+						if (!onSides) dropSides();
 						sidesOnly = false;
 						deps.sidesPending(false);
 						deps.sidesChanged(false);
