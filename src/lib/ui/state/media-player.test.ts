@@ -683,6 +683,11 @@ describe('playing only the sides of a mix', () => {
 				}
 			});
 		}
+		const play = audio.play.bind(audio);
+		audio.play = async () => {
+			await play();
+			audio.currentTime += 0.001;
+		};
 		return audio;
 	}
 

@@ -511,6 +511,14 @@ interface FileSource extends MediaSource {
 const pause = (seconds: number) =>
 	new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
 
+/**
+ * Wait for an element's clock to leave `from`. WebKit says that it plays nearly
+ * half a second before it does.
+ */
+async function moving(audio: AudioElement, from: number): Promise<void> {
+	for (let waited = 0; waited < 300 && audio.currentTime <= from; waited += 1) await pause(0.005);
+}
+
 /** Wait for an element to answer, but not for ever. */
 function heardFrom(audio: AudioElement, name: string): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -559,6 +567,8 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 	let sidesUrl: string | undefined;
 	let making: Promise<void> | undefined;
 	let onSides = false;
+	/** How long the last element took from being told to play to playing, in seconds. */
+	let startsIn = 0;
 
 	/** The element that is heard, and the only one whose events and clock count. */
 	const current = () => (onSides && sidesAudio ? sidesAudio : element());
@@ -616,7 +626,7 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 	async function handOver(to: AudioElement, wanted: () => boolean): Promise<void> {
 		const from = current();
 		if (from === to) return;
-		let ahead = 0.15;
+		let ahead = 0.15 + startsIn;
 		for (let tries = 1; ; tries += 1) {
 			to.playbackRate = from.playbackRate;
 			// Playing, the other one waits a little way ahead for this one to get there.
@@ -635,9 +645,15 @@ function createFileSource(deps: FileSourceDependencies): FileSource {
 			}
 			if (missed) to.currentTime = from.currentTime;
 			if (from.paused) break;
-			if (early > 0) await pause(early / from.playbackRate);
+			const wait = early / from.playbackRate - startsIn;
+			if (wait > 0) await pause(wait);
 			if (!wanted()) return;
+			const told = performance.now();
+			const start = to.currentTime;
 			await to.play();
+			await moving(to, start);
+			const played = (to.currentTime - start) / to.playbackRate;
+			startsIn = clamp((performance.now() - told) / 1000 - played, 0, 1);
 			const apart = Math.abs(from.currentTime - to.currentTime) > 0.5;
 			if (wanted() && !from.paused && (!apart || tries >= 6)) break;
 			// Paused or moved in the instant it took to start.

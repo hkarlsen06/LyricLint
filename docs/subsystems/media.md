@@ -96,7 +96,8 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   0.1 to 1.2s from the element's `currentTime`, for the rest of that element's life, and lyrics are
   timed by that clock. `e2e/sides-only.spec.ts` counts live contexts and measures the sound.
 - Only the element that is heard counts for events and the clock (`current()`). A change-over seeks the
-  silent one a little ahead, starts it when the other gets there, then pauses the other, so going back
+  silent one a little ahead, starts it when the other gets there, and
+  pauses the other once the new clock moves (WebKit reports playing about 0.4s too early), so going back
   is the untouched song. A new attachment and a sync run both return to the whole mix.
 - The song plays on while its sides are made (`sidesPending`). After 600ms the button reads `Cancel`
   under an hourglass, and a press at any time stops the work. The made file is let go with its song:
