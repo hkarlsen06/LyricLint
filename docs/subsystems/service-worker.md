@@ -24,6 +24,8 @@ Touches: `src/service-worker/` (the worker and its own `tsconfig.json`), `src/ro
   cached so offline home content stays visible. Docs stills (`docs-*`) are excluded from install;
   a docs page joins the snapshot by being read (`docs.md`). The worker owns that static-file
   filter itself, over `$app/manifest`'s `assets`, because SvelteKit 3 removed `serviceWorker.files`.
+- The clues word list (`lexicon.*.txt`) is left out of the install like the wasm. It is cached on
+  sight, and unlike the wasm an install copies a held one forward, without ever fetching it.
 - `/lint/` remains a permanent compatibility redirect but is not a second offline shell; installed
   apps and new snapshots enter through the canonical `/workbench/` page.
 - Registration is app code, not `kit.serviceWorker.register`: registered under `!dev` as a

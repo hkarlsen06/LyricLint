@@ -114,6 +114,41 @@
 	times stay out of the lyrics and out of the timed files you export.
 </p>
 
+<h2 id="clues">Get clues for a missing word</h2>
+<p>
+	When you have listened enough and still cannot tell, the rest of the song often narrows it down.
+	Put the caret on the line and press <strong>Clues</strong> at its end, or
+	<Keys combo="Ctrl-Alt-w" />. On a phone or tablet, press <strong>Clues</strong> beside the line under
+	<strong>Unclear lyrics</strong> in the <strong>Song</strong> tab. The card shows common words that
+	fit three things:
+</p>
+<ul>
+	<li>
+		<strong>Rhymes with</strong>: the line this one probably rhymes with, going by how the song's other
+		lines rhyme.
+	</li>
+	<li><strong>Syllables</strong>: how many are missing for the two lines to be as long.</li>
+	<li>
+		<strong>You heard</strong>: any sound you caught, in the order you heard it. <code>f</code> or
+		<code>str</code> is enough.
+	</li>
+</ul>
+<p>
+	Change any of them, or press <strong>Any</strong> to leave it out. <code>~</code> marks a near
+	rhyme. If another line is the same around the gap, the card offers that line's words too.
+</p>
+<p>
+	Press a word, or use the up and down arrow keys, to see it in the lyrics. Nothing is written until
+	you press <strong>Use word</strong> or <kbd>Enter</kbd>. LyricLint has not heard the song, so these
+	are words that fit, not what is sung. Listen again before you choose.
+</p>
+<p>
+	Clues work in English lyrics only, because the word list is English. Swear words come up only when
+	you type a sound from them, and slurs never do. The list downloads the first time you open Clues,
+	then works offline, and no lyrics leave your device. Pronunciations come from the CMU Pronouncing
+	Dictionary and the choice of words from SCOWL.
+</p>
+
 <h2 id="local-files">Local files</h2>
 <Alert.Root>
 	<Alert.Title>Local audio never leaves your device</Alert.Title>

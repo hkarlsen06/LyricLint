@@ -11,7 +11,9 @@ Touches: `src/lib/clues/`, `src/lib/editor/extensions/unclear-clues.ts`,
   still has to hear the word. Nothing here may write, rank by what a song "probably means", or fill
   more than the one gap it was opened on.
 - Everything runs on this device. The word list is a hashed asset of this site
-  (`src/lib/clues/lexicon.txt`), fetched the first time a card opens. No lyric leaves the browser.
+  (`src/lib/clues/lexicon.txt`), fetched the first time a card opens. The service worker leaves it out
+  of the install, caches it on that first fetch and carries it to the next version, so it then works
+  offline (`service-worker.md`). No lyric leaves the browser.
 - A clue is evidence the reader can see and change. The rhyme is the word another line ends on, the
   length is that line's syllable count, the sounds are what was typed. Each is a control, and
   `Any` takes it out.
@@ -20,12 +22,17 @@ Touches: `src/lib/clues/`, `src/lib/editor/extensions/unclear-clues.ts`,
   card starts on `Any` instead of claiming a rhyme (`likely`).
 - Ad-libs in parentheses neither rhyme nor count, unless the gap is inside them. Words after the gap
   mean there is no rhyme to follow. A line that reads the same around the gap offers its words.
-- English only (`cluesAvailable`), because the word list is. No way in draws for another language.
+- English only (`isEnglishLanguage`), because the word list is. No way in draws for another language,
+  and `Ctrl-Alt-W` there says why.
 - Ways in: `Clues` at the end of the caret's line (not on touch, where it would wrap and move the
   lyrics), `Ctrl-Alt-W`, and `Clues` on a row of Song's
   `Unclear lyrics`. None draws or answers during a sync run. The card closes when the lyrics change.
 - Every word on offer is on screen at once. On a phone the card takes the top of the visual viewport
   instead of the space beside the gap, and scrolls only when a keyboard leaves it too little.
-- `lexicon.txt` is generated. Change `scripts/build-clue-lexicon.mjs` and run it. Slurs are withheld
-  by hash (`scripts/clue-lexicon-withheld.txt`). Keep `lexicon-notices.md` with the file.
-- Pinned in `gap-clues.test.ts` and `unclear-clues.svelte.test.ts`.
+- `lexicon.txt` is generated. Change `scripts/build-clue-lexicon.mjs` and run it. Slurs, insults for a
+  group of people and sexual violence are withheld by hash (`scripts/clue-lexicon-withheld.txt`).
+  Swearing, sex and clinical words (`scripts/clue-lexicon-frank.txt`) are the file's last block and
+  come up only for a typed sound, never for a rhyme alone.
+- Both sources ask for their notices with every copy, so `lexicon-notices.md` opens the file.
+- The live region says how many words fit and which one is being tried. Focus stays in the field.
+- Pinned in `gap-clues.test.ts`, `unclear-clues.svelte.test.ts` and `e2e/unclear-clues.spec.ts`.

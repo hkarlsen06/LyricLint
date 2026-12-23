@@ -156,6 +156,14 @@
 		};
 	});
 
+	/** What changed, for a reader who cannot see the list narrow. */
+	const spoken = $derived.by(() => {
+		if (trying) return `Trying ${trying}`;
+		if (!reading || (!partner && !heard.trim())) return '';
+		if (list.length === 0) return 'No common word fits';
+		return list.length === 1 ? '1 word fits' : `${list.length} words fit`;
+	});
+
 	const beatsOf = (count: number) => Array.from({ length: count }, (_, beat) => beat);
 	const lengths = [1, 2, 3, 4] as const;
 	const summary = $derived.by(() => {
@@ -361,7 +369,7 @@
 			Use word
 		</button>
 	</div>
-	<p class="sr-only" aria-live="polite">{trying ? `Trying ${trying}` : ''}</p>
+	<p class="sr-only" aria-live="polite">{spoken}</p>
 </div>
 
 <style>

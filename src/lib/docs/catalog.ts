@@ -230,6 +230,7 @@ export const docsPages: readonly DocsPage[] = [
 			{ id: 'transport', title: 'Pause, replay, and step' },
 			{ id: 'loop', title: 'Repeat a passage' },
 			{ id: 'unclear', title: 'Go back to unclear lyrics' },
+			{ id: 'clues', title: 'Get clues for a missing word' },
 			{ id: 'local-files', title: 'Local files' }
 		],
 		keywords: [
@@ -240,6 +241,9 @@ export const docsPages: readonly DocsPage[] = [
 			'mp3',
 			'media',
 			'loop',
+			'clues',
+			'rhyme',
+			'syllables',
 			'speed',
 			'slow',
 			'unclear',
