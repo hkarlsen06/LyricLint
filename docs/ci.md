@@ -218,7 +218,17 @@ seconds, and a clean `bun install` takes 2 to 6. The lint cache never hit, becau
 files generated during the run. ESLint has its own job instead, so an uncached run is not on the critical path and
 `svelte/no-unused-props`, which reads types from other files, always sees current ones.
 
-The WebKit jobs do cache their Ubuntu packages, about 140 MB of `.deb` files. Ubuntu's Azure mirror
+The WebKit jobs cache the files that installing WebKit's Ubuntu packages leaves on the runner.
+Unpacking 187 packages with `dpkg` took 16 seconds in every shard, in the slowest jobs of the run.
+Restoring and extracting the archive takes about 6. `scripts/webkit-libraries.sh` archives what
+changed under `/usr`, `/etc` and dpkg's database. The key holds the exact runner image and
+Playwright versions, with no fallback key, because the archive is only right on the image it came
+from. Playwright checks WebKit's libraries before launching it, so an incomplete archive fails the
+job instead of skewing a test. On a miss the job installs with apt, and the last WebKit shard on
+`main` saves a new archive, which takes 20 seconds. Packages therefore update when the runner image
+does, about weekly.
+
+That apt path keeps its own cache of about 140 MB of `.deb` files. Ubuntu's Azure mirror
 normally sends them in two seconds. On 22 December it took 13 minutes in one job of run `51085467046`
 and more than 8 in a job of the next run. The first runner fetched WebKit and the built site at full
 speed, so only the mirror was slow. apt gives up on a stalled connection but not on a slow one, so a
@@ -235,8 +245,8 @@ Chromium jobs install only the headless shell. The runner image already has its 
 so they skip `--with-deps` and its `apt-get update`. Local `bun run test:browsers` retains the full
 browser for headed debugging.
 
-WebKit jobs install Ubuntu packages, which takes about 25 seconds while the site builds. They first
-remove the runner's Google Chrome apt source, because an inconsistent Google package index
+Without a cached archive of its libraries, WebKit jobs install Ubuntu packages, which takes about 25
+seconds. They first remove the runner's Google Chrome apt source, because an inconsistent Google package index
 otherwise makes `apt-get update` fail with `Hash Sum mismatch` before tests start, as happened on
 run `34383336325` and its retry. Ubuntu sources and package verification remain enabled. The
 official Playwright image took longer to pull (33 seconds), and its tag has to follow every
