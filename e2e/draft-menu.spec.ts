@@ -16,18 +16,22 @@ function draftRow(page: Page, title: string): Locator {
 	});
 }
 
+/**
+ * Setup drives the rows by key. A save landing mid-tap moves the list, and the
+ * tap then opens the row that slid under it; a key goes to its own control.
+ */
 async function actions(page: Page, title: string): Promise<Locator> {
 	await openDrafts(page);
 	const row = draftRow(page, title);
 	const trigger = row.getByRole('button', { name: `Actions for ${title}`, exact: true });
-	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.tap();
+	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.press('Enter');
 	return row;
 }
 
 async function exportedLyrics(page: Page, title: string, lyrics: string): Promise<void> {
 	const row = await actions(page, title);
 	const downloading = page.waitForEvent('download');
-	await row.getByRole('button', { name: `Export Scribe for ${title}`, exact: true }).tap();
+	await row.getByRole('button', { name: `Export Scribe for ${title}`, exact: true }).press('Enter');
 	const path = await (await downloading).path();
 	if (!path) throw new Error('The Scribe download has no local artifact.');
 	const file: unknown = JSON.parse(await readFile(path, 'utf8'));
@@ -57,7 +61,7 @@ const test = base.extend<{
 			await openDrafts(page);
 			await expect(page.getByRole('button', { name: /^Rename / })).toHaveCount(0);
 			const originalRow = await actions(page, title);
-			await originalRow.getByRole('button', { name: `Duplicate ${title}`, exact: true }).tap();
+			await originalRow.getByRole('button', { name: `Duplicate ${title}`, exact: true }).press('Enter');
 			const copy = `${title} copy`;
 			await expect(page.getByRole('textbox', { name: "'Scribe title", exact: true })).toHaveValue(
 				copy
@@ -71,7 +75,7 @@ const test = base.extend<{
 			await editor.pressSequentially(' in the copy');
 			await exportedLyrics(page, copy, `${source} in the copy`);
 			await openDrafts(page);
-			await draftRow(page, title).locator('.list-row__action').tap();
+			await draftRow(page, title).locator('.list-row__action').press('Enter');
 			await expect(page.getByRole('textbox', { name: "'Scribe title", exact: true })).toHaveValue(
 				title
 			);
