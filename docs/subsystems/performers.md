@@ -265,17 +265,16 @@ format itself: `docs/performer-tagging.md`
   selection, read against `assignmentSelectionRange` (the transform's own reading of what the
   assignment would rewrite, never the raw range). Apply stays disabled until the pressed set
   differs from them.
-- One press on a performer is the answer: it replaces every pressed chip, the ones lit on open
-  included (`press` in `PerformerPicker.svelte`). Pressing the one chosen performer again leaves
-  nobody, which is the route to `Remove formatting`. A voice added from the name field follows
-  the same rule.
-- A joint voice is a deliberate gesture. `Together` is a switch after the named chips, off on
-  every open; while it is on, a press adds a performer to the answer or takes one out. A Shift,
-  Ctrl or Command press on a chip, and Shift+Space, turn it on and add that performer, so the
-  switch always shows what the next press does. It is in the roving tab order, and Space or
-  Enter flips it without applying. It draws only where a second name exists to join: two
-  performers, or one and the name field. Pinned in `PerformerPicker.svelte.test.ts` (*one press,
-  one singer*) and `transform-boundaries.test.ts`.
+- The first press on a performer replaces every chip lit on open, and each press after it adds a
+  performer to the answer or takes one out (`answering` in `PerformerPicker.svelte`). The lit
+  chips are who sings now and not an answer given here, so adding to them wrote a joint voice
+  nobody asked for. Everything lit after the first press is the reader's own, so several singers
+  are several presses. A voice added from the name field counts as a press. Pressing the one
+  performer lit leaves nobody, which is the route to `Remove formatting`. (Superseded: every
+  press replaced, and a `Together` switch made presses add. Choosing two singers looked broken.)
+- A Shift, Ctrl or Command press on a chip, and Shift+Space, keep the chips lit on open and add
+  that performer to them. Pinned in `PerformerPicker.svelte.test.ts` (*presses*) and
+  `transform-boundaries.test.ts`.
 - In a linked section the card's last row is its scope: one line and `Only this section`. The
   line is `linkScopeLine` over the link engine's own answer (`linkedPerformerReach`), asked with
   the edit the pressed answer would write (`prospectiveEdit` in `EditorPane.svelte`, the host's

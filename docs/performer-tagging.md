@@ -73,8 +73,8 @@ When a non-whitespace selection settles inside one section:
 
 1. Show an anchored card near the selection.
 2. Display roster performer chips, with the passage's current singers pressed.
-3. One press on a chip picks that performer and replaces whoever was pressed.
-4. `Together`, or a Shift press on a chip, makes presses add up to one joint voice group.
+3. The first press on a chip picks that performer and replaces whoever was pressed on open.
+4. Each further press adds a performer to one joint voice group, or takes one out.
 5. Enter or Apply commits the group.
 6. Escape cancels.
 7. Focus returns to the editor after commit or cancel.

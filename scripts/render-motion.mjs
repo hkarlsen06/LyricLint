@@ -496,9 +496,8 @@ async function main() {
 			 * The obvious cut picks one name here and one there, which reads as a
 			 * radio group: a viewer comes away thinking a passage belongs to exactly
 			 * one voice. Two performers singing the same line together is ordinary
-			 * in the songs this tool is used on, so the loop spends two extra
-			 * presses answering the question the shorter version left open:
-			 * `Together`, then the second name. The first step took one name and
+			 * in the songs this tool is used on, so the loop spends one extra press
+			 * answering the question the shorter version left open. The first step took one name and
 			 * this one takes two, which shows both shapes in the same loop without
 			 * either needing a caption.
 			 *
@@ -509,9 +508,7 @@ async function main() {
 			 * after the first is a flick to the next control with no pause, and the
 			 * pointer continues directly to Apply once both are selected.
 			 */
-			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Together'), 9);
-			await clickHere(0, true);
-			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Avery'), 5);
+			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Avery'), 9);
 			await clickHere(0, true);
 			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Blair'), 5);
 			await clickHere(0, true);

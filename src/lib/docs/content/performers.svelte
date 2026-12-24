@@ -114,14 +114,14 @@
 </p>
 
 <p>
-	The names lit when the picker opens are who sings the passage now. Pressing another name replaces
-	them.
+	The names lit when the picker opens are who sings the passage now. The first name you press
+	replaces them.
 </p>
 
 <p>
-	For a passage two or more people sing together, turn on <strong>Together</strong> and press each
-	name. Holding <Keys combo="Shift" /> while you press a name does the same, and so does
-	<Keys combo="Shift-Space" /> from the keyboard. The header then joins the names with
+	For a passage two or more people sing together, press each name. Press a name again to take it
+	out. To add someone to the singers already lit, hold <Keys combo="Shift" /> for the first press.
+	The header then joins the names with
 	<code>&amp;</code>, as in <code>[Chorus: Avery &amp; Blair]</code>.
 </p>
 

@@ -147,9 +147,8 @@ describe('PerformerPicker layout', () => {
 		const roster = document.querySelector<HTMLElement>('.roster');
 		expect(roster).not.toBeNull();
 		await new Promise(requestAnimationFrame);
-		// Two voices and the Together switch that follows them.
 		const controls = [...roster!.querySelectorAll<HTMLElement>('[data-picker-chip]')];
-		expect(controls).toHaveLength(3);
+		expect(controls).toHaveLength(2);
 		expect(
 			new Set(
 				controls.map((control) => {
@@ -207,6 +206,7 @@ describe('PerformerPicker layout', () => {
 
 		// Returning to the original set makes the action inert again.
 		await userEvent.click(page.getByRole('button', { name: 'Leif Tore' }));
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
 		await expect.element(apply).toBeDisabled();
 		expect(onApply).not.toHaveBeenCalled();
 	});
@@ -355,10 +355,11 @@ describe('PerformerPicker selection state', () => {
 /*
  * The chips lit on open say who sings the passage now. A press on another
  * performer used to add to them, so giving an ad-lib to the other singer wrote
- * a joint voice unless every lit chip was unpressed first. One press is the
- * answer; singing together is the deliberate gesture.
+ * a joint voice unless every lit chip was unpressed first. So the first press
+ * replaces them, and the presses after it add or take out: made to replace as
+ * well, they left no visible way to choose two singers.
  */
-describe('PerformerPicker one press, one singer', () => {
+describe('PerformerPicker presses', () => {
 	function open(
 		props: Partial<ComponentProps<typeof PerformerPicker>> = {}
 	): ReturnType<typeof render<typeof PerformerPicker>> {
@@ -392,9 +393,6 @@ describe('PerformerPicker one press, one singer', () => {
 	it('replaces a joint voice lit on open with the one pressed', async () => {
 		await open({ initialSelectedIds: ['leif tore', 'lars ulrik'] });
 
-		await userEvent.click(chip('Leif Terje'));
-		expect(pressed()).toEqual(['leif terje']);
-
 		// A press on one of the lit pair keeps that one alone.
 		await userEvent.click(chip('Leif Tore'));
 		expect(pressed()).toEqual(['leif tore']);
@@ -408,27 +406,25 @@ describe('PerformerPicker one press, one singer', () => {
 		await expect.element(page.getByRole('button', { name: /Remove formatting/u })).toBeVisible();
 	});
 
-	it('adds to the answer while Together is on, by pointer', async () => {
+	it('chooses several singers with a press each, and takes one out with another', async () => {
 		const onApply = vi.fn();
 		await open({ onApply });
-		const together = page.getByRole('button', { name: 'Together' });
-		await expect.element(together).toHaveAttribute('aria-pressed', 'false');
 
-		await userEvent.click(together);
-		await expect.element(together).toHaveAttribute('aria-pressed', 'true');
 		await userEvent.click(chip('Lars Ulrik'));
-		expect(pressed()).toEqual(['leif tore', 'lars ulrik']);
+		await userEvent.click(chip('Leif Terje'));
+		expect(pressed()).toEqual(['lars ulrik', 'leif terje']);
 
-		// On, a press on a lit name takes that one out and leaves the rest.
+		// The singer lit on open joins like anybody else.
 		await userEvent.click(chip('Leif Tore'));
-		expect(pressed()).toEqual(['lars ulrik']);
-		await userEvent.click(chip('Leif Tore'));
+		expect(pressed()).toEqual(['leif tore', 'lars ulrik', 'leif terje']);
+		await userEvent.click(chip('Leif Terje'));
+		expect(pressed()).toEqual(['leif tore', 'lars ulrik']);
 
 		await userEvent.click(page.getByRole('button', { name: /Apply/u }));
 		expect(onApply).toHaveBeenCalledWith(['lars ulrik', 'leif tore']);
 	});
 
-	it('turns Together on for a Shift press, so the switch shows what a press now does', async () => {
+	it('keeps the singer lit on open when the first press holds Shift', async () => {
 		await open();
 
 		await userEvent.keyboard('{Shift>}');
@@ -436,12 +432,9 @@ describe('PerformerPicker one press, one singer', () => {
 		await userEvent.keyboard('{/Shift}');
 
 		expect(pressed()).toEqual(['leif tore', 'lars ulrik']);
-		await expect
-			.element(page.getByRole('button', { name: 'Together' }))
-			.toHaveAttribute('aria-pressed', 'true');
 	});
 
-	it('answers the keyboard the same way: Space picks, Shift+Space joins', async () => {
+	it('answers the keyboard the same way: Space replaces, then adds', async () => {
 		const onApply = vi.fn();
 		await open({ onApply });
 
@@ -451,30 +444,14 @@ describe('PerformerPicker one press, one singer', () => {
 		expect(pressed()).toEqual(['lars ulrik']);
 
 		await userEvent.keyboard('{ArrowRight}');
-		await userEvent.keyboard('{Shift>} {/Shift}');
+		await userEvent.keyboard(' ');
 		expect(pressed()).toEqual(['lars ulrik', 'leif terje']);
 
 		await userEvent.keyboard('{Enter}');
 		expect(onApply).toHaveBeenCalledWith(['lars ulrik', 'leif terje']);
 	});
 
-	it('reaches the Together switch by arrow key and flips it with Space or Enter', async () => {
-		const onApply = vi.fn();
-		await open({ onApply });
-		const together = page.getByRole('button', { name: 'Together' });
-
-		// Four voices, then the switch.
-		await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
-		await expect.element(together).toHaveFocus();
-		await userEvent.keyboard(' ');
-		await expect.element(together).toHaveAttribute('aria-pressed', 'true');
-		// Enter flips the switch it is on. It does not apply from here.
-		await userEvent.keyboard('{Enter}');
-		await expect.element(together).toHaveAttribute('aria-pressed', 'false');
-		expect(onApply).not.toHaveBeenCalled();
-	});
-
-	it('makes a voice added from the name field the answer, and joins it with Together on', async () => {
+	it('counts a voice added from the name field as a press', async () => {
 		const roster = crowdedRoster().slice(0, 2);
 		const added = (displayName: string, order: number): PerformerRecord => ({
 			id: displayName.toLocaleLowerCase(),
@@ -493,29 +470,10 @@ describe('PerformerPicker one press, one singer', () => {
 		await view.rerender({ performers: [...roster, added('Kito', 2)] });
 		await vi.waitFor(() => expect(pressed()).toEqual(['kito']));
 
-		await userEvent.click(page.getByRole('button', { name: 'Together' }));
 		await userEvent.click(page.getByRole('button', { name: 'Add voice' }));
 		await userEvent.keyboard('Jun{Enter}');
 		await view.rerender({ performers: [...roster, added('Kito', 2), added('Jun', 3)] });
 		await vi.waitFor(() => expect(pressed()).toEqual(['kito', 'jun']));
-	});
-
-	it('draws no Together switch where there is nobody to join', async () => {
-		await open({ performers: crowdedRoster().slice(0, 1), onAddPerformer: undefined });
-		expect(page.getByRole('button', { name: 'Together' }).query()).toBeNull();
-	});
-
-	it('moves no chip when Together is switched on', async () => {
-		await page.viewport(900, 600);
-		await open();
-		const left = (): number[] =>
-			[...document.querySelectorAll<HTMLElement>('[data-picker-chip]')].map((control) =>
-				Math.round(control.getBoundingClientRect().left)
-			);
-		const before = left();
-		await userEvent.click(page.getByRole('button', { name: 'Together' }));
-		expect(left()).toEqual(before);
-		await page.viewport(414, 896);
 	});
 });
 
@@ -870,6 +828,7 @@ describe('PerformerPicker linked scope', () => {
 		expect(reach).toHaveBeenLastCalledWith(['lars ulrik']);
 
 		await userEvent.click(page.getByRole('button', { name: 'Leif Terje' }));
+		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
 		expect(line()).toBe('Also changes Chorus 2, not Outro');
 	});
 

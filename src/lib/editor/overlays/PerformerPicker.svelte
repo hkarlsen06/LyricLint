@@ -2,7 +2,6 @@
 	import LinkBreakIcon from 'phosphor-svelte/lib/LinkBreakIcon';
 	import LinkIcon from 'phosphor-svelte/lib/LinkIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
-	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import type { PerformerId, PerformerRecord, StyleSlot } from '#lib/core/types.js';
@@ -156,17 +155,15 @@
 	let keyboardNavigated = $state(false);
 	let selectedIds = $state<PerformerId[]>([...untrack(() => initialSelectedIds)]);
 	/*
-	 * Whether a press adds to the answer or is the answer.
+	 * Whether the pressed set is the reader's own yet.
 	 *
-	 * Off, which is how every card opens, a press on a performer is the whole
-	 * answer: it replaces whoever was pressed, the chips lit on open included.
-	 * Those chips say who sings the passage now, and a card that added to them
-	 * turned "the other singer has this ad-lib" into a joint voice on one press.
-	 * Several performers singing a passage together is the rarer answer, so it is
-	 * the one that takes a gesture: this switch, or a Shift press on a name, which
-	 * turns it on.
+	 * The chips lit on open say who sings the passage now. They are not an answer
+	 * anybody gave here, so the first press replaces them: added to, "the other
+	 * singer has this ad-lib" came out as a joint voice. From then on every lit
+	 * chip is one the reader pressed, and a press adds a performer or takes one
+	 * out, so several singers are several presses.
 	 */
-	let together = $state(false);
+	let answering = false;
 	/*
 	 * Whether this answer stays out of the linked sections. Off on every open:
 	 * linked sections change together unless the reader says otherwise, and the
@@ -193,16 +190,8 @@
 	/** Unknown chips only draw with a press to receive; a list without the handler is decoration. */
 	const shownUnknownSlots = $derived(onAssignUnknown ? unknownSlots : []);
 	const showsNewUnknown = $derived(canAddUnknown && onAssignUnknown !== undefined);
-	/*
-	 * A joint voice needs a second name to join: another performer on the roster,
-	 * or one about to be added from the name field.
-	 */
-	const showsTogether = $derived(
-		performers.length > 1 || (performers.length === 1 && onAddPerformer !== undefined)
-	);
 	/** Roving-tabindex positions, in the order the controls are drawn. */
-	const togetherIndex = $derived(performers.length);
-	const unknownBaseIndex = $derived(performers.length + (showsTogether ? 1 : 0));
+	const unknownBaseIndex = $derived(performers.length);
 	const newUnknownIndex = $derived(unknownBaseIndex + shownUnknownSlots.length);
 	const addChipIndex = $derived(newUnknownIndex + (showsNewUnknown ? 1 : 0));
 	const removalSelected = $derived(selectedIds.length === 0 && initialSelectedIds.length > 0);
@@ -358,22 +347,22 @@
 	}
 
 	/**
-	 * One press on a performer.
-	 *
-	 * `joint` is the accelerator for the switch: a Shift, Ctrl or Command press
-	 * means "with the others", so it turns `Together` on where the reader can see
-	 * what the next press will do. Pressing the one performer already chosen
-	 * takes the answer back to nobody, which is the route to `Remove formatting`.
+	 * One press on a performer. The first replaces the chips lit on open and the
+	 * rest add or take out (`answering`). A Shift, Ctrl or Command press means
+	 * "with the others" from the start, so it keeps the lit ones. Pressing the one
+	 * performer lit takes the answer back to nobody, which is the route to
+	 * `Remove formatting`.
 	 */
 	function press(id: PerformerId, joint: boolean): void {
-		if (joint) together = true;
-		if (together) {
-			selectedIds = selectedIds.includes(id)
-				? selectedIds.filter((candidate) => candidate !== id)
-				: [...selectedIds, id];
+		const replaces = !answering && !joint;
+		answering = true;
+		if (replaces) {
+			selectedIds = selectedIds.length === 1 && selectedIds[0] === id ? [] : [id];
 			return;
 		}
-		selectedIds = selectedIds.length === 1 && selectedIds[0] === id ? [] : [id];
+		selectedIds = selectedIds.includes(id)
+			? selectedIds.filter((candidate) => candidate !== id)
+			: [...selectedIds, id];
 	}
 
 	// Applying is what closes this card, so by the time the `finally` runs the
@@ -489,8 +478,8 @@
 
 	// When the roster gains the performer just added from the card, select the
 	// new chip and move focus onto it so Enter immediately applies. A new name
-	// follows the rule a press does: it is the answer, or joins it with
-	// `Together` on.
+	// follows the rule a press does: it replaces the chips lit on open, and
+	// joins the ones pressed since.
 	$effect(() => {
 		const expected = pendingAddName;
 		if (expected === undefined) {
@@ -504,8 +493,9 @@
 		const performer = performers[index];
 		if (performer) {
 			const current = untrack(() => selectedIds);
-			if (!untrack(() => together)) selectedIds = [performer.id];
+			if (!answering) selectedIds = [performer.id];
 			else if (!current.includes(performer.id)) selectedIds = [...current, performer.id];
+			answering = true;
 		}
 		activeIndex = index;
 		void tick().then(focusActive);
@@ -554,8 +544,6 @@
 				: null;
 		const addButton =
 			event.target instanceof HTMLElement ? event.target.closest('.add-voice') : null;
-		const togetherButton =
-			event.target instanceof HTMLElement ? event.target.closest('.together') : null;
 		switch (event.key) {
 			case 'ArrowRight':
 			case 'ArrowDown':
@@ -574,11 +562,6 @@
 					pressAdd();
 					break;
 				}
-				if (togetherButton) {
-					event.preventDefault();
-					together = !together;
-					break;
-				}
 				if (!performerButton) {
 					break;
 				}
@@ -593,11 +576,6 @@
 				if (addButton) {
 					event.preventDefault();
 					pressAdd();
-					break;
-				}
-				if (togetherButton) {
-					event.preventDefault();
-					together = !together;
 					break;
 				}
 				if (!performerButton) {
@@ -717,30 +695,6 @@
 					aria-label="New performer name"
 					onkeydown={handleAddInputKeydown}
 				/>
-			{/if}
-			{#if showsTogether}
-				<!-- The segmented control's vocabulary for a pressed button: off it is
-				     the quiet tier, on it is raised into the default tier with its
-				     glyph filled, so the state survives greyscale and `aria-pressed`
-				     carries it for a reader. Drawn after every named voice and before
-				     the unknown ones, which no press can combine with anybody. -->
-				<button
-					type="button"
-					class="button together"
-					class:button--quiet={!together}
-					data-picker-chip
-					aria-pressed={together}
-					tabindex={togetherIndex === activeIndex ? 0 : -1}
-					onclick={() => (together = !together)}
-					onfocus={() => (activeIndex = togetherIndex)}
-					{@attach describeControl(() => ({
-						label: 'Choose several performers who sing this together',
-						shortcut: 'Shift+click a name'
-					}))}
-				>
-					<UsersIcon aria-hidden="true" size={14} weight={together ? 'fill' : 'regular'} />
-					Together
-				</button>
 			{/if}
 			{#each shownUnknownSlots as slot, unknownIndex (slot)}
 				<!-- No dot: the dot is an identity's colour, and an unknown voice's
@@ -1065,17 +1019,8 @@
 		font-weight: var(--font-weight-bold);
 	}
 
-	.unknown-voice--new :global(svg),
-	.together :global(svg) {
+	.unknown-voice--new :global(svg) {
 		flex: none;
-	}
-
-	/* The switch keeps the roster row's compact height, so turning it on raises
-	   it in place and moves no chip. */
-	.together {
-		flex: none;
-		min-height: var(--control-height-sm);
-		padding: var(--space-1) var(--space-2-5);
 	}
 
 	/* The last row of the card, under the answer it is about. It spans the card
