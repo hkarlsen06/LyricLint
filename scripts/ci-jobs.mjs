@@ -14,7 +14,7 @@ export const RELEASE_GATES = [
 	'build',
 	'checks',
 	'lint',
-	'assistant',
+	'node tests',
 	...shards('unit', 3),
 	...shards('e2e chromium', 6),
 	...shards('e2e webkit', 6)

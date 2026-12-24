@@ -87,13 +87,16 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx eslint . --concurrency 2
 
-  assistant:
-    name: assistant
+  # The Vitest files that need no browser, and the assistant's own suite.
+  node:
+    name: node tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test:unit -- --run --project server
       - run: bun run assistant:test
 
   unit:
@@ -110,7 +113,8 @@ jobs:
       - run: bun install --frozen-lockfile
       # The runner image already has Chromium's system libraries.
       - run: bunx playwright install --only-shell chromium
-      - run: bun run test:unit -- --run --shard=${{ matrix.shard }}
+      # Excluding by name keeps a project added later in this job.
+      - run: bun run test:unit -- --run --project '!server' --shard=${{ matrix.shard }}
 
   e2e:
     name: e2e ${{ matrix.browser }} ${{ matrix.shard }}
