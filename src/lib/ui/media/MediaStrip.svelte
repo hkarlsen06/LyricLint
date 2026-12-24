@@ -706,7 +706,7 @@
 		keyboard to press them on (the coarse-pointer blocks below).
 	-->
 				<span class="media-strip__hint" role="group" aria-label="Keys while syncing">
-					<span class="media-strip__key"><kbd>Space</kbd> tap</span>
+					<span class="media-strip__key"><kbd>Space</kbd> when the next line starts</span>
 					<span class="media-strip__key"><kbd>{takeBackKey}</kbd> take back</span>
 					<span class="media-strip__key">
 						<kbd>Esc</kbd>

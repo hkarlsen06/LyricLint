@@ -626,7 +626,7 @@ describe('MediaStrip', () => {
 					.join(' ')
 			);
 		expect(entries()).toEqual([
-			'Space tap',
+			'Space when the next line starts',
 			expect.stringMatching(/^(Backspace|⌫) take back$/u),
 			'Esc play',
 			expect.stringMatching(/^(Ctrl\+Alt\+S|⌃⌥S) stop$/u)

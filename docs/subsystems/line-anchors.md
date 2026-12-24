@@ -136,15 +136,23 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   class starts with `&`: naming `.cm-editor` asks for an editor inside the editor and matches
   nothing. `line-anchoring.svelte.test.ts` reads the computed style, since the class alone
   proves nothing.
-- A run marks the line the next tap will write. The caret's row is that line only until the
-  first tap and the line just timed after it, so `lyricSyncNextLine` reads the tap's own
-  choice (`stampableFrom`, armed or not, nothing past a scope's end) and `lineNumberMarkers`
-  classes that line's number cell `ll-sync-next`. The theme draws a triangle in the cell's
-  trailing padding, against the rail: a shape, so the state does not rest on the accent hue,
-  and no width, so entering a run moves no column. The strip's run slot carries the run's four
-  keys as text (`Space` tap, `Backspace` take back, `Esc` pause or play by tape state,
-  `Ctrl+Alt+S` stop), hidden on coarse pointers. Pinned in `line-anchoring.svelte.test.ts`
-  and `MediaStrip.svelte.test.ts`.
+- A run has one highlight, the line being sung. The user reads along that line and taps on
+  hearing the next one start, so nothing marks the line below it. (Superseded: a pointer on the
+  line the next tap would write, all run long. It drew the eye off the line being read.) The
+  highlight is the playhead's own mark, and during a run it follows the taps, not the saved
+  times: `lyricSync` provides `syncRunLine`, which `currentLineStart` reads first, so a retime
+  pass does not light the next line at its old moment. The theme lifts the caret's neutral row
+  off that line, because its inset shadow painted over the band.
+- Before a run's first tap no row is lit (`ll-sync-waiting`), and the line the tap will write
+  has its number cell classed `ll-sync-start`, read off the tap's own choice (`stampableFrom`,
+  nothing past a scope's end). The theme draws a triangle in the cell's trailing padding, on
+  the number's baseline and centred on `1cap`, so it is level with the figures: a shape, so the
+  state does not rest on the accent hue, and no width, so entering a run moves no column. A
+  resumed run starts on a timed line and never draws it.
+- The strip's run slot carries the run's four keys as text (`Space` when the next line starts,
+  `Backspace` take back, `Esc` pause or play by tape state, `Ctrl+Alt+S` stop), hidden on
+  coarse pointers. Pinned with the two rules above in `line-anchoring.svelte.test.ts` and
+  `MediaStrip.svelte.test.ts`.
 - Switching lyric profiles ends a sync run in the profile transaction, including when both
   profiles show identical text. The callback carries the explicit `profile` exit reason so the
   shell preserves playback and playhead; the format announcement says that sync ended. Metadata

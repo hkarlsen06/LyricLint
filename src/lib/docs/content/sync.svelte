@@ -16,9 +16,9 @@
 		The song plays from the start, and the caret waits on the first lyric line.
 	</li>
 	<li>
-		Press <Keys combo="Space" /> as each line starts, or press <strong>Tap</strong>. Section headers
-		and blank lines are skipped. A small arrow beside a line number points at the line your next
-		tap will time. The highlighted line is the one you just timed.
+		A small arrow points at the line the run starts on. Press <Keys combo="Space" /> when you hear
+		that line start, or press <strong>Tap</strong>. The line lights up. Read along it, and tap again
+		when you hear the next line start. Section headers and blank lines are skipped.
 	</li>
 	<li>
 		Tapped too early or too late? <Keys combo="Backspace" /> takes the last tap back and backs the song

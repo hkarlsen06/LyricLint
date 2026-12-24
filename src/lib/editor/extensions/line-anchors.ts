@@ -488,7 +488,22 @@ const currentLineGutterMarker = new (class extends GutterMarker {
 	override elementClass = 'll-current-line-gutter';
 })();
 
+/**
+ * The line a sync run has reached, which the mark follows while one is on.
+ *
+ * `undefined` with no run, when the mark is the playhead's; `null` before a
+ * run's first tap, when nothing is being sung yet as far as the run knows. In
+ * a run the taps say which line is being sung, and the saved times do not: a
+ * pass over a song that already has times would otherwise light the next line
+ * at its old moment, before the tap that is about to move it.
+ */
+export const syncRunLine = Facet.define<number | null, number | null | undefined>({
+	combine: (values) => values[0]
+});
+
 function currentLineStart(state: EditorState): number | undefined {
+	const run = state.facet(syncRunLine);
+	if (run !== undefined) return run ?? undefined;
 	const { currentFrom } = state.field(lineAnchorField);
 	return currentFrom === undefined ? undefined : state.doc.lineAt(currentFrom).from;
 }
@@ -1709,14 +1724,14 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 			}
 			return RangeSet.of(marks, true);
 		}),
-		EditorView.decorations.compute([lineAnchorField], (state) => {
+		EditorView.decorations.compute([lineAnchorField, syncRunLine], (state) => {
 			const from = currentLineStart(state);
 			if (from === undefined) return Decoration.none;
 			const rested = state.field(lineAnchorField).washRested;
 			return Decoration.set((rested ? currentLineRested : currentLine).range(from));
 		}),
 		restWashAfterPause,
-		gutterLineClass.compute([lineAnchorField], (state) => {
+		gutterLineClass.compute([lineAnchorField, syncRunLine], (state) => {
 			const from = currentLineStart(state);
 			return from === undefined ? RangeSet.empty : RangeSet.of(currentLineGutterMarker.range(from));
 		}),
@@ -1788,7 +1803,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 				}
 				return new TimeGutterMarker(
 					found?.time,
-					found?.from === field.currentFrom,
+					found !== undefined && currentLineStart(view.state) === line.from,
 					found !== undefined && adjustingLineStart(view.state) === line.from,
 					found !== undefined &&
 						field.derived.size > 0 &&
@@ -1796,7 +1811,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 				);
 			},
 			// The playhead arrives several times a second and almost never crosses an
-			// anchor. Keying the rebuild on `currentFrom` rather than on the time is
+			// anchor. Keying the rebuild on the marked line rather than on the time is
 			// the difference between a rebuild per tick and a rebuild per line.
 			lineMarkerChange: (update) => {
 				const before = update.startState.field(lineAnchorField);
@@ -1804,7 +1819,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 				return (
 					before.anchors !== after.anchors ||
 					before.derived !== after.derived ||
-					before.currentFrom !== after.currentFrom ||
+					currentLineStart(update.startState) !== currentLineStart(update.state) ||
 					before.adjusting !== after.adjusting ||
 					(before.playhead === undefined) !== (after.playhead === undefined)
 				);

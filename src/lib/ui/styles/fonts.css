@@ -123,6 +123,11 @@
  *   regular 400 → Regular    medium 500 → Medium(500)
  *   semibold 600 → SemiBold(600)    bold 700 / heavy 750 → Bold(700)
  *
+ * The 600 cuts are the packaged files without their `VDMX` table, which no
+ * other cut has. Chromium on Linux reads it in place of the shared metrics and
+ * made a semibold line box taller, so a line number dropped a pixel whenever
+ * its row became the active one. Strip it again after re-vendoring.
+ *
  * The italic split sits at 500, so a medium italic draws the 600 italic.
  *
  * Italics ship only where the editor uses them: performer style slots render
