@@ -132,6 +132,10 @@ jobs:
       - name: Install Chromium
         if: matrix.browser == 'chromium'
         run: bunx playwright install --only-shell chromium
+      # Listed before the wait for the build, so it costs the run no time.
+      - name: Choose this shard's Chromium tests
+        if: matrix.browser == 'chromium'
+        run: bun scripts/e2e-shard.mjs chromium ${{ matrix.shard }} > "$RUNNER_TEMP/shard-tests.txt"
       - name: Read the runner image
         if: matrix.browser == 'webkit'
         id: image
@@ -217,9 +221,16 @@ jobs:
           name: site.tzst
           skip-decompress: true
       - run: tar --zstd -xf site.tzst
-      - run: >-
+      - name: Run this shard's Chromium tests
+        if: matrix.browser == 'chromium'
+        run: bunx playwright test --project=chromium --test-list="$RUNNER_TEMP/shard-tests.txt"
+        env:
+          PLAYWRIGHT_PREBUILT: '1'
+          RELEASE_REVISION: ${{ github.sha }}
+      - if: matrix.browser == 'webkit'
+        run: >-
           bunx playwright test
-          --project=${{ matrix.browser == 'webkit' && 'mobile-webkit' || 'chromium' }}
+          --project=mobile-webkit
           --shard=${{ matrix.shard }}
         env:
           PLAYWRIGHT_PREBUILT: '1'
