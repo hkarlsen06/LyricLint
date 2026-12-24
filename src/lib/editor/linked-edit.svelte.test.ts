@@ -384,6 +384,9 @@ it('clears one dot when its line number is pressed, and changes no lyric', async
 	await waitFor(() => expect(dots().map((dot) => dot.textContent)).toEqual(before.slice(1)));
 	expect(shownControlHint()).toBeUndefined();
 	expect(text()).toBe(lyrics);
+	// Take the pointer off the line numbers. CodeMirror measures on a gutter mouse event and can
+	// drop a key typed in the same frame, so a pointer left here loses the next test's typing.
+	await userEvent.hover(view.container.querySelector('.cm-content')!);
 });
 
 describe('where the receipt sits', () => {
