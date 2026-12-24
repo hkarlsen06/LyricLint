@@ -8,8 +8,8 @@ The time from push to live site is the slowest gate plus the publication itself.
 | `build` | The one site build, shared with E2E and the deploy |
 | `checks` | Type checks, `perf:test`, oxlint, Prettier |
 | `lint` | ESLint |
-| `assistant` | Release-script tests, then the Worker's type check and tests |
-| `unit 1/3` to `3/3` | The whole Vitest suite, sharded by file |
+| `node tests` | The Vitest files that need no browser, release-script tests, then the Worker's type check and tests |
+| `unit 1/3` to `3/3` | Every other Vitest project, in Chromium, sharded by file |
 | `e2e chromium 1/6` to `6/6` | The `chromium` Playwright project |
 | `e2e webkit 1/6` to `6/6` | The `mobile-webkit` Playwright project |
 | `deploy` | Production pushes only |
@@ -32,7 +32,11 @@ set themselves up, and poll the run's jobs through `scripts/ci-jobs.mjs`.
   `RELEASE_GATES` before anything reaches Cloudflare. A gate that ends as anything but success
   fails the deploy at once. A superseded run stops waiting and releases the publication lock.
 - `RELEASE_GATES` is what makes a job a gate. `scripts/ci-jobs.test.mjs` compares it with the
-  workflow, so a job that is added, renamed or resharded without updating the list fails `assistant`.
+  workflow, so a job that is added, renamed or resharded without updating the list fails `node tests`.
+
+Vitest runs the `server` project before the browser projects, so in a shared job the browser waits
+for every Node file and then for its own startup. The `node tests` job takes all of `server`, and the
+`unit` shards take everything else with `--project '!server'`.
 
 GitHub's Free plan runs 20 jobs at once, and a production push uses all 20. Adding a job or shard
 makes another one queue, so merge or remove one first.
