@@ -5,8 +5,15 @@ import { expect, test, type Page } from '@playwright/test';
 const lrc =
 	'[00:12.00]Papirlykter over vannet\n[00:16.40]Hvert et vindu bærer lys\n[01:02.25]Hold på havnen, hold på natten\n';
 
+/** The document itself: a drawn line can also hold a badge counting its findings. */
 async function lyrics(page: Page): Promise<string[]> {
-	return page.locator('.cm-content .cm-line').allInnerTexts();
+	return page.locator('.cm-content').evaluate((el) => {
+		const node = el as HTMLElement & {
+			cmView?: { view: import('@codemirror/view').EditorView };
+			cmTile?: { view: import('@codemirror/view').EditorView };
+		};
+		return (node.cmView ?? node.cmTile)!.view.state.doc.toString().split('\n');
+	});
 }
 
 test('opens an .lrc file with its times and exports the same file back', async ({ page }) => {
