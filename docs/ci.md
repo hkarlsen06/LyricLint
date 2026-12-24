@@ -275,6 +275,17 @@ through a Date-only clock adjustment; browser timers and rendering stay real.
 Each shard uploads its retry traces when trace files exist, including recovered flakes;
 clean first-attempt runs do not upload an empty debugging artifact.
 
+### Chromium shards
+
+`scripts/e2e-shard.mjs` picks each Chromium shard's tests and passes them with `--test-list`.
+Playwright's `--shard` cuts the suite into consecutive runs of tests, which left the slow Musixmatch
+and landing-page specs together: shards with equal test counts ran from 19 to 38 seconds. The script
+lists every test, orders them by a hash of their full title, and deals them out one at a time.
+
+Playwright skips a list line that matches nothing without complaint. The script therefore fails on a
+title it cannot write in that format, such as one containing `›` or surrounding spaces. WebKit keeps
+`--shard`, because its few long cases already spread evenly.
+
 ### Widths
 
 Each E2E case costs a cold page load, about two seconds, so repeat one across widths only where the

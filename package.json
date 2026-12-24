@@ -27,7 +27,7 @@
 		"harper:rules": "bun scripts/harper-rules.mjs",
 		"assistant:corpus": "bun scripts/generate-rules-context.ts",
 		"sources:freshness": "bun scripts/check-source-freshness.ts",
-		"assistant:test": "bun test scripts/ci-jobs.test.mjs scripts/check-assistant-deployment.test.mjs scripts/check-assistant-release.test.mjs scripts/production-release.test.mjs && cd services/rules-assistant && bun install --frozen-lockfile && bun run check && bun run test",
+		"assistant:test": "bun test scripts/ci-jobs.test.mjs scripts/e2e-shard.test.mjs scripts/check-assistant-deployment.test.mjs scripts/check-assistant-release.test.mjs scripts/production-release.test.mjs && cd services/rules-assistant && bun install --frozen-lockfile && bun run check && bun run test",
 		"assistant:deploy": "bun scripts/request-production-deploy.mjs",
 		"perf:test": "bun test scripts/performance/*.test.mjs scripts/check-production-release.test.mjs",
 		"release:check": "bun scripts/check-production-release.mjs"
