@@ -134,9 +134,26 @@ jobs:
         run: |
           echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
           echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "playwright=$(jq -r .version node_modules/playwright/package.json)" >> "$GITHUB_OUTPUT"
+      # The installed files, for this exact image and Playwright version. Anything else
+      # falls through to apt below; see docs/ci.md.
+      - name: Restore WebKit's system libraries
+        if: matrix.browser == 'webkit'
+        id: libraries
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/webkit-libraries
+          key: webkit-libraries-${{ steps.image.outputs.os }}-${{ steps.image.outputs.version }}-${{ steps.image.outputs.playwright }}
+      - name: Install WebKit
+        if: steps.libraries.outputs.cache-hit == 'true'
+        run: |
+          bunx playwright install webkit &
+          download=$!
+          scripts/webkit-libraries.sh restore ~/webkit-libraries/libraries.tzst
+          wait "$download"
       # Ubuntu's mirror sometimes sends these 140 MB at 0.2 MB/s; see docs/ci.md.
       - name: Restore WebKit's Ubuntu packages
-        if: matrix.browser == 'webkit'
+        if: matrix.browser == 'webkit' && steps.libraries.outputs.cache-hit != 'true'
         id: packages
         uses: actions/cache/restore@v6
         with:
@@ -144,13 +161,14 @@ jobs:
           key: webkit-packages-${{ steps.image.outputs.os }}-${{ steps.image.outputs.version }}
           restore-keys: webkit-packages-${{ steps.image.outputs.os }}-
       - name: Install WebKit and its system libraries
-        if: matrix.browser == 'webkit'
+        if: matrix.browser == 'webkit' && steps.libraries.outputs.cache-hit != 'true'
         # A stale Google apt index must not block Ubuntu packages; see docs/ci.md.
         run: |
           for source in /etc/apt/sources.list.d/*; do
             if grep -qsE 'https?://dl\.google\.com/linux/chrome' "$source"; then sudo rm "$source"; fi
           done
           if [ -d ~/webkit-packages ]; then sudo cp ~/webkit-packages/*.deb /var/cache/apt/archives/; fi
+          scripts/webkit-libraries.sh mark
           bunx playwright install webkit &
           download=$!
           bunx playwright install-deps webkit
@@ -159,7 +177,8 @@ jobs:
       - name: Collect WebKit's Ubuntu packages
         if: >-
           matrix.browser == 'webkit' && matrix.shard == '1/6' &&
-          github.ref == 'refs/heads/main' && steps.packages.outputs.cache-hit != 'true'
+          github.ref == 'refs/heads/main' && steps.libraries.outputs.cache-hit != 'true' &&
+          steps.packages.outputs.cache-hit != 'true'
         id: collect
         run: |
           sudo apt-get autoclean
@@ -172,6 +191,19 @@ jobs:
         with:
           path: ~/webkit-packages
           key: ${{ steps.packages.outputs.cache-primary-key }}
+      # A different shard from the one above, so neither pays for both archives.
+      - name: Collect WebKit's system libraries
+        if: >-
+          matrix.browser == 'webkit' && matrix.shard == '6/6' &&
+          github.ref == 'refs/heads/main' && steps.libraries.outputs.cache-hit != 'true'
+        id: collect-libraries
+        run: scripts/webkit-libraries.sh save ~/webkit-libraries/libraries.tzst
+      - name: Save WebKit's system libraries
+        if: steps.collect-libraries.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/webkit-libraries
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
       - name: Wait for the built site
         env:
           GH_TOKEN: ${{ github.token }}
