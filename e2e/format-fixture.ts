@@ -16,6 +16,11 @@ export async function importPrimary(page: Page, text: string, profile: ProfileId
 		ignoredDiagnostics: [],
 		conversion
 	});
+	// Before hydration this press opens the native disclosure without drawing the file input.
+	await expect(page.locator('[data-entrance-pending]')).toHaveAttribute(
+		'data-entrance-pending',
+		'false'
+	);
 	await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
 	await page.locator('input[type=file][accept*=".lls"]').setInputFiles({
 		name: 'primary.lls',

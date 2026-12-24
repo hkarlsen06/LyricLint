@@ -64,6 +64,8 @@ async function setup() {
 	await waitFor(() =>
 		expect(view.container.querySelectorAll('.ll-section-link-marker')).toHaveLength(3)
 	);
+	// A late font swap changes every line's height, which these tests compare.
+	await document.fonts.ready;
 	const text = () => editor.getSnapshot().text;
 	const select = async (from: number) => {
 		editor.focus();
