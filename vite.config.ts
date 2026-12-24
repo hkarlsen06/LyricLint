@@ -561,8 +561,8 @@ export default defineConfig(({ mode }) => ({
 					 * suite with slower individual files would saturate a pool this one
 					 * leaves idle.
 					 *
-					 * The `server` project is deliberately uncapped: its 85 files are the
-					 * bulk of the run and a node worker is cheap enough to have one per core.
+					 * The `server` project is uncapped in CI: its 85 files are the bulk of the
+					 * run and a node worker is cheap enough to have one per core.
 					 */
 					maxWorkers: 4,
 					/**
@@ -591,9 +591,10 @@ export default defineConfig(({ mode }) => ({
 					name: 'server',
 					environment: 'node',
 					// Group 0, so these run before the browser project; see the note on
-					// `sequence.groupOrder` there. Deliberately no `maxWorkers`: a node worker
-					// is cheap enough to have one per core, and these 85 files are the bulk of
-					// the run.
+					// `sequence.groupOrder` there. CI gets one worker per core, because a node
+					// worker is cheap and these files are the bulk of the run. A developer's
+					// Mac is shared with other agents' builds, so a run there takes four.
+					maxWorkers: process.env.CI ? undefined : 4,
 					sequence: { groupOrder: 0 },
 					include: ['src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
