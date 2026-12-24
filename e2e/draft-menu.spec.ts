@@ -61,7 +61,9 @@ const test = base.extend<{
 			await openDrafts(page);
 			await expect(page.getByRole('button', { name: /^Rename / })).toHaveCount(0);
 			const originalRow = await actions(page, title);
-			await originalRow.getByRole('button', { name: `Duplicate ${title}`, exact: true }).press('Enter');
+			await originalRow
+				.getByRole('button', { name: `Duplicate ${title}`, exact: true })
+				.press('Enter');
 			const copy = `${title} copy`;
 			await expect(page.getByRole('textbox', { name: "'Scribe title", exact: true })).toHaveValue(
 				copy
