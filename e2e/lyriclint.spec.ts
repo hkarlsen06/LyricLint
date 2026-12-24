@@ -606,7 +606,8 @@ test('shared reference search finds warning text and preserves URL state', async
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText('A common English misspelling');
 	await expect(rows.first().locator('.reference-description')).toBeVisible();
-	await rows.first().locator(':scope > a').click();
+	// The unfiltered list can also open on one matching row, whose link lacks the scope.
+	await rows.first().locator(':scope > a[href*="scope=rules"]').click();
 	await expect(page).toHaveURL(
 		/\/guidelines\/checks\/spelling-english-common\/\?q=definately&scope=rules$/u
 	);
