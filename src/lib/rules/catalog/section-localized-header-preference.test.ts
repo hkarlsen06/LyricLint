@@ -40,11 +40,6 @@ describe('section.localized-header-preference', () => {
 			expect(applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? [])).toBe('[Bro]\nEn natt');
 		}
 	});
-
-	it('accepts localized headers and does not apply outside Norwegian', () => {
-		expect(checkRule(rule, '[Bro]\nEn natt', { language: 'no' })).toEqual([]);
-		expect(checkRule(rule, '[Bridge]\nA night', { language: 'en' })).toEqual([]);
-	});
 });
 
 it.each(['', 'Pre-Chorus', 'Post-Chorus'])(

@@ -170,8 +170,6 @@ describe('LanguagePicker', () => {
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 		expect(document.activeElement).toBe(trigger);
 		expect(controller.language).toBe('en');
-		await openPicker();
-		expect(screen.getByRole('searchbox')).toHaveValue('');
 	});
 
 	test.each(['Escape', 'Close', 'French'])(

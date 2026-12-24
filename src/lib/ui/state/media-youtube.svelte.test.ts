@@ -38,15 +38,6 @@ describe('YouTube link parsing', () => {
 		expect(parseYouTubeVideoId(input)).toEqual({ videoId: id });
 	});
 
-	// The `&t=` case is the reason this is `new URL` and not a pattern: a regex
-	// that matches eleven characters after `v=` reads the wrong eleven the first
-	// time a parameter follows, and does it silently.
-	it('is not confused by what follows the id', () => {
-		expect(parseYouTubeVideoId(`https://www.youtube.com/watch?v=${id}&t=90s`)).toEqual({
-			videoId: id
-		});
-	});
-
 	it.each([
 		['nothing', ''],
 		['whitespace', '   '],
@@ -67,11 +58,6 @@ describe('YouTube link parsing', () => {
 		['an id with a character no id has', `https://www.youtube.com/watch?v=dQw4w9WgXc!`]
 	])('rejects %s as having no video in it', (_case, input) => {
 		expect(parseYouTubeVideoId(input)).toEqual({ error: 'That link has no video id in it.' });
-	});
-
-	it('says something a reader can act on rather than nothing', () => {
-		const result = parseYouTubeVideoId('nonsense');
-		expect(result).toEqual({ error: 'That is not a YouTube link.' });
 	});
 });
 

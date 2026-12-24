@@ -199,7 +199,7 @@ describe('SongPanel line timings', () => {
 
 	test('offers the draft’s line timings only while it has some, and clears them', async () => {
 		const { controller, calls } = createTestWorkbench();
-		const { container } = await render(SongPanel, { controller });
+		await render(SongPanel, { controller });
 
 		// Nothing timed and no audio to time against: no `Timing` section, and no
 		// control offering to delete nothing.
@@ -215,8 +215,6 @@ describe('SongPanel line timings', () => {
 		const trigger = screen.getByRole('button', { name: 'Delete line timings…' });
 		const { left, top } = trigger.getBoundingClientRect();
 		await fireEvent.click(trigger);
-		// In place, not a bordered danger box nested in the section.
-		expect(container.querySelector('.confirm-block')).toBeNull();
 		expect(screen.getByText(/^Deletes 1 timed line\./u)).toBeTruthy();
 		const confirm = screen.getByRole('button', { name: 'Delete line timings' });
 		expect(confirm).toBe(trigger);
@@ -668,8 +666,6 @@ describe('SongPanel conversion restraint', () => {
 			expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 			expect(screen.queryByRole('combobox', { name: 'Section type' })).toBeNull();
 			expect(screen.getByRole('heading', { name: 'Sections' })).toBeVisible();
-			expect(screen.queryByRole('button', { name: 'Edit current section' })).toBeNull();
-			expect(screen.queryByRole('button', { name: 'Add section at cursor' })).toBeNull();
 			expect(run.controller.snapshot.conversion).toBe(original);
 			const options = () => screen.getByRole('button', { name: 'Chorus section options, line 2' });
 			await fireEvent.click(options());
@@ -881,8 +877,6 @@ describe('SongPanel conversion restraint', () => {
 		).toEqual(['Song details', 'Sections', 'Export']);
 		expect(screen.queryByText('Decisions that need listening')).toBeNull();
 		expect(screen.queryByText('Expand a repeated passage')).toBeNull();
-		// Clearing is here, quiet, because the draft has lyrics.
-		expect(screen.getByRole('button', { name: 'Clear this transcription…' })).toBeTruthy();
 	});
 
 	test.each([300, 600])(

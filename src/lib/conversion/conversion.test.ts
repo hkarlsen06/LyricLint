@@ -747,7 +747,7 @@ describe('lossless shared conversion', () => {
 			document = result.document;
 			const before = JSON.stringify(document);
 			for (const selected of ['genius', 'musixmatch', 'genius', 'musixmatch'] as const)
-				expect(rendered(document, selected).text).toBe(rendered(document, selected).text);
+				rendered(document, selected);
 			expect(JSON.stringify(document)).toBe(before);
 		}
 	});

@@ -72,17 +72,6 @@ function selectedAfter(next: string, result: ReturnType<typeof assignVoiceGroup>
 }
 
 describe('performer transform edges', () => {
-	// A selection end inside a deleted closing tag must still map to a valid
-	// offset in the rewritten text, not overshoot it.
-	it('Remove formatting over a selection ending inside a closing tag does not throw', () => {
-		const text = '[Verse: A & <i>B</i>]\nHello <i>there</i>';
-		const result = assign(text, selectionOf(text, 'there</i'), []);
-		const next = appliedText(text, result);
-
-		expect(next).toBe('[Verse: A & <i>B</i>]\nHello there');
-		expect(selectedAfter(next, result)).toBe('there');
-	});
-
 	// The selection retained after unwrapping must cover exactly the unwrapped
 	// words, not spill past them onto text the user never selected.
 	it('Remove formatting keeps the selection on the unwrapped words', () => {

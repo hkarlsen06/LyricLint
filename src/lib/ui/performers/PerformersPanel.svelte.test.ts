@@ -224,16 +224,12 @@ describe('PerformersPanel', () => {
 
 	// A styled slot the header does not name is an unknown voice, reported once
 	// by `performer.inline-mismatch` and offered in the picker, never a roster
-	// identity. The panel used to grow an "Unresolved voices" section for it,
-	// fed by placeholder performers the import minted; both are retired, and the
-	// document and roster stay exactly as they were.
-	test('gives an unmatched styled voice no section and no roster row', async () => {
+	// identity: the document and roster stay exactly as they were.
+	test('gives an unmatched styled voice no roster row', async () => {
 		const text = '[Chorus: Avery]\nA long plain lyric with <i>an unmatched styled voice</i>';
 		const { controller } = createTestWorkbench({ text, performers: [] });
 		await render(PerformersPanel, { controller });
 
-		expect(screen.queryByRole('heading', { name: 'Unresolved voices' })).toBeNull();
-		expect(screen.queryByText('Unresolved voice 2')).toBeNull();
 		expect(controller.performers.map((entry) => entry.displayName)).toEqual(['Avery']);
 		expect(controller.snapshot.text).toBe(text);
 	});

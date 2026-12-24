@@ -14,9 +14,7 @@ const withCover = () => appleStore({ artwork: coverTemplate });
 describe('MediaArtwork', () => {
 	/*
 	 * The compact row is the only shape: thumbnail, title over artist, and the
-	 * mark at the far end. The stage this band used to expand into, and the fold
-	 * that remembered it, are gone, so nothing here may draw a second transport
-	 * or a chevron.
+	 * mark at the far end.
 	 */
 	it('draws one compact row: thumbnail, title over artist, and the mark', async () => {
 		const { media } = await withCover();
@@ -40,10 +38,6 @@ describe('MediaArtwork', () => {
 		expect(thumb.right).toBeLessThanOrEqual(meta.getBoundingClientRect().left);
 		expect(aside.getBoundingClientRect().left).toBeGreaterThan(meta.getBoundingClientRect().right);
 		expect(aside.querySelector('.media-attribution__apple')).not.toBeNull();
-
-		// No second transport and no fold: the row is a row.
-		expect(document.querySelector('.media-artwork__controls')).toBeNull();
-		expect(document.querySelector('.media-artwork__toggle')).toBeNull();
 
 		// Bigger than caption type: these two lines are the row.
 		expect(parseFloat(getComputedStyle(meta).fontSize)).toBeGreaterThan(12);

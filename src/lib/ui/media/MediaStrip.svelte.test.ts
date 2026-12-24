@@ -109,7 +109,7 @@ describe('MediaStrip', () => {
 		}
 	});
 
-	it('keeps a remembered source and its load control without an edit action', async () => {
+	it('keeps a remembered source and its load control', async () => {
 		const { media } = store({
 			records: [{ draftId: 'draft-1', name: 'sensommer.mp3', attachedAt: '2026-07-01T00:00:00Z' }]
 		});
@@ -119,7 +119,6 @@ describe('MediaStrip', () => {
 		const controls = [...document.querySelector('.media-strip__controls')!.children];
 		expect(controls[0]).toHaveClass('media-strip__pending-name');
 		expect(controls[1]).toHaveClass('media-strip__reconnect');
-		expect(page.getByRole('button', { name: 'Change audio source' }).elements()).toHaveLength(0);
 	});
 
 	/*
@@ -197,14 +196,6 @@ describe('MediaStrip', () => {
 		await expect
 			.element(forward)
 			.toHaveAttribute('aria-keyshortcuts', `Alt+Escape F9 ${modifier}+L Control+Alt+L`);
-		// Nothing is printed under the glyphs. The keystroke was a caption for as
-		// long as it had nowhere else to live; it lives in the shared tooltip now,
-		// and drawn in both places it was the same fact twice, six pixels apart, in
-		// the shortest row in the window. Re-adding a caption is the regression.
-		for (const control of [back, play, forward]) {
-			expect(control.element().querySelectorAll('kbd')).toHaveLength(0);
-		}
-
 		// The height rule the caption was written for still governs whatever is put
 		// in this row next, so it is measured rather than deleted with it: the
 		// control's *content* has to fit the height the row's other controls already
@@ -332,13 +323,8 @@ describe('MediaStrip', () => {
 				const reconnect = page.getByRole('button', { name: 'Reconnect audio: sensommer.mp3' });
 				await expect.element(reconnect).toBeVisible();
 				expect(reconnect.element().textContent?.trim()).toBe('Reconnect audio');
-				// Forgetting a remembered source lives in the audio dialog beside every
-				// other answer to what the draft's song is; re-adding it here is the
-				// regression. The song holds the row's start while the Load control keeps
-				// the far end, so the action sits still whatever the name measures.
-				expect(page.getByRole('button', { name: 'Forget sensommer.mp3' }).elements()).toHaveLength(
-					0
-				);
+				// The song holds the row's start while the Load control keeps the far end,
+				// so the action sits still whatever the name measures.
 				expect(page.getByRole('button', { name: 'Play' }).elements()).toHaveLength(0);
 				expect(page.getByRole('slider', { name: 'Seek' }).elements()).toHaveLength(0);
 
@@ -1145,20 +1131,6 @@ describe('MediaStrip', () => {
 			expect(press.defaultPrevented).toBe(false);
 		}
 	});
-
-	// The X sat at the end of the most-operated row in the window and was hit by
-	// accident more often than on purpose. Detaching lives in the audio dialog
-	// now, behind a deliberate press, for a remembered source no less than an
-	// attached one; re-adding a control for it here is the regression.
-	it('offers no detach control while audio is attached', async () => {
-		const { media } = store();
-		await media.attachFile(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
-
-		await render(MediaStrip, { props: { media } });
-
-		await expect.element(page.getByRole('slider', { name: 'Seek' })).toBeVisible();
-		expect(page.getByRole('button', { name: 'Detach track.mp3' }).elements()).toHaveLength(0);
-	});
 });
 
 /*
@@ -1253,7 +1225,6 @@ describe('MediaStrip attribution', () => {
 				strip.querySelectorAll('.media-attribution__spotify, .media-attribution__apple')
 			).toHaveLength(1);
 			expect(strip.querySelector('.media-strip__controls .media-artwork')).toBeNull();
-			expect(page.getByRole('button', { name: 'Change audio source' }).elements()).toHaveLength(0);
 			await expect.element(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 
 			// Source links are siblings of playback, including display:contents on

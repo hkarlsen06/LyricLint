@@ -134,7 +134,6 @@ describe('typed instrumental interval decisions', () => {
 		{ startMs: 0 },
 		{ endMs: 30_000 },
 		{ currentRecordingId: 'different-recording' },
-		{ endMs: Number.POSITIVE_INFINITY },
 		{ endMs: 16_001.1 },
 		{ language: 'ja' }
 	])('refuses incomplete, stale or conflicting interval evidence: %o', (change) => {

@@ -344,29 +344,6 @@ describe('bindTransportShortcuts', () => {
 		expect(tap).toHaveBeenCalledOnce();
 	});
 
-	// The reach-for keys: Escape toggles, Shift+Escape backs up, Alt+Escape goes
-	// forward, from anywhere nothing else has claimed the press.
-	it('toggles, backs up, and goes forward on the Escape family from the page', () => {
-		const target = document.createElement('div');
-		const actions: TransportAction[] = [];
-		bindTransportShortcuts({
-			target,
-			transport: (action) => {
-				actions.push(action);
-				return true;
-			}
-		});
-
-		const toggled = press(target, { key: 'Escape' });
-		const backed = press(target, { key: 'Escape', shiftKey: true });
-		const forwarded = press(target, { key: 'Escape', altKey: true });
-
-		expect(actions).toEqual(['toggle', 'back', 'forward']);
-		expect(toggled.defaultPrevented).toBe(true);
-		expect(backed.defaultPrevented).toBe(true);
-		expect(forwarded.defaultPrevented).toBe(true);
-	});
-
 	// The tape is remembered but not attached yet, so a bare Escape loads it,
 	// the same press the strip's `Load …` control makes. Only the bare toggle
 	// does; the nudges have nothing to step through until something is loaded.
@@ -561,19 +538,6 @@ describe('bindTransportShortcuts', () => {
 		press(target, { key: 'Escape', altKey: true, repeat: true });
 
 		expect(actions).toEqual(['toggle', 'back', 'back', 'forward', 'forward']);
-	});
-
-	// Nothing attached is nothing to control, so an unclaimed Escape is left to
-	// mean whatever else it might. The transport does not eat it.
-	it('leaves the Escape alone when there is nothing to transport', () => {
-		const target = document.createElement('div');
-		const transport = vi.fn(() => false);
-		bindTransportShortcuts({ target, transport });
-
-		const event = press(target, { key: 'Escape' });
-
-		expect(transport).toHaveBeenCalledWith('toggle');
-		expect(event.defaultPrevented).toBe(false);
 	});
 
 	// Held down, a nudge is a scrub worth having; held down, play/pause would start

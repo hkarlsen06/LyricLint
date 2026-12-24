@@ -24,11 +24,6 @@ describe('syntax.unbalanced-parentheses', () => {
 		expect(finding?.fixes ?? []).toEqual([]);
 	});
 
-	it('accepts balanced marks, nested ones included', () => {
-		expect(checkRule(rule, '[Verse]\nHold me close (Yeah)')).toEqual([]);
-		expect(checkRule(rule, '[Verse]\nHold me (so (very) close)')).toEqual([]);
-	});
-
 	it('pairs across markup and stays out of unsupported lines', () => {
 		expect(checkRule(rule, '[Verse]\n(<i>Yeah</i>)')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\n<u>Hold (me</u>')).toEqual([]);

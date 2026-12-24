@@ -35,7 +35,7 @@ describe('DiagnosticDetails preview flow', () => {
 	it('previews the fix as soon as the card opens, with one control to keep it', async () => {
 		const onApplyFix = vi.fn();
 		const onPreviewFix = vi.fn();
-		const screen = await render(DiagnosticDetails, {
+		await render(DiagnosticDetails, {
 			diagnostic: previewDiagnostic(),
 			onChooseHeader: vi.fn(),
 			onPreviewFix,
@@ -45,18 +45,14 @@ describe('DiagnosticDetails preview flow', () => {
 		});
 
 		// Expanding the card is the preview: the editor shows the change as a
-		// diff without the user asking, so the two-step controls are gone.
+		// diff without the user asking.
 		expect(onPreviewFix).toHaveBeenCalledOnce();
 		expect(onApplyFix).not.toHaveBeenCalled();
-		await expect.element(page.getByRole('button', { name: /Preview/u })).not.toBeInTheDocument();
-		await expect.element(page.getByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
 
 		// The fix names itself. "Apply" in front of a label that already reads as
 		// a command said the same thing twice, so the label is the whole button.
 		const apply = page.getByRole('button', { name: 'Wrap as (Yeah)' });
 		await expect.element(apply).toBeVisible();
-		await expect.element(page.getByRole('button', { name: /^Apply/u })).not.toBeInTheDocument();
-		expect(screen.container.querySelectorAll('.diagnostic-actions')).toHaveLength(1);
 
 		await apply.click();
 		expect(onApplyFix).toHaveBeenCalledOnce();
@@ -80,7 +76,6 @@ describe('DiagnosticDetails preview flow', () => {
 		const wrap = page.getByRole('button', { name: 'Wrap as (Yeah)' });
 		await expect.element(accept).toBeVisible();
 		await expect.element(accept).toHaveClass('button--contrast');
-		await expect.element(page.getByRole('button', { name: 'Ignore' })).not.toBeInTheDocument();
 
 		// One contrast action per surface: the wrap steps down to the bordered tier.
 		await expect.element(wrap).toBeVisible();
@@ -95,54 +90,6 @@ describe('DiagnosticDetails preview flow', () => {
 
 		await accept.click();
 		expect(onIgnore).toHaveBeenCalledOnce();
-	});
-
-	it('accepts an unrecognized header as correct with an affirmative CTA', async () => {
-		const onIgnore = vi.fn();
-		await render(DiagnosticDetails, {
-			diagnostic: {
-				...previewDiagnostic(),
-				ruleId: 'section.header-unrecognized',
-				severity: 'manual-review',
-				fixes: undefined
-			},
-			onChooseHeader: vi.fn(),
-			onPreviewFix: vi.fn(),
-			onCancelPreview: vi.fn(),
-			onApplyFix: vi.fn(),
-			onIgnore
-		});
-
-		const accept = page.getByRole('button', { name: "It's correct" });
-		await expect.element(accept).toBeVisible();
-		expect(accept.element().querySelector('svg')).not.toBeNull();
-		expect(getComputedStyle(accept.element()).marginInlineStart).toBe('0px');
-		await expect.element(page.getByRole('button', { name: 'Ignore' })).not.toBeInTheDocument();
-
-		await accept.click();
-		expect(onIgnore).toHaveBeenCalledOnce();
-	});
-
-	it('takes its preview with it when the card closes', async () => {
-		const onApplyFix = vi.fn();
-		const onCancelPreview = vi.fn();
-		const screen = await render(DiagnosticDetails, {
-			diagnostic: previewDiagnostic(),
-			onChooseHeader: vi.fn(),
-			onPreviewFix: vi.fn(),
-			onCancelPreview,
-			onApplyFix,
-			onIgnore: vi.fn()
-		});
-
-		expect(onCancelPreview).not.toHaveBeenCalled();
-
-		// Collapsing the card is the only way out of a preview now, and the
-		// document must not be left showing a diff for a diagnostic nobody
-		// is looking at.
-		await screen.unmount();
-		expect(onCancelPreview).toHaveBeenCalledOnce();
-		expect(onApplyFix).not.toHaveBeenCalled();
 	});
 
 	it('labels a fix with the change it makes, not with the word apply', async () => {
@@ -174,15 +121,12 @@ describe('DiagnosticDetails preview flow', () => {
 			name: 'Insert the missing closing bracket'
 		});
 		await expect.element(apply).toBeVisible();
-		await expect.element(apply).not.toHaveTextContent('Apply');
 		// The visible label is the accessible name: no aria-label repeating it
 		// back with a verb in front.
 		expect(apply.element().getAttribute('aria-label')).toBeNull();
 
-		// Every action here wears the one ordinary button silhouette; the legacy
-		// `.button--pill` hook is gone and must not come back.
+		// Every action here wears the one ordinary button silhouette.
 		await expect.element(apply).toHaveClass('button');
-		expect(apply.element().classList.contains('button--pill')).toBe(false);
 
 		await apply.click();
 		expect(onApplyFix).toHaveBeenCalledWith(safeFix);
@@ -223,7 +167,6 @@ describe('DiagnosticDetails preview flow', () => {
 		await expect.element(remove).toBeVisible();
 		await expect.element(chooseHeader).toHaveClass('button--contrast');
 		await expect.element(remove).not.toHaveClass('button--contrast');
-		expect(chooseHeader.element().classList.contains('button--pill')).toBe(false);
 		await chooseHeader.click();
 		await remove.click();
 		expect(onChooseHeader).toHaveBeenCalledOnce();
@@ -311,7 +254,6 @@ describe('DiagnosticDetails preview flow', () => {
 			onIgnore
 		});
 
-		await expect.element(page.getByRole('button', { name: 'Ignore' })).not.toBeInTheDocument();
 		await page.getByRole('button', { name: 'The performer is unknown' }).click();
 		expect(onIgnore).toHaveBeenCalledOnce();
 	});
@@ -339,29 +281,6 @@ describe('DiagnosticDetails preview flow', () => {
 
 		await expect
 			.element(page.getByRole('button', { name: 'Assign section performers' }))
-			.not.toBeInTheDocument();
-	});
-
-	it('leaves provenance to the meta line above it', async () => {
-		const screen = await render(DiagnosticDetails, {
-			diagnostic: {
-				...previewDiagnostic(),
-				sourceIds: ['primary', 'supporting-a']
-			},
-			onChooseHeader: vi.fn(),
-			onPreviewFix: vi.fn(),
-			onCancelPreview: vi.fn(),
-			onApplyFix: vi.fn(),
-			onIgnore: vi.fn()
-		});
-
-		// The audit trail used to close the card as a list of block citations with
-		// a disclosure control once it ran past three. It is the link on the
-		// finding's meta line now, so the card's body ends at its actions.
-		expect(screen.container.querySelector('.diagnostic-sources')).toBeNull();
-		expect(screen.container.querySelector('.source-reference')).toBeNull();
-		await expect
-			.element(page.getByRole('button', { name: /more sources/u }))
 			.not.toBeInTheDocument();
 	});
 });

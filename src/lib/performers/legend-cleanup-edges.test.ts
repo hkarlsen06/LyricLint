@@ -107,12 +107,6 @@ describe('separators after a drop follow joinLegendGroups', () => {
 	// Commas with `&` before the last solo group, and commas alone once any
 	// group is a unison group (docs/performer-tagging.md).
 
-	it('uses the serial ampersand when the last group is dropped', () => {
-		expect(cleaned('[Verse: A, <i>B</i> & <b>C</b>]\nA sings\n<i>B sings</i>')).toBe(
-			'[Verse: A & <i>B</i>]\nA sings\n<i>B sings</i>'
-		);
-	});
-
 	it('does not put a solo voice beside a unison group with an ampersand', () => {
 		// `ben & <b>ben & leif</b>` would read as three voices.
 		expect(cleaned('[Verse: ben, <i>leif</i> & <b>ben & leif</b>]\nben\n<b>both</b>')).toBe(

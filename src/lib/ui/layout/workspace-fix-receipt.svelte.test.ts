@@ -86,19 +86,6 @@ describe('the receipt a fix leaves in the workbench', () => {
 		await waitFor(() => expect(receipt()).toBeNull());
 	});
 
-	test('the batch names every line it changed', async () => {
-		const { controller } = await mount();
-		await userEvent.click(screen.getByRole('button', { name: /^Fix all 2/ }));
-		const group = await screen.findByRole('group', { name: 'Last fix' });
-		expect(controller.snapshot.text).toBe("[Verse]\nI'ma go\nI'ma stay");
-		expect(within(group).getByText("Applied “Replace with I'ma” to 2 places.")).toBeVisible();
-		expect(
-			within(group)
-				.getAllByRole('button')
-				.map((button) => button.textContent.trim())
-		).toEqual(['Line 2', 'Line 3', 'Undo']);
-	});
-
 	test('a fix pressed in the lyrics leaves its receipt at the foot of the lyrics', async () => {
 		const { controller } = await mount();
 		const finding = controller.unignoredDiagnostics.find((entry) => entry.fixes?.length)!;

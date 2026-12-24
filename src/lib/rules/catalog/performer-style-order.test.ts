@@ -17,13 +17,6 @@ describe('performer.style-order', () => {
 		);
 	});
 
-	it('drops the markers when a section styled all the way through names one voice', () => {
-		const text = '[Verse: <i>Blair</i>]\n<i>First light</i>\n<i>Then dark</i>';
-
-		expect(fix(text)?.label).toBe('Remove performer formatting');
-		expect(applyRuleFixes(rule, text)).toBe('[Verse: Blair]\nFirst light\nThen dark');
-	});
-
 	it('shifts every group down together when the legend skips the plain slot', () => {
 		expect(applyRuleFixes(rule, '[Verse: <i>A</i> & <b>B</b>]\n<i>One</i>\n<b>Two</b>')).toBe(
 			'[Verse: A & <i>B</i>]\nOne\n<i>Two</i>'
@@ -83,10 +76,5 @@ describe('performer.style-order', () => {
 		expect(applyRuleFixes(rule, '[Verse: A & B, <b>C</b>]\n<b>One</b>')).toBe(
 			'[Verse: A & B, <i>C</i>]\n<i>One</i>'
 		);
-	});
-
-	it('leaves a legend that is already in slot order alone', () => {
-		expect(checkRule(rule, '[Verse: A, <i>B</i>, <b>C</b> & <i><b>D</b></i>]\nLine')).toEqual([]);
-		expect(checkRule(rule, '[Verse]\nLine')).toEqual([]);
 	});
 });

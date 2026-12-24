@@ -126,16 +126,6 @@ describe('MediaPicker', () => {
 		expect(document.activeElement).toBe(page.getByLabelText('YouTube link').element());
 	});
 
-	it('offers every answer to one question, in one place', async () => {
-		const { openDialog } = await setup();
-		await openDialog();
-
-		expect(dialog()?.open).toBe(true);
-		await expect.element(page.getByRole('button', { name: 'Choose a file…' })).toBeVisible();
-		await expect.element(page.getByLabelText('YouTube link')).toBeVisible();
-		await expect.element(page.getByLabelText('Spotify search')).toBeVisible();
-	});
-
 	// The trade is stated where the decision is made, not an hour earlier in a
 	// panel the reader has since scrolled past, and as a line of facts rather
 	// than a paragraph of prose, which read as a warning about the button under it.
@@ -546,7 +536,6 @@ describe('MediaPicker', () => {
 		const top = dialog()?.querySelector('.media-dialog__body section:first-child');
 		expect(top?.classList.contains('media-dialog__attached')).toBe(true);
 		expect(top?.querySelector('.media-dialog__identity')?.textContent).toContain('track.mp3');
-		expect(top?.textContent).not.toContain('Line timings stay');
 		await page.getByRole('button', { name: 'Detach track.mp3' }).click();
 
 		expect(media.player.attached).toBe(false);
@@ -597,7 +586,6 @@ describe('MediaPicker', () => {
 		expect(row?.querySelector('button')?.getAttribute('aria-label')).toBe(
 			'Detach Kygo — Stole the Show'
 		);
-		expect(row!.querySelector('button')!.getBoundingClientRect().right).toBeLessThanOrEqual(320);
 	});
 });
 

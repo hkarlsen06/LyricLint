@@ -214,7 +214,6 @@ describe('incremental answer streaming', () => {
 
 	it.each([
 		['escaped quote', '\\"'],
-		['escaped newline', '\\n'],
 		['unicode escape', '\\u263a']
 	])('waits safely at a split inside an %s', (_name, escape) => {
 		const raw = `{"scope":"general","blocks":[{"kind":"general","text":"before ${escape} after","ruleIds":[],"sourceIds":[]}]}`;

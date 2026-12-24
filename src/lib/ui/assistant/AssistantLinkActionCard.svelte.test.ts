@@ -39,7 +39,7 @@ function assistantStub(): AssistantState {
 afterEach(cleanup);
 
 describe('an assistant section-link action card', () => {
-	test('states the operation and note in words without an editor diff', async () => {
+	test('states the operation and note in words', async () => {
 		const { container } = await render(AssistantLinkActionCard, {
 			action: action(),
 			assistant: assistantStub(),
@@ -47,7 +47,6 @@ describe('an assistant section-link action card', () => {
 		});
 		expect(container.textContent).toContain('Link [Chorus] and [Chorus] (2nd)');
 		expect(container.textContent).toContain('These copies repeat the same words.');
-		expect(container.querySelector('.assistant-proposal__diff')).toBeNull();
 	});
 
 	test('approve and reject call the store and settled outcomes replace the controls', async () => {

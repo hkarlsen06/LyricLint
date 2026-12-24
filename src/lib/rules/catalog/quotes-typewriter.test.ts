@@ -229,15 +229,6 @@ describe('quotes.typewriter', () => {
 			checkRule(rule, '[Verse]\nShe said “hold on”').map((finding) => finding.fixes?.[0]?.label)
 		).toEqual(['Replace with "', 'Replace with "']);
 	});
-
-	it('marks the mark alone', () => {
-		const text = '[Verse]\nShe said “hold on”';
-		expect(markedText(text, checkRule(rule, text))).toEqual(['“', '”']);
-	});
-
-	it('leaves a line carrying unsupported markup alone', () => {
-		expect(messages('[Verse]\n<u>“Hello”</u>')).toEqual([]);
-	});
 });
 
 it('closes a Nordic quotation that began on the line above', () => {

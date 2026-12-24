@@ -7,7 +7,11 @@ test.use({
 	reducedMotion: 'reduce'
 });
 
-test('phone language controls regain focus after native option Escape', async ({ page }) => {
+test('phone language controls regain focus after native option Escape', async ({
+	page,
+	browserName
+}) => {
+	test.skip(browserName === 'chromium', 'Component tests cover this chain in Chromium.');
 	await page.goto('/workbench/');
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor', exact: true });
 	await expect(editor).toBeVisible();

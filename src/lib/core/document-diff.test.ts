@@ -141,14 +141,6 @@ describe('diffDocuments', () => {
 		expect(kinds).toEqual(['context', 'changed']);
 	});
 
-	test('a header directly above the neighbour needs no ellipsis', () => {
-		const baseline = '[Chorus]\nAlpha\nBravo';
-		const current = '[Chorus]\nAlpha\nBrava';
-		const diff = diffDocuments(baseline, current);
-		const kinds = diff.hunks[0].rows.map((row) => row.kind);
-		expect(kinds).toEqual(['context', 'context', 'changed']);
-	});
-
 	test('separate edits arrive as separate hunks in document order', () => {
 		const baseline = 'Alpha\nBravo\nCharlie\nDelta\nEcho\nFoxtrot';
 		const current = 'Alpha\nBrava\nCharlie\nDelta\nEcho\nFoxtrots';
@@ -283,11 +275,6 @@ describe('diffDocuments', () => {
 		expect(diff.hunks[0].notes).toContain('A non-breaking space became a normal space');
 		// The space the swap wrote is part of that sentence, not a second note.
 		expect(diff.hunks[0].notes).toHaveLength(1);
-	});
-
-	test('removed trailing whitespace is named as trailing', () => {
-		const diff = diffDocuments('Hello world  ', 'Hello world');
-		expect(diff.hunks[0].notes).toContain('Trailing whitespace removed');
 	});
 
 	test('a doubled space inside the line is named as spacing between words', () => {

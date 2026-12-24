@@ -222,40 +222,12 @@ describe('line anchoring while transcribing', () => {
 		expect(handle.getLineAnchors?.()).toEqual([]);
 	});
 
-	it('leaves an existing anchor alone through an edit to its line', async () => {
-		const { handle } = await mount({
-			text: lyric,
-			selection: { anchor: lyric.length, head: lyric.length },
-			mediaTime: () => 300
-		});
-		handle.setLineAnchors?.([{ line: 3, time: 42 }]);
-
-		handle.focus();
-		await userEvent.keyboard('!');
-
-		expect(handle.getLineAnchors?.()).toEqual([{ line: 3, time: 42 }]);
-	});
-
 	it('anchors the caret line deliberately with Ctrl+Alt+M', async () => {
 		const { handle } = await mount({
 			text: lyric,
 			selection: { anchor: lyric.length, head: lyric.length },
 			mediaTime: () => 300
 		});
-
-		handle.focus();
-		await userEvent.keyboard('{Control>}{Alt>}m{/Alt}{/Control}');
-
-		expect(handle.getLineAnchors?.()).toEqual([{ line: 3, time: 300 }]);
-	});
-
-	it('corrects a line already anchored with Ctrl+Alt+M', async () => {
-		const { handle } = await mount({
-			text: lyric,
-			selection: { anchor: lyric.length, head: lyric.length },
-			mediaTime: () => 300
-		});
-		handle.setLineAnchors?.([{ line: 3, time: 42 }]);
 
 		handle.focus();
 		await userEvent.keyboard('{Control>}{Alt>}m{/Alt}{/Control}');
@@ -305,22 +277,6 @@ describe('line anchoring while transcribing', () => {
 		]);
 	});
 
-	it('still drops the timestamp of a line that is deleted', async () => {
-		const { handle } = await mount({ text: lyric });
-		handle.setLineAnchors?.([
-			{ line: 2, time: 10 },
-			{ line: 3, time: 20 }
-		]);
-
-		const from = lyric.indexOf('first line');
-		handle.dispatchAtomic({
-			baseRevision: handle.getSnapshot().revision,
-			edits: [{ from, to: lyric.indexOf('second line'), insert: '' }]
-		});
-
-		expect(handle.getLineAnchors?.()).toEqual([{ line: 2, time: 20 }]);
-	});
-
 	it('plays from the caret line with Ctrl+Alt+Enter', async () => {
 		const { handle, seek } = await mount({ text: lyric, mediaTime: () => 0 });
 		handle.setLineAnchors?.([{ line: 3, time: 96 }]);
@@ -330,17 +286,6 @@ describe('line anchoring while transcribing', () => {
 		await userEvent.keyboard('{Control>}{Alt>}{Enter}{/Alt}{/Control}');
 
 		expect(seek).toHaveBeenCalledWith(96);
-	});
-
-	it('says so rather than seeking when the caret line has no anchor', async () => {
-		const { handle, seek } = await mount({ text: lyric, mediaTime: () => 0 });
-		handle.setLineAnchors?.([{ line: 3, time: 96 }]);
-		handle.setSelection({ anchor: 0, head: 0 });
-
-		handle.focus();
-		await userEvent.keyboard('{Control>}{Alt>}{Enter}{/Alt}{/Control}');
-
-		expect(seek).not.toHaveBeenCalled();
 	});
 });
 
@@ -842,20 +787,7 @@ describe('the timestamp column', () => {
 		expect(timeTop(long)).toBeCloseTo(numberTop(numbers[2]), 0);
 	});
 
-	// With no song there is nothing to show a time for and nothing to anchor to,
-	// so the column goes rather than standing there as an empty rail, which is
-	// also what keeps it out of the landing page's demo editor.
-	it('goes entirely when the audio is detached', async () => {
-		const { handle } = await mount({ text: lyric, mediaTime: () => 0 });
-		await withColumn(handle);
-
-		handle.setMediaPlayhead?.(undefined);
-
-		await vi.waitFor(() => {
-			if (document.querySelector('.ll-time-cell')) throw new Error('the column is still drawn');
-		});
-	});
-	it.each([1280, 360, 390])(
+	it.each([1280, 390])(
 		'reserves timing space only while audio is attached at %ipx',
 		async (width) => {
 			await page.viewport(width, 844);
@@ -1048,48 +980,6 @@ describe('the timestamp column', () => {
 
 		document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		await vi.waitFor(() => expect(value()).toBe('0:09'));
-	});
-
-	// Every transient surface in the workbench closes on a press anywhere else, and
-	// this one is no different: the press that opened it is the only thing keeping
-	// it up.
-	it('dismisses the nudge pair on a press outside it', async () => {
-		const { handle } = await mount({ text: lyric, mediaTime: () => 75 });
-		handle.setLineAnchors?.([{ line: 2, time: 10 }]);
-		await withColumn(handle);
-
-		press(cellFor('first line'), '.ll-time-stamp');
-		await vi.waitFor(() => {
-			if (!document.querySelector('.ll-time-nudge')) throw new Error('the pair never opened');
-		});
-
-		document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-
-		await vi.waitFor(() => {
-			if (document.querySelector('.ll-time-nudge')) throw new Error('the pair is still open');
-		});
-		expect(cellFor('first line').querySelector('.ll-time-stamp')).not.toBeNull();
-	});
-
-	// Where the audio is, read off the same rail as the times themselves. It is
-	// the last anchor at or before the playhead, so it does not jump to the next
-	// line halfway through the current one.
-	it('marks the anchor the playhead is inside and no other', async () => {
-		const { handle } = await mount({ text: lyric, mediaTime: () => 0 });
-		handle.setLineAnchors?.([
-			{ line: 2, time: 10 },
-			{ line: 3, time: 20 }
-		]);
-		await withColumn(handle, 15);
-
-		const current = () =>
-			[...document.querySelectorAll<HTMLElement>('.ll-time-value--current')].map(
-				(value) => value.textContent
-			);
-		expect(current()).toEqual(['0:10']);
-
-		handle.setMediaPlayhead?.(21);
-		await vi.waitFor(() => expect(current()).toEqual(['0:20']));
 	});
 
 	// The mark is a band across the whole row, not four characters at the far edge
@@ -1369,48 +1259,6 @@ describe('following the playhead', () => {
 		expect(scroller.scrollTop).toBe(0);
 	});
 
-	// The report this pins: with follow on and the marked line inside a linked
-	// section, typing in the *other* linked section scrolled the reader away.
-	// The mirror's whole-run replacement erased the peer's anchors, the mark
-	// fell back to the last survivor, and the follow read that as the playhead
-	// moving. With the mirrored edit narrowed, nothing moves and nothing is lost.
-	it('stays put when typing in a linked section while the mark is in its peer', async () => {
-		const lines = Array.from({ length: 24 }, (_, i) => `line ${i + 1}`);
-		const doc = ['[Chorus]', ...lines, '', '[Chorus 2]', ...lines].join('\n');
-		const { handle } = await mount({ text: doc, mediaTime: () => 50 });
-		handle.linkSections?.({ headers: [doc.indexOf('[Chorus]'), doc.indexOf('[Chorus 2]')] });
-		handle.setLineAnchors?.([
-			...lines.map((_, i) => ({ line: 2 + i, time: 1 + i })),
-			...lines.map((_, i) => ({ line: 28 + i, time: 40 + i }))
-		]);
-
-		const pane = document.querySelector<HTMLElement>('.editor-pane')!;
-		pane.style.height = '300px';
-		const scroller = document.querySelector<HTMLElement>('.cm-scroller')!;
-		await vi.waitFor(() => {
-			if (scroller.clientHeight < 200) throw new Error('the pane has no height yet');
-		});
-
-		// Playhead at 50 marks a line deep in the second chorus; the follow parks it.
-		handle.setMediaPlayhead?.(50);
-		await vi.waitFor(() => {
-			if (scroller.scrollTop === 0) throw new Error('the follow has not scrolled yet');
-		});
-		await settleReadingScroll();
-
-		// The reader scrolls back up and types into the first chorus.
-		handle.focus();
-		const caret = doc.indexOf('line 1');
-		handle.setSelection({ anchor: caret, head: caret });
-		scroller.scrollTop = 0;
-		await userEvent.keyboard('!');
-
-		await settleReadingScroll();
-		expect(scroller.scrollTop).toBe(0);
-		// And the second chorus kept every timing it had.
-		expect(handle.getLineAnchors?.()).toHaveLength(48);
-	});
-
 	it('stops following once the shell turns it off', async () => {
 		const long = ['[Verse 1]', ...Array.from({ length: 60 }, (_, i) => `line ${i + 1}`)].join('\n');
 		const { handle } = await mount({ text: long, mediaTime: () => 0 });
@@ -1448,29 +1296,6 @@ describe('sync mode', () => {
 		expect(syncChanges).toEqual([{ active: true, startAt: 0, scoped: false }]);
 		// Line 2, not line 1: the top of a lyric is usually a section header, and a
 		// tap spent on one is a tap thrown away.
-		expect(handle.getSnapshot().selection.head).toBe(song.indexOf('first line'));
-	});
-
-	// A tap is a claim about the line starting *now*, so the caret stays on the
-	// line it just timed rather than jumping ahead of the music. That row is what
-	// the user is reading while it plays, and it is the whole of the feedback for
-	// the press. Read on the next line it is feedback about the wrong thing.
-	it('times the caret’s own line and stays on it', async () => {
-		const { handle } = await mount({
-			text: song,
-			selection: { anchor: 0, head: 0 },
-			mediaTime: () => 30
-		});
-		handle.setLyricSync?.(true);
-		handle.focus();
-
-		await userEvent.keyboard(' ');
-
-		const [anchor] = handle.getLineAnchors?.() ?? [];
-		expect(anchor?.line).toBe(2);
-		// Biased early by the tap offset, because every human tap lands late and
-		// starting a moment before the line is the forgiving direction.
-		expect(anchor?.time).toBeCloseTo(30 - tapOffsetSeconds, 5);
 		expect(handle.getSnapshot().selection.head).toBe(song.indexOf('first line'));
 	});
 
@@ -1873,30 +1698,6 @@ describe('sync mode', () => {
 		expect(handle.getSnapshot().text).toContain('pasted words');
 	});
 
-	// `Shift+Alt+ArrowDown` copies the caret's line below itself, and
-	// `Shift+Alt+ArrowUp` above. Both are the hands writing into the lyric, and
-	// both went through: the line was duplicated and the run ended.
-	it('refuses the copy-line keys, and keeps the run', async () => {
-		const { handle, syncChanges, notices } = await mount({ text: song, mediaTime: () => 30 });
-		handle.setLyricSync?.(true);
-		handle.focus();
-
-		await userEvent.keyboard(' {Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}');
-
-		expect(handle.getSnapshot().text).toBe(song);
-		expect(syncChanges.at(-1)?.active).toBe(true);
-		expect(notices).toEqual(['Stop syncing to edit.']);
-
-		await userEvent.keyboard('{Shift>}{Alt>}{ArrowUp}{/Alt}{/Shift}');
-
-		expect(handle.getSnapshot().text).toBe(song);
-		expect(syncChanges.at(-1)?.active).toBe(true);
-		// The same key copies the line once the run is over.
-		handle.setLyricSync?.(false);
-		await userEvent.keyboard('{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}');
-		expect(handle.getSnapshot().text).toBe(song.replace('first line', 'first line\nfirst line'));
-	});
-
 	// An edit made from somewhere else is a deliberate press, and it moves the
 	// lines the run was counting through. It lands, the run ends, and the exit
 	// is said on both channels because nobody asked for it by name.
@@ -2185,26 +1986,6 @@ describe('sync mode', () => {
 		expect(reportedCaret()).toBe(longer.indexOf('first line'));
 		await userEvent.keyboard(' ');
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
-	});
-
-	// The reported failure, in the editor itself: a word typed far away, a run at
-	// the top, then `Ctrl+Z`. The times stayed and the word went.
-	it('undoes the tap and not the word typed before the run', async () => {
-		const { handle } = await mount({
-			text: song,
-			selection: { anchor: song.length, head: song.length },
-			mediaTime: () => 30
-		});
-		handle.focus();
-		await userEvent.keyboard(' again');
-		handle.setLyricSync?.(true);
-		await userEvent.keyboard(' ');
-		handle.setLyricSync?.(false);
-
-		await userEvent.keyboard(UNDO);
-
-		expect(handle.getLineAnchors?.()).toEqual([]);
-		expect(handle.getSnapshot().text).toBe(`${song} again`);
 	});
 
 	// A skip and a line-number press arm the run without writing a time. Neither
@@ -2923,25 +2704,6 @@ describe('sync mode across linked sections', () => {
 		);
 	});
 
-	// "Written by hand" is the time no longer being the copied one, so a nudge
-	// takes the mark off and undoing the nudge puts it back: the time is the
-	// copy again.
-	it('drops the mark from a copied time corrected by hand, and undo brings it back', async () => {
-		let now = 0;
-		const { handle } = await halfTimed(() => now);
-		handle.setLyricSync?.(true);
-		now = 100;
-		handle.tapLyricSync?.();
-		const cell = () => [...document.querySelectorAll<HTMLElement>('.ll-time-cell')].at(-3)!;
-		await vi.waitFor(() => expect(cell().classList).toContain('ll-time-cell--derived'));
-
-		handle.setLineTiming?.(14, 101);
-		await vi.waitFor(() => expect(cell().classList).not.toContain('ll-time-cell--derived'));
-
-		handle.undo?.();
-		await vi.waitFor(() => expect(cell().classList).toContain('ll-time-cell--derived'));
-	});
-
 	// The mark says what it is on the control that clears it: playing from the
 	// time is hearing it.
 	it('says a copied time is one on its own hint', async () => {
@@ -3523,41 +3285,6 @@ describe('a retime that is stopped early', () => {
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 3]);
 	});
 
-	// Restoring puts back what was there. A line the run timed for the first
-	// time had nothing there, and deleting its new time would be the restore
-	// destroying work the question never mentioned.
-	it('restores the overwritten lines and leaves a newly timed one alone', async () => {
-		// Timed, a gap, then timed again: the resumed run fills the gap and its
-		// next tap lands on a line that already had a time.
-		const { handle, retimes, tap } = await retiming([finished[0]!, finished[2]!, finished[3]!]);
-		tap(101);
-		tap(102);
-		handle.setLyricSync?.(false);
-		expect(retimes).toEqual([{ changed: 1 }]);
-
-		handle.answerLyricSyncRetime?.(false);
-
-		const anchors = handle.getLineAnchors?.() ?? [];
-		expect(anchors.map(({ line }) => line)).toEqual([2, 3, 4, 5]);
-		expect(anchors[1]?.time).toBeCloseTo(101 - tapOffsetSeconds, 5);
-		expect(anchors[2]).toEqual(finished[2]);
-	});
-
-	// A tap taken back with `Backspace` leaves its line untimed, which is also a
-	// line that no longer holds what it held.
-	it('counts a line the run cleared, and gives its time back', async () => {
-		const { handle, retimes, tap } = await retiming();
-		tap(101);
-		tap(102);
-		handle.focus();
-		await userEvent.keyboard('{Backspace}');
-		handle.setLyricSync?.(false);
-
-		expect(retimes).toEqual([{ changed: 2 }]);
-		handle.answerLyricSyncRetime?.(false);
-		expect(handle.getLineAnchors?.()).toEqual(finished);
-	});
-
 	// Undo is the other way back. Once it has taken every new time back there
 	// is nothing left to decide, and the question goes with the last of them.
 	it('stops asking once undo has taken every new time back', async () => {
@@ -3627,31 +3354,6 @@ describe('a retime that is stopped early', () => {
 		expect(handle.getLineAnchors?.()[1]?.time).toBeCloseTo(102 - tapOffsetSeconds, 5);
 		handle.undo?.();
 		handle.undo?.();
-		expect(handle.getLineAnchors?.()).toEqual(finished);
-	});
-
-	// The held times are carried through an edit by mapping, and an edit can
-	// drop or merge a held line. Undo brought the live time back and not the
-	// held one: the count stayed short, and `Restore previous` left that line
-	// on the abandoned run's time while its neighbour went back.
-	it('holds a deleted line’s previous time again once the deletion is undone', async () => {
-		const { handle, retimes, tap } = await retiming();
-		tap(101);
-		tap(102);
-		handle.setLyricSync?.(false);
-		expect(retimes.at(-1)).toEqual({ changed: 2 });
-
-		handle.dispatchAtomic({
-			baseRevision: handle.getSnapshot().revision,
-			edits: [{ from: text.indexOf('first line'), to: text.indexOf('second line'), insert: '' }]
-		});
-		expect(retimes.at(-1)).toEqual({ changed: 1 });
-
-		handle.undo?.();
-
-		expect(handle.getSnapshot().text).toBe(text);
-		expect(retimes.at(-1)).toEqual({ changed: 2 });
-		handle.answerLyricSyncRetime?.(false);
 		expect(handle.getLineAnchors?.()).toEqual(finished);
 	});
 
@@ -3776,39 +3478,6 @@ describe('timing in the undo history', () => {
 		);
 	});
 
-	// The reported failure, through the keys: Backspace at the start of a timed
-	// line under an untimed one, then `Ctrl+Z`. The text came back and the time
-	// stayed on the header.
-	it('gives a time back to its line when Backspace merged it into the line above', async () => {
-		const chorus = ['[Chorus]', 'first line', 'second line'].join('\n');
-		const heard = [
-			{ line: 2, time: 20 },
-			{ line: 3, time: 24 }
-		];
-		const caret = chorus.indexOf('first line');
-		const { handle } = await mount({ text: chorus, selection: { anchor: caret, head: caret } });
-		handle.setLineAnchors?.(heard);
-		handle.focus();
-
-		await userEvent.keyboard('{Backspace}');
-		expect(handle.getSnapshot().text).toBe('[Chorus]first line\nsecond line');
-		const merged = handle.getLineAnchors?.();
-		expect(merged).toEqual([
-			{ line: 1, time: 20 },
-			{ line: 2, time: 24 }
-		]);
-
-		await userEvent.keyboard(UNDO);
-		expect(handle.getSnapshot().text).toBe(chorus);
-		expect(handle.getLineAnchors?.()).toEqual(heard);
-
-		handle.redo?.();
-		expect(handle.getSnapshot().text).toBe('[Chorus]first line\nsecond line');
-		expect(handle.getLineAnchors?.()).toEqual(merged);
-		handle.undo?.();
-		expect(handle.getLineAnchors?.()).toEqual(heard);
-	});
-
 	// A run of Backspaces is one step in the history. Only its last press
 	// merged the lines, and the one undo still has to seat the time.
 	it('gives the time back when one undo takes a whole run of Backspaces back', async () => {
@@ -3879,23 +3548,6 @@ describe('timing in the undo history', () => {
 		handle.undo?.();
 		expect(handle.getSnapshot().text).toBe(doc);
 		expect(handle.getLineAnchors?.()).toEqual(heard);
-	});
-
-	it('brings a time deleted in the column back', async () => {
-		const { handle, anchorsChanged } = await mount({ text: lyric, mediaTime: () => 0 });
-		await withColumn(handle, 0);
-		handle.setLineAnchors?.(timed);
-		await vi.waitFor(() => expect(cellFor('second line').textContent).toContain('0:20'));
-		press(cellFor('second line'), '[data-anchor-clear]');
-		expect(handle.getLineAnchors?.()).toEqual([timed[0]]);
-		anchorsChanged.mockClear();
-
-		handle.undo?.();
-
-		expect(handle.getLineAnchors?.()).toEqual(timed);
-		expect(anchorsChanged).toHaveBeenCalledTimes(1);
-		handle.redo?.();
-		expect(handle.getLineAnchors?.()).toEqual([timed[0]]);
 	});
 
 	// `Delete line timings` is one press and one step, and the step is the

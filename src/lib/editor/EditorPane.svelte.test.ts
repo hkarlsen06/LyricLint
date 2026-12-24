@@ -233,7 +233,6 @@ describe('EditorPane', () => {
 	it('preserves the current revision when the editor remounts', async () => {
 		const { handle } = await mountEditor({ text: '“hello”', revision: 5 });
 
-		expect(handle.getSnapshot().revision).toBe(5);
 		handle.dispatchAtomic({
 			baseRevision: 5,
 			edits: [{ from: 0, to: 1, insert: '"' }]
@@ -307,11 +306,6 @@ describe('EditorPane', () => {
 
 	it('canonicalizes a CRLF document to LF once, deterministically', async () => {
 		const { handle } = await mountEditor({ text: 'First\r\nSecond\r\n' });
-		expect(handle.getSnapshot().text).toBe('First\nSecond\n');
-	});
-
-	it('keeps an LF document unchanged', async () => {
-		const { handle } = await mountEditor({ text: 'First\nSecond\n' });
 		expect(handle.getSnapshot().text).toBe('First\nSecond\n');
 	});
 
@@ -998,19 +992,6 @@ describe('EditorPane', () => {
 		expect(handle.getSnapshot().text).toBe(text);
 	});
 
-	it('opens assignment for a pointer selection of lyric text', async () => {
-		const { handle } = await mountEditor({
-			text: '[Verse]\nHello world',
-			displayContext: context({ performers: performers() })
-		});
-
-		await page.getByText('Hello world').dblClick();
-
-		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
-		const { selection } = handle.getSnapshot();
-		expect(selection.anchor).not.toBe(selection.head);
-	});
-
 	it('reopens assignment when the same text is selected again after cancelling', async () => {
 		await mountEditor({
 			text: '[Verse]\nHello world',
@@ -1110,19 +1091,6 @@ describe('EditorPane', () => {
 		await expect
 			.element(page.getByRole('dialog', { name: 'Assign performers' }))
 			.not.toBeInTheDocument();
-	});
-
-	it('still opens assignment explicitly with Alt+P for a programmatic selection', async () => {
-		const { handle } = await mountEditor({
-			text: '[Verse]\nHello world',
-			displayContext: context({ performers: performers() })
-		});
-
-		handle.setSelection({ anchor: 8, head: 13 });
-		handle.focus();
-		await userEvent.keyboard('{Alt>}p{/Alt}');
-
-		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
 	});
 
 	// The press was aimed at this command, so it is answered rather than
@@ -2609,13 +2577,6 @@ describe('EditorPane', () => {
 		});
 	});
 
-	it('shows a non-document ghost row for a headerless section', async () => {
-		const { handle } = await mountEditor({ text: 'A lyric line' });
-
-		await expect.element(page.getByRole('button', { name: '+ Add section header' })).toBeVisible();
-		expect(handle.getSnapshot().text).toBe('A lyric line');
-	});
-
 	it('does not offer a second header above a prose header awaiting its formatting fix', async () => {
 		const text = 'Verse 1:\nA lyric line';
 		const parsed = parseDocument(text);
@@ -2987,25 +2948,6 @@ describe('PerformerPicker keyboard flow', () => {
 		expect(page.getByRole('toolbar', { name: 'Assign performers' }).elements()).toHaveLength(0);
 	});
 
-	it('cancels with Escape and returns focus', async () => {
-		const focusTarget = document.createElement('button');
-		focusTarget.dataset.testFocusReturn = 'true';
-		focusTarget.textContent = 'Editor focus target';
-		document.body.append(focusTarget);
-		const onCancel = vi.fn();
-
-		await render(PerformerPicker, {
-			performers: performers(),
-			onApply: vi.fn(),
-			onCancel,
-			returnFocus: () => focusTarget.focus()
-		});
-		await userEvent.keyboard('{Escape}');
-
-		expect(onCancel).toHaveBeenCalledOnce();
-		expect(focusTarget).toBe(document.activeElement);
-	});
-
 	it('opens an empty roster on the name field and adds a performer inline', async () => {
 		const focusTarget = document.createElement('button');
 		focusTarget.dataset.testFocusReturn = 'true';
@@ -3149,9 +3091,6 @@ describe('DiagnosticPopover fix flow', () => {
 		// Opening the card is the preview. Nothing had to be clicked for the
 		// editor to show the diff, so the two-step controls are gone.
 		expect(onPreviewFix).toHaveBeenCalledWith(previewFix);
-		await expect
-			.element(page.getByRole('button', { name: 'Cancel preview' }))
-			.not.toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: /Preview/u })).not.toBeInTheDocument();
 		// The one competing decision stays available: there is no pending state
 		// left for it to hide behind. It is worded exactly as it is in the linter

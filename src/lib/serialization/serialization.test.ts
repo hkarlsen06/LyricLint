@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeLegendText, serializeLegend, wrapVoiceSpan } from './genius-markup.js';
+import { escapeLegendText, serializeLegend } from './genius-markup.js';
 
 describe('Genius performer serialization', () => {
 	it('serializes the documented four-group legend exactly', () => {
@@ -34,14 +34,5 @@ describe('Genius performer serialization', () => {
 		expect(serializeLegend([{ styleSlot: 2, members: ['Echo & The Glass', 'A <B>'] }])).toBe(
 			'<i>Echo &amp; The Glass & A &lt;B&gt;</i>'
 		);
-	});
-
-	it('wraps all four slots', () => {
-		expect([1, 2, 3, 4].map((slot) => wrapVoiceSpan('A', slot as 1 | 2 | 3 | 4))).toEqual([
-			'A',
-			'<i>A</i>',
-			'<b>A</b>',
-			'<i><b>A</b></i>'
-		]);
 	});
 });

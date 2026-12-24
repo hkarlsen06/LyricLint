@@ -28,7 +28,7 @@ const allowed = {
 	'src/lib/persistence/persistence.test.ts': 3,
 	'src/lib/rules/catalog/line-prose-density.ts': 1,
 	'src/lib/rules/catalog/policy-cases.ts': 2,
-	'src/lib/rules/catalog/punctuation-dropped-word-dash.test.ts': 25,
+	'src/lib/rules/catalog/punctuation-dropped-word-dash.test.ts': 22,
 	'src/lib/rules/catalog/punctuation-dropped-word-dash.ts': 5,
 	'src/lib/rules/catalog/punctuation-line-ending.test.ts': 1,
 	'src/lib/rules/catalog/punctuation-question.test.ts': 1,

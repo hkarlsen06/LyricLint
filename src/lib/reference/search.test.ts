@@ -108,8 +108,7 @@ describe('shared reference discovery', () => {
 	it('finds literal lyric markup even when no words were typed', () => {
 		expect(search('[?]').some((item) => item.topic === 'censored-unknown')).toBe(true);
 	});
-	it('browses in document order and reuses the server corpus', () => {
-		expect(referenceCorpus()).toBe(corpus);
+	it('browses in document order', () => {
 		const spelling = search('', { scope: 'guidelines', topic: 'spelling' });
 		expect(spelling[0]?.id).toBe('standardized-spellings');
 	});

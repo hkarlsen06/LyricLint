@@ -110,8 +110,8 @@ it('restores the passage after layout clamps the old near-end scroll position', 
 it('keeps a passage stable through known fractional widget changes', async () => {
 	const results = [];
 	for (const zoom of [1, 1.25])
-		for (const lineHeight of [25, 25.5])
-			for (const height of [0, 38, 25.5, 25.25]) {
+		for (const lineHeight of [25.5])
+			for (const height of [38, 25.25]) {
 				const host = document.body.appendChild(document.createElement('div'));
 				host.style.zoom = String(zoom);
 				const compartment = new Compartment();

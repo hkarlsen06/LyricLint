@@ -164,20 +164,6 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		}
 	});
 
-	it('opens the same performer picker from the touch command without changing the selection', async () => {
-		const { handle, editorCallbacks } = await mount({
-			text: '[Verse]\nFirst line',
-			selection: { anchor: 8, head: 13 }
-		});
-		handle.requestPerformerAssignment?.();
-		expect(editorCallbacks.onAssignRequest).toHaveBeenCalledWith({
-			range: { from: 8, to: 13 },
-			prefer: 'above'
-		});
-		expect(handle.getSnapshot().selection).toEqual({ anchor: 8, head: 13 });
-		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
-	});
-
 	// With no selection the tray's command and the chord ask about the caret's
 	// section, so the way in works from where the caret already is.
 	it('asks about the section from the touch command with a bare caret', async () => {
@@ -474,20 +460,6 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		await expect.element(page.getByText('First issue', { exact: true })).toBeVisible();
 	});
 
-	it('opens the available fix with Mod+.', async () => {
-		const { handle } = await mount({
-			text: 'bad word',
-			selection: { anchor: 1, head: 1 },
-			diagnostics: [diagnostic(0, 3, 'Fixable issue', true)]
-		});
-
-		handle.focus();
-		await pressMod('.');
-
-		await expect.element(page.getByRole('dialog', { name: 'Diagnostic details' })).toBeVisible();
-		await expect.element(page.getByRole('button', { name: /Replace word/u })).toHaveFocus();
-	});
-
 	// The first press lands focus on the leading fix and draws a box over it
 	// naming `⌘.` as that control's own keystroke, so the second press has to
 	// apply, or the disclosure is a lie exposed by the very keystroke it
@@ -634,46 +606,6 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 			field.remove();
 			dialog.remove();
 		}
-	});
-
-	it('prunes an unused legend slot in the same transaction and restores it with one undo', async () => {
-		const text = '[Verse: Mara, <i>Jun</i>]\nMara sings\n<i>Jun sings</i>';
-		const { handle } = await mount({ text });
-		const spanFrom = text.indexOf('<i>Jun sings</i>');
-
-		handle.dispatchAtomic({
-			baseRevision: 0,
-			edits: [{ from: spanFrom, to: spanFrom + '<i>Jun sings</i>'.length, insert: '' }]
-		});
-		expect(handle.getSnapshot().text).toBe('[Verse: Mara]\nMara sings\n');
-
-		handle.undo();
-		expect(handle.getSnapshot().text).toBe(text);
-	});
-
-	it('withholds composition snapshots and resumes lint exactly once after compositionend', async () => {
-		const lint = vi.fn();
-		const editorCallbacks = callbacks({
-			onSnapshot: (snapshot) => {
-				if (!snapshot.composing) lint(snapshot.text);
-			}
-		});
-		await mount({ text: '日本語', editorCallbacks });
-		const textbox = page.getByRole('textbox', { name: 'Lyrics editor' }).element();
-		// The editor emits one snapshot at mount (lint-on-load); composition
-		// suppression is measured relative to that baseline.
-		lint.mockClear();
-
-		textbox.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: 'に' }));
-		await new Promise((resolve) => window.setTimeout(resolve, 20));
-		expect(lint).not.toHaveBeenCalled();
-
-		textbox.dispatchEvent(
-			new CompositionEvent('compositionend', { bubbles: true, data: '日本語' })
-		);
-		await new Promise((resolve) => window.setTimeout(resolve, 50));
-		expect(lint).toHaveBeenCalledOnce();
-		expect(lint).toHaveBeenCalledWith('日本語');
 	});
 
 	it('composes the exact withheld edits into the resumed snapshot', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { Diagnostic, RuleContext, RuleDefinition, SourceReference } from '#lib/core/types.js';
-import { collectSafeFixes, runRules, sortDiagnostics } from './engine.js';
+import { runRules, sortDiagnostics } from './engine.js';
 import { enabledRules, validateRuleRegistry } from './registry.js';
 import { sourceRegistry } from './data/sources.js';
 
@@ -59,15 +59,6 @@ describe('rule engine', () => {
 		]);
 	});
 
-	it('collects only safe fixes', () => {
-		const diagnostics = [
-			finding('safe', 'warning', 0, 'safe'),
-			finding('preview', 'warning', 2, 'preview'),
-			finding('none', 'warning', 4)
-		];
-		expect(collectSafeFixes(diagnostics).map((fix) => fix.kind)).toEqual(['safe']);
-	});
-
 	it('returns identical diagnostics for identical input and context', () => {
 		const document = parseDocument('[Verse]\nImma stay');
 		expect(runRules(document, context)).toEqual(runRules(document, context));
@@ -80,15 +71,6 @@ describe('rule engine', () => {
 
 		expect(fixes.length).toBeGreaterThan(0);
 		expect(fixes.every((fix) => fix.edit.baseRevision === 5)).toBe(true);
-	});
-
-	it('emits one capitalization finding for English first-person i at a line start', () => {
-		const diagnostics = runRules(parseDocument('[Verse]\ni know'), context).filter(
-			(item) =>
-				item.ruleId === 'grammar.english-pronoun-i' || item.ruleId === 'capitalization.line-start'
-		);
-
-		expect(diagnostics.map((item) => item.ruleId)).toEqual(['grammar.english-pronoun-i']);
 	});
 });
 

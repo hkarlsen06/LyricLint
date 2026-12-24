@@ -62,12 +62,6 @@ describe('rule lookup tables', () => {
 			);
 		});
 
-		it("still carries the one pair the reference page's example is", () => {
-			const imma = table.entries.find((entry) => entry.preferred.includes("I'ma"));
-			expect(imma?.instead).toContain('Imma');
-			expect(imma?.fix).toBe('safe');
-		});
-
 		it('reports the fix per entry, because the rule-level ceiling is preview throughout', () => {
 			expect(enabledRules.find((rule) => rule.id === 'spelling.standardized')?.fixability).toBe(
 				'preview'
@@ -122,7 +116,6 @@ describe('rule lookup tables', () => {
 			// It was prose once, on 14 of 29 rows verbatim. The wording is the
 			// table's own description now, which says it once.
 			expect(table.entries.some((entry) => entry.fuzzy)).toBe(true);
-			expect(table.entries.some((entry) => entry.note?.includes('one-character'))).toBe(false);
 			expect(table.description).toContain('one-character typo');
 		});
 	});

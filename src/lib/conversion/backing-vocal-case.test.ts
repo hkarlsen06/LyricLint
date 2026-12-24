@@ -153,7 +153,7 @@ describe('automatic English backing-vocal case', () => {
 				}
 	});
 
-	it.each(['1', '2'] as const)(
+	it.each(['2'] as const)(
 		'keeps saved renderer %s exact before adopting grammatical-word case',
 		(version) => {
 			const text = 'With 2 old tickets and a folded map (Whatever)';

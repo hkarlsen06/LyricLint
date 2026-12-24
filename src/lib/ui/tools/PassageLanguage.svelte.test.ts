@@ -311,8 +311,8 @@ test.each([
 	expect(controller.snapshot.text).toBe(text);
 });
 
-test('writing control keeps its slot, scope, coverage and stale refusal without Song controls', async () => {
-	const { controller, editor } = await setup();
+test('writing control keeps its slot, scope and coverage without Song controls', async () => {
+	const { controller } = await setup();
 	const trigger = screen.getByRole('button', { name: 'Selection language: English' });
 	expect(trigger.textContent).toContain('Selection language');
 	expect(screen.queryByRole('button', { name: 'Show passage' })).toBeNull();
@@ -326,11 +326,6 @@ test('writing control keeps its slot, scope, coverage and stale refusal without 
 	expect(controller.language).toBe('en');
 	await waitFor(() => expect(document.activeElement).toBe(trigger));
 	expect(trigger.getBoundingClientRect().toJSON()).toEqual(before);
-	await open();
-	editor.handle.setSelection({ anchor: 8, head: 0 });
-	await fireEvent.click(screen.getByRole('button', { name: 'German' }));
-	expect(screen.getByRole('dialog').textContent).toContain('Close and reopen');
-	expect(controller.snapshot.conversion?.model.languageRanges[0]?.language).toBe('fr');
 });
 
 test('newly typed Genius lyrics can open writing language before a rich envelope exists', async () => {

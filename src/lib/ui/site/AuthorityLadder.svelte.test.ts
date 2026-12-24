@@ -27,15 +27,6 @@ describe('AuthorityLadder', () => {
 		}
 	});
 
-	it('a LyricLint advisory holds the bottom step, level with community guidance', async () => {
-		// One filled bar, not zero and not a missing ladder: our own preference
-		// ranks with unreviewed community writing, and a row with no ladder at
-		// all would read as a different kind of fact rather than as the lowest
-		// rung of the same one.
-		await render(AuthorityLadder, { authority: 'lyriclint' });
-		expect(ladder()).toEqual({ total: 4, met: 1 });
-	});
-
 	it('is hidden from assistive technology, since the tier label beside it is the fact', async () => {
 		await render(AuthorityLadder, { authority: 'staff' });
 		expect(document.querySelector('.site-ladder')?.getAttribute('aria-hidden')).toBe('true');

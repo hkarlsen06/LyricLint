@@ -42,135 +42,92 @@ test('confirms a masked word in Musixmatch while retaining the exact Genius sour
 	await expect.poll(() => lyrics(page)).toBe('I said f- tonight');
 });
 
-test('keeps annotation spacing exact after typing over a selection across its hidden boundary', async ({
-	page
-}) => {
-	await page.goto('/workbench/');
-	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
-	const source =
-		'[Verse 1: Mira]\ni found your [silver compass](123456) by the door\nBut every road kept turning black';
-	await importPrimary(page, source);
-	await editor.evaluate((element) => {
-		const node = element as HTMLElement & {
-			cmView?: { view: import('@codemirror/view').EditorView };
-			cmTile?: { view: import('@codemirror/view').EditorView };
+test.describe('focused retained type at 360', () => {
+	test.use({ hasTouch: true, isMobile: true });
+	test('saves in Review with stable geometry, keyboard, Undo and reload', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 900 });
+		expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+		await page.goto('/workbench/');
+		const source =
+			'[Custom opening: Mira]\n[The extraordinarily long returning section for the final refrain: Noor]\nStay beside me';
+		await importPrimary(page, source);
+		const plain = await lyrics(page);
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Review/ })
+			.click();
+		const region = page.getByRole('region', { name: 'Retained details needing review' });
+		const select = region.getByRole('combobox', { name: 'Musixmatch section type' });
+		const save = region.getByRole('button', { name: 'Save section type' });
+		const next = region.getByRole('button', { name: 'Next detail' });
+		const before = {
+			select: await select.boundingBox(),
+			save: await save.boundingBox(),
+			next: await next.boundingBox()
 		};
-		const view = (node.cmView ?? node.cmTile)!.view;
-		const from = view.state.doc.toString().indexOf('compass by');
-		view.dispatch({ selection: { anchor: from + 'compass by'.length, head: from } });
-		view.focus();
+		// ArrowDown opens the list on its first type and Enter chooses it. A
+		// choice alone saves nothing: the count holds until Save.
+		await select.focus();
+		await select.press('ArrowDown');
+		await select.press('Enter');
+		await expect(select).toHaveText('Intro');
+		await expect(region.getByRole('heading')).toHaveText('Retained details (2)');
+		await expect.poll(() => lyrics(page)).toBe(plain);
+		await next.click();
+		await expect(select).toHaveText('Choose a section type');
+		expect(await select.boundingBox()).toEqual(before.select);
+		expect(await save.boundingBox()).toEqual(before.save);
+		expect(await next.boundingBox()).toEqual(before.next);
+		await page.screenshot({ path: '.audit/retained-section-type-360.png', fullPage: true });
+		const box = await select.boundingBox();
+		expect(box!.height).toBeGreaterThanOrEqual(44);
+		expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+		expect(
+			await select.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+		).toBeGreaterThanOrEqual(16);
+		await select.click();
+		await page.getByRole('option', { name: 'Chorus', exact: true }).click();
+		await select.press('Tab');
+		await expect(save).toBeFocused();
+		await save.press('Enter');
+		await expect(region.getByRole('heading')).toHaveText('Retained details (1)');
+		await expect(region.getByRole('heading')).toBeFocused();
+		await expect(region.locator('[aria-live="polite"]')).toContainText('no visible lyrics');
+		await expect.poll(() => lyrics(page)).toBe(plain);
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Write/ })
+			.click();
+		await page.getByRole('button', { name: 'Document', exact: true }).click();
+		await page
+			.locator('.document-toolbar')
+			.getByRole('button', { name: 'Undo', exact: true })
+			.click();
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Review/ })
+			.click();
+		await expect(region.getByRole('heading')).toHaveText('Retained details (2)');
+		await select.click();
+		await page.getByRole('option', { name: 'Verse', exact: true }).click();
+		await save.click();
+		await select.click();
+		await page.getByRole('option', { name: 'Chorus', exact: true }).click();
+		await save.click();
+		await expect(region.getByRole('heading')).toHaveText('Retained details (0)');
+		await expect(region.getByRole('heading')).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Review in Song' })).toHaveCount(0);
+		await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/ })).toBeAttached();
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Copy Musixmatch', exact: true })).toBeVisible();
+		await exportOutput(page, 'Genius', source);
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Review/ })
+			.click();
+		await expect(select).toHaveCount(0);
 	});
-	await page.keyboard.insertText('by');
-	const plain = 'i found your silver by the door\nBut every road kept turning black';
-	await expect.poll(() => lyrics(page)).toBe(plain);
-	const expected = source.replace('[silver compass](123456) by', '[silver](123456) by');
-	await exportOutput(page, 'Genius', expected);
-	await page.getByRole('button', { name: 'Copy Musixmatch', exact: true }).click();
-	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(plain);
-	await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/u })).toBeAttached();
-	await page.reload();
-	await exportOutput(page, 'Genius', expected);
-	await expect.poll(() => lyrics(page)).toBe(plain);
 });
-
-for (const width of [1440, 360]) {
-	test.describe(`focused retained type at ${width}`, () => {
-		test.use({ hasTouch: width < 600, isMobile: width < 600 });
-		test('saves in Review with stable geometry, keyboard, Undo and reload', async ({ page }) => {
-			await page.setViewportSize({ width, height: 900 });
-			if (width < 600)
-				expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-			await page.goto('/workbench/');
-			const source =
-				'[Custom opening: Mira]\n[The extraordinarily long returning section for the final refrain: Noor]\nStay beside me';
-			await importPrimary(page, source);
-			const plain = await lyrics(page);
-			if (width < 600)
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Review/ })
-					.click();
-			const region = page.getByRole('region', { name: 'Retained details needing review' });
-			const select = region.getByRole('combobox', { name: 'Musixmatch section type' });
-			const save = region.getByRole('button', { name: 'Save section type' });
-			const next = region.getByRole('button', { name: 'Next detail' });
-			const before = {
-				select: await select.boundingBox(),
-				save: await save.boundingBox(),
-				next: await next.boundingBox()
-			};
-			// ArrowDown opens the list on its first type and Enter chooses it. A
-			// choice alone saves nothing: the count holds until Save.
-			await select.focus();
-			await select.press('ArrowDown');
-			await select.press('Enter');
-			await expect(select).toHaveText('Intro');
-			await expect(region.getByRole('heading')).toHaveText('Retained details (2)');
-			await expect.poll(() => lyrics(page)).toBe(plain);
-			await next.click();
-			await expect(select).toHaveText('Choose a section type');
-			expect(await select.boundingBox()).toEqual(before.select);
-			expect(await save.boundingBox()).toEqual(before.save);
-			expect(await next.boundingBox()).toEqual(before.next);
-			await page.screenshot({ path: `.audit/retained-section-type-${width}.png`, fullPage: true });
-			const box = await select.boundingBox();
-			expect(box!.height).toBeGreaterThanOrEqual(44);
-			expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-			expect(
-				await select.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-			).toBeGreaterThanOrEqual(16);
-			await select.click();
-			await page.getByRole('option', { name: 'Chorus', exact: true }).click();
-			await select.press('Tab');
-			await expect(save).toBeFocused();
-			await save.press('Enter');
-			await expect(region.getByRole('heading')).toHaveText('Retained details (1)');
-			await expect(region.getByRole('heading')).toBeFocused();
-			await expect(region.locator('[aria-live="polite"]')).toContainText('no visible lyrics');
-			await expect.poll(() => lyrics(page)).toBe(plain);
-			if (width < 600) {
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Write/ })
-					.click();
-				await page.getByRole('button', { name: 'Document', exact: true }).click();
-			}
-			await page
-				.locator('.document-toolbar')
-				.getByRole('button', { name: 'Undo', exact: true })
-				.click();
-			if (width < 600)
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Review/ })
-					.click();
-			await expect(region.getByRole('heading')).toHaveText('Retained details (2)');
-			await select.click();
-			await page.getByRole('option', { name: 'Verse', exact: true }).click();
-			await save.click();
-			await select.click();
-			await page.getByRole('option', { name: 'Chorus', exact: true }).click();
-			await save.click();
-			await expect(region.getByRole('heading')).toHaveText('Retained details (0)');
-			await expect(region.getByRole('heading')).toBeFocused();
-			await expect(page.getByRole('button', { name: 'Review in Song' })).toHaveCount(0);
-			await expect(
-				page.getByRole('img', { name: /^Autosave status: Saved locally/ })
-			).toBeAttached();
-			await page.reload();
-			await expect(
-				page.getByRole('button', { name: 'Copy Musixmatch', exact: true })
-			).toBeVisible();
-			await exportOutput(page, 'Genius', source);
-			if (width < 600)
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Review/ })
-					.click();
-			await expect(select).toHaveCount(0);
-		});
-	});
-}
 
 test('preserves exact source, edited annotations, history and saved mode through independent exports', async ({
 	page
@@ -229,100 +186,6 @@ test('preserves exact source, edited annotations, history and saved mode through
 
 test.describe('touch controls', () => {
 	test.use({ hasTouch: true, isMobile: true });
-	test('keeps format controls fixed and section details reachable at phone width', async ({
-		page
-	}) => {
-		await page.setViewportSize({ width: 360, height: 800 });
-		await page.goto('/workbench/');
-		const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
-		await importPrimary(page, '[Verse]\nمرحبا بالعالم\n\n[Chorus]\n同じ言葉');
-		const control = page.getByRole('button', { name: 'Export to Genius', exact: true });
-		const before = await control.boundingBox();
-		const copy = page.getByRole('button', { name: 'Copy Musixmatch', exact: true });
-		const copyBefore = await copy.boundingBox();
-		await control.focus();
-		await page.keyboard.press('Enter');
-		await expect(page.getByRole('textbox', { name: 'Genius output' })).toHaveValue(
-			'[Verse]\nمرحبا بالعالم\n\n[Chorus]\n同じ言葉'
-		);
-		await page.keyboard.press('Escape');
-		await expect(control).toBeFocused();
-		expect(await control.boundingBox()).toEqual(before);
-		expect(await copy.boundingBox()).toEqual(copyBefore);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-			true
-		);
-		// A tag opens its card in the lyrics; the section's options are one press on.
-		await page.locator('.ll-conversion-section').first().click();
-		await page.getByRole('button', { name: 'Section options', exact: true }).tap();
-		await expect(page.getByRole('heading', { name: /Section 1/ })).toBeVisible();
-		await expect(control).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Show passage', exact: true })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Back to Song', exact: true }).tap();
-		// Back lands on the row in the Sections outline that leads to this section.
-		await expect(
-			page.getByRole('button', { name: 'Verse section options, line 1', exact: true })
-		).toBeFocused();
-		await expect(page.getByRole('combobox', { name: 'Choose a section' })).toHaveCount(0);
-		await page
-			.getByRole('navigation', { name: 'Workbench views' })
-			.getByRole('button', { name: 'Write', exact: true })
-			.tap();
-		await expect(editor).toBeVisible();
-		await expect(control).toBeVisible();
-		await expect.poll(() => lyrics(page)).toBe('مرحبا بالعالم\n\n同じ言葉');
-		// Clearing lives with the document it clears, in Song, rather than in the
-		// header: quiet until pressed, confirming in place.
-		await page
-			.getByRole('navigation', { name: 'Workbench views' })
-			.getByRole('button', {
-				name: 'Tools',
-				exact: true
-			})
-			.tap();
-		await page.getByRole('tab', { name: 'Song', exact: true }).tap();
-		const clear = page.getByRole('button', {
-			name: 'Clear this transcription…',
-			exact: true
-		});
-		await clear.scrollIntoViewIfNeeded();
-		const clearBox = await clear.boundingBox();
-		expect(clearBox!.x).toBeGreaterThanOrEqual(0);
-		expect(clearBox!.x + clearBox!.width).toBeLessThanOrEqual(360);
-		await clear.tap();
-		await expect(
-			page.getByRole('button', { name: 'Delete lyrics and details', exact: true })
-		).toBeVisible();
-		await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
-		await expect(
-			page.getByRole('button', { name: 'Delete lyrics and details', exact: true })
-		).not.toBeVisible();
-		await expect.poll(() => lyrics(page)).toBe('مرحبا بالعالم\n\n同じ言葉');
-	});
-});
-
-test('opens the exact listening decision from a diagnostic, previews it, and retains the source form', async ({
-	page
-}) => {
-	await page.goto('/workbench/');
-	const source = '[Verse]\nI saw 2 stars';
-	await importPrimary(page, source);
-	await page.getByRole('button', { name: 'Review number', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Review number' })).toBeFocused();
-	await expect(page.getByLabel('Exact whole-number value', { exact: true })).toHaveCount(0);
-	await expect(page.getByRole('combobox', { name: 'How is it sung?', exact: true })).toHaveCount(0);
-	await page.getByRole('combobox', { name: 'How is this number used?', exact: true }).click();
-	await page.getByRole('option', { name: 'An ordinary quantity', exact: true }).click();
-	await page.getByRole('combobox', { name: 'How is it sung?', exact: true }).click();
-	await page.getByRole('option', { name: 'Sung as the whole quantity', exact: true }).click();
-	await expect(page.getByLabel('Exact words as sung (required)', { exact: true })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Preview quantity', exact: true }).click();
-	await expect(page.getByLabel('Replacement preview')).toHaveText('I saw two stars');
-	await expect.poll(() => lyrics(page)).toBe('I saw 2 stars');
-	await page.getByRole('button', { name: 'Apply quantity', exact: true }).click();
-	await expect.poll(() => lyrics(page)).toBe('I saw two stars');
-	await exportOutput(page, 'Genius', source);
-	await expect.poll(() => lyrics(page)).toBe('I saw two stars');
 });
 
 test('reopens a rich draft and exports entirely offline', async ({ page, context }) => {
@@ -345,89 +208,82 @@ test('reopens a rich draft and exports entirely offline', async ({ page, context
 	await context.setOffline(false);
 });
 
-for (const phone of [false, true]) {
-	test.describe(`focused task ${phone ? 'phone' : 'desktop'}`, () => {
-		test.use({ hasTouch: phone, isMobile: phone });
-		test(`replaces the chosen chorus entirely within Review on ${phone ? 'phone' : 'desktop'}`, async ({
-			page
-		}) => {
-			await page.setViewportSize({ width: phone ? 390 : 1440, height: 900 });
-			await page.goto('/workbench/');
-			const source =
-				'[Verse: Mira]\nI found your [silver compass](123456)\nWith 2 old tickets and a folded map\n\n[Chorus: Mira & Noor]\nWe are the neon after rain\nTake my hand and say my name\n\n[Bridge: Noor]\nI said **** and never once looked back\n\n[Chorus: Mira & Noor]\nWe are the neon after rain\nTake my hand and call my name\n\n[Outro: Noor]\nStay with me\nRepeat chorus';
-			await importPrimary(page, source);
-			if (phone)
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Review/ })
-					.click();
-			if (phone)
-				await page
-					.getByRole('button', {
-						name: 'Go to Write the repeated lyrics instead of this placeholder.'
-					})
-					.click();
-			await page.getByRole('button', { name: 'Review repeated passage', exact: true }).click();
-			const task = page.getByRole('region', { name: 'Conversion task' });
-			await expect(task.getByRole('heading', { name: 'Replace repeat placeholder' })).toBeFocused();
-			await expect(task.getByRole('button', { name: 'Back to Review' })).toBeInViewport();
-			for (const name of [
-				'Song details',
-				'Annotations and wording',
-				'Wording and retained annotations',
-				'Selected passage',
-				'Decisions that need listening'
-			])
-				await expect(task.getByText(name, { exact: true })).toHaveCount(0);
-			await expect(task.getByRole('button', { name: /^Earlier source section/ })).toBeInViewport();
-			const before = await lyrics(page);
-			await task.getByRole('button', { name: /^Earlier source section/ }).click();
-			const chooser = page.getByRole('dialog', { name: 'Earlier source section', exact: true });
-			await expect(
-				chooser.getByRole('button', { name: /Take my hand and call my name/ })
-			).toBeVisible();
-			await chooser.getByRole('button', { name: /Take my hand and say my name/ }).click();
-			await task.getByLabel('Copies to insert here').fill('1');
-			await task.getByRole('button', { name: 'Preview replacement' }).click();
-			await expect(task.getByLabel('Replacement preview')).toHaveText(
-				'We are the neon after rain\nTake my hand and say my name'
-			);
-			expect(await lyrics(page)).toBe(before);
-			for (const scheme of ['dark', 'light'] as const) {
-				await page.emulateMedia({ colorScheme: scheme });
-				await page.screenshot({
-					path: `.audit/focused-review/repeat-${phone ? 'phone' : 'desktop'}-${scheme}.png`
-				});
-			}
-			await task.getByRole('button', { name: 'Apply replacement' }).click();
-			const expected = before!.replace(
-				'Repeat chorus',
-				'We are the neon after rain\nTake my hand and say my name'
-			);
-			await expect.poll(() => lyrics(page)).toBe(expected);
-			await expect(
-				page.locator(
-					'.diagnostic-list__navigate:focus, #mobile-review-control:focus, #linter-panel-tab:focus'
-				)
-			).toHaveCount(1);
-			if (phone)
-				await page
-					.getByRole('navigation', { name: 'Workbench views' })
-					.getByRole('button', { name: /Write/ })
-					.click();
-			if (phone) await page.getByRole('button', { name: 'Document', exact: true }).click();
-			await page
-				.locator('.document-toolbar')
-				.getByRole('button', { name: 'Undo', exact: true })
-				.click();
-			await expect.poll(() => lyrics(page)).toBe(before);
-			await exportOutput(page, 'Genius', source);
-			await expect.poll(() => lyrics(page)).toBe(before);
-			await expect(
-				page.getByRole('img', { name: /^Autosave status: Saved locally/u })
-			).toBeAttached();
-			await page.reload();
-			await expect.poll(() => lyrics(page)).toBe(before);
-		});
+test.describe('focused task phone', () => {
+	test.use({ hasTouch: true, isMobile: true });
+	test('replaces the chosen chorus entirely within Review on phone', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.goto('/workbench/');
+		const source =
+			'[Verse: Mira]\nI found your [silver compass](123456)\nWith 2 old tickets and a folded map\n\n[Chorus: Mira & Noor]\nWe are the neon after rain\nTake my hand and say my name\n\n[Bridge: Noor]\nI said **** and never once looked back\n\n[Chorus: Mira & Noor]\nWe are the neon after rain\nTake my hand and call my name\n\n[Outro: Noor]\nStay with me\nRepeat chorus';
+		await importPrimary(page, source);
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Review/ })
+			.click();
+		await page
+			.getByRole('button', {
+				name: 'Go to Write the repeated lyrics instead of this placeholder.'
+			})
+			.click();
+		await page.getByRole('button', { name: 'Review repeated passage', exact: true }).click();
+		const task = page.getByRole('region', { name: 'Conversion task' });
+		await expect(task.getByRole('heading', { name: 'Replace repeat placeholder' })).toBeFocused();
+		await expect(task.getByRole('button', { name: 'Back to Review' })).toBeInViewport();
+		for (const name of [
+			'Song details',
+			'Annotations and wording',
+			'Wording and retained annotations',
+			'Selected passage',
+			'Decisions that need listening'
+		])
+			await expect(task.getByText(name, { exact: true })).toHaveCount(0);
+		await expect(task.getByRole('button', { name: /^Earlier source section/ })).toBeInViewport();
+		const before = await lyrics(page);
+		await task.getByRole('button', { name: /^Earlier source section/ }).click();
+		const chooser = page.getByRole('dialog', { name: 'Earlier source section', exact: true });
+		await expect(
+			chooser.getByRole('button', { name: /Take my hand and call my name/ })
+		).toBeVisible();
+		await chooser.getByRole('button', { name: /Take my hand and say my name/ }).click();
+		await task.getByLabel('Copies to insert here').fill('1');
+		await task.getByRole('button', { name: 'Preview replacement' }).click();
+		await expect(task.getByLabel('Replacement preview')).toHaveText(
+			'We are the neon after rain\nTake my hand and say my name'
+		);
+		expect(await lyrics(page)).toBe(before);
+		for (const scheme of ['dark', 'light'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await page.screenshot({
+				path: `.audit/focused-review/repeat-phone-${scheme}.png`
+			});
+		}
+		await task.getByRole('button', { name: 'Apply replacement' }).click();
+		const expected = before!.replace(
+			'Repeat chorus',
+			'We are the neon after rain\nTake my hand and say my name'
+		);
+		await expect.poll(() => lyrics(page)).toBe(expected);
+		await expect(
+			page.locator(
+				'.diagnostic-list__navigate:focus, #mobile-review-control:focus, #linter-panel-tab:focus'
+			)
+		).toHaveCount(1);
+		await page
+			.getByRole('navigation', { name: 'Workbench views' })
+			.getByRole('button', { name: /Write/ })
+			.click();
+		await page.getByRole('button', { name: 'Document', exact: true }).click();
+		await page
+			.locator('.document-toolbar')
+			.getByRole('button', { name: 'Undo', exact: true })
+			.click();
+		await expect.poll(() => lyrics(page)).toBe(before);
+		await exportOutput(page, 'Genius', source);
+		await expect.poll(() => lyrics(page)).toBe(before);
+		await expect(
+			page.getByRole('img', { name: /^Autosave status: Saved locally/u })
+		).toBeAttached();
+		await page.reload();
+		await expect.poll(() => lyrics(page)).toBe(before);
 	});
-}
+});

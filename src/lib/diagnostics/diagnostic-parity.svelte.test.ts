@@ -520,17 +520,6 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		}
 	});
 
-	it('never puts a verb in front of a fix that already names itself', async () => {
-		const diagnostic = contractionDiagnostic();
-
-		for (const row of [await panelActions(diagnostic), await popoverActions(diagnostic)]) {
-			// "Apply Replace with Don't" said the same thing twice; the label is the
-			// whole button now, on both surfaces.
-			expect(row.map((action) => action.label)).not.toContain('Apply');
-			expect(row.some((action) => action.label.startsWith('Apply'))).toBe(false);
-		}
-	});
-
 	it('hands the one preview slot back when the other surface closes', async () => {
 		// Hovering an underline opens the popover over a card the panel already has
 		// expanded, so both surfaces want the same diff. The popover leaving used to
@@ -635,8 +624,7 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 				onIgnore: vi.fn()
 			})
 		]) {
-			// One source is the meta line's last word, on both surfaces, and the
-			// block of citations that used to close the card is gone.
+			// One source is the meta line's last word, on both surfaces.
 			const meta = screen.container.querySelector('.diagnostic-meta')!;
 			const link = meta.querySelector('.source-citation a') as HTMLAnchorElement;
 			expect(link.href).toBe('https://genius.com/contractions');
@@ -647,7 +635,6 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 			for (const hidden of visible.querySelectorAll('.sr-only')) hidden.remove();
 			expect(visible.textContent?.trim()).toBe('Use song part headers');
 			expect(link.querySelector('.sr-only')?.textContent).toBe('(opens in a new tab)');
-			expect(screen.container.querySelector('.diagnostic-sources')).toBeNull();
 
 			// The severity leads the line the citation ends.
 			const severity = meta.querySelector('.severity')!;

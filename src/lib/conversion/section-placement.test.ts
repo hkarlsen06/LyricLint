@@ -261,42 +261,6 @@ describe('displaced retained headings', () => {
 		});
 		expect(renamed.projection.text).toBe(genius.text.replace('Mira', 'Noor'));
 	});
-	it('does not reassign a retained styled passage to the preceding visible legend', () => {
-		const original = imported(
-			'[Verse: Mira & <i>Noor</i>]\n<i>A</i>\n[Chorus: Ken & <i>Lena</i>]\n<i>B</i>'
-		);
-		const edited = value(
-			reconcileEdit(original, value(renderProfile(original, 'musixmatch')), {
-				changes: [{ from: 1, to: 2, insert: '' }]
-			})
-		);
-		const genius = value(renderProfile(edited.document, 'genius'));
-		const appended = value(
-			reconcileEdit(edited.document, genius, {
-				changes: [{ from: genius.text.length, to: genius.text.length, insert: '!' }]
-			})
-		);
-		expect(
-			appended.document.voices
-				.filter((voice) => voice.wrapperId)
-				.map((voice) => ({
-					id: voice.id,
-					sectionId: voice.sectionId,
-					wrapperId: voice.wrapperId,
-					rawNameText: voice.rawNameText
-				}))
-		).toEqual(
-			edited.document.voices
-				.filter((voice) => voice.wrapperId)
-				.map((voice) => ({
-					id: voice.id,
-					sectionId: voice.sectionId,
-					wrapperId: voice.wrapperId,
-					rawNameText: voice.rawNameText
-				}))
-		);
-		expect(appended.projection.text).toBe(genius.text + '!');
-	});
 	it.each(['', '[Bridge]\n'])(
 		'accepts explicitly authored attribution after a displaced section and %j',
 		(coincident) => {

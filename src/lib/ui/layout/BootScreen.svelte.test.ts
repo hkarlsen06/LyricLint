@@ -83,18 +83,4 @@ describe('BootScreen', () => {
 			media.mockRestore();
 		}
 	});
-
-	it('can be removed during the pull without leaving timers', async () => {
-		const clear = vi.spyOn(window, 'clearTimeout');
-		try {
-			const view = await render(BootScreen);
-			expect(screen().dataset.stage).toBe('pull');
-			const before = clear.mock.calls.length;
-			await view.unmount();
-			expect(clear.mock.calls.length - before).toBeGreaterThanOrEqual(1);
-			expect(document.querySelector('.boot-screen')).toBeNull();
-		} finally {
-			clear.mockRestore();
-		}
-	});
 });

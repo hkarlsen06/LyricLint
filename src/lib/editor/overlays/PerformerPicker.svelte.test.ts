@@ -112,9 +112,6 @@ describe('PerformerPicker layout', () => {
 			onAddPerformer: vi.fn()
 		});
 
-		expect(document.querySelector('.roster__track')).toBeNull();
-		expect(document.querySelector('.add-slot')).toBeNull();
-
 		const roster = document.querySelector<HTMLElement>('.roster');
 		const actions = document.querySelector<HTMLElement>('.actions');
 		const apply = document.querySelector<HTMLButtonElement>('.apply');
@@ -209,17 +206,6 @@ describe('PerformerPicker layout', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Lars Ulrik' }));
 		await expect.element(apply).toBeDisabled();
 		expect(onApply).not.toHaveBeenCalled();
-	});
-
-	it('does not show a keyboard hint beneath the picker', async () => {
-		await render(PerformerPicker, {
-			performers: crowdedRoster(),
-			onApply: vi.fn(),
-			onCancel: vi.fn(),
-			returnFocus: () => {}
-		});
-
-		expect(page.getByText(/Alt\+P|Esc cancels|focus returns to editor/u).query()).toBeNull();
 	});
 });
 

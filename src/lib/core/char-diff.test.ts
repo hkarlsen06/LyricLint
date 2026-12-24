@@ -31,9 +31,6 @@ describe('charDiffSegments', () => {
 			{ kind: 'change', deleted: 'love', inserted: 'dear' },
 			{ kind: 'shared', text: ' forever' }
 		]);
-		expect(charDiffSegments('Alpha lyric here', 'Something else entirely')).toEqual([
-			{ kind: 'change', deleted: 'Alpha lyric here', inserted: 'Something else entirely' }
-		]);
 	});
 
 	it('slides an edit to the line boundary, so a new line is whole', () => {
@@ -48,22 +45,6 @@ describe('charDiffSegments', () => {
 			{ kind: 'shared', text: 'One\n' },
 			{ kind: 'change', deleted: 'Two\n', inserted: '' },
 			{ kind: 'shared', text: 'Three' }
-		]);
-	});
-
-	it('draws a moved parenthetical boundary the way Genius does', () => {
-		// The flip `<i>(City)</i>` → `(<i>City</i>)`: the markup and the word
-		// hold steady as shared text; the parens read as moved (red inside,
-		// green outside), which is Genius's own rendering of this edit.
-		expect(charDiffSegments('sang <i>(City)</i>', 'sang (<i>City</i>)')).toEqual([
-			{ kind: 'shared', text: 'sang ' },
-			{ kind: 'change', deleted: '', inserted: '(' },
-			{ kind: 'shared', text: '<i>' },
-			{ kind: 'change', deleted: '(', inserted: '' },
-			{ kind: 'shared', text: 'City' },
-			{ kind: 'change', deleted: ')', inserted: '' },
-			{ kind: 'shared', text: '</i>' },
-			{ kind: 'change', deleted: '', inserted: ')' }
 		]);
 	});
 

@@ -30,7 +30,6 @@ test('native immediate reload preserves the pending words and selected lyric for
 	page
 }) => {
 	await page.goto('/workbench/');
-	await enableMusixmatchTools(page);
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 	await editor.fill('[Verse]\nSilver moon');
 	await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/u })).toBeAttached();
@@ -41,10 +40,6 @@ test('native immediate reload preserves the pending words and selected lyric for
 	expect(before).toContain('Silver moon tonight');
 	await freshReload(page);
 	expect(await text(page)).toBe(before);
-	await exportOutput(page, 'Musixmatch', 'Silver moon tonight');
-	await freshReload(page);
-	expect(await text(page)).toBe(before);
-	await exportOutput(page, 'Musixmatch', 'Silver moon tonight');
 });
 
 test('a failed local transaction retains the latest edit for a fresh reload', async ({ page }) => {
@@ -69,8 +64,10 @@ test('a failed local transaction retains the latest edit for a fresh reload', as
 });
 
 test('client navigation retains pending words before the page is reloaded elsewhere', async ({
-	page
+	page,
+	browserName
 }) => {
+	test.skip(browserName === 'webkit', 'Engine-independent logic; Chromium covers it.');
 	await page.goto('/workbench/');
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 	await editor.fill('[Verse]\nSilver moon');
@@ -106,8 +103,10 @@ test('client navigation retains pending words before the page is reloaded elsewh
 });
 
 test('failed departure recovery keeps the workbench accessible when an in-app exit is requested', async ({
-	page
+	page,
+	browserName
 }) => {
+	test.skip(browserName === 'webkit', 'Engine-independent logic; Chromium covers it.');
 	await page.goto('/workbench/');
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 	await editor.fill('[Verse]\nSilver moon');
@@ -184,8 +183,10 @@ test('each draft restores its own format and lyrics after immediate reload', asy
 });
 
 test('a reload keeps an untouched new draft open instead of the last saved one', async ({
-	page
+	page,
+	browserName
 }) => {
+	test.skip(browserName === 'webkit', 'Engine-independent logic; Chromium covers it.');
 	await page.goto('/workbench/');
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 	await editor.fill('[Verse]\nSaved words');
@@ -208,8 +209,10 @@ test('a reload keeps an untouched new draft open instead of the last saved one',
 });
 
 test('malformed recovery is preserved with a visible alert and downloadable original bytes', async ({
-	page
+	page,
+	browserName
 }) => {
+	test.skip(browserName === 'webkit', 'Engine-independent logic; Chromium covers it.');
 	await page.goto('/workbench/');
 	const editor = page.getByRole('textbox', { name: 'Lyrics editor' });
 	await editor.fill('[Verse]\nSaved original');

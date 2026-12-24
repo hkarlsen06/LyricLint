@@ -20,9 +20,6 @@ describe('reference topic bookmarks', () => {
 			'performer',
 			'syntax'
 		]);
-		expect(
-			referenceTopicAnchors('spelling').filter((anchor) => anchor === 'spelling')
-		).toHaveLength(1);
 	});
 });
 

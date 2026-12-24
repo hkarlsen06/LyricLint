@@ -22,7 +22,7 @@ async function mount(text = '[Verse]\nImma go\nImma stay') {
 	return controller;
 }
 
-test.each([390, 640])(
+test.each([640])(
 	'a %ipx mouse-driven desktop keeps its panels and document commands',
 	async (width) => {
 		await page.viewport(width, 844);

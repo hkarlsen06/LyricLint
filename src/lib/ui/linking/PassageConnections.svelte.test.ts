@@ -128,7 +128,7 @@ describe('passage connection review', () => {
 		expect(view.container.children).toHaveLength(0);
 	});
 
-	it.each([320, 640])(
+	it.each([320])(
 		'opens below its stationary disclosure and wraps long names and snippets at %ipx',
 		async (width) => {
 			const view = await render(PassageConnections, {

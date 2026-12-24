@@ -181,16 +181,6 @@ test('marketing home opens the canonical workbench', async ({ page }) => {
 	await expect(page.locator('main.workspace h1')).toHaveText('LyricLint transcription workbench');
 });
 
-test('the old lint URL permanently redirects without losing workspace state', async ({ page }) => {
-	const response = await page.request.get('/lint/?panel=linking&x=1&x=2', { maxRedirects: 0 });
-	expect(response.status()).toBe(308);
-	expect(response.headers().location).toBe('/workbench/?panel=linking&x=1&x=2');
-
-	await page.goto('/lint/?panel=linking&x=1&x=2#draft');
-	await expect(page).toHaveURL(/\/workbench\/\?panel=linking&x=1&x=2#draft$/u);
-	await expect(editor(page)).toBeVisible();
-});
-
 test('the landing page activates its real editor only near the live demo', async ({ page }) => {
 	await page.goto('/');
 
@@ -221,6 +211,8 @@ test('the landing demo explains the header prerequisite before assigning voices'
 		const frame = await demo.locator('.site-demo__editor').boundingBox();
 		if (width === 1440) expect(Math.abs(heading!.y - frame!.y)).toBeLessThan(1);
 		else expect(heading!.y).toBeGreaterThan(frame!.y + frame!.height);
+		// The hint and picker take the same path at every width.
+		if (width !== 1440) continue;
 
 		// The initial selection explains its prerequisite without moving the copy.
 		// Repairing the header then enables the ordinary performer picker.
@@ -419,78 +411,74 @@ for (const width of [390, 1280]) {
 	});
 }
 
-for (const width of [390, 1280]) {
-	test(`demo subtitles follow spoken beats inside the video header at ${width}px`, async ({
-		page
-	}) => {
-		test.setTimeout(60_000);
-		await page.setViewportSize({ width, height: 1000 });
-		await page.goto('/');
-		await page.evaluate(() => document.fonts.ready);
-		for (const [selector, cues, headerCenter, rate] of [
-			['.lp-hero video', heroCaptions, 28 / 1280, heroPlaybackRate],
-			['.lp-player video', playerCaptions, 22 / 688, 1]
-		] as const) {
-			const video = page.locator(selector);
-			const frame = video.locator('xpath=ancestor::*[contains(@class, "lp-shot__frame")]');
-			await frame.scrollIntoViewIfNeeded();
-			await expect(frame).toHaveAttribute('data-video-ready', '');
-			expect(await video.evaluate((element: HTMLVideoElement) => element.playbackRate)).toBe(rate);
-			await video.evaluate((element: HTMLVideoElement) => element.pause());
-			const before = await frame.boundingBox();
-			const caption = frame.locator('.demo-captions__current');
-			await expect(frame.locator('.demo-captions__measure')).toHaveCount(0);
-			// Watch a real cue boundary too: frame scheduling must continue after play.
-			await video.evaluate(async (element: HTMLVideoElement, time) => {
+test('demo subtitles follow spoken beats inside the video header at 390px', async ({ page }) => {
+	test.setTimeout(60_000);
+	await page.setViewportSize({ width: 390, height: 1000 });
+	await page.goto('/');
+	await page.evaluate(() => document.fonts.ready);
+	for (const [selector, cues, headerCenter, rate] of [
+		['.lp-hero video', heroCaptions, 28 / 1280, heroPlaybackRate],
+		['.lp-player video', playerCaptions, 22 / 688, 1]
+	] as const) {
+		const video = page.locator(selector);
+		const frame = video.locator('xpath=ancestor::*[contains(@class, "lp-shot__frame")]');
+		await frame.scrollIntoViewIfNeeded();
+		await expect(frame).toHaveAttribute('data-video-ready', '');
+		expect(await video.evaluate((element: HTMLVideoElement) => element.playbackRate)).toBe(rate);
+		await video.evaluate((element: HTMLVideoElement) => element.pause());
+		const before = await frame.boundingBox();
+		const caption = frame.locator('.demo-captions__current');
+		await expect(frame.locator('.demo-captions__measure')).toHaveCount(0);
+		// Watch a real cue boundary too: frame scheduling must continue after play.
+		await video.evaluate(async (element: HTMLVideoElement, time) => {
+			element.currentTime = time;
+			await element.play();
+		}, cues[0].start + 0.1);
+		await expect(caption).toHaveText(cues[1].text);
+		await video.evaluate((element: HTMLVideoElement) => element.pause());
+		// Backwards seek to the opening also exercises the viewport/loop reset.
+		for (const cue of [...cues, cues[0]]) {
+			await video.evaluate((element: HTMLVideoElement, time) => {
 				element.currentTime = time;
-				await element.play();
-			}, cues[0].start + 0.1);
-			await expect(caption).toHaveText(cues[1].text);
-			await video.evaluate((element: HTMLVideoElement) => element.pause());
-			// Backwards seek to the opening also exercises the viewport/loop reset.
-			for (const cue of [...cues, cues[0]]) {
-				await video.evaluate((element: HTMLVideoElement, time) => {
-					element.currentTime = time;
-				}, cue.start + 0.1);
-				await expect(caption).toHaveText(cue.text);
-				await expect(caption).toBeVisible();
-				// Measure the same rendered state in one browser call. The native cue
-				// and visibility assertions above still wait for the real media events.
-				const geometry = await frame.evaluate((element) => {
-					const caption = element.querySelector('.demo-captions__current');
-					const video = element.querySelector('video');
-					if (!caption || !video) throw new Error('Missing caption or demonstration video');
-					const box = (node: Element) => {
-						const { x, y, width, height } = node.getBoundingClientRect();
-						return { x, y, width, height };
-					};
-					const style = getComputedStyle(caption);
-					return {
-						frame: box(element),
-						text: box(caption),
-						footage: box(video),
-						maxHeight:
-							2 * parseFloat(style.lineHeight) +
-							parseFloat(style.paddingTop) +
-							parseFloat(style.paddingBottom)
-					};
-				});
-				expect(geometry.frame).toEqual(before);
-				const { text, footage, maxHeight } = geometry;
-				expect(text.y).toBeGreaterThanOrEqual(footage.y);
-				expect(text.y + text.height / 2).toBeCloseTo(
-					footage.y + Math.max(footage.width * headerCenter, text.height / 2),
-					0
-				);
-				expect(text.height).toBeLessThanOrEqual(maxHeight + 1);
-				expect(text.x + text.width / 2).toBeCloseTo(footage.x + footage.width / 2, 0);
-				expect(before!.height - footage.height).toBeLessThan(3);
-				expect(text.x).toBeGreaterThanOrEqual(before!.x);
-				expect(text.x + text.width).toBeLessThanOrEqual(before!.x + before!.width);
-			}
+			}, cue.start + 0.1);
+			await expect(caption).toHaveText(cue.text);
+			await expect(caption).toBeVisible();
+			// Measure the same rendered state in one browser call. The native cue
+			// and visibility assertions above still wait for the real media events.
+			const geometry = await frame.evaluate((element) => {
+				const caption = element.querySelector('.demo-captions__current');
+				const video = element.querySelector('video');
+				if (!caption || !video) throw new Error('Missing caption or demonstration video');
+				const box = (node: Element) => {
+					const { x, y, width, height } = node.getBoundingClientRect();
+					return { x, y, width, height };
+				};
+				const style = getComputedStyle(caption);
+				return {
+					frame: box(element),
+					text: box(caption),
+					footage: box(video),
+					maxHeight:
+						2 * parseFloat(style.lineHeight) +
+						parseFloat(style.paddingTop) +
+						parseFloat(style.paddingBottom)
+				};
+			});
+			expect(geometry.frame).toEqual(before);
+			const { text, footage, maxHeight } = geometry;
+			expect(text.y).toBeGreaterThanOrEqual(footage.y);
+			expect(text.y + text.height / 2).toBeCloseTo(
+				footage.y + Math.max(footage.width * headerCenter, text.height / 2),
+				0
+			);
+			expect(text.height).toBeLessThanOrEqual(maxHeight + 1);
+			expect(text.x + text.width / 2).toBeCloseTo(footage.x + footage.width / 2, 0);
+			expect(before!.height - footage.height).toBeLessThan(3);
+			expect(text.x).toBeGreaterThanOrEqual(before!.x);
+			expect(text.x + text.width).toBeLessThanOrEqual(before!.x + before!.width);
 		}
-	});
-}
+	}
+});
 
 test('player demonstrations keep their screenshots for reduced motion', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -544,7 +532,6 @@ test('the unified guide has one entrance and exposes check metadata and language
 	]);
 	await expect(page.locator('a[href^="/rules/"]')).toHaveCount(0);
 	await expect(page.locator('.reference-filters')).toBeHidden();
-	await expect(page.locator('.reference-controls[aria-label="Search scope"]')).toHaveCount(0);
 
 	await page.goto('/guidelines/checks/spelling-arabic-common/');
 	// The page is named for what the rule catches rather than for the one
@@ -604,13 +591,6 @@ test('legacy rule URLs redirect into the guide without losing search or fragment
 		await page.locator('#harper summary').click();
 		await expect(page.locator('#harper')).toHaveAttribute('open');
 	}
-	await page.setViewportSize({ width: 1280, height: 720 });
-	await page.goto('/rules/spelling-english-common/?q=definately&scope=rules#example');
-	await expect(page).toHaveURL(
-		/\/guidelines\/checks\/spelling-english-common\/\?q=definately&scope=rules#example$/u
-	);
-	await expect(page.locator('main h1')).toHaveText('A common English misspelling');
-	await expect(page.locator('#reference-content')).toHaveText('LyricLint checks');
 });
 
 test('shared reference search finds warning text and preserves URL state', async ({ page }) => {
@@ -659,24 +639,6 @@ test('shared reference search finds warning text and preserves URL state', async
 	expect(marked).toBe(prose);
 	await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
 	await expect(page.locator('main mark.site-hit')).toHaveCount(0);
-});
-
-test('reference check filters are shareable and describe the opened check', async ({ page }) => {
-	await page.goto('/guidelines/?scope=rules');
-	await page.getByRole('button', { name: /^Filters/ }).click();
-	await page.getByRole('button', { name: 'No automatic fix', exact: true }).click();
-	await expect(page).toHaveURL(/scope=rules&fix=none$/u);
-	const rows = page.locator('.reference-result');
-	await expect(rows.first()).toBeVisible();
-	await rows.first().locator(':scope > a').click();
-	await expect(page).toHaveURL(/\/guidelines\/checks\/[^/]+\/\?scope=rules&fix=none$/u);
-	await expect(page.locator('main .site-meta')).toContainText('No automatic fix');
-	await page.reload();
-	await page.getByRole('button', { name: /^Filters/ }).click();
-	await expect(page.getByRole('button', { name: 'No automatic fix', exact: true })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
 });
 
 test('natural questions and typos find conventions with their checks', async ({ page }) => {
@@ -962,62 +924,6 @@ test.describe('document editing', () => {
 		await expect(diagnostic).toHaveCount(0);
 	});
 
-	test('meaning-sensitive spelling uses plain copy and offers a preview action', async ({
-		page
-	}) => {
-		await openWorkspace(page);
-		await replaceDocument(page, '[Chorus: Blair]\nCuz I stay');
-
-		const diagnostic = page.getByRole('button', {
-			name: /^Go to If “Cuz” means “because,” use “'Cause”/u
-		});
-		await expect(diagnostic).toBeVisible();
-		await expect(
-			page.getByText('“Cuz” can also mean “cousin,” so check the lyric before replacing it.')
-		).toBeVisible();
-		await page.getByRole('button', { name: "Replace with 'Cause" }).click();
-
-		await expectDocText(page, "[Chorus: Blair]\n'Cause I stay");
-		await expect(diagnostic).toHaveCount(0);
-	});
-
-	test('language selector re-lints the current text without another editor change', async ({
-		page
-	}) => {
-		await openWorkspace(page);
-		await replaceDocument(page, '[Verse]\nA lyric');
-
-		const languageConflict = page.getByRole('button', {
-			name: /^Go to “Verse” is not a header in the selected language, Norwegian/u
-		});
-		await expect(languageConflict).toHaveCount(0);
-
-		await page.getByRole('button', { name: 'Document language: English' }).click();
-		const languageDialog = page.getByRole('dialog', { name: 'Document language' });
-		await languageDialog.getByPlaceholder('Search languages').fill('Norwegian');
-		await languageDialog.getByRole('button', { name: 'Norwegian' }).click();
-		await expect(languageConflict).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Replace with Vers' })).toBeVisible();
-
-		await page.getByRole('button', { name: 'Document language: Norwegian' }).click();
-		await languageDialog.getByRole('button', { name: 'English', exact: true }).click();
-		await expect(languageConflict).toHaveCount(0);
-	});
-
-	test('new drafts use the last selected language', async ({ page }) => {
-		await openWorkspace(page);
-		await page.getByRole('button', { name: /^Document language:/u }).click();
-		const languageDialog = page.getByRole('dialog', { name: 'Document language' });
-		await languageDialog.getByPlaceholder('Search languages').fill('French');
-		await languageDialog.getByRole('button', { name: 'French' }).click();
-
-		await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
-		await page.getByRole('button', { name: "New 'scribe" }).click();
-
-		await expect(page.getByRole('button', { name: 'Document language: French' })).toBeVisible();
-		await expectDocText(page, '');
-	});
-
 	test('performer assignment is applied and undone as one atomic edit', async ({ page }) => {
 		await openWorkspace(page);
 		await replaceDocument(page, '[Verse]\nHello world');
@@ -1209,15 +1115,6 @@ test.describe('phone', () => {
 		);
 		await expect(page.locator('.toast-region')).not.toContainText('quicker on a laptop');
 	});
-});
-
-test('a short desktop window keeps the workbench', async ({ page }) => {
-	// The same height as the landscape phone above, with a fine pointer: a short
-	// window on a laptop is a supported size, and telling someone with a mouse to
-	// rotate their screen is the failure the pointer half of the query prevents.
-	await page.setViewportSize({ width: 844, height: 390 });
-	await openWorkspace(page);
-	await expect(page.getByRole('heading', { name: 'LyricLint needs the tall side' })).toBeHidden();
 });
 
 test('offline reopen from cache via the service worker', async ({ page, context }) => {

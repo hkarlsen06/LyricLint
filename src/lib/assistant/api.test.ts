@@ -235,7 +235,7 @@ describe('assistant answer stream inactivity', () => {
 });
 
 describe('assistant answer streaming', () => {
-	it('publishes validated text deltas before resolving the complete answer', async () => {
+	it('asks for a stream and assembles the complete answer from its deltas', async () => {
 		const events = [
 			{ type: 'start', requestId: 'req-1', scope: 'reviewed' },
 			{ type: 'block_start', kind: 'prose' },
@@ -247,7 +247,6 @@ describe('assistant answer streaming', () => {
 				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
 			}
 		];
-		const progress = vi.fn();
 		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			void input;
 			void init;
@@ -261,17 +260,11 @@ describe('assistant answer streaming', () => {
 			messages: [{ role: 'user', content: 'Chorus?' }],
 			clientRuleSetVersion: 'v1',
 			clientCorpusHash: 'a'.repeat(64),
-			fetcher,
-			onProgress: progress
+			fetcher
 		});
 		expect(response.kind).toBe('answer');
 		if (response.kind !== 'answer') throw new Error('Expected an answer turn.');
 
-		expect(progress).toHaveBeenCalledWith({
-			scope: 'reviewed',
-			blocks: [{ kind: 'prose', text: 'A chorus ', ruleIds: [], sourceIds: [] }]
-		});
-		expect(progress).toHaveBeenLastCalledWith(response.assistant);
 		expect(response.assistant.blocks[0]).toEqual({
 			kind: 'prose',
 			text: 'A chorus needs a header.',

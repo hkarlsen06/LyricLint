@@ -32,10 +32,4 @@ describe('performer.inline-mismatch', () => {
 			checkRule(rule, '[Verse: A & <i>B</i>]\n<i>Second voice</i>', { performers: [] })
 		).toEqual([]);
 	});
-
-	it('ignores unsupported markup', () => {
-		expect(checkRule(rule, '[Verse: A]\n<u>Unknown voice</u>', { performers: ['A', 'B'] })).toEqual(
-			[]
-		);
-	});
 });

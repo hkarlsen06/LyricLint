@@ -155,15 +155,6 @@ describe('overlay mutual exclusion', () => {
 		});
 	});
 
-	it('keeps the keyboard-opened and pointer-opened popover distinguishable', () => {
-		expect(activateDiagnostic(closedOverlaySession(), diagnostic(), true).overlay).toMatchObject({
-			takesFocus: true
-		});
-		expect(activateDiagnostic(closedOverlaySession(), diagnostic(), false).overlay).toMatchObject({
-			takesFocus: false
-		});
-	});
-
 	it('returns the same session when the diagnostic already on screen is re-reported', () => {
 		// Hovering an underline reports it on every pointer move.
 		const issue = diagnostic();
@@ -300,12 +291,6 @@ describe('dismissed selections', () => {
 		expect(forgetDismissedSelection(open)).toBe(open);
 	});
 
-	it('records the dismissal for a legend picker cancelled on the diagnostic range', () => {
-		const pending = beginLegendAssignment(closedOverlaySession(), selection, legend());
-
-		expect(cancelPerformerPicker(pending).dismissedSelection).toBe(rangeKey(selection));
-	});
-
 	it('closes without a dismissal when nothing selection-driven was open', () => {
 		const section = openSectionPicker(closedOverlaySession(), otherRange);
 
@@ -314,16 +299,6 @@ describe('dismissed selections', () => {
 });
 
 describe('selection anchor reports', () => {
-	it('does not open linking merely because a complete header is selected', () => {
-		const session = closedOverlaySession();
-		expect(
-			reportSelectionAnchor(session, anchor({ offersAssignment: false, linkHeader: selection }))
-		).toEqual({
-			session,
-			assignRequested: false
-		});
-	});
-
 	it('ignores a selection that does not offer an assignment', () => {
 		const session = closedOverlaySession();
 

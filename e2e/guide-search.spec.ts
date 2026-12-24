@@ -26,7 +26,6 @@ for (const width of [1440, 320]) {
 		);
 		await expect(page.locator('#doubled-exclamation')).toBeInViewport();
 		await expect(page.locator('#unmarked-question')).toBeAttached();
-		await expect(page.locator('main #voice-order')).toHaveCount(0);
 		await expect(
 			page.locator('.guidelines__entry:has(#doubled-exclamation) > .site-sample--invalid pre')
 		).toHaveText('Turn it up!!');

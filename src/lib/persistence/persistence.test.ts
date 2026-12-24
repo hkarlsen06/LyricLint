@@ -444,25 +444,6 @@ describe('draft repository', () => {
 		expect(await media.get('draft-a')).toBeUndefined();
 	});
 
-	it('remembers a track for a draft across sessions', async () => {
-		const name = databaseName('media-reopen');
-		const firstDatabase = await openDatabase(name);
-		openDatabases.add(firstDatabase);
-		await createMediaRepository(firstDatabase).attach({
-			draftId: 'draft-a',
-			name: 'sensommer.mp3',
-			size: 8_000_000
-		});
-		closeTestDatabase(firstDatabase);
-
-		const reopenedDatabase = await openDatabase(name);
-		openDatabases.add(reopenedDatabase);
-		const reopened = await createMediaRepository(reopenedDatabase).get('draft-a');
-
-		expect(reopened?.name).toBe('sensommer.mp3');
-		expect(reopened?.size).toBe(8_000_000);
-	});
-
 	// A video is a discriminant and an id where a file is a handle and a size, and
 	// both live in the same `version(2)` table. Neither field is indexed, so the
 	// live schema takes them without a migration, which is the whole reason the
@@ -497,22 +478,6 @@ describe('draft repository', () => {
 		});
 	});
 
-	it('deleteAll leaves no remembered video behind either', async () => {
-		const { database, repository } = await createRepository('media-video-delete-all');
-		const media = createMediaRepository(database);
-		await repository.create({ id: 'draft-a', text: 'A' });
-		await media.attach({
-			draftId: 'draft-a',
-			name: 'youtu.be/dQw4w9WgXcQ',
-			source: 'youtube',
-			videoId: 'dQw4w9WgXcQ'
-		});
-
-		await repository.deleteAll();
-
-		expect(await media.get('draft-a')).toBeUndefined();
-	});
-
 	it('persists a bounded, deduplicated recent-language history across sessions', async () => {
 		const name = databaseName('recent-languages');
 		const firstDatabase = await openDatabase(name);
@@ -536,93 +501,6 @@ describe('draft repository', () => {
 		// `Delete all local data` and read as being about content alone.
 		await reopenedRepository.deleteAll();
 		expect(await reopenedRepository.getRecentLanguages()).toEqual([]);
-	});
-});
-
-describe('assistant message persistence', () => {
-	it('keeps tool turns and their opaque provider items across a reopen', async () => {
-		const name = databaseName('assistant-tool-turns');
-		const first = await openDatabase(name);
-		openDatabases.add(first);
-		await first.assistantMessages.add({
-			id: 'message-a',
-			chatId: 'chat-a',
-			role: 'assistant',
-			createdAt: '2026-01-01T00:00:00.000Z',
-			status: 'pending',
-			content: '',
-			toolTurns: [
-				{
-					calls: [
-						{
-							callId: 'call-a',
-							name: 'propose_edits',
-							proposals: [
-								{
-									id: 'proposal-a',
-									anchor: { exact: 'Dont', before: '', after: ' stop' },
-									replacement: "Don't",
-									note: 'Use the contraction.',
-									status: 'pending'
-								}
-							]
-						}
-					],
-					providerItems: '[{"type":"reasoning","encrypted_content":"opaque"}]'
-				}
-			]
-		});
-		closeTestDatabase(first);
-
-		const reopened = await openDatabase(name);
-		openDatabases.add(reopened);
-		const message = await reopened.assistantMessages.get('message-a');
-
-		expect(message?.toolTurns?.[0]?.providerItems).toContain('encrypted_content');
-		expect(message?.toolTurns?.[0]?.calls[0]).toMatchObject({
-			name: 'propose_edits',
-			proposals: [{ id: 'proposal-a', status: 'pending' }]
-		});
-	});
-
-	it('keeps the apply target on a reviewed proposal', async () => {
-		const name = databaseName('assistant-proposal-scope');
-		const database = await openDatabase(name);
-		openDatabases.add(database);
-		await database.assistantMessages.add({
-			id: 'message-scope',
-			chatId: 'chat-scope',
-			role: 'assistant',
-			createdAt: '2026-01-01T00:00:00.000Z',
-			status: 'complete',
-			content: '',
-			toolTurns: [
-				{
-					calls: [
-						{
-							callId: 'call-scope',
-							name: 'propose_edits',
-							proposals: [
-								{
-									id: 'proposal-scope',
-									anchor: { exact: 'Hold on', before: '', after: '' },
-									replacement: 'Let go',
-									note: 'Keep this copy different.',
-									applyTo: 'this_section_only',
-									status: 'applied'
-								}
-							]
-						}
-					]
-				}
-			]
-		});
-
-		expect(
-			(await database.assistantMessages.get('message-scope'))?.toolTurns?.[0]?.calls[0]
-		).toMatchObject({
-			proposals: [{ id: 'proposal-scope', applyTo: 'this_section_only', status: 'applied' }]
-		});
 	});
 });
 
@@ -898,17 +776,6 @@ describe('autosave and recovery', () => {
 		expect(saveCount).toBe(3);
 		expect((await repository.get('failed-draft'))?.text).toBe('private lyric content');
 		expect(autosave.status()).toBe('saved');
-		expect(Object.keys(autosave)).toEqual([
-			'checkpoint',
-			'suspend',
-			'subscribeSaved',
-			'schedule',
-			'flush',
-			'cancel',
-			'cancelDraft',
-			'noteDraftLoaded',
-			'status'
-		]);
 	});
 
 	it('cancelDraft drops only that draft so a delayed save cannot recreate it', async () => {

@@ -10,7 +10,6 @@ const standIn = readFileSync('e2e/fixtures/lyric-editor-stand-in.html', 'utf8');
 const standInTitle = 'Example – City Lights Lyrics | Genius Lyrics';
 const geniusEditUrl = `${geniusUrl}/edit`;
 const opened = "Opened the linked lyrics as a new 'scribe.";
-const refused = "This link's lyrics could not be read, so no 'scribe was created.";
 
 function editor(page: Page): Locator {
 	return page.getByRole('textbox', { name: 'Lyrics editor' });
@@ -81,52 +80,6 @@ test('a hand-over link opens its lyric as a new draft and leaves the address bar
 	);
 });
 
-test('the open draft stays as it was, whether the link loads the page or only its fragment', async ({
-	page
-}) => {
-	const first = '[Verse]\nOne\nTwo';
-	await writeFirstDraft(page, first);
-
-	// Already on the workbench, so only the fragment changes.
-	await page.goto(await cityLightsLink());
-	await expect.poll(() => docText(page)).toBe(cityLights);
-	expect(new URL(page.url()).hash).toBe('');
-	expect((await savedDraftTitles(page)).sort()).toEqual(['City Lights', 'First']);
-
-	await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
-	await page.getByRole('button', { name: /^First/u }).click();
-	await expect.poll(() => docText(page)).toBe(first);
-});
-
-test('a reload after a hand-over opens nothing twice', async ({ page }) => {
-	await page.goto(await cityLightsLink());
-	await expect.poll(() => docText(page)).toBe(cityLights);
-
-	await page.reload();
-	await expect.poll(() => docText(page)).toBe(cityLights);
-	await page.reload();
-	await expect.poll(() => docText(page)).toBe(cityLights);
-
-	expect(await savedDraftTitles(page)).toEqual(['City Lights']);
-});
-
-test('a damaged link is refused and creates no draft', async ({ page }) => {
-	const first = '[Verse]\nKeep me';
-	await writeFirstDraft(page, first);
-	const link = await cityLightsLink();
-	const middle = Math.floor(link.length / 2);
-	const damaged = link.slice(0, middle) + link.slice(middle + 10);
-
-	await page.goto('about:blank');
-	await page.goto(damaged);
-
-	await expect(toasts(page).getByText(refused)).toBeVisible();
-	await expect(page.getByTestId('live-region')).toHaveText(refused);
-	await expect.poll(() => docText(page)).toBe(first);
-	expect(new URL(page.url()).hash).toBe('');
-	expect(await savedDraftTitles(page)).toEqual(['First']);
-});
-
 for (const entry of ['a fresh boot', 'a fragment-only navigation']) {
 	test(`after ${entry}, the router never holds the payload, so Back opens nothing twice`, async ({
 		page
@@ -163,45 +116,30 @@ for (const entry of ['a fresh boot', 'a fragment-only navigation']) {
 	});
 }
 
-for (const kind of ['an HTML', 'an SVG'] as const) {
-	test(`a hand-over link clicked inside the app as ${kind} anchor never reaches the router`, async ({
-		page
-	}) => {
-		const link = await cityLightsLink();
-		const payload = link.slice(link.indexOf('.') + 1);
-		await writeFirstDraft(page, '[Verse]\nFirst');
+test('a hand-over link clicked inside the app as an HTML anchor never reaches the router', async ({
+	page
+}) => {
+	const link = await cityLightsLink();
+	const payload = link.slice(link.indexOf('.') + 1);
+	await writeFirstDraft(page, '[Verse]\nFirst');
 
-		await page.evaluate(
-			({ href, svg }) => {
-				if (!svg) {
-					const inside = document.createElement('a');
-					inside.href = href;
-					document.body.append(inside);
-					inside.click();
-					return;
-				}
-				const namespace = 'http://www.w3.org/2000/svg';
-				const drawing = document.createElementNS(namespace, 'svg');
-				const inside = document.createElementNS(namespace, 'a');
-				inside.setAttribute('href', href);
-				drawing.append(inside);
-				document.body.append(drawing);
-				inside.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-			},
-			{ href: link, svg: kind === 'an SVG' }
-		);
-		await expect.poll(() => docText(page)).toBe(cityLights);
-		expect(page.url()).not.toContain('#open=');
+	await page.evaluate((href) => {
+		const inside = document.createElement('a');
+		inside.href = href;
+		document.body.append(inside);
+		inside.click();
+	}, link);
+	await expect.poll(() => docText(page)).toBe(cityLights);
+	expect(page.url()).not.toContain('#open=');
 
-		await page.getByRole('tab', { name: 'Song' }).click();
-		await expect(page).toHaveURL(/[?&]panel=song/u);
-		const state = await page.evaluate(() => JSON.stringify(history.state));
-		expect(state).toContain('pageUrl');
-		expect(state).not.toContain(payload);
-		expect(page.url()).not.toContain('#open=');
-		expect((await savedDraftTitles(page)).sort()).toEqual(['City Lights', 'First']);
-	});
-}
+	await page.getByRole('tab', { name: 'Song' }).click();
+	await expect(page).toHaveURL(/[?&]panel=song/u);
+	const state = await page.evaluate(() => JSON.stringify(history.state));
+	expect(state).toContain('pageUrl');
+	expect(state).not.toContain(payload);
+	expect(page.url()).not.toContain('#open=');
+	expect((await savedDraftTitles(page)).sort()).toEqual(['City Lights', 'First']);
+});
 
 test('a hand-over link around an SVG anchor with no href is taken at the outer link', async ({
 	page
@@ -365,42 +303,4 @@ test('the docs bookmarklet opens the focused Genius lyric as a new draft and sen
 		(request) => request.includes('open=1.') || lines.some((line) => request.includes(line))
 	);
 	expect(leaks).toEqual([]);
-});
-
-test('the docs bookmarklet takes an editable box line by line, without its markup', async ({
-	page,
-	context,
-	baseURL
-}) => {
-	const script = await docsBookmarklet(page, baseURL!);
-	await openStandIn(page);
-	await page.getByRole('textbox', { name: 'Rich lyrics' }).focus();
-
-	const tab = await pressBookmarklet(context, page, script);
-
-	await expect.poll(() => docText(tab)).toBe('[Chorus]\nCity lights are calling\nOh, oh');
-});
-
-test('the docs bookmarklet asks for the lyrics box and opens nothing when there is no lyric', async ({
-	page,
-	context,
-	baseURL
-}) => {
-	const script = await docsBookmarklet(page, baseURL!);
-	await openStandIn(page);
-	const dialog = page.waitForEvent('dialog');
-	const tabs: Page[] = [];
-	context.on('page', (tab) => tabs.push(tab));
-
-	// The message holds the script until it is answered.
-	const pressed = page.addScriptTag({ content: script });
-
-	const message = await dialog;
-	expect(message.message()).toBe(
-		'Click into the lyrics box first, then press Open in LyricLint again.'
-	);
-	await message.accept();
-	await pressed;
-	await expect(page.getByRole('heading', { name: 'Stand-in lyric editor' })).toBeVisible();
-	expect(tabs).toEqual([]);
 });

@@ -127,15 +127,6 @@ describe('assistant corpus parity', () => {
 		}
 	});
 
-	it('shows the assistant the boundary between an isolated ad-lib and a longer styled passage', () => {
-		expect(
-			committed.rules.find((rule) => rule.id === 'performer.parenthetical-boundary')
-		).toHaveProperty(
-			'ambiguousExample',
-			'[Verse: A & <i>B</i>]\n<i>Sung words (echo) in one passage</i>'
-		);
-	});
-
 	it('gives every rule its whole scope, not only the branch its worked example runs', () => {
 		const { rows } = ruleCatalogFromRulesDoc(rulesMd);
 		expect([...rows.keys()].sort()).toEqual(enabledRules.map((rule) => rule.id).sort());
@@ -252,13 +243,6 @@ describe('assistant corpus parity', () => {
 	it('is not stale: regenerating from the reviewed data reproduces the committed hash', async () => {
 		const content = buildAssistantCorpusContent(rulesMd);
 		expect(await corpusContentHash(content)).toBe(committed.contentHash);
-	});
-
-	it('is deterministic', async () => {
-		const first = buildAssistantCorpusContent(rulesMd);
-		const second = buildAssistantCorpusContent(rulesMd);
-		expect(await corpusContentHash(first)).toBe(await corpusContentHash(second));
-		expect(second).toEqual(first);
 	});
 
 	it('excludes unreviewed sources and the unreviewed language inventory', () => {

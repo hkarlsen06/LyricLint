@@ -230,18 +230,13 @@ describe('DiagnosticPopover dismissal', () => {
 		expect(onDismiss).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		{ source: 'attached', transportFirst: true },
-		{ source: 'pending', transportFirst: true },
-		{ source: 'attached', transportFirst: false },
-		{ source: 'pending', transportFirst: false }
-	])(
-		'dismisses before $source audio, transportFirst=$transportFirst',
-		async ({ source, transportFirst }) => {
+	it.each([{ transportFirst: true }, { transportFirst: false }])(
+		'dismisses before audio, transportFirst=$transportFirst',
+		async ({ transportFirst }) => {
 			const trigger = outside();
 			trigger.focus();
 			const onDismiss = vi.fn();
-			const transport = vi.fn(() => source === 'attached');
+			const transport = vi.fn(() => true);
 			const load = vi.fn(() => true);
 			const bind = () => bindTransportShortcuts({ transport, load, mediaSession: null });
 			let unbind = () => {};

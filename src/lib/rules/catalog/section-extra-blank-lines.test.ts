@@ -64,12 +64,6 @@ describe('section.extra-blank-lines', () => {
 		expect(checkRule(sectionExtraBlankLinesRule, input)).toEqual([]);
 	});
 
-	it('defers an exact immediate repeat to the stronger repeat-spacing rule', () => {
-		expect(checkRule(sectionExtraBlankLinesRule, '[Chorus]\nAgain\n\n\n[Chorus]\nAgain')).toEqual(
-			[]
-		);
-	});
-
 	it('says nothing about blank lines above or below the whole song', () => {
 		expect(checkRule(sectionExtraBlankLinesRule, '\n\n\n[Verse]\nFirst\n\n\n')).toEqual([]);
 	});

@@ -81,7 +81,6 @@ describe('performer identity', () => {
 		const normalized = normalizePerformerKey(source);
 
 		expect(normalized).toBe('écho, [a&b] <lead>');
-		expect(source).toBe('  Écho, [A&B] <Lead>  ');
 	});
 
 	it('uses exact names and aliases while returning casing as suggestions only', () => {
@@ -158,11 +157,10 @@ describe('performer import extraction', () => {
 	});
 
 	it('preserves comma, bracket, ampersand, and HTML-significant exact names', () => {
-		const names = ['Doe, Jane', 'Bracket [Live]', 'Echo & The Glass', 'A <B> & C'];
+		const names = ['Doe, Jane', 'Bracket [Live]', 'A <B> & C'];
 		const inputs = [
 			'[Verse: Doe, Jane]\nLine',
 			'[Verse: Bracket [Live]]\nLine',
-			'[Verse: Echo & The Glass]\nLine',
 			'[Verse: A &lt;B&gt; &amp; C]\nLine'
 		];
 

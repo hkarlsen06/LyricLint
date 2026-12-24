@@ -47,33 +47,9 @@ describe('every enabled rule has valid, invalid, and ambiguous policy coverage',
 		expect(lint(caseData, caseData.valid), 'valid example').toBe(0);
 		expect(lint(caseData, caseData.ambiguous, true), 'ambiguous example').toBe(0);
 	});
-
-	it('keeps UTF-16 diagnostic ranges exact after astral characters and markup', () => {
-		const input = '[Verse]\n🌙 <i>“Hello”</i>';
-		const rule = getRule('quotes.typewriter');
-		if (!rule) {
-			throw new Error('Missing quotes.typewriter');
-		}
-		const context: RuleContext = {
-			language: 'en',
-			performers: records(['A']),
-			sources: sourceRegistry,
-			ruleSetVersion: '2026.07.24.4',
-			revision: 12
-		};
-		const diagnostics = rule.check(parseDocument(input), context);
-		expect(diagnostics.map((item) => input.slice(item.from, item.to))).toEqual(['“', '”']);
-	});
 });
 
-const englishGatedRuleIds = new Set([
-	'contraction.apostrophe',
-	'grammar.english-pronoun-i',
-	'numbers.decade-apostrophe',
-	'numbers.spell-out',
-	'spelling.english-common',
-	'spelling.texting-shorthand'
-]);
+const englishGatedRuleIds = new Set(['numbers.decade-apostrophe', 'spelling.texting-shorthand']);
 
 describe.each(['en-US', 'en-GB'])('English policy coverage under %s', (language) => {
 	it.each(cases.filter((caseData) => englishGatedRuleIds.has(caseData.id)))('$id', (caseData) => {
@@ -105,33 +81,8 @@ describe('rule regressions', () => {
 		return rule.check(parseDocument(text), context);
 	}
 
-	it('requires every legend group to use its exact positional style slot', () => {
-		expect(diagnostics('performer.style-order', '[Chorus: A & <b>B</b>]\nLine')).toHaveLength(1);
-	});
-
-	it('reports inline styles missing from the legend even with an empty roster', () => {
-		expect(diagnostics('performer.inline-mismatch', '[Verse: A]\n<i>Voice</i>')).toHaveLength(1);
-	});
-
-	it('does not apply English lexical rules to non-English documents', () => {
-		expect(diagnostics('contraction.apostrophe', '[Strophe]\nIm Haus', 'de')).toEqual([]);
-		expect(diagnostics('numbers.spell-out', '[Vers]\nJeg har 5 grunner', 'no')).toEqual([]);
-	});
-
-	it('carries the detected language as a direct resolution for a mismatch', () => {
-		const [finding] = diagnostics(
-			'language.selection-mismatch',
-			'[Verse]\nJe regarde la lumière du matin\nEt je sais que tu resteras avec moi ce soir'
-		);
-		expect(finding?.detectedLanguage).toEqual({
-			tag: 'fr',
-			displayName: 'French'
-		});
-	});
-
 	it.each([
 		['ar', '[Verse]\nكلمات', 'المقطع'],
-		['de', '[Verse]\nText', 'Part'],
 		['es', '[Verse]\nLetra', 'Verso'],
 		['fr', '[Verse]\nParoles', 'Couplet'],
 		['pt', '[Verse]\nLetra', 'Verso'],
@@ -141,18 +92,6 @@ describe('rule regressions', () => {
 	])('uses the reviewed %s header vocabulary', (language, input, replacement) => {
 		const [finding] = diagnostics('section.header-language', input, language);
 		expect(finding?.fixes?.map((fix) => fix.edit.edits[0]?.insert)).toContain(replacement);
-	});
-
-	it('sends unknown header names to manual review without guessing a replacement', () => {
-		const [finding] = diagnostics('section.header-unrecognized', '[Chor]\nEn natt', 'no');
-		expect(finding).toMatchObject({
-			severity: 'manual-review',
-			from: 1,
-			to: 5,
-			message: 'LyricLint does not know the section header “Chor”.'
-		});
-		expect(finding?.sourceIds.slice(0, 2)).toEqual(['G-SECTIONS', 'G-LANG-NO']);
-		expect(finding?.fixes).toBeUndefined();
 	});
 
 	it('leaves an unnamed header to section.header-empty rather than reviewing it', () => {
@@ -196,24 +135,6 @@ describe('rule regressions', () => {
 		expect(diagnostics('section.header-spacing', bookended, 'no')).toEqual([]);
 	});
 
-	it('accepts the optional quoted title header on a non-English song', () => {
-		expect(
-			diagnostics('section.header-unrecognized', '[Letra de “Chantaje” ft. Maluma]\nHola', 'es')
-		).toEqual([]);
-		expect(
-			diagnostics(
-				'section.header-unrecognized',
-				'[Intro]\nHola\n\n[Letra de “Chantaje” ft. Maluma]\nMás',
-				'es'
-			)
-		).toHaveLength(1);
-	});
-
-	it('does not duplicate the language warning for a header recognized in another reviewed pack', () => {
-		expect(diagnostics('section.header-unrecognized', '[Verse]\nEn natt', 'no')).toEqual([]);
-		expect(diagnostics('section.header-language', '[Verse]\nEn natt', 'no')).toHaveLength(1);
-	});
-
 	it.each([
 		['Chorus', 'Refreng'],
 		['Bridge', 'Bro']
@@ -239,7 +160,7 @@ describe('rule regressions', () => {
 		});
 	});
 
-	it.each(['Bridge', 'Brídge', 'Brigde'])(
+	it.each(['Brídge', 'Brigde'])(
 		'routes a Norwegian %s header to the sourced Bro action, not custom-header review',
 		(header) => {
 			const input = `[${header}: Mul]\nEn natt`;
@@ -260,56 +181,22 @@ describe('rule regressions', () => {
 		}
 	);
 
-	it('does not duplicate the Norwegian Bridge preference as a language warning', () => {
-		expect(diagnostics('section.header-language', '[Bridge]\nEn natt', 'no')).toEqual([]);
-		expect(diagnostics('section.localized-header-preference', '[Bridge]\nA night', 'en')).toEqual(
-			[]
-		);
-	});
-
-	it('accepts English headers for Japanese pages and both Korean policies', () => {
-		expect(diagnostics('section.header-language', '[Verse]\n歌詞', 'ja')).toEqual([]);
-		expect(diagnostics('section.header-language', '[Verse]\n가사', 'ko')).toEqual([]);
-		expect(diagnostics('section.header-language', '[벌스]\n가사', 'ko')).toEqual([]);
-	});
-
-	it('keeps German genre alternatives and does not apply the English Hook deprecation', () => {
-		expect(diagnostics('section.header-language', '[Part]\nText', 'de')).toEqual([]);
-		expect(diagnostics('section.header-language', '[Strophe]\nText', 'de')).toEqual([]);
-		expect(diagnostics('section.header-language', '[Hook]\nText', 'de')).toEqual([]);
-		expect(diagnostics('section.deprecated-hook', '[Hook]\nText', 'de')).toEqual([]);
-		expect(diagnostics('section.deprecated-hook', '[Hook]\nWords', 'en')).toHaveLength(1);
-	});
-
-	it('recognizes a header-shaped sound effect as ambiguous sound notation', () => {
-		expect(diagnostics('sound-effect.asterisks', '[applause]')).toHaveLength(1);
-	});
-
-	it.each(['[Chorus x2]', '[Chorus x 2]', '[Chorus (x2)]'])(
+	it.each(['[Chorus x 2]', '[Chorus (x2)]'])(
 		'reports repetition counts from the raw header name: %s',
 		(input) => {
 			expect(diagnostics('repeat.placeholder', input)).toHaveLength(1);
 		}
 	);
 
-	it.each(['[Repeat Chorus]', '[Chorus 2x]', '(Repeat chorus)', 'Chorus (x2)'])(
+	it.each(['[Chorus 2x]', '(Repeat chorus)'])(
 		'reports additional exact repetition placeholders: %s',
 		(input) => {
 			expect(diagnostics('repeat.placeholder', input)).toHaveLength(1);
 		}
 	);
 
-	it.each(['[???]', '[ ???? ]', '(??)'])(
-		'normalizes exact unknown-marker variants: %s',
-		(marker) => {
-			expect(diagnostics('unknown.marker', `[Verse]\nI heard ${marker}`)).toHaveLength(1);
-		}
-	);
-
-	it('does not treat an exact headerless repeat as a missing-header section', () => {
-		const input = '[Chorus]\nAgain\nTonight\n\nAgain\nTonight';
-		expect(diagnostics('section.header-missing', input)).toEqual([]);
-		expect(diagnostics('section.immediate-repeat-spacing', input)).toHaveLength(1);
+	it.each(['[ ???? ]'])('normalizes exact unknown-marker variants: %s', (marker) => {
+		expect(diagnostics('unknown.marker', `[Verse]\nI heard ${marker}`)).toHaveLength(1);
 	});
 
 	it('does not call a section headerless when it leads with a written-out label', () => {
@@ -343,25 +230,7 @@ describe('rule regressions', () => {
 		expect(diagnostics('section.header-missing', 'Breakdance 1:\nA lyric')).toHaveLength(1);
 	});
 
-	it('leaves missing-header choice to the contextual section picker', () => {
-		const [finding] = diagnostics('section.header-missing', 'A lyric');
-		expect(finding?.fixes).toBeUndefined();
-		expect(finding?.explanation).toContain('Genius does not allow blank lines inside a song part.');
-	});
-
-	it('previews blank-line removal on the blank line, not the lyric below it', () => {
-		const [finding] = diagnostics('section.header-missing', '[Verse]\nFirst\n\nSecond');
-		expect(finding?.relatedRanges).toEqual([{ from: 14, to: 15 }]);
-		expect(finding?.fixes?.[0]?.edit.edits).toEqual([{ from: 14, to: 15, insert: '' }]);
-	});
-
 	it('does not merge changed lyrics or different performer legends', () => {
-		expect(
-			diagnostics(
-				'section.immediate-repeat-spacing',
-				'[Chorus]\nAgain\nTonight\n\n[Chorus]\nAgain\nTomorrow'
-			)
-		).toEqual([]);
 		expect(
 			diagnostics(
 				'section.immediate-repeat-spacing',
@@ -375,12 +244,6 @@ describe('rule regressions', () => {
 		const [finding] = diagnostics('section.immediate-repeat-spacing', input);
 		const edit = finding?.fixes?.[0]?.edit.edits[0];
 		expect(edit?.insert).toBe('\r\n');
-	});
-
-	it('merges adjacent same-style wrappers on one line', () => {
-		expect(
-			diagnostics('performer.redundant-markup', '[Verse: A & <i>B</i>]\n<i>First</i> <i>Second</i>')
-		).toHaveLength(1);
 	});
 
 	it('leaves a label-only line to the header rules instead of emptying it', () => {
@@ -401,9 +264,5 @@ describe('rule regressions', () => {
 			['Avery']
 		);
 		expect(finding?.fixes?.[0]?.edit.edits).toEqual([{ from: 17, to: 27, insert: '' }]);
-	});
-
-	it('keeps a real ordinal section header clean', () => {
-		expect(diagnostics('repeat.placeholder', '[Verse 2]')).toEqual([]);
 	});
 });

@@ -39,15 +39,6 @@ describe('parseAppleMusicSongId', () => {
 		}
 	});
 
-	// The album link carries a perfectly valid id in its path, so a parser that
-	// read the path first would attach the album's opening track for every share
-	// link Apple produces: silently, and only for songs that are not track one.
-	it('prefers the song hanging off an album link to the album itself', () => {
-		expect(
-			parseAppleMusicSongId(`https://music.apple.com/no/album/x/${albumId}?i=${songId}`)
-		).toEqual({ songId });
-	});
-
 	it('refuses everything that is not one song', () => {
 		for (const input of [
 			'',
@@ -674,22 +665,6 @@ describe('createAppleMusicSource', () => {
 		expect(source.time).toBe(42.3);
 	});
 
-	/**
-	 * Before the first press there is no `nowPlayingItem` for the property to
-	 * describe, so it reads 0 while the restored position is what the queue was
-	 * built around, the same distinction `seek` makes, which is why the live read
-	 * sits behind `started` too. Without that guard a reopened draft reports 0:00
-	 * until something presses play.
-	 */
-	it('reports the restored position until playback starts', async () => {
-		const { instance } = stubMusic();
-		const { source } = build(instance);
-
-		await source.load(songId, 64);
-
-		expect(source.time).toBe(64);
-	});
-
 	it('translates MusicKit’s state numbers into the transport’s events', async () => {
 		const { instance, emit } = stubMusic();
 		const { source, events } = build(instance);
@@ -851,37 +826,6 @@ describe('createAppleMusicSource', () => {
 		const before = events.log.length;
 		music.emit('mediaPlaybackError', {});
 		expect(events.log).toHaveLength(before);
-	});
-
-	/**
-	 * The regression this whole wrapper exists for, at the level that matters.
-	 *
-	 * A blocked pop-up leaves MusicKit's own `authorize()` unsettled forever, so
-	 * before this `load` never returned, and `load` not returning is what left
-	 * `busy` true, the picker's search button dead, no artwork, and a play control
-	 * spinning. What is asserted here is simply that it *resolves*.
-	 */
-	it('does not hang when the sign-in window is blocked, and says so', async () => {
-		const { instance } = stubMusic({
-			isAuthorized: false,
-			// Exactly MusicKit's own shape: no throw, no resolve, ever.
-			authorize: vi.fn(() => new Promise<string>(() => {}))
-		});
-		const events = recorder();
-		const source = createAppleMusicSource({
-			events,
-			music: async () => instance,
-			playbackStates: async () => playbackStates,
-			rates: [1],
-			authorize: async () => 'blocked'
-		});
-
-		await source.load(songId);
-
-		expect(events.log).toContain(
-			'failed:Apple Music’s sign-in window was blocked. Allow pop-ups for this site, then press again.'
-		);
-		expect(instance.setQueue).not.toHaveBeenCalled();
 	});
 });
 

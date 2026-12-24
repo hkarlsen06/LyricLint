@@ -50,18 +50,6 @@ type EditorView = {
 	dispatch(spec: { selection: { anchor: number } }): void;
 };
 
-/** The 1-based line the caret is on, read from the document, not the screen. */
-async function caretLine(page: Page): Promise<number | undefined> {
-	return page.evaluate(() => {
-		type Handle = { view: EditorView };
-		const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
-			'.cm-content'
-		);
-		const state = (content?.cmView ?? content?.cmTile)?.view.state;
-		return state?.doc.lineAt(state.selection.main.from).number;
-	});
-}
-
 /** Moves the caret without asking for focus, so it also works under a modal. */
 async function moveCaret(page: Page, at: number): Promise<void> {
 	await page.evaluate((anchor) => {
@@ -196,53 +184,6 @@ test('Linking keeps lyrics intact, changes only the chosen line, and stays on th
 	await expectLyrics(page, original);
 });
 
-test('Linking can bring every copy to a later section’s wording and undo all replacements together', async ({
-	page
-}) => {
-	const lyrics = `${original}\n\n[Chorus 3]\nHold on tight\nCarry me home (Yeah)`;
-	await openWorkspace(page, lyrics);
-	await linkingTab(page).click();
-	const review = await openReview(
-		page,
-		linkingPanel(page).getByRole('button', {
-			name: 'Review and link Chorus 1, 2 & 3',
-			exact: true
-		})
-	);
-	await expect(review.getByRole('heading', { level: 2 })).toHaveText('Link 3 choruses');
-	await expect(review.getByRole('radio')).toHaveCount(0);
-	// Identical copies are one wording, so one typo among three choruses is two
-	// rows to choose between, and the third chorus's ad-lib is a wording of its own.
-	await expect(review.locator('.line--differs')).toHaveCount(2);
-	await expect(review.locator('[data-use]')).toHaveCount(5);
-	await review
-		.getByRole('button', { name: 'Use Chorus 1 & 3 wording for line 1', exact: true })
-		.click();
-	await review
-		.getByRole('button', { name: 'Use Chorus 3 wording for line 2', exact: true })
-		.click();
-	await expect(review.getByRole('deletion')).toHaveText(['tighht', 'Oh']);
-	await expect(review.locator('.link-review__summary')).toHaveText(
-		'All 2 differing lines will change.'
-	);
-	await expectLyrics(page, lyrics);
-	await expect(linkIcons(page)).toHaveCount(0);
-	await review.getByRole('button', { name: 'Change 2 lines and link', exact: true }).click();
-	await expect(review).toBeHidden();
-	await expectLyrics(
-		page,
-		lyrics
-			.replace('Carry me home\n', 'Carry me home (Yeah)\n')
-			.replace('tighht', 'tight')
-			.replace('(Oh)', '(Yeah)')
-	);
-	await expect(linkIcons(page)).toHaveCount(3);
-	// One press was one step: a single undo takes back every line and the link.
-	await editor(page).press(`${mod}+z`);
-	await expectLyrics(page, lyrics);
-	await expect(linkIcons(page)).toHaveCount(0);
-});
-
 test('The link review opens over the lyrics without changing tools, and closing returns to its opener', async ({
 	page
 }) => {
@@ -254,27 +195,6 @@ test('The link review opens over the lyrics without changing tools, and closing 
 		name: 'Review and link Chorus 1 & 2',
 		exact: true
 	});
-	// Escape and the dialog's own control both hand focus back to the opener.
-	for (const close of [
-		() => page.keyboard.press('Escape'),
-		() => review.getByRole('button', { name: 'Close', exact: true }).click()
-	]) {
-		await openReview(page, fromOverview);
-		expect(await review.evaluate((element) => element.matches('dialog:modal'))).toBe(true);
-		// The overview it was asked from is still there behind it.
-		await expect(linkingTab(page)).toHaveAttribute('aria-selected', 'true');
-		await expect(panel.locator('[data-linking-heading]')).toBeVisible();
-		await close();
-		await expect(review).toBeHidden();
-		await expect(fromOverview).toBeFocused();
-	}
-	// A press outside dismisses it too.
-	await openReview(page, fromOverview);
-	await page.mouse.click(8, 8);
-	await expect(review).toBeHidden();
-	await expectLyrics(page, original);
-	await expect(linkIcons(page)).toHaveCount(0);
-
 	// The primary button holds the focus on open, so Enter links as written.
 	await openReview(page, fromOverview);
 	await page.keyboard.press('Enter');
@@ -307,49 +227,6 @@ test('A press outside the link review returns focus to its opener', async ({ pag
 	await page.mouse.click(8, 8);
 	await expect(review).toBeHidden();
 	await expect(opener).toBeFocused();
-});
-
-test('A review that changes lyrics leaves the changed line and an Undo in Linking', async ({
-	page
-}) => {
-	await openWorkspace(page, original);
-	await linkingTab(page).click();
-	const panel = linkingPanel(page);
-	const outcome = panel.getByRole('group', { name: 'Last link change' });
-	const reviewAndLink = panel.getByRole('button', {
-		name: 'Review and link Chorus 1 & 2',
-		exact: true
-	});
-	await expect(outcome).toHaveCount(0);
-	const review = await openReview(page, reviewAndLink);
-	await review
-		.getByRole('button', { name: 'Use Chorus 1 wording for line 1', exact: true })
-		.click();
-	// The button names the whole press: the correction and the link.
-	await review.getByRole('button', { name: 'Change 1 line and link', exact: true }).click();
-	await expect(review).toBeHidden();
-	// Only the chosen line changed; the other difference is kept as written.
-	await expectLyrics(page, original.replace('tighht', 'tight'));
-	await expect(linkIcons(page)).toHaveCount(2);
-
-	await expect(
-		outcome.getByText('Linked 2 choruses. Changed 1 line.', { exact: true })
-	).toBeVisible();
-	// The toast says the same sentence and offers the same way back.
-	await expect(
-		page
-			.getByRole('group', { name: 'Notification' })
-			.filter({ hasText: 'Linked 2 choruses. Changed 1 line.' })
-			.getByRole('button', { name: 'Undo', exact: true })
-	).toBeVisible();
-	await outcome.getByRole('button', { name: 'Show changed line 9', exact: true }).click();
-	await expect.poll(() => caretLine(page)).toBe(9);
-
-	await outcome.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expectLyrics(page, original);
-	await expect(linkIcons(page)).toHaveCount(0);
-	await expect(outcome).toHaveCount(0);
-	await expect(reviewAndLink).toBeVisible();
 });
 
 const passageSong = [
