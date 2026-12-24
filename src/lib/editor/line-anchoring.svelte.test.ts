@@ -2408,29 +2408,6 @@ describe('sync mode', () => {
 		expect(announcements.filter((message) => message === 'Sync stopped.')).toHaveLength(1);
 	});
 
-	// The run changes what `Space`, `Enter` and `Backspace` mean, so the editor
-	// has to say it is somewhere else, in the text the user is reading. The rail
-	// is asserted on the computed style because its class was always there: the
-	// rule beside it was written against a selector that no element could match,
-	// so the mode set its class and drew nothing, and nothing failed.
-	it('draws a rail down the text for as long as the run lasts', async () => {
-		const { handle } = await mount({ text: song, mediaTime: () => 30 });
-		const content = document.querySelector<HTMLElement>('.cm-content');
-		if (!content) throw new Error('the editor drew no content');
-		expect(getComputedStyle(content).boxShadow).toBe('none');
-
-		handle.setLyricSync?.(true);
-
-		await vi.waitFor(() => {
-			expect(content.closest('.cm-editor')?.classList.contains('ll-syncing')).toBe(true);
-			expect(getComputedStyle(content).boxShadow).toContain('inset');
-		});
-
-		handle.setLyricSync?.(false);
-
-		await vi.waitFor(() => expect(getComputedStyle(content).boxShadow).toBe('none'));
-	});
-
 	const startMarks = () =>
 		lineNumberElements()
 			.filter((element) => element.classList.contains('ll-sync-start'))
@@ -2522,11 +2499,9 @@ describe('sync mode', () => {
 		).toEqual(['0:20']);
 	});
 
-	// The mark has to be a shape. The rail and the caret's number already carry
-	// the accent, so a line that differed from them in hue alone would be
-	// unmarked for anyone who cannot see the hue. Asserted on the computed
-	// style for the rail's own reason: a class with no rule behind it draws
-	// nothing, and nothing fails.
+	// The mark has to be a shape: a line that differed in hue alone would be
+	// unmarked for anyone who cannot see the hue. Asserted on the computed style,
+	// because a class with no rule behind it draws nothing, and nothing fails.
 	it('draws the start mark as a pointer that moves neither the number nor the column', async () => {
 		const { handle } = await mount({
 			text: song,

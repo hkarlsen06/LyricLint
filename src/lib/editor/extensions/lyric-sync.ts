@@ -587,7 +587,7 @@ interface LyricSyncOptions {
 	 *
 	 * `announce` reaches the `sr-only` live region and nothing else, which is the
 	 * right channel for every other thing a run says: entering, resuming, stepping
-	 * back and stopping are all loud on screen already: the rail, the caret and
+	 * back and stopping are all loud on screen already: the highlight, the caret and
 	 * the times say them.
 	 *
 	 * Both are called, because the toast region is not a live region and either
@@ -1710,18 +1710,11 @@ export function setLyricSync(view: EditorView, active: boolean): void {
 }
 
 export const lyricSyncTheme = EditorView.baseTheme({
-	// The mode is modal (`Space` is the tap rather than a character), so it has
-	// to look like somewhere else. Typing still lands, and ends the run as it
-	// does. A rail down the text's own edge, not a tint over it: the words are
-	// what the user is reading against the music.
-	//
 	// `&` is the editor root, which is the element `editorAttributes` puts the
 	// class on. Spelled as `.cm-editor.ll-syncing`, CodeMirror scopes the rule
 	// under its own root class and asks for an editor inside the editor, which
 	// matches nothing and draws nothing.
-	'&.ll-syncing .cm-content': {
-		boxShadow: 'inset 2px 0 0 0 var(--color-accent)'
-	},
+	//
 	// **One highlight in a run, and it is the line being sung.** The caret sits on
 	// that line too, and its neutral row is an inset shadow, which paints over
 	// the playhead's band. The band wins here. Once a long pause rests the band,
@@ -1736,8 +1729,8 @@ export const lyricSyncTheme = EditorView.baseTheme({
 	},
 	// **The line the run starts on gets a pointer until the first tap.**
 	//
-	// A shape and not a hue: a triangle in the line number's own cell, hard
-	// against the rail and aimed at the words, on one line and no other.
+	// A shape and not a hue: a triangle in the line number's own cell, aimed at
+	// the words, on one line and no other.
 	//
 	// Drawn with borders, not a glyph: `▸` is not in the lyric or mono faces,
 	// and a fallback face would set its size and baseline for us.
@@ -1757,7 +1750,7 @@ export const lyricSyncTheme = EditorView.baseTheme({
 	'&.ll-syncing .cm-lineNumbers .ll-sync-start::after': {
 		content: '""',
 		display: 'inline-block',
-		// Ten by seven, ending `--space-0-5` short of the rail.
+		// Ten by seven, ending `--space-0-5` short of the cell's edge.
 		borderBlock: 'calc(var(--space-1) * 1.25) solid transparent',
 		borderInlineStart: 'calc(var(--space-1) * 1.75) solid var(--color-accent)',
 		marginBlockEnd: 'calc((1cap - var(--space-1) * 2.5) / 2)',

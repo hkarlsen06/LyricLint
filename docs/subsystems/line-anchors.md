@@ -131,7 +131,9 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   the audio leaving mid-run, and `Delete line timings`. Undo that leaves no held line
   different drops the question. A run that only timed untimed lines asks nothing. Pinned in
   `line-anchoring.svelte.test.ts` and `MediaStrip.svelte.test.ts`.
-- A run draws an accent rail down the text's leading edge (`lyricSyncTheme`), keyed on the
+- A run is shown by its own marks (the start pointer, the highlight) and by the strip: `Stop
+  syncing`, `Tap` and the keys. (Superseded: an accent rail down the whole text. It marked no
+  line, and beside the performer bars it read as another one.) The marks are keyed on the
   `ll-syncing` class that `editorAttributes` sets on the editor root. A theme rule for a root
   class starts with `&`: naming `.cm-editor` asks for an editor inside the editor and matches
   nothing. `line-anchoring.svelte.test.ts` reads the computed style, since the class alone
