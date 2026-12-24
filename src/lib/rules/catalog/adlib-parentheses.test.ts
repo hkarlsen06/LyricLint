@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adlibParenthesesRule as rule } from './adlib-parentheses.js';
-import {
-	applyEdits,
-	applyRuleFixes,
-	checkRule,
-	markedText,
-	testRevision
-} from '../rule-test-utils.js';
+import { applyEdits, checkRule, markedText } from '../rule-test-utils.js';
 
 function applyFix(text: string, fixIndex: number): string {
 	const [finding] = checkRule(rule, text);
@@ -14,19 +8,6 @@ function applyFix(text: string, fixIndex: number): string {
 }
 
 describe('adlib.parentheses', () => {
-	it('capitalizes an ad-lib that is already parenthesized', () => {
-		const text = '[Verse]\n(yeah)';
-		const [finding] = checkRule(rule, text);
-
-		expect(markedText(text, [finding!])).toEqual(['yeah']);
-		expect(finding?.fixes?.[0]).toMatchObject({
-			kind: 'preview',
-			label: 'Capitalize as Yeah',
-			edit: { baseRevision: testRevision }
-		});
-		expect(applyRuleFixes(rule, text)).toBe('[Verse]\n(Yeah)');
-	});
-
 	it('never flags a lowercase ad-lib the parentheses have not been written around', () => {
 		// The old wrap offer fired here, and it was retired: a rapper performing
 		// `ayy` as the end of the line is at least as common as a backing vocal

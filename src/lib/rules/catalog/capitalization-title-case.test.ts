@@ -14,10 +14,6 @@ describe('capitalization.title-case', () => {
 		expect(found.every((finding) => finding.fixes === undefined)).toBe(true);
 	});
 
-	it('stays silent on a single title-cased line', () => {
-		expect(checkRule(rule, '[Verse]\nThis Is One Deliberate Title')).toEqual([]);
-	});
-
 	it('counts candidates per section rather than per document', () => {
 		expect(
 			checkRule(

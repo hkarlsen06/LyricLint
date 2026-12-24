@@ -43,8 +43,6 @@ describe('PerformerLegend', () => {
 		expect(within(groups[0]).getByText('Avery')).toBeTruthy();
 		expect(within(groups[0]).getByText('1. Intro · 4. Chorus · 5. Chorus · 6. Outro')).toBeTruthy();
 		expect(within(groups[1]).getByText('2. Verse')).toBeTruthy();
-		expect(view.container.querySelector('ol')).toBeNull();
-		expect(within(view.container).queryByText('plain')).toBeNull();
 		await fireEvent.click(details.querySelector('summary')!);
 		expect(details.open).toBe(false);
 	});

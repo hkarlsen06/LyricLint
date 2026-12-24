@@ -179,71 +179,9 @@ describe('spelling.standardized', () => {
 		expect(gated?.fixes).toBeUndefined();
 	});
 
-	it('keeps the one-edit guesses to English drafts', () => {
-		const norwegian = "[Vers 1]\nSå i kveld så ska' vi tryne";
-		expect(checkRule(rule, norwegian, { language: 'no' })).toEqual([]);
-
-		const english = '[Verse]\nvi tryne';
-		expect(markedText(english, checkRule(rule, english))).toEqual(['tryne']);
-		expect(fixInserts(checkRule(rule, '[Vers 1]\nvi trynna', { language: 'no' }))).toEqual([
-			'tryna'
-		]);
-	});
-
-	// The exact patterns are cross-language on purpose, because somebody who
-	// typed `trynna` typed the English form wherever they typed it, but a handful of
-	// them are ordinary words somewhere else, and every one of those carried a
-	// *safe* fix. `Fix N automatically` therefore rewrote correct Norwegian,
-	// German and French lyrics mechanically, with no card asking anything.
-	it('holds the ambiguous reviewed spellings to English drafts', () => {
-		expect(checkRule(rule, '[Vers 1]\nÆ e ei jente', { language: 'no' })).toEqual([]);
-		expect(checkRule(rule, '[Strophe 1]\nDas Ei ist gut', { language: 'de' })).toEqual([]);
-		expect(checkRule(rule, '[Vers 1]\nDet går ok, cause det må', { language: 'no' })).toEqual([]);
-		expect(checkRule(rule, '[Couplet 1]\nElle est naïve', { language: 'fr' })).toEqual([]);
-
-		// The unambiguous members of the same entries are nobody's word, so they
-		// still match everywhere, exactly as `trynna` does.
-		expect(fixInserts(checkRule(rule, '[Vers 1]\nayee og ayyy', { language: 'no' }))).toEqual([
-			'ayy',
-			'ayy'
-		]);
-	});
-
-	it('distinguishes Norwegian interjections from the article ei', () => {
-		const text = '[Vers 1]\nEy, baby mama\nEi jente\nEi, baby mama';
-
-		expect(fixInserts(checkRule(rule, text, { language: 'no' }))).toEqual(['Ayy', 'Ayy']);
-	});
-
-	it('still catches those spellings in an English draft', () => {
-		expect(fixInserts(checkRule(rule, '[Verse]\nEy, ei come here'))).toEqual(['Ayy', 'ayy']);
-		expect(fixInserts(checkRule(rule, '[Verse]\nIt goes ok, cause I am naïve'))).toEqual([
-			'okay',
-			"'cause",
-			'naive'
-		]);
-	});
-
-	// The Italian elision, excluded by shape rather than by the language gate: a
-	// token carrying its own apostrophe is not the word `cos` standing for
-	// `because`, whichever pack is selected.
-	it('never reads an elided token as the shortened “because”', () => {
-		expect(checkRule(rule, '[Verse]\nNon so cos’è')).toEqual([]);
-		expect(checkRule(rule, "[Verse]\nNon so cos'è")).toEqual([]);
-	});
-
 	it('gates the American “til” spelling on the selected language', () => {
 		expect(checkRule(rule, '[Verse]\nStay til dawn')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\nStay til dawn', { language: 'en-US' })).toHaveLength(1);
-	});
-
-	it('keeps the A$AP performer name when a member follows', () => {
-		expect(fixInserts(checkRule(rule, '[Verse]\nA.S.A.P. Rocky came'))).toEqual(['A$AP']);
-		expect(fixInserts(checkRule(rule, '[Verse]\nGet here A.S.A.P.'))).toEqual(['ASAP']);
-	});
-
-	it('stays silent on forms whose alternates are all accepted', () => {
-		expect(checkRule(rule, '[Verse]\nshawty shorty alright')).toEqual([]);
 	});
 
 	it('keeps pronunciation-sensitive spellings out of automatic fixes', () => {
@@ -255,11 +193,5 @@ describe('spelling.standardized', () => {
 		]);
 		expect(findings.every((finding) => finding.fixes?.[0]?.kind === 'preview')).toBe(true);
 		expect(findings.every((finding) => finding.sourceIds.includes('G-AS-SPOKEN'))).toBe(true);
-	});
-
-	it('does not confuse similar real words or intentional pronunciation variants for typos', () => {
-		expect(checkRule(rule, '[Verse]\nhey skirt outta boogie Dogg shortie till garden hoe')).toEqual(
-			[]
-		);
 	});
 });

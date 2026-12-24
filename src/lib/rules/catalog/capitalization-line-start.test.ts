@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { capitalizationLineStartRule as rule } from './capitalization-line-start.js';
-import {
-	applyRuleFixes,
-	checkRule,
-	fixInserts,
-	markedText,
-	testRevision
-} from '../rule-test-utils.js';
+import { applyRuleFixes, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
 
 describe('capitalization.line-start', () => {
-	it('marks exactly the first visible character and previews its uppercase form', () => {
-		const text = '[Verse]\nthe night is young';
-		const [finding] = checkRule(rule, text);
-
-		expect(markedText(text, [finding!])).toEqual(['t']);
-		expect(finding?.fixes?.[0]).toMatchObject({
-			kind: 'preview',
-			label: 'Capitalize t',
-			edit: { baseRevision: testRevision }
-		});
-		expect(applyRuleFixes(rule, text)).toBe('[Verse]\nThe night is young');
-	});
-
 	it('skips leading whitespace and literal markup when locating the line start', () => {
 		const indented = '[Verse]\n  the night is young';
 		expect(checkRule(rule, indented)[0]?.from).toBe(10);

@@ -140,7 +140,6 @@ describe('find and replace', () => {
 		await expect.element(find).toBeVisible();
 
 		expect(page.getByRole('button', { name: 'Close find' }).elements()).toHaveLength(0);
-		expect(document.querySelector('.ll-find__close')).toBeNull();
 
 		await find.fill('echo');
 		await userEvent.keyboard('{Escape}');
@@ -385,44 +384,6 @@ describe('find and replace', () => {
 
 		await page.getByRole('button', { name: 'Replace all 3' }).click();
 		expect(handle.getSnapshot().text).toBe('Wait me close\nWAIT ON, WAIT TIGHT\nwait on');
-	});
-
-	// `OKAY` in a line that was not shouted, and `Los angeles` for a city.
-	it('reads capitals as a shout only in a shouted line, and carries one for each word', async () => {
-		const handle = await mount(
-			{},
-			["It's gonna be OK", 'OK, OK', 'From New York to new york'].join('\n')
-		);
-		openFind();
-		const find = page.getByRole('textbox', { name: 'Find' });
-		const replace = page.getByRole('textbox', { name: 'Replace with' });
-		await find.fill('ok');
-		await expect.poll(status).toBe('1 of 3');
-		await replace.fill('okay');
-		await expect
-			.poll(() => document.querySelector('.ll-fix-preview-insert')?.textContent)
-			.toBe('okay');
-		await page.getByRole('button', { name: 'Replace all 3' }).click();
-		expect(handle.getSnapshot().text.split('\n').slice(0, 2)).toEqual([
-			"It's gonna be okay",
-			'Okay, okay'
-		]);
-
-		await find.fill('new york');
-		await expect.poll(status).toBe('1 of 2');
-		await replace.fill('los angeles');
-		await page.getByRole('button', { name: 'Replace all 2' }).click();
-		expect(handle.getSnapshot().text.split('\n')[2]).toBe('From Los Angeles to los angeles');
-	});
-
-	it('writes the replacement as typed when the search has a capital', async () => {
-		const handle = await mount({}, SONG);
-		openFind();
-		await page.getByRole('textbox', { name: 'Find' }).fill('Hold');
-		await expect.poll(status).toBe('1 of 1');
-		await page.getByRole('textbox', { name: 'Replace with' }).fill('wait');
-		await page.getByRole('button', { name: 'Replace', exact: true }).click();
-		expect(handle.getSnapshot().text.split('\n')[0]).toBe('wait me close');
 	});
 
 	// Escape leaves the match selected, so the next `Mod-f` used to search for

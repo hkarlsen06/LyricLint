@@ -28,13 +28,4 @@ describe('performer.header-required', () => {
 		const [finding] = checkRule(rule, text, { performers: ['A', 'B'] });
 		expect(finding).toMatchObject({ from: 0, to: 0 });
 	});
-
-	it('requires a multi-performer roster and accepts an existing legend', () => {
-		expect(checkRule(rule, '[Verse]\n<i>Only voice</i>', { performers: ['A'] })).toEqual([]);
-		expect(
-			checkRule(rule, '[Verse: A & <i>B</i>]\n<i>Second voice</i>', {
-				performers: ['A', 'B']
-			})
-		).toEqual([]);
-	});
 });

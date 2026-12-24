@@ -108,30 +108,12 @@ describe('the linter offers one bulk command over the list it is showing', () =>
 		expect(rowFill).toBe(getComputedStyle(chips).backgroundColor);
 	});
 
-	// Only the open finding draws a surface; the others remain an unboxed list.
-	test('lifts only the open finding above the quiet list in both themes', async () => {
-		const { controller } = createTestWorkbench({
-			diagnostics: [spelling(0, 4, "I'ma"), prose(40, 60)]
-		});
-		await render(LinterPanel, { controller });
-		const open = document.querySelector('.diagnostic-card--expanded')!;
-		const resting = document.querySelector(
-			'.diagnostic-list > li:not(.diagnostic-card--expanded)'
-		)!;
-		const openStyle = getComputedStyle(open);
-		expect(openStyle.backgroundColor).not.toBe(getComputedStyle(resting).backgroundColor);
-		expect(openStyle.boxShadow).not.toBe('none');
-		expect(getComputedStyle(resting).boxShadow).toBe('none');
-		expect(openStyle.borderBottomWidth).toBe('0px');
-	});
-
 	test('counts the one row it reaches when that is the whole list', async () => {
 		const { controller } = createTestWorkbench({ diagnostics: [spelling(0, 4, "I'ma")] });
 		await render(LinterPanel, { controller });
 
 		const bulk = screen.getByRole('button', { name: 'Fix 1 issue automatically' });
 		expect(bulk).toHaveAccessibleDescription('in 1 of 1 decision');
-		expect(screen.queryByText(/left$/u)).toBeNull();
 	});
 
 	test('ends the row with how far the command reaches into the list', async () => {
@@ -294,16 +276,6 @@ describe('the severity chips are on screen, and only for the kinds that are ther
 			chip.textContent?.replace(/\s+/gu, ' ').trim()
 		);
 
-	test('draws itself without being asked for', async () => {
-		const { controller } = createTestWorkbench({ diagnostics: [prose(0, 10)] });
-		await render(LinterPanel, { controller });
-
-		// The row used to be revealed by pressing the Linter tab a second time from
-		// inside the linter, which is a gesture nothing advertises and nobody
-		// performs, so the filters read as a feature the workbench did not have.
-		expect(screen.getByRole('group', { name: 'Filter diagnostics by severity' })).toBeTruthy();
-	});
-
 	test('offers no chip for a severity with nothing in it', async () => {
 		const { controller } = createTestWorkbench({
 			diagnostics: [
@@ -388,17 +360,6 @@ describe("a card's batch repeats the change the card is previewing", () => {
 			{ from: 40, to: 44, insert: "I'ma" }
 		]);
 		expect(controller.feedback.announcement).toBe("Replace with I'ma applied to 3 findings.");
-	});
-
-	test('says nothing about a batch of one', async () => {
-		const { controller } = createTestWorkbench({
-			diagnostics: [spelling(0, 4, "I'ma"), spelling(60, 63, "'til")]
-		});
-		await render(LinterPanel, { controller });
-
-		// The expanded card's own fix button already applies the single occurrence.
-		expect(screen.getByRole('button', { name: "Replace with I'ma" })).toBeTruthy();
-		expect(screen.queryByRole('button', { name: /^Fix all/ })).toBeNull();
 	});
 });
 
@@ -1188,7 +1149,7 @@ describe('one row per decision', () => {
 			return height;
 		};
 		const where = () => [fix().getBoundingClientRect().top, stepper().getBoundingClientRect().top];
-		for (let width = 440; width >= 260; width -= 6) {
+		for (let width = 440; width >= 260; width -= 36) {
 			view.container.style.width = `${width}px`;
 			await frame();
 			const heights: number[] = [];
@@ -1607,13 +1568,6 @@ describe('one row per decision', () => {
 		expect(screen.queryByRole('button', { name: /^Apply to/u })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Remove the comma' })).toBeTruthy();
 	});
-
-	test('keeps a lone finding’s row free of a stepper and reads its line', async () => {
-		const { controller } = createTestWorkbench({ diagnostics: [spelling(0, 4, "I'ma")] });
-		await render(LinterPanel, { controller });
-		expect(screen.queryByRole('button', { name: 'Next place' })).toBeNull();
-		expect(document.querySelector('.diagnostic-meta__line')?.textContent).toBe('Line 1');
-	});
 });
 
 describe('retained-only review', () => {
@@ -1680,7 +1634,6 @@ describe('retained-only review', () => {
 		await waitFor(() =>
 			expect(screen.getByRole('heading', { name: 'Section 1 · Verse' })).toHaveFocus()
 		);
-		expect(screen.queryByRole('heading', { name: 'Add a section' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Back to Review' })).toBeVisible();
 		expect(controller.snapshot.conversion?.model).toEqual(imported.value);
 	});

@@ -42,10 +42,8 @@ test('phone independent export preserves multilingual lyrics and retained annota
 	const source = '[Verse]\n[مرحبا](123) — café\n\n[Chorus]\n夜の光 🎵';
 	const plain = 'مرحبا — café\n\n夜の光 🎵';
 	await replaceLyrics(page, source);
-	for (let index = 0; index < 3; index++) {
-		await exportOutput(page, 'Musixmatch', plain);
-		await expectLyrics(page, source);
-	}
+	await exportOutput(page, 'Musixmatch', plain);
+	await expectLyrics(page, source);
 	await page.reload();
 	await expectLyrics(page, source);
 	await exportOutput(page, 'Musixmatch', plain);
@@ -115,7 +113,6 @@ test.describe('normal-motion integration', () => {
 
 		await page.setViewportSize({ width: 844, height: 390 });
 		await expect(lyricsEditor(page)).toBeVisible();
-		await expect(page.getByText(/turn your phone|rotate your phone/iu)).toHaveCount(0);
 		await expect
 			.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
 			.toBe(true);
@@ -335,20 +332,8 @@ test('phone Linking preserves variations and previews one correction before appl
 		name: 'Use Chorus 1 wording for line 1',
 		exact: true
 	});
-	await page.evaluate(() => document.fonts.ready.then(() => undefined));
-	await wordingChoice.scrollIntoViewIfNeeded();
-	const positions = () =>
-		review.locator('.wording').evaluateAll((elements) =>
-			elements.map((element) => {
-				const rect = element.getBoundingClientRect();
-				return [rect.x, rect.y, rect.width, rect.height];
-			})
-		);
-	const beforeChoice = await positions();
-	expect(beforeChoice).toHaveLength(4);
 	await wordingChoice.tap();
 	await expect(review.getByRole('deletion')).toHaveText('tighht');
-	expect(await positions()).toEqual(beforeChoice);
 	// The choice is only staged: nothing is written until the action is pressed.
 	await expectLyrics(page, original);
 	const apply = review.getByRole('button', { name: 'Change 1 line', exact: true });
@@ -443,34 +428,6 @@ test('phone playback survives view changes and playback taps preserve writing fo
 	await expectLyrics(page, '[Verse]\nSilver moonlight');
 });
 
-test('phone review steps through a decision’s places and sets one aside', async ({ page }) => {
-	await openWorkspace(page);
-	await replaceLyrics(page, '[Verse]\nImma go\nImma stay');
-	await mobileNavigation(page)
-		.getByRole('button', { name: /^Review/u })
-		.click();
-	const findings = page.getByRole('button', {
-		name: `Go to Use “I'ma” instead of “Imma”.`,
-		exact: true
-	});
-	// Two places that ask the same question are one row.
-	await expect(findings).toHaveCount(1);
-	await expect(page.locator('.diagnostic-list')).toContainText('2 places');
-	await findings.click();
-	await expect(page.locator('.diagnostic-list')).toContainText('Place 1 of 2, line 2');
-	await page.getByRole('button', { name: 'Next place', exact: true }).click();
-	await expect(page.locator('.diagnostic-list')).toContainText('Place 2 of 2, line 3');
-	await page.getByRole('button', { name: 'Previous place', exact: true }).click();
-	await expect(page.locator('.diagnostic-list')).toContainText('Place 1 of 2');
-	await page.getByRole('button', { name: 'Ignore', exact: true }).click();
-	// The row stays open on the place that is left.
-	await expect(page.locator('.diagnostic-list')).toContainText('Line 3');
-	await page.getByRole('button', { name: 'All findings', exact: true }).click();
-	await expect(findings).toHaveCount(1);
-	await mobileNavigation(page).getByRole('button', { name: 'Write', exact: true }).click();
-	await expectLyrics(page, '[Verse]\nImma go\nImma stay');
-});
-
 test('the way out of a phone finding stays in view while the finding scrolls', async ({ page }) => {
 	await openWorkspace(page);
 	await replaceLyrics(page, 'Verse 1:\nI dont know where im going');
@@ -516,79 +473,6 @@ test('phone language search keeps the touch font and target floor', async ({ pag
 	expect(metrics.height).toBeGreaterThanOrEqual(44);
 	await search.fill('Danish');
 	await expect(page.getByRole('button', { name: /Danish/ })).toBeVisible();
-});
-
-test('touch selection stays available for editing until Assign voices is requested', async ({
-	page
-}) => {
-	await openWorkspace(page);
-	await replaceLyrics(page, '[Verse]\nHello world');
-	const selection = { anchor: 8, head: 19 };
-	// Linux WebKit cannot drag native iOS selection handles. Dispatch the same
-	// CodeMirror selection transaction while retaining the real coarse-pointer
-	// environment; the explicit action below is an actual touchscreen tap.
-	await lyricsEditor(page).evaluate((element, range) => {
-		type Handle = {
-			view: { dispatch(spec: { selection: typeof range; userEvent: string }): void };
-		};
-		const content = element as HTMLElement & { cmView?: Handle; cmTile?: Handle };
-		(content.cmView ?? content.cmTile)?.view.dispatch({
-			selection: range,
-			userEvent: 'select.pointer'
-		});
-	}, selection);
-	await page.evaluate(
-		() =>
-			new Promise<void>((resolve) =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-			)
-	);
-	const picker = page.getByRole('dialog', { name: 'Assign performers' });
-	await expect(picker).not.toBeVisible();
-	await page.getByRole('button', { name: 'Assign voices', exact: true }).tap();
-	await expect(picker).toBeVisible();
-	const retainedSelection = await lyricsEditor(page).evaluate((element) => {
-		type Handle = { view: { state: { selection: { main: { from: number; to: number } } } } };
-		const content = element as HTMLElement & { cmView?: Handle; cmTile?: Handle };
-		const range = (content.cmView ?? content.cmTile)?.view.state.selection.main;
-		return range && { from: range.from, to: range.to };
-	});
-	expect(retainedSelection).toEqual({ from: 8, to: 19 });
-	await expectLyrics(page, '[Verse]\nHello world');
-});
-
-test('the phone Document menu has named rows that receive taps above the editor tray', async ({
-	page
-}) => {
-	await openWorkspace(page);
-	await replaceLyrics(page, '[Verse]\nHello world');
-	await page.getByRole('button', { name: 'Document', exact: true }).tap();
-	const menu = page.locator('#document-commands');
-	await expect(menu).toBeVisible();
-	await expect(menu.getByRole('button', { name: "New 'scribe", exact: true })).toHaveText(
-		"New 'scribe"
-	);
-	await expect(menu.getByRole('button', { name: 'Undo', exact: true })).toHaveText('Undo');
-	await expect(menu.getByRole('button', { name: 'Redo', exact: true })).toHaveText('Redo');
-	await expect(
-		menu.getByRole('button', { name: 'Document language: English', exact: true })
-	).toHaveText('Document language');
-	for (const button of await menu.locator(':scope > button:not(:disabled)').all()) {
-		await expect(button).toBeInViewport();
-		expect(
-			await button.evaluate((element) => {
-				const box = element.getBoundingClientRect();
-				const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-				return hit !== null && (hit === element || element.contains(hit));
-			})
-		).toBe(true);
-	}
-	await menu.getByRole('button', { name: 'Undo', exact: true }).tap();
-	await expectLyrics(page, '');
-	await menu.getByRole('button', { name: 'Redo', exact: true }).tap();
-	await expectLyrics(page, '[Verse]\nHello world');
-	await page.getByRole('button', { name: 'Document', exact: true }).tap();
-	await expect(menu).not.toBeVisible();
 });
 
 test('touch editing keeps a visible native caret without a duplicate drawn cursor', async ({

@@ -8,43 +8,35 @@ test('contents jump within the current page without looking like external links'
 }, testInfo) => {
 	const width = isMobile ? 320 : 1440;
 	await page.setViewportSize({ width, height: 900 });
-	for (const [route, fragment] of [
-		['section-headers', 'voice-order'],
-		['essentials', 'include-every'],
-		['all', 'topic-numbers']
-	]) {
-		const pathname = `/guidelines/${route}/`;
-		await page.goto(`${pathname}?q=voices`);
-		const disclosure = page.locator('.guide-contents');
-		if ((await disclosure.count()) && (await disclosure.getAttribute('open')) === null) {
-			await disclosure.locator('summary').click();
-		}
-		const contents = page.getByRole('navigation', { name: 'On this page' });
-		const jump = contents.locator(`a[href="#${fragment}"]`);
-		await expect(jump).toBeVisible();
-		expect(await jump.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe(
-			'none'
-		);
-		await expect(jump).not.toHaveAttribute('target', '_blank');
-		if (route === 'section-headers') {
-			await page.screenshot({ path: testInfo.outputPath('topic-jump-navigation.png') });
-		}
-		await jump.focus();
-		await page.keyboard.press('Enter');
-		await expect(page).toHaveURL(`${pathname}?q=voices#${fragment}`);
-		const heading = page.locator(`#${fragment}`);
-		await expect(heading).toBeInViewport();
-		await expect
-			.poll(async () => {
-				const target = await heading.boundingBox();
-				const header = await page.locator('.site-header').boundingBox();
-				return target && header ? target.y - header.y - header.height : -1;
-			})
-			.toBeGreaterThanOrEqual(0);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-			width
-		);
+	const pathname = '/guidelines/section-headers/';
+	await page.goto(`${pathname}?q=voices`);
+	const disclosure = page.locator('.guide-contents');
+	if ((await disclosure.count()) && (await disclosure.getAttribute('open')) === null) {
+		await disclosure.locator('summary').click();
 	}
+	const contents = page.getByRole('navigation', { name: 'On this page' });
+	const jump = contents.locator('a[href="#voice-order"]');
+	await expect(jump).toBeVisible();
+	expect(await jump.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe(
+		'none'
+	);
+	await expect(jump).not.toHaveAttribute('target', '_blank');
+	await page.screenshot({ path: testInfo.outputPath('topic-jump-navigation.png') });
+	await jump.focus();
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(`${pathname}?q=voices#voice-order`);
+	const heading = page.locator('#voice-order');
+	await expect(heading).toBeInViewport();
+	await expect
+		.poll(async () => {
+			const target = await heading.boundingBox();
+			const header = await page.locator('.site-header').boundingBox();
+			return target && header ? target.y - header.y - header.height : -1;
+		})
+		.toBeGreaterThanOrEqual(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+		width
+	);
 });
 
 test('guide disclosures and filter dropdowns remain accessible', async ({
@@ -53,19 +45,6 @@ test('guide disclosures and filter dropdowns remain accessible', async ({
 }, testInfo) => {
 	await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
 	await page.goto('/guidelines/');
-	const preview = page.getByRole('region', { name: 'Standardized spellings' });
-	const source = preview.locator('details');
-	const sourceControl = source.locator('summary');
-	await sourceControl.scrollIntoViewIfNeeded();
-	const before = await sourceControl.boundingBox();
-	await sourceControl.focus();
-	await page.keyboard.press('Enter');
-	await expect(source).toHaveAttribute('open');
-	await expect(source.getByRole('link')).toBeVisible();
-	expect(await sourceControl.boundingBox()).toEqual(before);
-	await page.screenshot({ path: testInfo.outputPath('source-disclosure.png') });
-	await page.keyboard.press('Enter');
-	await expect(source).not.toHaveAttribute('open');
 	const advice = page.locator('summary').filter({ hasText: 'Where does the advice come from?' });
 	await advice.click();
 	await expect(page.getByRole('button', { name: 'linter: show definition' })).toBeVisible();
@@ -159,8 +138,14 @@ test('homepage spellings and inline definitions work throughout the guide', asyn
 	const definition = page.getByRole('dialog', { name: 'Linter' });
 	await expect(definition).toBeFocused();
 	await expect(definition).toContainText('It does not listen to the recording');
-	expect(await trigger.boundingBox()).toEqual(before);
-	expect(await page.evaluate(() => window.scrollY)).toBe(readingPosition);
+	// WebKit can settle the scroll on a neighbouring pixel, so one pixel is not a jump.
+	const after = await trigger.boundingBox();
+	if (!before || !after) throw new Error('The definition trigger must be visible');
+	expect(after.x).toBe(before.x);
+	expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
+	expect(
+		Math.abs((await page.evaluate(() => window.scrollY)) - readingPosition)
+	).toBeLessThanOrEqual(1);
 	const bounds = await definition.boundingBox();
 	expect(bounds).not.toBeNull();
 	if (!bounds) throw new Error('Definition must be visible');

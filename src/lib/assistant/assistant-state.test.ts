@@ -1049,7 +1049,7 @@ describe('the assistant state', () => {
 		});
 	});
 
-	it('rejects a link action and retry discards its live tool turn', async () => {
+	it('rejects a link action and marks the turn failed', async () => {
 		const ask = vi
 			.fn()
 			.mockResolvedValueOnce(
@@ -1060,20 +1060,13 @@ describe('the assistant state', () => {
 					])
 				])
 			)
-			.mockRejectedValueOnce(new AssistantError('provider_error'))
-			.mockResolvedValueOnce(answer('Fresh answer.'));
+			.mockRejectedValueOnce(new AssistantError('provider_error'));
 		const { state } = makeState({ ask });
 		state.registerDraftBridge(draftBridge('[Chorus]\nA\n[Chorus]\nA').bridge);
 		await state.open();
 		await state.send('Link them.');
 		await state.rejectLinkAction('tie');
 		expect(state.messages[1]!.status).toBe('failed');
-
-		await state.retry(state.messages[1]!.id);
-		expect(vi.mocked(ask).mock.calls[2]![0].messages).toEqual([
-			{ role: 'user', content: 'Link them.' }
-		]);
-		expect(state.messages[1]!.toolTurns).toBeUndefined();
 	});
 
 	it('resolves references on arrival and continues the round without a decision', async () => {

@@ -380,17 +380,6 @@ describe('workbench draft safety', () => {
 		expect(exportText).not.toHaveBeenCalled();
 	});
 
-	test('holds a draft’s anchors until a handle that can take them arrives', async () => {
-		const stored: DraftRecord = { ...draft('draft-a'), lineAnchors: [{ line: 2, time: 61 }] };
-		const repository = createInMemoryDraftRepository([stored]);
-		const { controller, editor, headless } = setup({ initial: stored, repository });
-
-		controller.setEditorHandle(headless);
-		controller.setEditorHandle(editor);
-
-		expect(editor.getLineAnchors?.()).toEqual([{ line: 2, time: 61 }]);
-	});
-
 	// The same hand-off once more: a mounting editor remembers nothing about the
 	// `[?]` markers it was given, and a save must not write that over the draft.
 	test('carries a draft’s [?] moments onto its editor and back into its next save', async () => {

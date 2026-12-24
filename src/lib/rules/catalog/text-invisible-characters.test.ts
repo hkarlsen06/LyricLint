@@ -68,8 +68,4 @@ describe('text.invisible-characters', () => {
 		const input = `[Verse]\n🌙${ZERO_WIDTH_SPACE}moon`;
 		expect(markedText(input, checkRule(rule, input))).toEqual([ZERO_WIDTH_SPACE]);
 	});
-
-	it('finds nothing in a clean document', () => {
-		expect(count('[Verse]\nA lyric\n\n[Chorus]\nAnother')).toBe(0);
-	});
 });

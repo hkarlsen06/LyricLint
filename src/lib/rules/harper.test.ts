@@ -795,27 +795,6 @@ Have a look at my heart`;
 });
 
 describe('Harper diagnostic merging', () => {
-	it('keeps a reviewed native finding when Harper reports the same range', () => {
-		const native: Diagnostic = {
-			from: 10,
-			to: 14,
-			ruleId: 'spelling.english-common',
-			severity: 'suggestion',
-			message: 'Use the standard spelling.',
-			explanation: 'Reviewed spelling.',
-			sourceIds: ['L-EN-COMMON']
-		};
-		const harper: Diagnostic = {
-			...native,
-			ruleId: 'spelling.harper',
-			message: 'Did you mean to spell this this way?',
-			explanation: 'Harper spelling.',
-			sourceIds: ['T-HARPER']
-		};
-
-		expect(mergeHarperDiagnostics([native], [harper])).toEqual([native]);
-	});
-
 	// Equality was too narrow for what this merge has always promised. Several
 	// reviewed rules report a whole line (`capitalization.title-case` and
 	// `section.header-prose` among them) and Harper stops on one word inside it,

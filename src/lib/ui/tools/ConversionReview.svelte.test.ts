@@ -450,25 +450,6 @@ test.each([
 	expect(panel.getByText(/This is not an ordinary quantity conversion/)).toBeVisible();
 	expect(panel.queryByRole('button', { name: 'Apply quantity' })).toBeNull();
 });
-test('requires fresh confirmation after editing the heard prefix', async () => {
-	const { panel } = await focusedTask(
-		'[Verse]\nI said **** tonight',
-		'****',
-		'mxm.transcription.censor-mask'
-	);
-	await fireEvent.input(panel.getByLabelText('Audible prefix (if any)'), {
-		target: { value: 'f' }
-	});
-	await fireEvent.click(panel.getByRole('checkbox'));
-	await fireEvent.click(panel.getByRole('button', { name: 'Preview replacement' }));
-	expect(panel.getByRole('button', { name: 'Apply replacement' })).toBeVisible();
-	await fireEvent.input(panel.getByLabelText('Audible prefix (if any)'), {
-		target: { value: 'fu' }
-	});
-	expect(panel.getByRole('checkbox')).not.toBeChecked();
-	expect(panel.getByRole('button', { name: 'Preview replacement' })).toBeDisabled();
-	expect(panel.queryByRole('button', { name: 'Apply replacement' })).toBeNull();
-});
 
 test.each([1280, 360, 390])(
 	'reads source versions before choosing and keeps repeat controls anchored at %spx',

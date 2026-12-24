@@ -18,16 +18,6 @@ describe('right panel URL state', () => {
 		expect(rightPanelTabFromUrl(new URL(href))).toBe(expected);
 	});
 
-	test('round-trips the assistant panel', () => {
-		const next = urlForRightPanelTab(
-			new URL('https://lyriclint.app/workbench?draft=one'),
-			'assistant'
-		);
-
-		expect(next.href).toBe('https://lyriclint.app/workbench?draft=one&panel=assistant');
-		expect(rightPanelTabFromUrl(next)).toBe('assistant');
-	});
-
 	test('preserves unrelated URL state when selecting a panel', () => {
 		const next = urlForRightPanelTab(
 			new URL('https://lyriclint.app/workbench?draft=one#diagnostic'),

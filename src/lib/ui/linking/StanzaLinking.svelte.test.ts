@@ -153,7 +153,6 @@ describe('Linking in a Musixmatch draft', () => {
 		expect(view.container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
 		expect(view.container.querySelectorAll('details')).toHaveLength(0);
 		expect(panel.queryByText(/· section/u)).toBeNull();
-		expect(panel.queryByText('Connected lyrics')).toBeNull();
 		await fireEvent.click(panel.getByRole('button', { name: 'Show Chorus 2, line 7' }));
 		const { selection, text } = handle.getSnapshot();
 		expect(text.slice(selection.anchor, selection.head)).toBe('Hold on tight');

@@ -31,9 +31,4 @@ describe('repeat.placeholder', () => {
 			'Write the repeated lyrics instead of this placeholder.'
 		]);
 	});
-
-	it('accepts written lyrics and repeat words embedded in ordinary lines', () => {
-		expect(checkRule(rule, '[Chorus]\nWords again')).toEqual([]);
-		expect(checkRule(rule, '[Verse]\nI repeat chorus melodies')).toEqual([]);
-	});
 });

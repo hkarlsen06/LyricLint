@@ -508,8 +508,8 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   rename that mirrors into the other headers; [performers](performers.md) says when the
   roster record follows it.
   Pins: `find-matches.test.ts`, `search-replace.svelte.test.ts` (*searches for whole words…*,
-  *counts the matches inside other words in…*, *writes each replacement…*, *reads capitals as
-  a shout…*, *changes nothing for Enter…*, *reopens on the search…*).
+  *counts the matches inside other words in…*, *writes each replacement…*, *changes
+  nothing for Enter…*, *reopens on the search…*).
 - `describeControl`/`ControlTooltip` is the one tooltip: an attachment, never a wrapper; one
   box per application, mounted in `Workspace.svelte`; placement read off the control by
   `placeControlHint`; `aria-hidden` because both facts are already the control's own.

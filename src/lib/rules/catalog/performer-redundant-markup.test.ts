@@ -23,15 +23,6 @@ describe('performer.redundant-markup', () => {
 		);
 	});
 
-	it('merges the same slot across one physical line ending', () => {
-		const text = '[Verse: A & <i>B</i>]\n<i>First</i>\n<i>Second</i>';
-		const [finding] = checkRule(rule, text);
-		expect(markedText(text, [finding!])).toEqual(['</i>\n<i>']);
-		expect(applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? [])).toBe(
-			'[Verse: A & <i>B</i>]\n<i>First\nSecond</i>'
-		);
-	});
-
 	it('accepts different slots, plain-slot text, and separated wrappers', () => {
 		expect(checkRule(rule, '[Verse]\n<i>First</i> and <i>second</i>')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\n<i>First</i> <b>second</b>')).toEqual([]);

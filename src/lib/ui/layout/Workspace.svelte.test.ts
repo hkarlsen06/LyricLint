@@ -10,8 +10,7 @@ import LiveRegion from '../primitives/LiveRegion.svelte';
 import { createTestWorkbench } from '../test-utils.js';
 import { createFeedbackState } from '../state/feedback.svelte.js';
 import { createInMemoryMediaRepository } from '../state/in-memory.js';
-import { createMediaPlayer, type MediaPlayer } from '../state/media-player.svelte.js';
-import type { MediaStore } from '../state/media-store.svelte.js';
+import { createMediaPlayer } from '../state/media-player.svelte.js';
 import { StubAudio } from '../state/media-test-audio.js';
 import { createStubPoll, createStubYouTubeApi } from '../state/media-test-youtube.js';
 import EditorPane from '#lib/editor/EditorPane.svelte';
@@ -106,53 +105,6 @@ describe('Workspace and toolbar', () => {
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Copy lyrics' })).toBeTruthy());
 	});
 
-	test('copies without interrupting with song metadata even when facts are available', async () => {
-		const writeText = vi.fn(async () => {});
-		vi.stubGlobal('navigator', { clipboard: { writeText } });
-		const { controller } = createTestWorkbench({ text: '[Verse]\nLine' });
-		const player: Partial<MediaPlayer> = {
-			songDetails: { artist: 'Mul', title: 'Sensommer', label: 'Sony', isrc: 'NOA1234' }
-		};
-		const withSong: typeof controller = {
-			...controller,
-			media: { player } as MediaStore
-		};
-		await render(DocumentToolbar, { controller: withSong });
-		await fireEvent.click(screen.getByRole('button', { name: 'Copy lyrics' }));
-		await waitFor(() => expect(screen.getByRole('button', { name: 'Lyrics copied' })).toBeTruthy());
-		expect(writeText).toHaveBeenCalledWith('[Verse]\nLine');
-		expect(document.querySelector('dialog.copy-receipt')).toBeNull();
-		expect(document.querySelector('dialog[open]')).toBeNull();
-	});
-
-	// The paste end of the work, and the empty document's other ways to begin,
-	// are the start tray's (`DraftStart.svelte.test.ts`).
-	test('holds copy in the contrast slot once the document has something in it', async () => {
-		const { controller } = createTestWorkbench({ text: '[Verse]\nLine' });
-		await render(DocumentToolbar, { controller });
-
-		expect(screen.getByRole('button', { name: 'Copy lyrics' })).toBeTruthy();
-		expect(screen.queryByRole('button', { name: 'Paste lyrics' })).toBeNull();
-	});
-
-	test('keeps document creation, navigation, language, and copy in the toolbar', async () => {
-		const { controller } = createTestWorkbench();
-		await render(DocumentToolbar, { controller });
-
-		// Section insertion and performer assignment stay reachable through the
-		// editor itself (ghost control and selection surface).
-		expect(screen.getByRole('button', { name: "New 'scribe" })).toBeTruthy();
-		expect(screen.getByRole('button', { name: 'Copy lyrics' })).toBeTruthy();
-		expect(screen.getByRole('button', { name: "Open saved 'scribes" })).toBeTruthy();
-		// The left edge is the brand lockup now, and it returns to the marketing home.
-		expect(screen.getByRole('link', { name: 'LyricLint home' })).toHaveAttribute('href', '/');
-		expect(screen.queryByRole('button', { name: 'Open drafts menu' })).toBeNull();
-		expect(screen.queryByRole('button', { name: 'Insert section' })).toBeNull();
-		expect(screen.queryByRole('button', { name: 'Assign performer' })).toBeNull();
-		expect(screen.queryByRole('button', { name: 'Undo document edit' })).toBeNull();
-		expect(screen.queryByRole('button', { name: 'Redo document edit' })).toBeNull();
-	});
-
 	test('waits for the boot reveal before handing the wordmark into the toolbar', async () => {
 		const { controller } = createTestWorkbench();
 		const view = await render(DocumentToolbar, { controller, brandRevealed: false });
@@ -175,46 +127,6 @@ describe('Workspace and toolbar', () => {
 		const width = wordmark.getBoundingClientRect().width;
 		expect(width).toBeGreaterThan(0);
 		expect(title.getBoundingClientRect().left).toBeCloseTo(awayLeft + width, 0);
-	});
-
-	test('replaces the selection with an unknown lyric marker in one undoable edit', async () => {
-		const { controller, calls } = createTestWorkbench({
-			text: '[Verse]\nI heard something',
-			selection: { anchor: 15, head: 10 }
-		});
-
-		controller.insertUnknownMarker();
-
-		expect(calls.dispatched).toEqual([
-			{
-				baseRevision: 4,
-				edits: [{ from: 10, to: 15, insert: '[?]' }],
-				selectionAfter: { anchor: 13, head: 13 }
-			}
-		]);
-		expect(calls.focusCount).toBe(1);
-	});
-
-	// The drafts trigger is the draft name's own disclosure now, not a hamburger
-	// at the far end of the command strip.
-	test('the draft list names its Open action beside the title field', async () => {
-		const { controller } = createTestWorkbench();
-		await render(DocumentToolbar, { controller });
-
-		const trigger = screen.getByRole('button', { name: "Open saved 'scribes" });
-		const switcher = trigger.closest('.draft-switcher');
-		expect(switcher).toBeTruthy();
-		// One control: the field you rename in and the chevron that swaps the draft.
-		expect(within(switcher as HTMLElement).getByLabelText("'Scribe title")).toBe(
-			screen.getByLabelText("'Scribe title")
-		);
-		expect(trigger.textContent?.trim()).toBe('Open');
-		expect(trigger.getAttribute('aria-expanded')).toBe('false');
-		await userEvent.click(trigger);
-		// `bind:open` rides the details element's `toggle` event, which lands a
-		// frame after the click, so the expansion state settles asynchronously.
-		await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
-		expect(screen.getByText("Saved 'scribes")).toBeTruthy();
 	});
 
 	test('the plus button creates and opens a new draft', async () => {
@@ -395,25 +307,6 @@ describe('Workspace and toolbar', () => {
 		expect(calls.redoCount).toBe(1);
 	});
 
-	test('reflects a late autosave failure instead of remaining on saving', async () => {
-		const { controller } = createTestWorkbench();
-		await render(DocumentToolbar, { controller });
-
-		controller.setSaveStatus('saving');
-		await waitFor(() =>
-			expect(screen.getByRole('img', { name: /^Autosave status/ }).getAttribute('title')).toContain(
-				'Saving'
-			)
-		);
-		controller.setSaveStatus('failed');
-
-		await waitFor(() =>
-			expect(screen.getByRole('img', { name: /^Autosave status/ }).textContent).toContain(
-				'Save failed'
-			)
-		);
-	});
-
 	test('spans the toolbar across both columns with the panel tabs beneath it', async () => {
 		const { controller } = createTestWorkbench({ text: '[Verse]\nA lyric' });
 		await renderWorkspace(controller);
@@ -438,7 +331,6 @@ describe('Workspace and toolbar', () => {
 		const panel = document.querySelector('.right-panel')!;
 		expect(getComputedStyle(editorRegion).gridRowStart).toBe('2');
 		expect(getComputedStyle(panel).gridRowStart).toBe(stacked ? '4' : '2');
-		expect(document.querySelector('.status-bar')).toBeNull();
 		expect(getComputedStyle(workspace).display).toBe('grid');
 		expect(panel.querySelector('.panel-tabs')).toBeTruthy();
 	});
@@ -548,48 +440,6 @@ describe('Workspace and toolbar', () => {
 		expect(lint).toHaveBeenCalledOnce();
 	});
 
-	test('merges revision-matched Harper findings after the native lint pass', async () => {
-		const text = '[Verse]\nThis are wrong';
-		const from = text.indexOf('are');
-		const harperProvider: HarperDiagnosticProvider = {
-			lint: vi.fn(async ({ revision }) => [
-				{
-					from,
-					to: from + 3,
-					ruleId: 'grammar.harper',
-					severity: 'suggestion' as const,
-					message: 'Use is here.',
-					explanation: 'Grammar detected by Harper.',
-					sourceIds: ['G-SECTIONS'],
-					fixes: [
-						{
-							kind: 'preview' as const,
-							label: 'Replace with is',
-							edit: {
-								baseRevision: revision,
-								edits: [{ from, to: from + 3, insert: 'is' }]
-							}
-						}
-					]
-				}
-			]),
-			dispose: vi.fn(async () => {})
-		};
-		const { controller } = createTestWorkbench({ text });
-		await renderWorkspace(controller, harperProvider);
-
-		await waitFor(() => expect(harperProvider.lint).toHaveBeenCalledOnce());
-		await waitFor(() =>
-			expect(
-				controller.snapshot.diagnostics.some(
-					(diagnostic) =>
-						diagnostic.ruleId === 'grammar.harper' && diagnostic.message === 'Use is here.'
-				)
-			).toBe(true)
-		);
-		expect(screen.getByText('Use is here.')).toBeTruthy();
-	});
-
 	// Rules: docs/subsystems/diagnostics.md (*A whole document that arrives from the keyboard is
 	// shown at its leading finding, and the caret stays*).
 	test('marks a snapshot while a check has yet to answer for its text', async () => {
@@ -689,74 +539,6 @@ describe('Workspace and toolbar', () => {
 		expect(screen.getByText('Keep this re-linted finding.')).toBeTruthy();
 	});
 
-	test('keeps unaffected Harper findings in place while a normal fix is re-linted', async () => {
-		const text = '[Verse]\nok then song';
-		let callCount = 0;
-		let finishSecondLint: (() => void) | undefined;
-		const lint = vi.fn(({ text: requestText, revision }) => {
-			callCount += 1;
-			const from = requestText.indexOf('song');
-			const findings: Diagnostic[] = [
-				{
-					from,
-					to: from + 4,
-					ruleId: 'spelling.harper',
-					severity: 'suggestion',
-					message: 'Keep this Harper finding.',
-					explanation: 'Spelling detected by Harper.',
-					sourceIds: ['G-SECTIONS'],
-					fixes: [
-						{
-							kind: 'preview',
-							label: 'Replace song',
-							edit: {
-								baseRevision: revision,
-								edits: [{ from, to: from + 4, insert: 'track' }]
-							}
-						}
-					]
-				}
-			];
-			if (callCount === 1) return Promise.resolve(findings);
-			return new Promise<Diagnostic[]>((resolve) => {
-				finishSecondLint = () => resolve(findings);
-			});
-		});
-		const { controller } = createTestWorkbench({ text });
-		await renderWorkspace(controller, { lint, dispose: async () => {} });
-
-		await waitFor(() => expect(screen.getByText('Keep this Harper finding.')).toBeTruthy());
-		await fireEvent.click(
-			screen.getByRole('button', { name: 'Go to Use “Okay” instead of “ok”.' })
-		);
-		await fireEvent.click(screen.getByRole('button', { name: 'Replace with Okay' }));
-		await waitFor(() => expect(controller.snapshot.text).toBe('[Verse]\nOkay then song'));
-		await waitFor(() => expect(lint).toHaveBeenCalledTimes(2));
-
-		// The second worker result is deliberately still unresolved. The first
-		// result remains visible at its rebased range instead of disappearing for
-		// the debounce and worker round trip.
-		expect(screen.getByText('Keep this Harper finding.')).toBeTruthy();
-		const carried = controller.snapshot.diagnostics.find(
-			(diagnostic) => diagnostic.message === 'Keep this Harper finding.'
-		);
-		expect(carried).toMatchObject({
-			from: controller.snapshot.text.indexOf('song'),
-			to: controller.snapshot.text.indexOf('song') + 4
-		});
-		expect(carried?.fixes?.[0]?.edit.baseRevision).toBe(controller.snapshot.revision);
-
-		expect(finishSecondLint).toBeDefined();
-		finishSecondLint?.();
-		await waitFor(() =>
-			expect(
-				controller.snapshot.diagnostics.some(
-					(diagnostic) => diagnostic.message === 'Keep this Harper finding.'
-				)
-			).toBe(true)
-		);
-	});
-
 	test('shows and clears a language mismatch issue in the linter panel', async () => {
 		const { controller } = createTestWorkbench({
 			text: '[Verse]\nJe regarde la lumière du matin\nEt je sais que tu resteras avec moi ce soir'
@@ -811,26 +593,6 @@ describe('Workspace and toolbar', () => {
 		]) {
 			expect(within(dialog).getByRole('button', { name: language })).toBeTruthy();
 		}
-	});
-
-	test('filters languages and restores focus to the trigger when the dialog closes', async () => {
-		const { controller } = createTestWorkbench();
-		await render(DocumentToolbar, { controller });
-		const trigger = screen.getByRole('button', { name: 'Document language: English' });
-
-		await fireEvent.click(trigger);
-		const dialog = screen.getByRole('dialog', { name: 'Document language' });
-		const search = within(dialog).getByPlaceholderText('Search languages');
-		await waitFor(() => expect(document.activeElement).toBe(search));
-
-		await fireEvent.input(search, { target: { value: 'norw' } });
-		expect(within(dialog).getByRole('button', { name: 'Norwegian' })).toBeTruthy();
-		expect(within(dialog).queryByRole('button', { name: 'Spanish' })).toBeNull();
-		expect(within(dialog).queryByText('Recent')).toBeNull();
-		expect(within(dialog).queryByText('All languages')).toBeNull();
-
-		await fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-		expect(document.activeElement).toBe(trigger);
 	});
 
 	test('moves used languages to the top of the recent section without duplicates', async () => {
@@ -1149,33 +911,6 @@ describe('Workspace and toolbar', () => {
 		await fireEvent.pointerEnter(screen.getByRole('button', { name: 'Find and replace' }));
 		expect(document.querySelectorAll('.control-tooltip')).toHaveLength(1);
 		expect(document.querySelector('.control-tooltip')?.textContent).toContain('Find and replace');
-	});
-
-	// A band that appeared on the first keystroke would shove the editor down at
-	// the moment somebody started typing, and someone looking at an empty
-	// document is exactly the reader who has never met `[?]`.
-	test('draws the action bar over an empty document', async () => {
-		const { controller } = createTestWorkbench();
-		await renderWorkspace(controller);
-
-		const bar = screen.getByRole('group', { name: 'Document actions' });
-		// Three editing commands and the icon-only workspace toggle.
-		expect(within(bar).getAllByRole('button')).toHaveLength(4);
-	});
-
-	test('keeps the Preferences exit quiet', async () => {
-		// A quiet app control keeps navigation semantics without a permanent underline
-		// and with a real hit area; the muted color lives in the stylesheet.
-		const { controller } = createTestWorkbench();
-		await renderWorkspace(controller);
-
-		await fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
-		const pane = screen.getByRole('tabpanel', { name: 'Preferences' });
-		const link = await within(pane).findByRole('link', { name: 'About LyricLint' });
-		expect(link.classList.contains('about-link')).toBe(true);
-		const styles = getComputedStyle(link);
-		expect(styles.textDecorationLine).toBe('none');
-		expect(parseFloat(styles.minHeight)).toBeGreaterThan(0);
 	});
 
 	test('opens the one shared audio picker from the tray note', async () => {

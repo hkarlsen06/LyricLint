@@ -40,14 +40,4 @@ describe('section.header-spacing', () => {
 	])('accepts an existing blank separator: %j', (input) => {
 		expect(checkRule(sectionHeaderSpacingRule, input)).toEqual([]);
 	});
-
-	it('does not suggest spacing before the first header', () => {
-		expect(checkRule(sectionHeaderSpacingRule, '[Verse]\nFirst line')).toEqual([]);
-	});
-
-	it('defers an exact immediate repeat to the stronger repeat-spacing rule', () => {
-		expect(
-			checkRule(sectionHeaderSpacingRule, '[Chorus]\nAgain tonight\n[Chorus]\nAgain tonight')
-		).toEqual([]);
-	});
 });

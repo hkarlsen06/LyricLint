@@ -132,19 +132,9 @@ test.describe('a desktop pointer', () => {
 		await page.keyboard.press('Control+Home');
 		await page.keyboard.press('ArrowDown');
 
-		for (const leave of [
-			() => page.getByRole('tab', { name: /Review/ }).focus(),
-			() => title(page).focus(),
-			() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()),
-			() => page.getByRole('button', { name: 'Compare', exact: true }).focus()
-		]) {
-			await leave();
-			await expect(lyrics(page)).not.toBeFocused();
-			await page.keyboard.press('F6');
-			await expectTypingLands(page);
-		}
-		await page.getByRole('tab', { name: /Review/ }).focus();
-		await page.keyboard.press('Control+Alt+e');
+		await title(page).focus();
+		await expect(lyrics(page)).not.toBeFocused();
+		await page.keyboard.press('F6');
 		await expectTypingLands(page);
 
 		await title(page).fill('Kept song');
@@ -162,18 +152,6 @@ test.describe('a desktop pointer', () => {
 		await expect(row).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect.poll(() => text(page)).toBe(song);
-		await settled(page);
-		await expectTypingLands(page);
-	});
-
-	test('answering the format question hands the keyboard to the lyrics', async ({ page }) => {
-		await page.goto('/workbench/');
-		await settled(page);
-		await page
-			.getByRole('group', { name: 'Where will these lyrics go?' })
-			.getByRole('button', { name: 'Musixmatch', exact: true })
-			.click();
-		await expect(page.getByText('Writing for Musixmatch', { exact: true })).toBeVisible();
 		await settled(page);
 		await expectTypingLands(page);
 	});

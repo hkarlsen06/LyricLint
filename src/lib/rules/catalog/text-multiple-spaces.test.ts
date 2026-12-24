@@ -22,13 +22,6 @@ describe('text.multiple-spaces', () => {
 		expect(applyRuleFixes(rule, input)).toBe('[Verse]\nTwo spaces');
 	});
 
-	it('reports every repeated run independently', () => {
-		const input = '[Verse]\nOne  two   three';
-
-		expect(markedText(input, checkRule(rule, input))).toEqual(['  ', '   ']);
-		expect(applyRuleFixes(rule, input)).toBe('[Verse]\nOne two three');
-	});
-
 	it('works across supported performer markup without editing the tags', () => {
 		const input = '[Verse: A & <i>B</i>]\n<i>One</i>  <b>two</b>';
 

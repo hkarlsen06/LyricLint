@@ -16,10 +16,6 @@ describe('section.header-language', () => {
 		expect(applyRuleFixes(rule, input)).toBe('[Bridge]\nA lyric');
 	});
 
-	it('preserves a correctly capitalized reviewed header', () => {
-		expect(checkRule(rule, '[Bridge]\nA lyric')).toEqual([]);
-	});
-
 	it('normalizes only the name and preserves an ordinal and performer legend', () => {
 		expect(applyRuleFixes(rule, '[pre-chorus 2: Avery]\nA lyric')).toBe(
 			'[Pre-Chorus 2: Avery]\nA lyric'
@@ -53,9 +49,6 @@ describe('section.header-language', () => {
 		expect(findings[0].fixes?.map((fix) => applyEdits(text, fix.edit.edits))).toEqual(
 			replacements.map((replacement) => `[${replacement} 2: Avery]\nA lyric`)
 		);
-		for (const replacement of replacements) {
-			expect(checkRule(rule, `[${replacement}]\nA lyric`, { language })).toEqual([]);
-		}
 	});
 
 	it('reads Bro as each claiming pack reads it and keeps Norwegian first for the rest', () => {

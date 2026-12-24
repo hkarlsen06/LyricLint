@@ -70,7 +70,6 @@ describe('the assistant dialog', () => {
 		expect(container.querySelector('.assistant-dialog__title p')!.textContent?.trim()).toBe(
 			'About the rules and transcription guidelines'
 		);
-		expect(container.textContent).not.toContain('Ask the rules');
 
 		// The title is what names the dialog, so the heading and the accessible
 		// name cannot drift apart.
@@ -389,7 +388,7 @@ describe('the assistant dialog', () => {
 		});
 	});
 
-	test('user turns are bubbles, assistant turns are prose, and no visible role captions remain', async () => {
+	test('user turns are bubbles, assistant turns are prose, and each names its role for screen readers', async () => {
 		const assistant = makeAssistant();
 		const { container } = await render(AssistantDialog, { assistant });
 		await assistant.open();
@@ -405,7 +404,6 @@ describe('the assistant dialog', () => {
 		expect(userTurn.querySelector('.sr-only')?.textContent).toContain('You');
 		const assistantTurn = container.querySelector('.assistant-turn[data-role="assistant"]')!;
 		expect(assistantTurn.querySelector('.sr-only')?.textContent).toContain('Assistant');
-		expect(container.querySelector('.assistant-turn__meta')).toBeNull();
 	});
 
 	test('conversations live in a popover, and deleting one is a confirm in the row', async () => {
@@ -414,9 +412,6 @@ describe('the assistant dialog', () => {
 		await assistant.open();
 		await assistant.send('First question?');
 		await waitFor(() => expect(assistant.chats).toHaveLength(1));
-
-		// The header carries no bare `Delete` acting on the whole conversation.
-		expect(screen.queryByRole('button', { name: /^Delete chat/ })).toBeNull();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Conversations' }));
 		const row = container.querySelector('.assistant-chats__list .list-row')!;

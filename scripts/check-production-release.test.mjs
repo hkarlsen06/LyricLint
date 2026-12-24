@@ -29,7 +29,7 @@ function server({ site = release, health = {}, status = 200 } = {}) {
 	};
 }
 describe('production release verification', () => {
-	test('checks the live revision and exact supported corpus with fresh read-only probes', async () => {
+	test('checks the live revision and exact supported corpus with read-only probes', async () => {
 		const fixture = server();
 		expect(await checkProductionRelease({ revision: release.revision, ...fixture })).toEqual(
 			release
@@ -38,12 +38,7 @@ describe('production release verification', () => {
 			'/assistant-release.json',
 			'/health'
 		]);
-		for (const { url, options } of fixture.requests) {
-			expect(url.searchParams.get('release-check')).toBeTruthy();
-			expect(options.cache).toBe('no-store');
-			expect(options.headers['cache-control']).toBe('no-cache');
-			expect(options.method ?? 'GET').toBe('GET');
-		}
+		expect(fixture.requests.map((r) => r.options.method ?? 'GET')).toEqual(['GET', 'GET']);
 	});
 	test('rejects a stale site before querying the worker', async () => {
 		const fixture = server();

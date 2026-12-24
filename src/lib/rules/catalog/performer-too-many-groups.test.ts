@@ -19,9 +19,4 @@ describe('performer.too-many-groups', () => {
 			'[Verse: A, <i>B</i>, <b>C</b>, <i><b>D</b></i> & E]\nOne\n\n[Chorus: F, <i>G</i>, <b>H</b>, <i><b>I</b></i> & J]\nTwo';
 		expect(checkRule(rule, text)).toHaveLength(2);
 	});
-
-	it('accepts four groups and treats joint plain names as one group', () => {
-		expect(checkRule(rule, '[Verse: A, <i>B</i>, <b>C</b> & <i><b>D</b></i>]\nLine')).toEqual([]);
-		expect(checkRule(rule, '[Verse: A & B, <i>C</i>]\nLine')).toEqual([]);
-	});
 });

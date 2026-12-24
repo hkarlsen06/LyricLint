@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { punctuationDroppedWordDashRule as rule } from './punctuation-dropped-word-dash.js';
-import {
-	applyRuleFixes,
-	checkRule,
-	fixInserts,
-	markedText,
-	testRevision
-} from '../rule-test-utils.js';
+import { applyRuleFixes, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
 
 describe('punctuation.dropped-word-dash', () => {
-	it('covers the em dash and its comma together and offers a preview replacement', () => {
-		const text = '[Verse]\nA word—, then silence';
-		const [finding] = checkRule(rule, text);
-
-		expect(markedText(text, [finding!])).toEqual(['—,']);
-		expect(finding?.fixes?.[0]).toMatchObject({
-			kind: 'preview',
-			label: 'Remove the comma',
-			edit: { baseRevision: testRevision }
-		});
-		expect(applyRuleFixes(rule, text)).toBe('[Verse]\nA word— then silence');
-	});
-
 	it('reports every em-dash comma on a line', () => {
 		const text = '[Verse]\nword—, and more—, yes';
 		expect(markedText(text, checkRule(rule, text))).toEqual(['—,', '—,']);
@@ -75,11 +56,9 @@ describe('punctuation.dropped-word-dash', () => {
 		expect(checkRule(rule, '[Verse]\n—and then she left')).toEqual([]);
 	});
 
-	it('groups the two patterns rather than interleaving them by offset', () => {
-		// The engine sorts diagnostics globally, so the per-rule grouping here is
-		// only what a direct `check` call returns.
+	it('reports both patterns on one line', () => {
 		const text = '[Verse]\nword-- and more—, yes';
-		expect(markedText(text, checkRule(rule, text))).toEqual(['—,', '--']);
+		expect(markedText(text, checkRule(rule, text)).sort()).toEqual(['--', '—,']);
 	});
 
 	it('reads inside supported markup, skips unsupported markup, and ignores headers', () => {

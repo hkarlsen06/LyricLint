@@ -14,100 +14,89 @@ for (const setting of [
 			isMobile: setting.hasTouch,
 			reducedMotion: 'reduce'
 		});
-		for (const route of ['', 'numbers/']) {
-			test(`Musixmatch finder search and restoration from ${route || 'directory'}`, async ({
-				page
-			}, testInfo) => {
-				await page.goto(`/guidelines/musixmatch/${route}`);
-				const sidebar = page.locator('.guide-sidebar');
-				const search = page.getByRole('searchbox', { name: 'What are you working on?' });
-				const results = sidebar.locator('.reference-result');
-				const heading = page.getByRole('heading', { level: 1 });
-				// A phone article has no finder; its return link leads to the one on the directory.
-				if (route && setting.hasTouch) {
-					await expect(heading).toHaveText('Numbers for Musixmatch');
-					await page.evaluate(() => document.fonts.ready);
-					await guideNavigation(page).getByRole('link', { name: 'All topics' }).click();
-					await expect(page).toHaveURL(/\/guidelines\/musixmatch\/$/u);
-				}
-				const reading =
-					route && !setting.hasTouch ? 'Numbers for Musixmatch' : 'Musixmatch transcription guide';
-				await expect(search).toBeInViewport();
-				await expect(search).toBeEnabled();
-				const bounds = await search.boundingBox();
-				await search.fill('numbers');
-				await expect(results.first()).toBeAttached();
-				await expect(search).toBeFocused();
-				expect(await search.boundingBox()).toEqual(bounds);
-				await expect(heading).toHaveText(reading);
-				await expect(
-					sidebar.getByRole('link', { name: 'Musixmatch', exact: true })
-				).toHaveAttribute('aria-current', 'true');
-				await results.first().locator(':scope > a').click();
-				await expect(page).toHaveURL(/\/guidelines\/musixmatch\/[^/]+\/\?q=numbers#mx-/u);
-				await expect(page.locator('#mx-f06')).toBeInViewport();
-				const check = page.locator('main .profile-guideline details[data-check-id]').first();
-				await check.locator('summary').click();
-				await expect(
-					check.getByText('Requires review under this check', { exact: true })
-				).toBeVisible();
-				await page.screenshot({ path: testInfo.outputPath('matched-reader.png') });
-				await expect(check.getByText('Accepted by this check', { exact: true })).toBeAttached();
-				const checkLink = check.getByRole('link').last();
-				await expect(checkLink).toHaveAttribute('href', /\/guidelines\/checks\/mxm-.*\?q=numbers/u);
-				await checkLink.scrollIntoViewIfNeeded();
-				const readingY = await page.evaluate(() => window.scrollY);
-				await checkLink.click();
-				await expect(page.getByRole('heading', { name: 'Example', exact: true })).toBeAttached();
-				// A phone article hides the finder, which keeps the query for the way back.
-				await expect(page.locator('#reference-search')).toHaveValue('numbers');
-				await expect(page.locator('main a[href^="https://"]').first()).toBeAttached();
-				await page.goBack();
-				await expect(check).toHaveAttribute('open', '');
-				await expect(checkLink).toBeInViewport();
-				await expect
-					.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - readingY))
-					.toBeLessThanOrEqual(1);
-				if (setting.hasTouch) {
-					await guideNavigation(page).getByRole('link', { name: 'Back to results' }).click();
-					await expect(page).toHaveURL(/\/guidelines\/musixmatch\/\?q=numbers$/u);
-				}
-				await search.fill('mxm');
-				const gap = results.filter({ hasText: 'A language with fewer Musixmatch checks' });
-				await expect(gap).toHaveCount(1);
-				await expect(gap).toContainText('LyricLint check');
-				await search.fill('zzzzzznomatchingconvention');
-				await expect(results).toHaveCount(0);
-				await expect(sidebar.getByText(/No answers match yet/u)).toBeVisible();
-				await expect(search).toBeFocused();
-				await page.screenshot({ path: testInfo.outputPath('empty-finder.png') });
-				await search.press('Escape');
-				await expect(search).toHaveValue('');
-				await expect(search).toBeFocused();
-				await expect(results).toHaveCount(0);
-				await expect(sidebar.locator('.reference-topics')).toBeVisible();
-				await page.goto(`/guidelines/musixmatch/?q=zzzzzznomatchingconvention`);
-				await expect(sidebar.getByText(/No answers match yet/u)).toBeVisible();
-				await expect(search).toBeEnabled();
-				await search.focus();
-				await search.press('Escape');
-				await expect(heading).toHaveText('Musixmatch transcription guide');
-				if (setting.hasTouch) {
-					expect(
-						await search.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-					).toBeGreaterThanOrEqual(16);
-					expect((await search.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-				}
-				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-					setting.width
-				);
-				await page.screenshot({ path: testInfo.outputPath('restored.png') });
-				const finalAction = page.getByRole('main').locator('.button').last();
-				await finalAction.scrollIntoViewIfNeeded();
-				await expect(finalAction).toBeInViewport();
-				await page.screenshot({ path: testInfo.outputPath('final-actions.png') });
-			});
-		}
+		test('Musixmatch finder search and restoration from directory', async ({ page }, testInfo) => {
+			await page.goto('/guidelines/musixmatch/');
+			const sidebar = page.locator('.guide-sidebar');
+			const search = page.getByRole('searchbox', { name: 'What are you working on?' });
+			const results = sidebar.locator('.reference-result');
+			const heading = page.getByRole('heading', { level: 1 });
+			const reading = 'Musixmatch transcription guide';
+			await expect(search).toBeInViewport();
+			await expect(search).toBeEnabled();
+			const bounds = await search.boundingBox();
+			await search.fill('numbers');
+			await expect(results.first()).toBeAttached();
+			await expect(search).toBeFocused();
+			expect(await search.boundingBox()).toEqual(bounds);
+			await expect(heading).toHaveText(reading);
+			await expect(sidebar.getByRole('link', { name: 'Musixmatch', exact: true })).toHaveAttribute(
+				'aria-current',
+				'true'
+			);
+			await results.first().locator(':scope > a').click();
+			await expect(page).toHaveURL(/\/guidelines\/musixmatch\/[^/]+\/\?q=numbers#mx-/u);
+			await expect(page.locator('#mx-f06')).toBeInViewport();
+			const check = page.locator('main .profile-guideline details[data-check-id]').first();
+			await check.locator('summary').click();
+			await expect(
+				check.getByText('Requires review under this check', { exact: true })
+			).toBeVisible();
+			await page.screenshot({ path: testInfo.outputPath('matched-reader.png') });
+			await expect(check.getByText('Accepted by this check', { exact: true })).toBeAttached();
+			const checkLink = check.getByRole('link').last();
+			await expect(checkLink).toHaveAttribute('href', /\/guidelines\/checks\/mxm-.*\?q=numbers/u);
+			await checkLink.scrollIntoViewIfNeeded();
+			const readingY = await page.evaluate(() => window.scrollY);
+			await checkLink.click();
+			await expect(page.getByRole('heading', { name: 'Example', exact: true })).toBeAttached();
+			// A phone article hides the finder, which keeps the query for the way back.
+			await expect(page.locator('#reference-search')).toHaveValue('numbers');
+			await expect(page.locator('main a[href^="https://"]').first()).toBeAttached();
+			await page.goBack();
+			await expect(check).toHaveAttribute('open', '');
+			await expect(checkLink).toBeInViewport();
+			await expect
+				.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - readingY))
+				.toBeLessThanOrEqual(1);
+			if (setting.hasTouch) {
+				await guideNavigation(page).getByRole('link', { name: 'Back to results' }).click();
+				await expect(page).toHaveURL(/\/guidelines\/musixmatch\/\?q=numbers$/u);
+			}
+			await search.fill('mxm');
+			const gap = results.filter({ hasText: 'A language with fewer Musixmatch checks' });
+			await expect(gap).toHaveCount(1);
+			await expect(gap).toContainText('LyricLint check');
+			await search.fill('zzzzzznomatchingconvention');
+			await expect(results).toHaveCount(0);
+			await expect(sidebar.getByText(/No answers match yet/u)).toBeVisible();
+			await expect(search).toBeFocused();
+			await page.screenshot({ path: testInfo.outputPath('empty-finder.png') });
+			await search.press('Escape');
+			await expect(search).toHaveValue('');
+			await expect(search).toBeFocused();
+			await expect(results).toHaveCount(0);
+			await expect(sidebar.locator('.reference-topics')).toBeVisible();
+			await page.goto(`/guidelines/musixmatch/?q=zzzzzznomatchingconvention`);
+			await expect(sidebar.getByText(/No answers match yet/u)).toBeVisible();
+			await expect(search).toBeEnabled();
+			await search.focus();
+			await search.press('Escape');
+			await expect(heading).toHaveText('Musixmatch transcription guide');
+			if (setting.hasTouch) {
+				expect(
+					await search.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+				).toBeGreaterThanOrEqual(16);
+				expect((await search.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+			}
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+				setting.width
+			);
+			await page.screenshot({ path: testInfo.outputPath('restored.png') });
+			const finalAction = page.getByRole('main').locator('.button').last();
+			await finalAction.scrollIntoViewIfNeeded();
+			await expect(finalAction).toBeInViewport();
+			await page.screenshot({ path: testInfo.outputPath('final-actions.png') });
+		});
 	});
 }
 

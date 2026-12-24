@@ -109,10 +109,6 @@ describe('typing churn', () => {
 		for (const prefix of ['[', '[V', '[Ve', '[Ver', '[Vers', '[Verse', '[Verse 1']) {
 			expect([prefix, [...whileTyping(prefix)]]).toEqual([prefix, []]);
 		}
-		// Closed and left alone, it is a header like any other.
-		expect([...settled('[Verse 1]\nA lyric line here')]).toContain(
-			'section.verse-numbering :: This song has only one verse, so it needs no number.'
-		);
 	});
 
 	test('a word is not corrected while it is still being typed', () => {

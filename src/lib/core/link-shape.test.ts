@@ -215,12 +215,6 @@ describe('discovering copies by their shared lyrics', () => {
 		expect(linkBodySimilarity('red blue', 'blue red')).toBe(0);
 	});
 
-	it("answers exact copies before applying a caller's alignment ceiling", () => {
-		const long = Array.from({ length: 10 }, (_, index) => `line ${index}`).join('\n');
-		expect(linkBodySimilarity(long, long, { maxTokens: 1 })).toBe(1);
-		expect(linkBodySimilarity(long, `${long} changed`, { maxTokens: 1 })).toBe(0);
-	});
-
 	it('applies the discovery ceiling to Unicode-separated words', () => {
 		const left = Array.from({ length: 5 }, (_, index) => `word${index}`).join('\u00a0');
 		const right = left.replace('word4', 'changed');

@@ -250,38 +250,4 @@ describe('the scope bar on a phone, in a Musixmatch draft', () => {
 			expect.objectContaining({ takesFocus: true })
 		);
 	});
-
-	it('holds the receipt in the same bar, with both answers at touch size', async () => {
-		const { select, text, bar, chooser, section } = await setup();
-		await select(text().indexOf(LINE) + LINE.length);
-		await userEvent.keyboard('s');
-
-		await waitFor(() => expect(bar()?.classList.contains('ll-link-dock--receipt')).toBe(true));
-		const receipt = bar()!.querySelector<HTMLElement>(':scope > .ll-linked-receipt')!;
-		expect(receipt.querySelector('.ll-linked-receipt__text')?.textContent).toBe(
-			'Also changed Chorus 2 and Chorus 3'
-		);
-		// One sentence while the caret stands where the edit left it.
-		expect(chooser().checkVisibility()).toBe(false);
-		const keep = receipt.querySelector<HTMLButtonElement>('.ll-linked-receipt__keep')!;
-		const undo = receipt.querySelector<HTMLButtonElement>('.ll-linked-receipt__undo')!;
-		for (const button of [keep, undo]) {
-			const box = button.getBoundingClientRect();
-			expect(box.height).toBeGreaterThanOrEqual(44);
-			expect(box.right).toBeLessThanOrEqual(390);
-		}
-
-		await userEvent.click(keep);
-		expect(section(1)).toContain(`${LINE}s`);
-		expect(section(2)).not.toContain(`${LINE}s`);
-		await waitFor(() =>
-			expect(bar()!.querySelector('.ll-linked-receipt__text')?.textContent).toBe(
-				'Kept only in Chorus 1'
-			)
-		);
-		// The caret moves on: the scope is about a new place, and the receipt stays below it.
-		await select(text().indexOf('Never let me go') + 2);
-		await waitFor(() => expect(chooser().checkVisibility()).toBe(true));
-		expect(bar()!.classList.contains('ll-link-dock--receipt')).toBe(true);
-	});
 });

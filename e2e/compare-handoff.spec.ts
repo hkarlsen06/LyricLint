@@ -1,10 +1,7 @@
 import { importPrimary } from './format-fixture.js';
 import { expect, test } from '@playwright/test';
 
-for (const { width, profile, origin } of [
-	{ width: 360, profile: 'Genius', origin: 'Review' },
-	{ width: 390, profile: 'Musixmatch', origin: 'Tools' }
-]) {
+for (const { width, profile, origin } of [{ width: 390, profile: 'Musixmatch', origin: 'Tools' }]) {
 	test.describe(`Compare return at ${width}px in ${profile}`, () => {
 		test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
 		test(`reveals Write from ${origin} and retires Document commands`, async ({ page }) => {

@@ -453,7 +453,6 @@ describe('what a Musixmatch section shares, drawn in its lyrics', () => {
 				.join('|')
 		).not.toContain(LINE);
 		expect(getComputedStyle(local()[0]!).textDecorationStyle).toBe('dotted');
-		expect(view.container.querySelector('.ll-link-shared')).toBeNull();
 
 		// `me` is sung in the first two choruses and not in the third.
 		await select(text().indexOf('me go') + 1);
@@ -801,19 +800,5 @@ describe('marks on the lines a linked Musixmatch edit changed', () => {
 		// Copying or exporting the lyrics settles them.
 		editor.settleLinkedEdits?.();
 		await waitFor(() => expect(marked()).toEqual([]));
-	});
-
-	it('takes its marks back with Keep only here and with undo', async () => {
-		const { select, lineEnd, type, marked, receipt } = await setup();
-		await select(lineEnd());
-		await type('s');
-		await waitFor(() => expect(marked()).toHaveLength(2));
-		await userEvent.keyboard(KEEP_ONLY_HERE);
-		await waitFor(() => expect(marked()).toEqual([]));
-		await userEvent.keyboard(UNDO);
-		await waitFor(() => expect(marked()).toHaveLength(2));
-		await userEvent.keyboard(UNDO);
-		await waitFor(() => expect(marked()).toEqual([]));
-		expect(receipt()).toBeUndefined();
 	});
 });

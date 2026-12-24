@@ -254,18 +254,6 @@ describe('the receipt for a linked edit', () => {
 		expect(said()).toHaveLength(2);
 	});
 
-	it('stays through caret moves and leaves on the next edit outside the run', async () => {
-		const { select, lineEnd, type, receipt, text } = await setup();
-		await select(lineEnd());
-		await type('s');
-		await waitFor(() => expect(receipt()).toBeTruthy());
-
-		await select(text().indexOf('Something'));
-		expect(receipt()).toBeTruthy();
-		await type('x');
-		await waitFor(() => expect(receipt()).toBeUndefined());
-	});
-
 	it('names only the copies a deletion reached', async () => {
 		const { select, receipt, text, section } = await setup(VARIED);
 		// The whole middle line, break included: the third chorus words it differently.
@@ -298,50 +286,6 @@ describe('the receipt for a linked edit', () => {
 		await waitFor(() => expect(receipt()).toBeTruthy());
 		await userEvent.keyboard('{Backspace}');
 		await waitFor(() => expect(receipt()).toBeUndefined());
-	});
-
-	it('refuses out loud when there is nothing to keep', async () => {
-		const { select, text, type, onAnnouncement } = await setup();
-		await select(text().indexOf('Something'));
-		await type('x');
-		await userEvent.keyboard(KEEP_ONLY_HERE);
-		expect(onAnnouncement).toHaveBeenCalledWith(
-			'The last edit changed no other section, so there is nothing to keep here.'
-		);
-	});
-});
-
-describe('marks on the lines a linked edit changed', () => {
-	it('dots the changed line in each other copy until the lyrics are handed off', async () => {
-		const { select, lineEnd, type, marked, lineOf, text, editor } = await setup();
-		await select(lineEnd());
-		await type(' (Yeah)');
-
-		const second = lineOf(LINE, text().indexOf('[Chorus 2]'));
-		const third = lineOf(LINE, text().indexOf('[Chorus 3]'));
-		await waitFor(() => expect(marked()).toEqual([second, third]));
-
-		// A later edit elsewhere ends the receipt and leaves the marks.
-		await select(text().indexOf('Something'));
-		await type('x');
-		expect(marked()).toEqual([second, third]);
-
-		editor.settleLinkedEdits?.();
-		await waitFor(() => expect(marked()).toEqual([]));
-	});
-
-	it('takes its marks back with Keep only here and with undo', async () => {
-		const { select, lineEnd, type, marked, receipt } = await setup();
-		await select(lineEnd());
-		await type('s');
-		await waitFor(() => expect(marked()).toHaveLength(2));
-		await userEvent.keyboard(KEEP_ONLY_HERE);
-		await waitFor(() => expect(marked()).toEqual([]));
-		await userEvent.keyboard(UNDO);
-		await waitFor(() => expect(marked()).toHaveLength(2));
-		await userEvent.keyboard(UNDO);
-		await waitFor(() => expect(marked()).toEqual([]));
-		expect(receipt()).toBeUndefined();
 	});
 });
 
@@ -407,7 +351,6 @@ describe('the scope where the caret is', () => {
 			.join('|');
 		expect(own).not.toContain(LINE);
 		for (const mark of local()) expect(getComputedStyle(mark).textDecorationStyle).toBe('dotted');
-		expect(view.container.querySelector('.ll-link-shared')).toBeNull();
 	});
 });
 

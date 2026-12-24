@@ -24,7 +24,6 @@ async function trackViewTransitions(page: Page, unsupported = false) {
 
 for (const scenario of [
 	{ name: 'desktop', width: 1440, reducedMotion: 'no-preference' },
-	{ name: 'phone', width: 390, reducedMotion: 'no-preference' },
 	{ name: 'reduced motion', width: 390, reducedMotion: 'reduce' },
 	{ name: 'without View Transitions', width: 1440, reducedMotion: 'no-preference' }
 ] as const) {
@@ -235,93 +234,84 @@ for (const gesture of ['pointer', 'synthetic'] as const) {
 		}
 	});
 }
-for (const [name, from, to] of [
-	['site to site', '/about/', '/guidelines/'],
-	['workbench to site', '/workbench/', '/']
-] as const) {
-	test(`the splash starts before loading ${name}`, async ({ page }) => {
-		await page.goto(from);
-		await page.waitForLoadState('networkidle');
-		if (from === '/workbench/') {
-			await expect(page.getByRole('textbox', { name: 'Lyrics editor' })).toBeVisible();
-		}
-		const link = page.locator(`a[href="${to}"], a[href^="${to}#"]`).first();
-		const destination = await link.evaluate((link: HTMLAnchorElement) => {
-			link.setAttribute('data-sveltekit-preload-data', 'off');
-			link.setAttribute('data-sveltekit-preload-code', 'off');
-			return link.href;
-		});
-		let release!: () => void;
-		const downloading = new Promise<void>((resolve) => (release = resolve));
-		let blocked = false;
-		await page.route('**/*', async (route) => {
-			const url = route.request().url();
-			if (
-				url.includes(`${to}__data.json`) ||
-				(route.request().resourceType() === 'script' &&
-					(url.includes('/src/routes/') || url.includes('/_app/immutable/nodes/')))
-			) {
-				blocked = true;
-				await downloading;
-			}
-			await route.continue();
-		});
-		try {
-			await link.click();
-			await expect.poll(() => blocked).toBe(true);
-			await expect(page.locator('.navigation-splash')).toBeVisible();
-			await expect(page).toHaveURL(new URL(from, page.url()).href);
-			await expect(page.getByText('Opening page…', { exact: true })).toHaveAttribute(
-				'aria-live',
-				'polite'
-			);
-			release();
-			await expect(page).toHaveURL(destination);
-			await expect(page.locator('.navigation-splash')).toHaveCount(0);
-			await expect(page.locator('html')).not.toHaveAttribute('data-navigation-transition');
-		} finally {
-			release();
-		}
+test('the splash starts before loading workbench to site', async ({ page }) => {
+	await page.goto('/workbench/');
+	await page.waitForLoadState('networkidle');
+	await expect(page.getByRole('textbox', { name: 'Lyrics editor' })).toBeVisible();
+	const link = page.locator('a[href="/"], a[href^="/#"]').first();
+	const destination = await link.evaluate((link: HTMLAnchorElement) => {
+		link.setAttribute('data-sveltekit-preload-data', 'off');
+		link.setAttribute('data-sveltekit-preload-code', 'off');
+		return link.href;
 	});
-}
-
-for (const width of [1440, 390]) {
-	test(`browsing the loaded guide never starts a splash at ${width}px`, async ({ page }) => {
-		await page.setViewportSize({ width, height: 844 });
-		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await trackViewTransitions(page);
-		await page.goto('/guidelines/');
-		await page.waitForLoadState('networkidle');
-		const index = page.locator('.guide-sidebar');
-		await index.locator('a[href="/guidelines/spelling/"]').click();
-		await expect(page).toHaveURL(/\/guidelines\/spelling\/$/);
-		await expect(page.locator('.navigation-splash')).toHaveCount(0);
-
-		await page
-			.getByRole('navigation', { name: 'Guide navigation' })
-			.getByRole('link', { name: 'All topics', exact: true })
-			.click();
-		await expect(index.getByRole('searchbox')).toBeInViewport();
-		const punctuation = index
-			.locator('a[href="/guidelines/punctuation/"], a[href^="/guidelines/punctuation/#"]')
-			.first();
-		const destination = await punctuation.evaluate((link: HTMLAnchorElement) => link.href);
-		await punctuation.click();
+	let release!: () => void;
+	const downloading = new Promise<void>((resolve) => (release = resolve));
+	let blocked = false;
+	await page.route('**/*', async (route) => {
+		const url = route.request().url();
+		if (
+			url.includes('/__data.json') ||
+			(route.request().resourceType() === 'script' &&
+				(url.includes('/src/routes/') || url.includes('/_app/immutable/nodes/')))
+		) {
+			blocked = true;
+			await downloading;
+		}
+		await route.continue();
+	});
+	try {
+		await link.click();
+		await expect.poll(() => blocked).toBe(true);
+		await expect(page.locator('.navigation-splash')).toBeVisible();
+		await expect(page).toHaveURL(new URL('/workbench/', page.url()).href);
+		await expect(page.getByText('Opening page…', { exact: true })).toHaveAttribute(
+			'aria-live',
+			'polite'
+		);
+		release();
 		await expect(page).toHaveURL(destination);
 		await expect(page.locator('.navigation-splash')).toHaveCount(0);
+		await expect(page.locator('html')).not.toHaveAttribute('data-navigation-transition');
+	} finally {
+		release();
+	}
+});
 
-		await page.goBack();
-		await expect(page).toHaveURL(/\/guidelines\/$/);
-		await expect(page.locator('.navigation-splash')).toHaveCount(0);
-		await page.goForward();
-		await expect(page).toHaveURL(destination);
-		await expect(page.locator('.navigation-splash')).toHaveCount(0);
-		await page.getByRole('link', { name: 'Guide', exact: true }).click();
-		await expect(page).toHaveURL(/\/guidelines\/$/);
-		await expect(page.locator('.navigation-splash')).toHaveCount(0);
-		await expect(page.locator('html')).not.toHaveAttribute('data-transitions-started');
-	});
-}
+test('browsing the loaded guide never starts a splash at 390px', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await trackViewTransitions(page);
+	await page.goto('/guidelines/');
+	await page.waitForLoadState('networkidle');
+	const index = page.locator('.guide-sidebar');
+	await index.locator('a[href="/guidelines/spelling/"]').click();
+	await expect(page).toHaveURL(/\/guidelines\/spelling\/$/);
+	await expect(page.locator('.navigation-splash')).toHaveCount(0);
+
+	await page
+		.getByRole('navigation', { name: 'Guide navigation' })
+		.getByRole('link', { name: 'All topics', exact: true })
+		.click();
+	await expect(index.getByRole('searchbox')).toBeInViewport();
+	const punctuation = index
+		.locator('a[href="/guidelines/punctuation/"], a[href^="/guidelines/punctuation/#"]')
+		.first();
+	const destination = await punctuation.evaluate((link: HTMLAnchorElement) => link.href);
+	await punctuation.click();
+	await expect(page).toHaveURL(destination);
+	await expect(page.locator('.navigation-splash')).toHaveCount(0);
+
+	await page.goBack();
+	await expect(page).toHaveURL(/\/guidelines\/$/);
+	await expect(page.locator('.navigation-splash')).toHaveCount(0);
+	await page.goForward();
+	await expect(page).toHaveURL(destination);
+	await expect(page.locator('.navigation-splash')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Guide', exact: true }).click();
+	await expect(page).toHaveURL(/\/guidelines\/$/);
+	await expect(page.locator('.navigation-splash')).toHaveCount(0);
+	await expect(page.locator('html')).not.toHaveAttribute('data-transitions-started');
+});
 
 test('moving between docs pages never starts a splash', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });

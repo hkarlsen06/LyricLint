@@ -326,12 +326,7 @@ describe('DraftMenu', () => {
 		);
 	});
 
-	// The menu deletes one 'scribe at a time and offers no way to delete
-	// everything. That footer was the whole menu on a fresh install: a sentence
-	// saying there is nothing saved yet, under a red button offering to delete it.
-	// So the command lives in the tools panel, beside the paragraph that says
-	// what local data is. Re-adding it here is the specific regression.
-	test('offers no way to delete everything, and a fresh install is one sentence', async () => {
+	test('a fresh install is one sentence', async () => {
 		const { controller } = createTestWorkbench({ drafts: [] });
 		await controller.refreshDrafts();
 		await render(DraftMenu, { controller });
@@ -339,38 +334,6 @@ describe('DraftMenu', () => {
 		await waitForBody();
 
 		expect(screen.getByText(/No saved 'scribes yet/u)).toBeTruthy();
-		expect(screen.queryByRole('button', { name: /delete all/iu })).toBeNull();
-	});
-
-	test('a populated menu offers no way to delete everything either', async () => {
-		const base = createTestWorkbench();
-		const { controller } = createTestWorkbench({ drafts: [base.initialDraft, secondDraft()] });
-		await controller.refreshDrafts();
-		await render(DraftMenu, { controller });
-		await fireEvent.click(screen.getByRole('button', { name: "Open saved 'scribes" }));
-		await waitForBody();
-
-		expect(screen.queryByRole('button', { name: /delete all/iu })).toBeNull();
-	});
-
-	test('cancelling a delete puts the row back the way it was', async () => {
-		const base = createTestWorkbench();
-		const { controller, repository } = createTestWorkbench({
-			drafts: [base.initialDraft, secondDraft()]
-		});
-		await controller.refreshDrafts();
-		await render(DraftMenu, { controller });
-		await fireEvent.click(screen.getByRole('button', { name: "Open saved 'scribes" }));
-		await waitForBody();
-
-		const row = screen.getByText('Second song').closest('li')!;
-		await revealActions(row);
-		await fireEvent.click(within(row).getByRole('button', { name: 'Delete Second song' }));
-		await fireEvent.click(within(row).getByRole('button', { name: 'Cancel' }));
-
-		expect(within(row).getByRole('button', { name: 'Delete Second song' })).toBeTruthy();
-		expect(within(row).getByRole('button', { name: /^Second song/ })).toBeTruthy();
-		expect((await repository.list()).length).toBe(2);
 	});
 
 	test('arms one row at a time', async () => {

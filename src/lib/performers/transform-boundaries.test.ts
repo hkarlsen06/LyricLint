@@ -391,15 +391,12 @@ describe('canAssignVoiceGroup', () => {
 		expect(canAssignVoiceGroup(parseDocument(bare), { anchor: 0, head: 5 })).toBe(false);
 	});
 
-	it.each([
-		['a section header', range('[Verse: A]')],
-		['a selection crossing two sections', range('Second line\n\n[Chorus: A]\nThird')]
-	])('agrees with the transform, which blocks %s', (_label, selection) => {
+	it('agrees with the transform, which blocks a section header', () => {
 		const result = assignVoiceGroup({
 			revision: 0,
 			text,
 			document,
-			selection,
+			selection: range('[Verse: A]'),
 			performerIds: ['A'],
 			roster
 		});

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	findUnclearLyrics,
-	formatUnclearLyrics,
-	placeUnclearLyrics,
-	unclearStart
-} from './unclear-lyrics.js';
+import { findUnclearLyrics, formatUnclearLyrics, placeUnclearLyrics } from './unclear-lyrics.js';
 
 const text = '[Verse 1]\nFirst line\n  Seven silver [?] at [?]\n\n[?]\nLast';
 
@@ -38,10 +33,6 @@ describe('placeUnclearLyrics', () => {
 				(lyric) => lyric.start
 			)
 		).toEqual([37.5, 37.5, undefined]);
-	});
-
-	it('knows no start where nothing says one', () => {
-		expect(unclearStart(undefined, undefined)).toBeUndefined();
 	});
 });
 

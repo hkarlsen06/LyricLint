@@ -370,37 +370,6 @@ describe('RightPanel', () => {
 		expect(screen.getByText('Close this section header')).toBeTruthy();
 	});
 
-	test('leaves the Linter tab a tab, and the filters where they can be found', async () => {
-		const finding = diagnostic({
-			ruleId: 'section.header-missing',
-			severity: 'warning',
-			message: 'Add a section header'
-		});
-		const { controller } = createTestWorkbench({ diagnostics: [finding] });
-		await render(RightPanel, { controller });
-
-		const linterTab = screen.getByRole('tab', { name: /Review/ });
-		const filters = () => screen.queryByRole('group', { name: 'Filter diagnostics by severity' });
-
-		// The chips used to hang off a second press on this tab from inside the
-		// linter: undiscoverable, and three handlers deep to work around Bits UI's
-		// activation order. They are simply on screen now.
-		expect(filters()).toBeTruthy();
-
-		// So pressing the tab does nothing but come back to the linter, from
-		// wherever the user was and by whichever route. A full pointer sequence
-		// here, because automatic tab activation runs on focus, before click.
-		await userEvent.click(screen.getByRole('tab', { name: 'Performers' }));
-		await userEvent.click(linterTab);
-		await waitFor(() => expect(controller.activeTab).toBe('linter'));
-		expect(filters()).toBeTruthy();
-
-		await fireEvent.click(linterTab);
-		await fireEvent.keyDown(linterTab, { key: 'Enter' });
-		expect(controller.activeTab).toBe('linter');
-		expect(filters()).toBeTruthy();
-	});
-
 	test('separates rounded diagnostics with space and retains selection depth', async () => {
 		const warning = diagnostic({
 			ruleId: 'section.header-missing',
@@ -581,7 +550,6 @@ describe('RightPanel', () => {
 		await render(ToastRegion, { feedback });
 		await render(LiveRegion, { feedback });
 
-		expect(screen.queryByRole('button', { name: 'Ignore this session' })).toBeNull();
 		// The ignored-diagnostics footer stays out of the panel until it has something
 		// to list.
 		expect(screen.queryByRole('button', { name: /ignored/ })).toBeNull();

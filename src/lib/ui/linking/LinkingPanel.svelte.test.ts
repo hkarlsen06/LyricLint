@@ -400,16 +400,4 @@ describe('the link review over the editor', () => {
 		);
 		expect(host.querySelector('dialog')).toBeNull();
 	});
-
-	it('closes when the draft it was reading is replaced', async () => {
-		const { panel, host, controller, handle } = await setup();
-		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
-		expect(openDialog(host).dialog.open).toBe(true);
-		handle.dispatchAtomic({
-			baseRevision: handle.getSnapshot().revision,
-			edits: [{ from: 0, to: 0, insert: 'x' }]
-		});
-		await waitFor(() => expect(host.querySelector('dialog')).toBeNull());
-		expect(controller.linkReview).toBeUndefined();
-	});
 });

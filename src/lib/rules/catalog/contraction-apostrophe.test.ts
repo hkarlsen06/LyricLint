@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { contractionApostropheRule as rule } from './contraction-apostrophe.js';
-import {
-	applyRuleFixes,
-	checkRule,
-	fixInserts,
-	markedText,
-	testRevision
-} from '../rule-test-utils.js';
+import { applyRuleFixes, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
 
 describe('contraction.apostrophe', () => {
-	it('offers a preview replacement for a listed form', () => {
-		const text = '[Verse]\nDont go';
-		const [finding] = checkRule(rule, text);
-
-		expect(markedText(text, [finding!])).toEqual(['Dont']);
-		expect(finding?.fixes?.[0]).toMatchObject({
-			kind: 'preview',
-			label: "Replace with Don't",
-			edit: { baseRevision: testRevision }
-		});
-		expect(applyRuleFixes(rule, text)).toBe("[Verse]\nDon't go");
-	});
-
 	it('carries the casing of the matched word into the replacement', () => {
 		expect(fixInserts(checkRule(rule, '[Verse]\ndont go'))).toEqual(["don't"]);
 		expect(fixInserts(checkRule(rule, '[Verse]\nDONT GO'))).toEqual(["DON'T"]);

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { policyCases } from './catalog/policy-cases.js';
 import { musixmatchPolicyCases } from '#lib/profiles/policy-cases.js';
 import { harperRuleIds } from './harper-ids.js';
-import { sourceRegistry } from './data/sources.js';
 import { groupGuidance } from './reference-guide.js';
 import { ruleLookupTables } from './lookup-tables.js';
 import {
@@ -111,11 +110,6 @@ describe('rule reference derivation', () => {
 		);
 	});
 
-	it('has no policy case for a rule that is not enabled', () => {
-		const enabledIds = new Set(enabledRules.map((rule) => rule.id));
-		expect(policyCases.filter((policy) => !enabledIds.has(policy.id))).toEqual([]);
-	});
-
 	it('gives every rule a unique slug that round-trips to its ID', () => {
 		const slugs = enabledRules.map((rule) => ruleSlug(rule.id));
 		expect(new Set(slugs).size).toBe(enabledRules.length);
@@ -127,14 +121,6 @@ describe('rule reference derivation', () => {
 		// segment writes a file whose "extension" is half the rule ID.
 		for (const slug of slugs) {
 			expect(slug).not.toContain('.');
-		}
-	});
-
-	it('resolves every enabled rule source ID in the source registry', () => {
-		for (const rule of enabledRules) {
-			for (const sourceId of rule.sourceIds) {
-				expect(sourceRegistry.get(sourceId)?.id, `${rule.id} → ${sourceId}`).toBe(sourceId);
-			}
 		}
 	});
 

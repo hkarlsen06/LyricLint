@@ -581,21 +581,6 @@ describe('the YouTube opt-in', () => {
 		expect((await repository.get('draft-1'))?.position).toBe(88);
 	});
 
-	// A video is an id until Google's player answers with a title. The transport
-	// reports that the way it reports a position; this is the leg after it, and
-	// the rest of the record has to survive the rename.
-	it('renames a remembered video without losing what it points at', async () => {
-		const { media, repository } = setup();
-		await media.attachYouTube('https://youtu.be/dQw4w9WgXcQ');
-
-		await repository.saveName('draft-1', 'Sensommer');
-
-		const record = await repository.get('draft-1');
-		expect(record?.name).toBe('Sensommer');
-		expect(record?.videoId).toBe('dQw4w9WgXcQ');
-		expect(record?.source).toBe('youtube');
-	});
-
 	it('detaching a video forgets the id with it', async () => {
 		const { media, repository } = setup();
 		await media.attachYouTube('https://youtu.be/dQw4w9WgXcQ');

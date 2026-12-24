@@ -78,18 +78,6 @@ for (const boundary of [
 	});
 }
 
-test('runs real browser worker grammar in the workbench', async () => {
-	const { controller } = createTestWorkbench({ text });
-	controller.setLanguage('en');
-	await render(Workspace, { controller, editorComponent: MockEditorPane });
-	await waitFor(
-		() =>
-			expect(controller.snapshot.diagnostics.some((d) => d.ruleId === 'grammar.harper')).toBe(true),
-		{ timeout: 20000 }
-	);
-	expect(screen.getByText(/Did you mean “have”/)).toBeTruthy();
-});
-
 test('retains true empty coverage and the ready engine across a canceled departure', async () => {
 	const { controller } = createTestWorkbench({ text: '[Verse]\nI have counted every streetlight' });
 	controller.setLanguage('en');

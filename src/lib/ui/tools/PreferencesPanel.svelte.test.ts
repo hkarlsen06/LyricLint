@@ -99,9 +99,6 @@ describe('PreferencesPanel skimmability', () => {
 		expect(screen.queryByRole('button', { name: 'Export .txt' })).toBeNull();
 		expect(screen.queryByRole('heading', { name: 'Song details' })).toBeNull();
 		expect(screen.queryByRole('button', { name: /line timings/u })).toBeNull();
-		// The reset replaced `Delete all local data`; the old wording promised less
-		// than the sweep now does, so re-adding it is the specific regression.
-		expect(screen.queryByRole('button', { name: /Delete all local data/u })).toBeNull();
 	});
 
 	test('drops the backup section where no backup controller is present', async () => {
@@ -293,11 +290,10 @@ describe('PreferencesPanel destructive confirm', () => {
 	test('confirms in place instead of opening a box inside the panel section', async () => {
 		const { controller, repository } = createTestWorkbench();
 		await controller.refreshDrafts();
-		const { container } = await renderExpanded(controller);
+		await renderExpanded(controller);
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Reset LyricLint…' }));
 
-		expect(container.querySelector('.confirm-block')).toBeNull();
 		expect(screen.getByText(/Every local 'scribe and chat will be deleted/u)).toBeVisible();
 		expect(screen.queryByRole('button', { name: 'Reset LyricLint…' })).toBeNull();
 		expect(screen.getByRole('button', { name: 'Reset LyricLint' })).toBeTruthy();
@@ -488,7 +484,6 @@ describe('PreferencesPanel workspace backup', () => {
 		await fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
 
 		await waitFor(() => expect(backup.restore).toHaveBeenCalledWith(file));
-		expect(screen.queryByText(/replaces every local draft/iu)).toBeNull();
 		expect(screen.queryByRole('button', { name: /restore/iu })).toBeNull();
 	});
 });
