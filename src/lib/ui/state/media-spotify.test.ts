@@ -517,6 +517,34 @@ describe('createSpotifySource', () => {
 		);
 	});
 
+	it('builds no player when it is cleared while the SDK is still loading', async () => {
+		let built = 0;
+		const sdk: SpotifySdk = {
+			Player: class extends StubSpotifyPlayer {
+				constructor() {
+					super();
+					built += 1;
+				}
+			}
+		};
+		const loaded = Promise.withResolvers<SpotifySdk>();
+		const source = createSpotifySource({
+			events: spyEvents(),
+			loadSdk: () => loaded.promise,
+			token: async () => 'token',
+			request: (async () => new Response(null, { status: 404 })) as typeof fetch,
+			schedule: () => () => {}
+		});
+
+		const loading = source.load(trackId);
+		source.clear();
+		loaded.resolve(sdk);
+		// Raced with a tick: the old code waits here on a device that never comes.
+		await Promise.race([loading, settle()]);
+
+		expect(built).toBe(0);
+	});
+
 	it('fails a device registration that never becomes ready', async () => {
 		vi.useFakeTimers();
 		const events = {

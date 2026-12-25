@@ -720,11 +720,15 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 				events.failed('The Spotify player could not be loaded.');
 				return;
 			}
+			// Cleared or replaced while loading: connecting now would register a
+			// device that no teardown is left to disconnect.
+			if (trackId !== nextTrackId) return;
 
 			events.ratesChanged([1]);
 			// The metadata is what makes attaching silent: it is the whole of what
 			// the strip needs before a first press, and it costs no sound.
 			await fetchTrack(nextTrackId);
+			if (trackId !== nextTrackId) return;
 			try {
 				// The SDK is handed over rather than held in the closure: `connect`
 				// memoizes its own promise, so a second track reuses the device this
