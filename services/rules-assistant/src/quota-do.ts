@@ -133,13 +133,16 @@ export class QuotaCounter implements DurableObject {
 
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
+		// Read the body before the state. The input gate covers storage operations
+		// only, so any other await between load and save lets a second call in.
+		const payload: unknown = await request.json();
 		const now = Date.now();
 		const state = await this.load(now);
 
 		if (url.pathname === '/begin') {
 			// SAFETY: a Durable Object is reachable only through its binding, never from the
 			// network, so this body is the `BeginBody` index.ts serialised for this stub call.
-			const body = (await request.json()) as BeginBody;
+			const body = payload as BeginBody;
 			const resetsAt = nextUtcMidnight(now);
 			const respond = (result: BeginResult) => Response.json(result);
 			const reservedSpendUsd = Object.values(state.slots).reduce<number>(
@@ -185,7 +188,7 @@ export class QuotaCounter implements DurableObject {
 		if (url.pathname === '/finish') {
 			// SAFETY: /finish is reached only through this object's binding, carrying the slot
 			// token /begin minted for the caller and the spend that call settled at.
-			const body = (await request.json()) as FinishBody;
+			const body = payload as FinishBody;
 			// Spend is booked whether or not the slot is still here, so releasing
 			// the slot is an unconditional delete rather than the arm of a guard.
 			// A slot reclaimed as stale, or begun before the UTC day rolled, still
@@ -201,7 +204,7 @@ export class QuotaCounter implements DurableObject {
 			// so a refusal elsewhere never costs this identifier a daily unit.
 			// SAFETY: /cancel is reached only through this object's binding, carrying the slot
 			// token /begin minted for the caller.
-			const body = (await request.json()) as CancelBody;
+			const body = payload as CancelBody;
 			if (body.slot in state.slots) {
 				delete state.slots[body.slot];
 				state.count = Math.max(0, state.count - 1);
@@ -213,7 +216,7 @@ export class QuotaCounter implements DurableObject {
 		if (url.pathname === '/peek') {
 			// SAFETY: /peek is reached only through this object's binding, carrying the daily
 			// allowance config.ts states for the identifier this object accounts for.
-			const body = (await request.json()) as PeekBody;
+			const body = payload as PeekBody;
 			return Response.json({
 				remaining: Math.max(0, body.dailyLimit - state.count),
 				resetsAt: nextUtcMidnight(now)

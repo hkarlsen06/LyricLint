@@ -1527,6 +1527,7 @@ describe('QuotaCounter', () => {
 		};
 		const instance = new QuotaCounter({ storage });
 		return {
+			instance,
 			// `/begin` answers with the whole `BeginResult`; the other three answer
 			// with `{ ok: true }`, which is why every field here is optional.
 			call: async (path: string, body: QuotaRequest): Promise<Partial<BeginResult>> => {
@@ -1540,6 +1541,27 @@ describe('QuotaCounter', () => {
 			}
 		};
 	}
+
+	it('counts a call whose body arrives after a later call has finished', async () => {
+		const quota = counter();
+		const limits = { dailyLimit: 10, concurrentLimit: 1 };
+		let body!: ReadableStreamDefaultController<Uint8Array>;
+		const init = {
+			method: 'POST',
+			body: new ReadableStream<Uint8Array>({
+				start(controller) {
+					body = controller;
+				}
+			}),
+			// Node requires this for a streamed body; the Workers types do not list it.
+			duplex: 'half'
+		};
+		const slow = quota.instance.fetch(new Request('https://quota.internal/begin', init));
+		expect((await quota.call('/begin', limits)).ok).toBe(true);
+		body.enqueue(new TextEncoder().encode(JSON.stringify(limits)));
+		body.close();
+		expect(await (await slow).json()).toMatchObject({ error: 'request_in_progress' });
+	});
 
 	it('refunds a cancelled begin so refusals elsewhere cost nothing', async () => {
 		const quota = counter();
