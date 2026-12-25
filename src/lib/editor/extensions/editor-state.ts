@@ -11,6 +11,14 @@ import { parseProjection } from '#lib/conversion/index.js';
 export const setEditorContextEffect = StateEffect.define<EditorDisplayContext>();
 export const setEditorCallbacksEffect = StateEffect.define<LyricEditorCallbacks>();
 export const setComposingEffect = StateEffect.define<boolean>();
+/**
+ * Take down every display still mapped from an older document.
+ *
+ * An edit carries the settled marks along, because the shell answers it before
+ * the next frame and redrawing them twice is most of what a key costs. This is
+ * for the edit the shell did not answer: its marks must not be painted.
+ */
+export const clearStaleDisplayEffect = StateEffect.define<null>();
 
 // Editor states are immutable, so their document and context parse can never
 // become stale. Weak keys let discarded transaction states release the parse.
@@ -90,15 +98,34 @@ export const editorComposingField = StateField.define<boolean>({
 /**
  * Whether this document change is only the browser's provisional IME text.
  *
- * Context-derived presentation must map what it already knows through this
- * change, not clear itself as though the user committed an edit. The shell is
- * deliberately withheld until composition settles, at which point it sends
- * the exact parse, diagnostics, and performer ranges for the committed text.
+ * The shell is deliberately withheld until composition settles, at which point
+ * it sends the exact parse, diagnostics, and performer ranges for the committed
+ * text. Until then the settled display stays, where a committed edit that gets
+ * no refresh loses it at the next frame (`clearStaleDisplayEffect`).
  */
 export function isCompositionChange(transaction: Transaction): boolean {
 	return (
 		transaction.docChanged && transaction.startState.field(editorComposingField, false) === true
 	);
+}
+
+/** Past this many changed places, mapping every mark costs more than drawing it again. */
+const carriedPlaces = 64;
+
+/**
+ * Whether the settled marks travel through this document change to the refresh.
+ *
+ * Only an edit in very many places at once, such as a mirrored key in a huge
+ * linked song or a large Replace all, clears them for the refresh to redraw. A
+ * composition always carries them, because its refresh is held back.
+ */
+export function carriesSettledDisplay(transaction: Transaction): boolean {
+	if (isCompositionChange(transaction)) return true;
+	let places = 0;
+	transaction.changes.iterChangedRanges(() => {
+		places += 1;
+	});
+	return places <= carriedPlaces;
 }
 
 export const editorCallbacksField = StateField.define<LyricEditorCallbacks | undefined>({

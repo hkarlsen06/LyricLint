@@ -212,15 +212,29 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   a composition itself. The gate releases only after public `compositionStarted` becomes false, so
   the Safari workaround cannot truncate a longer-lived composition in another browser. Pin:
   `keyboard-commands.svelte.test.ts` (*does not treat insertText as an ended composition…*).
-- Every context-derived display field reads the one `isCompositionChange` predicate. A provisional
-  composition transaction maps settled decorations through the change; it does not clear them and
-  does not derive replacements from provisional text. An ordinary committed edit still clears
-  stale display until the shell refreshes it. Pin: `EditorPane.svelte.test.ts` (*keeps every settled
+- Every context-derived display (diagnostic underlines and badges, performer washes and gutter
+  bars, dimmed markup, section helpers) maps its settled decorations through a document change
+  and derives nothing from the new text. The shell refreshes them in the same task, before the
+  next frame. Clearing them on every edit is superseded: it drew each mark twice per key.
+  - An edit the shell has not answered by the next frame loses the carried marks before they are
+    painted (`clearStaleDisplayEffect`). A provisional composition change (`isCompositionChange`)
+    keeps them, because its refresh is withheld on purpose. Findings for an older revision clear
+    the carried underlines too.
+  - An edit in more than 64 places clears them instead (`carriesSettledDisplay`): mapping every
+    mark of a 5,000-line linked song through 140 mirrored edits cost more than drawing them.
+  - A carried mark is only a picture. Between the edit and the refresh, no press, focus or rest on
+    an underline, count badge or section helper opens anything, and `diagnosticsForState` is empty.
+  - A count badge is redrawn for each revision, so an edit closes its open menu and its items
+    never hold a fix from an older text.
+  - The performer payload (`performerGroupsField`) and the fix preview still clear on a committed
+    edit.
+
+  Pins: `context-updates.svelte.test.ts`, `EditorPane.svelte.test.ts` (*keeps every settled
   context decoration while a dead-key preedit is open*).
 - Context effects follow their actual inputs. Diagnostics-only changes leave performer and syntax
-  decoration intact; headerless helpers still follow ignored prose-header findings. A document
-  change invalidates every settled display even if an edit is reversed before context returns.
-  `context-updates.svelte.test.ts` pins both selective updates and restoration after that reversal.
+  decoration intact; headerless helpers still follow ignored prose-header findings. After a
+  document change the next context redraws every display, even if the edit was reversed before
+  it arrived. `context-updates.svelte.test.ts` pins both selective updates and that redraw.
 - A copy carries timings and links in a `text/html` flavor (`data-lyriclint`); `text/plain`
   stays byte-for-byte the selection's own slice, including while a decorative widget previews
   an unapplied fix. Decorations never add words to that output. The toolbar's `Copy lyrics`

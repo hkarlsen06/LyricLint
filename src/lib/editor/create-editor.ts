@@ -29,10 +29,12 @@ import type {
 } from '#lib/core/types.js';
 import type { EditorDisplayContext, LyricEditorCallbacks, SelectionAnchor } from './contracts.js';
 import {
+	clearStaleDisplayEffect,
 	editorCallbacksField,
 	editorComposingField,
 	editorContextField,
 	editorRevisionField,
+	isCompositionChange,
 	setEditorCallbacksEffect,
 	setEditorContextEffect
 } from './extensions/editor-state.js';
@@ -811,6 +813,26 @@ export function createLyricEditor(
 		});
 	}
 
+	/**
+	 * An edit carries the settled marks along instead of clearing them, because
+	 * the shell refreshes them before the next frame. When it has not, they are
+	 * about words that changed, so they come down in the frame that would have
+	 * painted them. A composition holds its refresh back, and the frame waits.
+	 */
+	let staleDisplayFrame: number | undefined;
+	function clearUnansweredDisplay(): void {
+		staleDisplayFrame = undefined;
+		if (destroyed || appliedDocument === view.state.doc) return;
+		if (view.state.field(editorComposingField) || view.composing) {
+			staleDisplayFrame = requestAnimationFrame(clearUnansweredDisplay);
+			return;
+		}
+		view.dispatch({
+			effects: clearStaleDisplayEffect.of(null),
+			annotations: Transaction.addToHistory.of(false)
+		});
+	}
+
 	const callbackProxy = createCallbackProxy(() => activeCallbacks);
 	const initialRevision = options.initialRevision ?? 0;
 	if (!Number.isSafeInteger(initialRevision) || initialRevision < 0) {
@@ -1032,6 +1054,15 @@ export function createLyricEditor(
 		// and it is the guaranteed point at which context withheld from the
 		// composition DOM can safely put performer and section decorations back.
 		EditorView.updateListener.of(() => queuePendingContextFlush()),
+		EditorView.updateListener.of((update) => {
+			if (
+				staleDisplayFrame === undefined &&
+				update.transactions.some(
+					(transaction) => transaction.docChanged && !isCompositionChange(transaction)
+				)
+			)
+				staleDisplayFrame = requestAnimationFrame(clearUnansweredDisplay);
+		}),
 		createUpdateListener((snapshot) => {
 			activeCallbacks.onSnapshot(snapshot);
 			queuePendingContextFlush();
@@ -1246,9 +1277,10 @@ export function createLyricEditor(
 				? context.parsed
 				: parseDocument(text, { profile, language: context.language });
 		const nextContext = { ...context, parsed };
-		// A changed document clears settled decorations before context returns.
-		// Compare the immutable document too: an edit followed by undo can bring
-		// back the old text and parse while those decorations still need restoring.
+		// A changed document leaves its decorations carried from the old text, or
+		// cleared, until context returns. Compare the immutable document too: an
+		// edit followed by undo can bring back the old text and parse while those
+		// decorations still need restoring.
 		const documentChanged = appliedDocument !== state.doc;
 		const parsedChanged = documentChanged || appliedContext?.parsed !== parsed;
 		const diagnosticsChanged =
@@ -1679,6 +1711,7 @@ export function createLyricEditor(
 				return;
 			}
 			destroyed = true;
+			if (staleDisplayFrame !== undefined) cancelAnimationFrame(staleDisplayFrame);
 			options.onSelectionAnchor?.(undefined);
 			window.removeEventListener('scroll', countScroll, true);
 			if (windowFind) {

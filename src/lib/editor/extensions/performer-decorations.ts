@@ -5,7 +5,13 @@ import { Decoration, EditorView, GutterMarker, ViewPlugin, gutter } from '@codem
 import type { DecorationSet, ViewUpdate } from '@codemirror/view';
 import type { PerformerRecord } from '#lib/core/types.js';
 import type { VoiceGroupRange } from '../contracts.js';
-import { editorCallbacksField, editorComposingField, isCompositionChange } from './editor-state.js';
+import {
+	carriesSettledDisplay,
+	clearStaleDisplayEffect,
+	editorCallbacksField,
+	editorComposingField,
+	isCompositionChange
+} from './editor-state.js';
 
 /**
  * Editor colors keyed to the stable name-derived roster color ids. Unknown
@@ -426,7 +432,7 @@ export const performerDecorationField = StateField.define<PerformerVisuals>({
 	create: () => emptyVisuals,
 	update(value, transaction) {
 		if (transaction.docChanged) {
-			value = isCompositionChange(transaction)
+			value = carriesSettledDisplay(transaction)
 				? {
 						decorations: value.decorations.map(transaction.changes),
 						gutterMarkers: value.gutterMarkers.map(transaction.changes)
@@ -436,6 +442,8 @@ export const performerDecorationField = StateField.define<PerformerVisuals>({
 		for (const effect of transaction.effects) {
 			if (effect.is(setVoiceGroupsEffect)) {
 				value = buildVisuals(transaction.state, effect.value);
+			} else if (effect.is(clearStaleDisplayEffect)) {
+				value = emptyVisuals;
 			}
 		}
 		return value;

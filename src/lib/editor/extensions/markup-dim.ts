@@ -3,7 +3,7 @@ import type { EditorState, Range } from '@codemirror/state';
 import { Decoration, EditorView } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import type { ParsedDocument } from '#lib/core/types.js';
-import { isCompositionChange } from './editor-state.js';
+import { carriesSettledDisplay, clearStaleDisplayEffect } from './editor-state.js';
 
 export const setMarkupDocumentEffect = StateEffect.define<ParsedDocument>();
 
@@ -69,11 +69,13 @@ export const markupDimField = StateField.define<DecorationSet>({
 	create: () => Decoration.none,
 	update(value, transaction) {
 		if (transaction.docChanged) {
-			value = isCompositionChange(transaction) ? value.map(transaction.changes) : Decoration.none;
+			value = carriesSettledDisplay(transaction) ? value.map(transaction.changes) : Decoration.none;
 		}
 		for (const effect of transaction.effects) {
 			if (effect.is(setMarkupDocumentEffect)) {
 				value = buildDimRanges(transaction.state, effect.value);
+			} else if (effect.is(clearStaleDisplayEffect)) {
+				value = Decoration.none;
 			}
 		}
 		return value;

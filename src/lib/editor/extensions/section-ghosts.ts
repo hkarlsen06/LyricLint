@@ -3,7 +3,12 @@ import type { EditorState, Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import type { Diagnostic, ParsedDocument, TextRange } from '#lib/core/types.js';
-import { editorCallbacksField, isCompositionChange } from './editor-state.js';
+import {
+	carriesSettledDisplay,
+	clearStaleDisplayEffect,
+	editorCallbacksField,
+	editorContextField
+} from './editor-state.js';
 
 interface SectionGhostContext {
 	parsed: ParsedDocument;
@@ -24,7 +29,7 @@ class SectionGhostWidget extends WidgetType {
 		return other.range.from === this.range.from && other.range.to === this.range.to;
 	}
 
-	toDOM(): HTMLElement {
+	toDOM(view: EditorView): HTMLElement {
 		const row = document.createElement('div');
 		row.className = 'll-section-ghost';
 		const button = document.createElement('button');
@@ -32,7 +37,12 @@ class SectionGhostWidget extends WidgetType {
 		button.className = 'll-section-ghost-button';
 		button.textContent = '+ Add section header';
 		button.addEventListener('mousedown', (event) => event.preventDefault());
-		button.addEventListener('click', () => this.activate?.(this.range));
+		button.addEventListener('click', () => {
+			// An edit moves this row before the refresh corrects its range. A press
+			// in between would open the picker on the old offsets.
+			const settled = view.state.field(editorContextField, false)?.parsed?.text;
+			if (settled === view.state.doc.toString()) this.activate?.(this.range);
+		});
 		row.append(button);
 		return row;
 	}
@@ -88,11 +98,13 @@ export const sectionGhostField = StateField.define<DecorationSet>({
 	create: () => Decoration.none,
 	update(value, transaction) {
 		if (transaction.docChanged) {
-			value = isCompositionChange(transaction) ? value.map(transaction.changes) : Decoration.none;
+			value = carriesSettledDisplay(transaction) ? value.map(transaction.changes) : Decoration.none;
 		}
 		for (const effect of transaction.effects) {
 			if (effect.is(setHeaderlessSectionsEffect)) {
 				value = buildGhosts(transaction.state, effect.value);
+			} else if (effect.is(clearStaleDisplayEffect)) {
+				value = Decoration.none;
 			}
 		}
 		return value;

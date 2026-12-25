@@ -7,6 +7,8 @@ import { dismissOnOutside, modalOwnsEscape } from '#lib/interaction/dismiss.js';
 import { diagnosticTriggerAttribute } from '../contracts.js';
 import type { RevisionedDiagnostics } from '../contracts.js';
 import {
+	carriesSettledDisplay,
+	clearStaleDisplayEffect,
 	editorCallbacksField,
 	editorComposingField,
 	editorRevisionField,
@@ -111,15 +113,19 @@ function diagnosticClusterKey(cluster: DiagnosticCluster): string {
 
 class DiagnosticBadge extends WidgetType {
 	/** The badge's own pending reveal, for the diagnostic it leads with. */
-	private readonly hover = new HoverIntent<Diagnostic>((diagnostic) =>
-		(this.rest ?? this.activate)?.(diagnostic)
-	);
+	private readonly hover = new HoverIntent<Diagnostic>((diagnostic) => {
+		if (this.view && this.isCurrent(this.view)) (this.rest ?? this.activate)?.(diagnostic);
+	});
+
+	private view?: EditorView;
 
 	/** Takes down the open cluster menu's dismissal listeners, while one is open. */
 	private stopDismissal?: () => void;
 
 	constructor(
 		readonly cluster: DiagnosticCluster,
+		/** The document revision these findings, and their fixes, were read from. */
+		readonly revision: number,
 		readonly activate: ((diagnostic: Diagnostic) => void) | undefined,
 		/**
 		 * The aimed press's own way in: the card that holds focus and therefore
@@ -182,11 +188,25 @@ class DiagnosticBadge extends WidgetType {
 		stop?.();
 	}
 
+	/**
+	 * A badge of an older revision is never kept, even where its findings read
+	 * the same: its handlers hold fixes the editor would refuse, and an open
+	 * menu closes when the lyrics change.
+	 */
 	eq(other: DiagnosticBadge): boolean {
-		return diagnosticClusterKey(other.cluster) === diagnosticClusterKey(this.cluster);
+		return (
+			other.revision === this.revision &&
+			diagnosticClusterKey(other.cluster) === diagnosticClusterKey(this.cluster)
+		);
+	}
+
+	/** An edit carries the badge along until the refresh, and its offsets are old by then. */
+	private isCurrent(view: EditorView): boolean {
+		return view.state.field(editorRevisionField) === this.revision;
 	}
 
 	toDOM(view: EditorView): HTMLElement {
+		this.view = view;
 		const container = document.createElement('span');
 		container.className = 'll-diagnostic-badge-container';
 		// The whole container, not the badge alone: once the menu is open the
@@ -203,7 +223,7 @@ class DiagnosticBadge extends WidgetType {
 		badge.setAttribute('aria-label', diagnosticLabel(this.cluster));
 		badge.title = diagnosticLabel(this.cluster);
 		badge.addEventListener('mousedown', (event) => event.preventDefault());
-		const lead = () => this.cluster.diagnostics[0];
+		const lead = () => (this.isCurrent(view) ? this.cluster.diagnostics[0] : undefined);
 		// Reaching the badge with the keyboard or the mouse button is a decision
 		// already made, so those reveal at once; only pointing serves the wait.
 		const activate = () => {
@@ -267,7 +287,7 @@ class DiagnosticBadge extends WidgetType {
 				return;
 			}
 			const diagnostic = lead();
-			if (diagnostic && this.review?.(diagnostic)) return;
+			if (!diagnostic || this.review?.(diagnostic)) return;
 			menu.hidden = false;
 			badge.setAttribute('aria-expanded', 'true');
 			placeClusterMenu(view, container, menu);
@@ -286,14 +306,14 @@ class DiagnosticBadge extends WidgetType {
 			item.addEventListener('mousedown', (event) => event.preventDefault());
 			item.addEventListener('click', () => {
 				this.hover.cancel();
-				this.activate?.(diagnostic);
+				if (this.isCurrent(view)) this.activate?.(diagnostic);
 				closeMenu();
 			});
 			// The badge's own split, one level down: a mouse press leaves the caret
 			// where it is and previews, a key press asks for the card it can answer.
 			pressed(item, () => {
 				this.hover.cancel();
-				this.activateIntent?.(diagnostic);
+				if (this.isCurrent(view)) this.activateIntent?.(diagnostic);
 				closeMenu();
 			});
 			menu.append(item);
@@ -442,6 +462,7 @@ function buildDecorations(
 			Decoration.widget({
 				widget: new DiagnosticBadge(
 					cluster,
+					state.field(editorRevisionField),
 					callbacks?.onDiagnosticActivate,
 					callbacks?.onDiagnosticActivateIntent &&
 						((diagnostic) => callbacks.onDiagnosticActivateIntent?.(diagnostic, 'navigate')),
@@ -459,20 +480,30 @@ function buildDecorations(
 export const lintDecorationField = StateField.define<LintDecorationState>({
 	create: () => ({ diagnostics: [], decorations: Decoration.none }),
 	update(value, transaction) {
-		const compositionChange = isCompositionChange(transaction);
 		if (transaction.docChanged) {
-			value = compositionChange
-				? { ...value, decorations: value.decorations.map(transaction.changes) }
-				: { diagnostics: [], decorations: Decoration.none };
+			const decorations = carriesSettledDisplay(transaction)
+				? value.decorations.map(transaction.changes)
+				: Decoration.none;
+			value = isCompositionChange(transaction)
+				? { ...value, decorations }
+				: { diagnostics: [], decorations };
 		}
 
 		for (const effect of transaction.effects) {
+			if (effect.is(clearStaleDisplayEffect)) {
+				value = { diagnostics: [], decorations: Decoration.none };
+				continue;
+			}
 			if (!effect.is(setDiagnosticsEffect)) {
 				continue;
 			}
 
 			const currentRevision = transaction.state.field(editorRevisionField);
 			if (effect.value.revision !== currentRevision) {
+				// Findings for an older text are no answer to this one, so underlines
+				// still carried from that text have nothing left to wait for.
+				if (value.revision !== currentRevision)
+					value = { diagnostics: [], decorations: Decoration.none };
 				continue;
 			}
 
@@ -612,11 +643,15 @@ export function diagnosticRangeHoverHandler(): Extension {
 		class {
 			readonly hover: HoverIntent<Diagnostic>;
 			range?: TextRange;
+			/** The revision the pending finding was read from. */
+			revision?: number;
 
 			constructor(view: EditorView) {
 				// Resolved when the wait elapses rather than now: a re-lint between
 				// arming and firing must not reveal through a retired callback set.
 				this.hover = new HoverIntent<Diagnostic>((diagnostic) => {
+					// An edit during the wait moved the words this finding was about.
+					if (view.state.field(editorRevisionField) !== this.revision) return;
 					const callbacks = view.state.field(editorCallbacksField);
 					(callbacks?.onDiagnosticHover ?? callbacks?.onDiagnosticActivate)?.(
 						diagnostic,
@@ -652,6 +687,7 @@ export function diagnosticRangeHoverHandler(): Extension {
 					const hit = busy ? undefined : diagnosticAtPointer(event, view);
 					if (hit) {
 						this.range = hit.range;
+						this.revision = view.state.field(editorRevisionField);
 						// The diagnostic is the stable hover identity; the exact occurrence is
 						// kept beside it so repeated pointer moves do not restart the wait.
 						this.hover.arm(hit.diagnostic);
