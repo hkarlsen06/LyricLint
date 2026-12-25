@@ -1213,7 +1213,17 @@ describe('provider response extraction', () => {
 		const oversized = {
 			...providerItem,
 			name: 'propose_edits',
-			input: { proposals: 'x'.repeat(MAX_TOOL_ARGUMENT_CHARS + 1) }
+			// Valid against the schema, so only the size cap can refuse it.
+			input: {
+				proposals: [
+					{
+						id: 'p',
+						anchor: { exact: 'a', before: '', after: '', line: 1 },
+						replacement: 'x'.repeat(MAX_TOOL_ARGUMENT_CHARS + 1),
+						note: ''
+					}
+				]
+			}
 		};
 		expect(() => parseProviderResponse(response([oversized]))).toThrowError(
 			expect.objectContaining({ code: 'invalid_answer' })
