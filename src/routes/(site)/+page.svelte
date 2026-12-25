@@ -87,11 +87,10 @@ You said we'd drive until the radio gave out (yeah)`;
 	];
 
 	/*
-	 * Three real entries from the guidance catalog, one per tier the catalog
-	 * currently holds, reproduced as markup rather than screenshotted for the
+	 * Three real entries from the guidance catalog, reproduced as markup rather than screenshotted for the
 	 * linter panel's reason: legible at any width and in the accessible tree.
-	 * The titles quote `src/lib/guidance/entries.ts`, so a reworded entry means
-	 * re-quoting it here; grep for the title. The tier label and its ladder
+	 * The titles quote `src/lib/guidance/entries.ts`, so a reworded or
+	 * re-tiered entry means re-quoting it here; grep for the title. The tier label and its ladder
 	 * both come off `authority`, through the same `authorityLabels` and
 	 * `AuthorityLadder` the topic pages draw theirs with, so the reproduction
 	 * cannot come to state a standing differently than the page it reproduces.
@@ -117,7 +116,7 @@ You said we'd drive until the radio gave out (yeah)`;
 			title: 'Parentheses sit outside voice formatting',
 			correct: 'We own the night (<i>We own it</i>)',
 			incorrect: 'We own the night <i>(We own it)</i>',
-			authority: 'editorial'
+			authority: 'staff'
 		},
 		{
 			key: 'blank-line',
