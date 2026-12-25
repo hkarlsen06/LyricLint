@@ -35,8 +35,9 @@ describe('YouTube API loading', () => {
 function setup(durationSeconds = 200) {
 	const audio = new StubAudio();
 	const revoked: string[] = [];
+	const feedback = createFeedbackState();
 	const player = createMediaPlayer({
-		feedback: createFeedbackState(),
+		feedback,
 		createAudio: () => audio.asMediaElement(),
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: (url) => revoked.push(url)
@@ -45,7 +46,7 @@ function setup(durationSeconds = 200) {
 	player.attach(new File([''], 'track.mp3', { type: 'audio/mpeg' }));
 	audio.setDuration(durationSeconds);
 
-	return { audio, player, revoked };
+	return { audio, feedback, player, revoked };
 }
 
 describe('media player transport', () => {
@@ -609,6 +610,14 @@ describe('formatTime', () => {
 });
 
 describe('replaying a passage', () => {
+	// The strip's own live region names the next control; this one must not name another.
+	it('announces where the loop starts without naming a control', () => {
+		const { player, feedback } = setup();
+		player.seek(10);
+		player.setLoopStart();
+		expect(feedback.announcement).toBe('Loop starts at 0:10.');
+	});
+
 	it('loops at the chosen end, keeps pause and resume within the passage, and clears on an outside seek', () => {
 		const { player, audio } = setup();
 		player.seek(10);

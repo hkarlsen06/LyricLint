@@ -1188,9 +1188,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 		setLoopStart() {
 			if (!active || !Number.isFinite(duration) || duration <= 0) return;
 			loop = { start: clamp(active.time, 0, duration) };
-			deps.feedback.announce(
-				`Loop starts at ${formatTime(loop.start)}. Play or seek to its end, then choose Loop to here.`
-			);
+			deps.feedback.announce(`Loop starts at ${formatTime(loop.start)}.`);
 		},
 		finishLoop() {
 			if (!active || !loop) return;
