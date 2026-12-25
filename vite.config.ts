@@ -7,6 +7,7 @@ import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { editorPreloadPlugin, withEditorPreloads } from './src/lib/build/editor-preloads.js';
+import { harperWasmPlugin } from './src/lib/build/harper-wasm.js';
 import { legacyReferenceDestination } from './src/lib/reference/legacy-redirects.js';
 import { legacyWorkbenchDestination } from './src/lib/workbench-redirect.js';
 
@@ -271,6 +272,7 @@ export default defineConfig(({ mode }) => ({
 	plugins: [
 		migrationRedirects(),
 		editorPreloadPlugin(),
+		harperWasmPlugin(),
 		sveltekit({
 			// Fixture credentials and generated output stay outside deployment builds.
 			...(mode === 'capture' ? { outDir: '.svelte-kit-capture' } : undefined),

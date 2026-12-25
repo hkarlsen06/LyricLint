@@ -1,6 +1,6 @@
 # The rules catalog: tiers, shared predicates, Harper, and how a rule ships
 
-Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/results.ts`, `src/lib/rules/harper.ts`, `src/lib/rules/registry.ts`,
+Touches: `src/lib/build/harper-wasm.ts`, `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/results.ts`, `src/lib/rules/harper.ts`, `src/lib/rules/registry.ts`,
 `src/lib/rules/musixmatch.ts`, `src/lib/profiles/`,
 `src/lib/rules/lookup-tables.ts`, `src/lib/rules/data/spelling.ts`, `src/lib/rules/data/rule-set.ts`, `src/lib/ui/state/wiring.ts`,
 `src/lib/rules/catalog/policy-cases.ts`, `src/lib/languages/registry.ts`, `src/lib/languages/detect.ts`, `src/lib/languages/statistical-detector.ts`, `services/rules-assistant/`
@@ -197,6 +197,16 @@ Touches: `src/lib/rules/catalog/`, `src/lib/rules/engine.ts`, `src/lib/rules/res
   of a hyphenated or apostrophe-led word, repeats other than function words, and any finding
   that crosses a line break. Unmarked g-drops get a synthesized elision-mark fix only when
   Harper's own suggestions endorse the `-ing` form (`elisionMarkFixes`).
+- The shipped Harper wasm: a production build replaces Harper's 4 MB thesaurus with zeros
+  (`src/lib/build/harper-wasm.ts`), which halves the download. Only `BoringWords` reads it, and that
+  rule crashes the engine on the shipped file, so it must stay off. Only `harper.ts` may import
+  the package or configure its lints (`harper-wasm.test.ts`). The dev server and the tests run the
+  published file, which gives the same findings.
+- A Harper upgrade fails the build until the new file is reviewed. Check in Harper's source at the new
+  tag that `boring_words.rs` is still the only user of `thesaurus_helper.rs`, and that the wasm's one zstd
+  frame unpacks to `harper-thesaurus/thesaurus.txt`. Then update the version, sizes and hashes in
+  `harper-wasm.ts`, and compare findings between the published and built files. Two published
+  engines can disagree too: Harper's chunk cache uses a random hash seed. Compare them as a control.
 - Pending Harper engine imports belong to the provider's lifetime. Disposal cancels
   construction, and `beforeunload` cancels that initialization attempt before WebKit
   stops allowing the old document to create workers or fetch WASM. `pagehide` is too
