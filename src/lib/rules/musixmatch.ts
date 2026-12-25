@@ -591,7 +591,7 @@ const standardizedRule: RuleDefinition = {
 				if (!replacement) return [];
 				const insert =
 					match.text[0] === match.text[0].toUpperCase() && form !== 'imma' && form !== 'ima'
-						? replacement.charAt(0).toUpperCase() + replacement.slice(1)
+						? replacement.replace(/\p{L}/u, (letter) => letter.toUpperCase())
 						: replacement;
 				return [
 					preview(

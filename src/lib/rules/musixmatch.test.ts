@@ -130,6 +130,12 @@ describe('Musixmatch policy registry', () => {
 });
 
 describe('Musixmatch transcription and structure', () => {
+	it("keeps the capital when 'til opens the line", () => {
+		const text = 'Til we meet again';
+		const [finding] = has(text, 'spelling.standardized');
+		expect(fixedText(text, finding!)).toBe("'Til we meet again");
+	});
+
 	it('keeps uncertain words and censorship visible without manufacturing text', () => {
 		expect(has('We hear [?] tonight', 'transcription.unknown')).toHaveLength(1);
 		expect(has('We hear (?) tonight', 'transcription.unknown')).toHaveLength(1);
