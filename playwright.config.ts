@@ -8,7 +8,8 @@ export default defineConfig({
 	testDir: './e2e',
 	testMatch: '**/*.spec.ts',
 	fullyParallel: true,
-	workers: process.env.CI ? '100%' : undefined,
+	// Agents share the developer's Mac with Xcode builds and simulators.
+	workers: process.env.CI ? '100%' : 3,
 	retries: process.env.CI ? 2 : 0,
 	forbidOnly: !!process.env.CI,
 	use: {
