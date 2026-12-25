@@ -27,10 +27,11 @@
 	}
 
 	function shortcut(event: KeyboardEvent): void {
-		if (open || event.defaultPrevented || event.altKey || event.shiftKey) return;
-		const modK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
-		const slash =
-			event.key === '/' && !event.metaKey && !event.ctrlKey && !typingIn(event.target);
+		if (open || event.defaultPrevented || event.altKey) return;
+		const modK =
+			(event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'k';
+		// Nordic and German keyboards type the slash with Shift held.
+		const slash = event.key === '/' && !event.metaKey && !event.ctrlKey && !typingIn(event.target);
 		if (!modK && !slash) return;
 		event.preventDefault();
 		open = true;

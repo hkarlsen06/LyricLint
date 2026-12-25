@@ -72,4 +72,10 @@ describe('DocsSearch', () => {
 			field.remove();
 		}
 	});
+
+	it('opens on a slash typed with Shift, as Nordic keyboards type it', async () => {
+		await render(DocsSearch, { open: false });
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', shiftKey: true }));
+		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
+	});
 });
