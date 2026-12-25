@@ -33,11 +33,13 @@ const toPathname = ({ path }: { path: string }): string => new URL(path, root).p
 const build = immutable.map(toPathname);
 const immutablePaths = new Set(build);
 
-// The Harper wasm is 18MB, most of the build. It is cached the first time the
+// The Harper wasm is most of the build. It is cached the first time the
 // workbench actually loads it (the immutable strategy writes on sight), so the
 // offline promise still covers it without every landing-page visitor paying for
-// it at install.
-const precachedImmutable = build.filter((asset) => !asset.endsWith('.wasm'));
+// it at install. An update copies it forward when the previous snapshot holds
+// this same file, and never fetches it.
+const isWasm = (asset: string): boolean => asset.endsWith('.wasm');
+const precachedImmutable = build.filter((asset) => !isWasm(asset));
 
 /**
  * Only the app's own pages are precached: the workbench, and the front page the
@@ -175,6 +177,11 @@ async function precacheApplication(): Promise<void> {
 		await caches.delete(cacheName);
 		throw error;
 	}
+
+	// Last and optional: a full disk must not cost the user the snapshot above.
+	await Promise.all(
+		build.filter(isWasm).map((asset) => copyForward(cache, olderCaches, asset))
+	).catch(() => undefined);
 }
 
 worker.addEventListener('install', (event) => {

@@ -1291,6 +1291,104 @@ test('the offline snapshot precaches the app and admits the guide when read', as
 });
 
 /**
+ * The wasm is most of the build, so install never fetches it. A deploy that leaves
+ * it unchanged must not drop the copy a user already holds: it would be downloaded
+ * again, and an offline session would have no grammar check until then.
+ */
+test('an update keeps a held Harper wasm, and never fetches one', async ({ context, baseURL }) => {
+	// Two updates and one full engine load.
+	test.slow();
+	const wasm: string[] = [];
+	let deploy = 0;
+	const server = createServer(async (request, response) => {
+		const url = request.url ?? '/';
+		if (url.endsWith('.wasm')) wasm.push(url);
+		const answer = await fetch(new URL(url, baseURL));
+		let body = Buffer.from(await answer.arrayBuffer());
+		// The same build under another version is a deploy with every hash unchanged.
+		if (url === '/service-worker.js') {
+			const { version } = await (await fetch(new URL('/_app/version.json', baseURL))).json();
+			body = Buffer.from(body.toString().replaceAll(version, `${version}-${deploy}`));
+		}
+		response.setHeader(
+			'content-type',
+			answer.headers.get('content-type') ?? 'application/octet-stream'
+		);
+		// Kept out of the HTTP cache, which would hide a second download.
+		if (url.endsWith('.wasm')) response.setHeader('cache-control', 'no-store');
+		response.writeHead(answer.status);
+		response.end(body);
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+	/** Install the next deploy, close every page, and open the one it then controls. */
+	async function update(page: Page): Promise<void> {
+		deploy += 1;
+		await page.evaluate(async () => {
+			const registration = await navigator.serviceWorker.getRegistration();
+			await registration?.update();
+		});
+		await expect
+			.poll(() =>
+				page.evaluate(async () =>
+					Boolean((await navigator.serviceWorker.getRegistration())?.waiting)
+				)
+			)
+			.toBe(true);
+		// The waiting worker takes over once no page of the previous version is open.
+		await expect
+			.poll(async () => {
+				await page.goto('about:blank');
+				await page.waitForTimeout(300);
+				await page.goto(`${origin}/workbench/`);
+				return page.evaluate(() => caches.keys());
+			})
+			.toEqual([expect.stringMatching(new RegExp(`-${deploy}$`, 'u'))]);
+	}
+	const heldWasm = (page: Page): Promise<number> =>
+		page.evaluate(async () => {
+			let held = 0;
+			for (const name of await caches.keys()) {
+				const requests = await (await caches.open(name)).keys();
+				held += requests.filter(({ url }) => url.endsWith('.wasm')).length;
+			}
+			return held;
+		});
+
+	try {
+		const page = await context.newPage();
+		await page.goto(`${origin}/workbench/`);
+		await page.evaluate(() => navigator.serviceWorker.ready);
+		await expect
+			.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+			.toBe(true);
+		await update(page);
+		expect(wasm).toEqual([]);
+		expect(await heldWasm(page)).toBe(0);
+
+		const finding = page.locator('[data-diagnostic-key*=".harper"]');
+		await replaceDocument(page, '[Verse]\nWalking through the the city');
+		await expect(finding.first()).toBeAttached();
+		await expect.poll(() => heldWasm(page)).toBe(1);
+		await waitForSaved(page);
+		const fetched = wasm.length;
+
+		await update(page);
+		expect(await heldWasm(page)).toBe(1);
+		await context.setOffline(true);
+		await page.reload();
+		await replaceDocument(page, '[Verse]\nWalking through the the town');
+		await expect(page.locator('[data-diagnostic-key*=".harper"]').first()).toBeAttached();
+		expect(wasm).toHaveLength(fetched);
+	} finally {
+		await context.setOffline(false);
+		server.closeAllConnections();
+		server.close();
+	}
+});
+
+/**
  * The error page's way out has to be a new document.
  *
  * This screen is on the reader precisely because the client runtime failed, and

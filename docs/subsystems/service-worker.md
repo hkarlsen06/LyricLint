@@ -29,7 +29,9 @@ Touches: `src/service-worker/` (the worker and its own `tsconfig.json`), `src/ro
   about freshness; it is only how good the offline copy is.
 - The precache is `/`, `/workbench/`, static files, and non-wasm immutable assets; install copies
   immutable assets forward from the previous cache, and misses reuse the HTTP cache; rules pages
-  join the snapshot by being read. The Harper wasm and marketing `.gif`/`.webm` loops stay excluded; landing stills remain
+  join the snapshot by being read. Install never fetches the Harper wasm: it joins the snapshot when the workbench
+  loads it, and an update copies it forward only if the previous cache holds the same hashed URL.
+  Marketing `.gif`/`.webm` loops stay excluded; landing stills remain
   cached so offline home content stays visible. Docs stills (`docs-*`) are excluded from install;
   a docs page joins the snapshot by being read (`docs.md`). The worker owns that static-file
   filter itself, over `$app/manifest`'s `assets`, because SvelteKit 3 removed `serviceWorker.files`.
