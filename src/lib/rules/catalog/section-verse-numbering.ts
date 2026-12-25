@@ -105,12 +105,17 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 			);
 		}
 
-		const uniqueBodies = new Map<string, number>();
+		// Verses still waiting for their words repeat nothing, so each takes a number of its own.
+		const numberByBody = new Map<string, number>();
+		const numbers = new Map<Section, number>();
+		let distinct = 0;
 		for (const verse of verses) {
-			const key = bodyKey(verse);
-			if (!uniqueBodies.has(key)) uniqueBodies.set(key, uniqueBodies.size + 1);
+			const key = bodyKey(verse).trim();
+			const number = (key && numberByBody.get(key)) || ++distinct;
+			numberByBody.set(key, number);
+			numbers.set(verse, number);
 		}
-		if (uniqueBodies.size === 1) {
+		if (distinct === 1) {
 			const loneTerm = loneVerseTerm(pack.tag);
 			for (const verse of verses) {
 				const header = verse.header;
@@ -146,7 +151,7 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 		// distinct verses give it, in document order.
 		const wanted = verses.flatMap((verse) => {
 			const header = verse.header;
-			const expected = uniqueBodies.get(bodyKey(verse));
+			const expected = numbers.get(verse);
 			return header && expected !== undefined && header.ordinal !== expected
 				? [{ header, expected }]
 				: [];
@@ -203,9 +208,9 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 		// decision about a set, and a card per verse would be the same sentence down
 		// a column, and each of them would only do part of the job.
 		const scope =
-			verses.length === uniqueBodies.size
+			verses.length === distinct
 				? `This song has ${verses.length} verses, and each one has different words.`
-				: `This song has ${verses.length} verse headers and ${uniqueBodies.size} different verses. A verse that repeats word for word keeps the number it had the first time.`;
+				: `This song has ${verses.length} verse headers and ${distinct} different verses. A verse that repeats word for word keeps the number it had the first time.`;
 		const only = wanted.length === 1;
 		const finding = diagnostic(
 			this,

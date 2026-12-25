@@ -139,6 +139,11 @@ describe('section.verse-numbering', () => {
 			expect(findings('[Couplet unique]\nUne nuit', 'fr')).toEqual([]);
 		});
 
+		it('gives every verse still waiting for its words its own number', () => {
+			expect(findings('[Verse 1]\nFirst\n\n[Verse 2]\n\n[Chorus]\nHold\n\n[Verse 3]')).toEqual([]);
+			expect(findings('[Verse 1]\n\n[Verse 2]\n\n[Verse 3]')).toEqual([]);
+		});
+
 		it('turns a numbered Part into its Roman numeral', () => {
 			const text = '[Part 2]\nAgain';
 			const found = findings(text);
