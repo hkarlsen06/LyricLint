@@ -98,6 +98,7 @@ describe('spelling.french-common', () => {
 		]);
 		expect(checkRule(rule, '[Couplet]\n<u>Je crois que sa va</u>', { language: 'fr' })).toEqual([]);
 		expect(checkRule(rule, '[comme sa]\nJe reste comme ça', { language: 'fr' })).toEqual([]);
+		expect(checkRule(rule, '[Couplet]\nBelle comme sa mère', { language: 'fr' })).toEqual([]);
 	});
 
 	it('reaches a fixed point after applying every preview', () => {

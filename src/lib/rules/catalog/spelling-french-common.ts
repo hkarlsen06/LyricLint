@@ -21,8 +21,9 @@ export const corrections: CatalogLookup<string> = {
 	interresser: 'intéresser'
 };
 
+// Before a word `sa` can be the possessive, as in `comme sa mère`.
 const commonSpellingPattern =
-	/(?<![\p{L}\p{N}_])(?:comme sa|sa va|acceuil|parmis|addresse|apeller|envelope|mourrir|traditionel|interresser)(?![\p{L}\p{N}_])/giu;
+	/(?<![\p{L}\p{N}_])(?:comme sa(?!\s+\p{L})|sa va|acceuil|parmis|addresse|apeller|envelope|mourrir|traditionel|interresser)(?![\p{L}\p{N}_])/giu;
 
 export const spellingFrenchCommonRule: RuleDefinition = {
 	id: 'spelling.french-common',
