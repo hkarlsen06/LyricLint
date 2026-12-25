@@ -1416,6 +1416,29 @@ test('the error page leaves by loading a new document, not by routing', async ({
 	expect(await page.evaluate(() => (window as ProbeWindow).__errorPageDocument)).toBeUndefined();
 });
 
+test.describe('when the assistant view cannot be fetched', () => {
+	// The worker would answer from its precache, past the route below.
+	test.use({ serviceWorkers: 'block' });
+
+	test('the next press asks for it again', async ({ page }) => {
+		let failures = 0;
+		page.on('console', (message) => {
+			if (message.text().includes('assistant_host_import_failed')) failures += 1;
+		});
+		await page.goto('/guidelines/');
+		await page.waitForLoadState('networkidle');
+		await page.route('**/_app/immutable/**', (route) => route.abort());
+
+		const ask = page.getByRole('button', { name: 'Ask a question', exact: true });
+		await ask.click();
+		await expect.poll(() => failures).toBe(1);
+		// The count, not the dialog: a browser may keep a failed import cached, but
+		// the press still has to reach it.
+		await ask.click();
+		await expect.poll(() => failures).toBe(2);
+	});
+});
+
 /**
  * The site keeps the assistant as an answers-only dialog; the workbench puts
  * that same persisted conversation in its Assistant panel tab. No assistant

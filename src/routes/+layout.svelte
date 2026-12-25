@@ -98,9 +98,11 @@
 				// refusal has to release it: a chunk that could not be fetched once,
 				// whether offline or through a deploy that retired it under an open tab, otherwise
 				// makes every later `open()` a silent no-op for the life of the tab,
-				// with an unhandled rejection as the only sign. Released, the next
-				// press asks again, which is the one gesture that can succeed.
+				// with an unhandled rejection as the only sign. The state is closed
+				// too: `open()` on a state still marked open changes nothing, so the
+				// effect would not run again for the next press.
 				assistantHostLoading = false;
+				assistant.close();
 				console.error('assistant_host_import_failed', error);
 			});
 	});
