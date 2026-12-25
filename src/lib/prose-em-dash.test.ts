@@ -49,6 +49,7 @@ const allowed = {
 	'src/lib/ui/state/media-store.test.ts': 16,
 	'src/lib/ui/state/media-test-stores.ts': 2,
 	'src/lib/ui/state/media-youtube.svelte.test.ts': 5,
+	'src/lib/ui/state/workbench-conflicts.test.ts': 2,
 	'src/lib/ui/state/workbench.test.ts': 3
 };
 
