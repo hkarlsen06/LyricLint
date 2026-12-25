@@ -4,14 +4,13 @@ import { invertedEffects } from '@codemirror/commands';
 import {
 	EditorState,
 	Facet,
-	MapMode,
 	RangeSet,
 	RangeValue,
 	StateEffect,
 	StateField,
 	Transaction
 } from '@codemirror/state';
-import type { ChangeDesc, ChangeSet, Extension, Range, Text } from '@codemirror/state';
+import type { ChangeSet, Extension, Range, Text } from '@codemirror/state';
 import {
 	Decoration,
 	EditorView,
@@ -61,10 +60,9 @@ export function isStampableLine(
 /**
  * The anchor's own value: a time, over the line's text.
  *
- * `MapMode.TrackDel` is the whole reason this is a `RangeValue` and not a plain
- * array: deleting the line an anchor sits on has to delete the anchor, and
- * mapping is what knows that happened. An array of line numbers would quietly
- * point at whatever text slid up into the gap.
+ * This is a `RangeValue` and not a plain array of line numbers because deleting
+ * the line an anchor sits on has to delete the anchor. A line number would
+ * quietly point at whatever text slid up into the gap (`dropErasedAnchors`).
  *
  * It spans the line rather than marking its start, and that distinction is
  * load-bearing. A point at `line.from` sits on the *boundary* of the deletion
@@ -74,8 +72,6 @@ export function isStampableLine(
  * to the line's text, so it covers the line's text and dies with it.
  */
 class AnchorValue extends RangeValue {
-	override mapMode = MapMode.TrackDel;
-
 	constructor(readonly time: number) {
 		super();
 	}
@@ -775,8 +771,71 @@ function anchorsFromPositions(
 	return rangesForLines(state.doc, times);
 }
 
+/** The first of `count` ordered items that `reached` accepts, or `count`. */
+function firstIndex(count: number, reached: (index: number) => boolean): number {
+	let low = 0;
+	let high = count;
+	while (low < high) {
+		const middle = (low + high) >>> 1;
+		if (reached(middle)) high = middle;
+		else low = middle + 1;
+	}
+	return low;
+}
+
 /**
- * Drop the anchors whose line was wholly erased, before anything is mapped.
+ * A change set read once, so that each anchor finds its own changes by binary
+ * search. `ChangeSet` answers every question by walking from the start of the
+ * document, and Replace all in a timed song asks for every line about
+ * thousands of changes.
+ */
+class IndexedChanges {
+	/** Every change on its own, which is how `ChangeDesc.mapPos` reads them. */
+	private readonly changes: { fromA: number; toA: number; fromB: number; toB: number }[] = [];
+	/** The same changes with adjacent ones joined, and the text each run inserted. */
+	private readonly runs: { fromA: number; toA: number; fromB: number; inserted: Text }[] = [];
+
+	constructor(changes: ChangeSet) {
+		changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+			this.changes.push({ fromA, toA, fromB, toB });
+		}, true);
+		changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
+			this.runs.push({ fromA, toA, fromB, inserted });
+		});
+	}
+
+	/** What `ChangeDesc.mapPos` answers. */
+	mapPos(pos: number, assoc: 1 | -1): number {
+		let index = firstIndex(this.changes.length, (at) => this.changes[at]!.toA >= pos);
+		for (; index < this.changes.length; index += 1) {
+			const { fromA, toA, fromB, toB } = this.changes[index]!;
+			if (fromA > pos) break;
+			if (toA > pos || (assoc < 0 && fromA === toA)) {
+				return pos === fromA || assoc < 0 ? fromB : toB;
+			}
+		}
+		const before = this.changes[index - 1];
+		return before ? before.toB + (pos - before.toA) : pos;
+	}
+
+	/** Whether the text on both sides of `pos` went in one change (`MapMode.TrackDel`). */
+	deletesAround(pos: number): boolean {
+		const change =
+			this.changes[firstIndex(this.changes.length, (at) => this.changes[at]!.toA > pos)];
+		return change !== undefined && change.fromA < pos;
+	}
+
+	/** The run of changes that overlaps a range, when exactly one does. */
+	onlyRunOver(from: number, to: number) {
+		const index = firstIndex(this.runs.length, (at) => this.runs[at]!.toA > from);
+		const run = this.runs[index];
+		const next = this.runs[index + 1];
+		return run && run.fromA < to && !(next && next.fromA < to) ? run : undefined;
+	}
+}
+
+/**
+ * Drop the anchors whose line was wholly erased, and map the start of the rest.
  *
  * Mapping cannot answer this on its own, and the reason is worth keeping: after
  * a line is deleted its anchor and the following line's anchor both land on the
@@ -793,30 +852,32 @@ function anchorsFromPositions(
  * every character the anchor described is gone.
  *
  * The `to > from` guard is for an anchor on an empty line, whose span is a point
- * and would otherwise always look collapsed. Those are left to `MapMode.TrackDel`.
+ * and would otherwise always look collapsed. Those go when the text around them does.
  */
 function dropErasedAnchors(
 	anchors: RangeSet<AnchorValue>,
-	changes: ChangeDesc
-): RangeSet<AnchorValue> {
-	const survivors: Range<AnchorValue>[] = [];
+	changes: IndexedChanges
+): { pos: number; time: number }[] {
+	const survivors: { pos: number; time: number }[] = [];
 	const cursor = anchors.iter();
 	while (cursor.value) {
+		const pos = changes.mapPos(cursor.from, 1);
 		const erased =
-			cursor.to > cursor.from && changes.mapPos(cursor.from, 1) >= changes.mapPos(cursor.to, -1);
-		if (!erased) survivors.push(cursor.value.range(cursor.from, cursor.to));
+			cursor.to > cursor.from
+				? pos >= changes.mapPos(cursor.to, -1)
+				: changes.deletesAround(cursor.from);
+		if (!erased) survivors.push({ pos, time: cursor.value.time });
 		cursor.next();
 	}
-	return RangeSet.of(survivors, true);
+	return survivors;
 }
 
 /**
  * The lines a change set rewrote in place, each with the time it carried.
  *
- * A replacement covering a line's whole span reads as erasure to both the
- * collapse test above and `MapMode.TrackDel`, and for a deleted line that is
- * the right answer. But an edit can cover every character of a line without
- * removing the line. Wrapping a lyric in performer tags replaces `Gamma` with
+ * A replacement covering a line's whole span reads as erasure to the collapse
+ * test above, and for a deleted line that is the right answer. But an edit can
+ * cover every character of a line without removing the line. Wrapping a lyric in performer tags replaces `Gamma` with
  * `<i>Gamma</i>` (no shared first or last character, so even the narrowed
  * edit spans the whole line), and a wrapper closed several lines down arrives
  * as one change spanning every line between. Assigning performers to a
@@ -830,21 +891,17 @@ function dropErasedAnchors(
  * not rescued, because deleting every word of a line stays what it always
  * was: the end of that anchor.
  */
-function rescueRewrittenLines(anchors: RangeSet<AnchorValue>, edit: Edit): Map<number, number> {
+function rescueRewrittenLines(
+	anchors: RangeSet<AnchorValue>,
+	{ startDoc, doc }: Edit,
+	changes: IndexedChanges
+): Map<number, number> {
 	const rescued = new Map<number, number>();
-	const { startDoc, changes, doc } = edit;
 	const cursor = anchors.iter();
 	while (cursor.value) {
 		const { from, to, value } = cursor;
-		let overlap: { fromA: number; toA: number; fromB: number; inserted: Text } | undefined;
-		let overlaps = 0;
-		changes.iterChanges((fromA, toA, fromB, _toB, inserted) => {
-			if (fromA < to && toA > from) {
-				overlaps += 1;
-				overlap = { fromA, toA, fromB, inserted };
-			}
-		});
-		if (overlaps === 1 && overlap) {
+		const overlap = changes.onlyRunOver(from, to);
+		if (overlap) {
 			const removedBreaks =
 				startDoc.lineAt(overlap.toA).number - startDoc.lineAt(overlap.fromA).number;
 			if (removedBreaks === overlap.inserted.lines - 1) {
@@ -885,24 +942,20 @@ function rescueRewrittenLines(anchors: RangeSet<AnchorValue>, edit: Edit): Map<n
  */
 function normalize(
 	doc: Text,
-	anchors: RangeSet<AnchorValue>,
-	fills?: ReadonlyMap<number, number>
+	anchors: readonly { pos: number; time: number }[],
+	fills: ReadonlyMap<number, number>
 ): RangeSet<AnchorValue> {
 	const times = new Map<number, number>();
-	const cursor = anchors.iter();
-	while (cursor.value) {
-		const lineNumber = doc.lineAt(cursor.from).number;
+	for (const { pos, time } of anchors) {
+		const lineNumber = doc.lineAt(pos).number;
 		const existing = times.get(lineNumber);
-		if (existing === undefined || cursor.value.time < existing) {
-			times.set(lineNumber, cursor.value.time);
+		if (existing === undefined || time < existing) {
+			times.set(lineNumber, time);
 		}
-		cursor.next();
 	}
-	if (fills) {
-		for (const [lineNumber, time] of fills) {
-			if (!times.has(lineNumber)) {
-				times.set(lineNumber, time);
-			}
+	for (const [lineNumber, time] of fills) {
+		if (!times.has(lineNumber)) {
+			times.set(lineNumber, time);
 		}
 	}
 	return rangesForLines(doc, times);
@@ -929,10 +982,12 @@ function editOf(transaction: Transaction): Edit {
 
 /** A set of anchors as an edit leaves it: erased lines dropped, the rest re-seated. */
 function carryThrough(anchors: RangeSet<AnchorValue>, edit: Edit): RangeSet<AnchorValue> {
+	if (anchors.size === 0) return anchors;
+	const changes = new IndexedChanges(edit.changes);
 	return normalize(
 		edit.doc,
-		dropErasedAnchors(anchors, edit.changes).map(edit.changes),
-		rescueRewrittenLines(anchors, edit)
+		dropErasedAnchors(anchors, changes),
+		rescueRewrittenLines(anchors, edit, changes)
 	);
 }
 

@@ -544,6 +544,39 @@ describe('an edit and its undo keep every time on its line', () => {
 
 		roundTrip(editor, { changes: { from: lineStart(editor.state, 2), insert: 'a' } });
 	});
+
+	// Replace all, a rename and a batch of fixes arrive as many changes in one
+	// step, and each line has to be answered by its own.
+	it('judges each line by its own change when one step changes many', () => {
+		const song = ['aa', 'Gamma', 'gone', 'last', 'one', 'two', '', 'end'];
+		const editor = historied(
+			song.map((_, index) => ({ line: index + 1, time: 10 * (index + 1) })),
+			song.join('\n')
+		);
+		const start = (line: number) => lineStart(editor.state, line);
+
+		roundTrip(editor, {
+			changes: [
+				{ from: 0, to: 1, insert: 'b' },
+				{ from: 1, to: 2, insert: 'c' },
+				{ from: start(2), to: start(2) + 5, insert: '<i>Gamma</i>' },
+				{ from: start(3), to: start(4) },
+				{ from: start(6) - 1, to: start(6) },
+				{ from: start(8), insert: 'the ' }
+			]
+		});
+		editor.redo();
+
+		expect(editor.text()).toBe('bc\n<i>Gamma</i>\nlast\nonetwo\n\nthe end');
+		expect(editor.anchors()).toEqual([
+			{ line: 1, time: 10 },
+			{ line: 2, time: 20 },
+			{ line: 3, time: 40 },
+			{ line: 4, time: 50 },
+			{ line: 5, time: 70 },
+			{ line: 6, time: 80 }
+		]);
+	});
 });
 
 // What sync mode holds for the length of a run, so a retime stopped early can
