@@ -83,3 +83,20 @@ test('desktop finder stays at the same position between directory and article', 
 		/Section headers and performers/u
 	);
 });
+
+test('opening another topic downloads no page data', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/guidelines/spelling/');
+	await expect(page.getByRole('searchbox')).toBeEnabled();
+	const dataRequests: string[] = [];
+	await page.route('**/__data.json*', (route) => {
+		dataRequests.push(route.request().url());
+		return route.abort();
+	});
+	await page.locator('.reference-topics a[href*="/guidelines/punctuation/"]').first().click();
+	await expect(page).toHaveURL(/\/guidelines\/punctuation\/$/u);
+	await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(
+		'Punctuation and symbols'
+	);
+	expect(dataRequests).toEqual([]);
+});

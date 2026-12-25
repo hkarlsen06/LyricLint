@@ -51,6 +51,12 @@ Musixmatch additions: `src/lib/profiles/reference.server.ts`, `src/lib/profiles/
   `/guidelines/all/` explicitly opens the whole reference. Check details live at
   `/guidelines/checks/[rule]/`; legacy `/rules/` routes redirect. No rule engine or statistical
   language corpus is imported by the finder. The server derives its corpus.
+  Genius topic routes use a universal load (`[topic]/+page.ts`) that only validates the slug.
+  A server load there would make each topic click download the layout's corpus again, because
+  static hosting returns it in the same data response. Check pages and Musixmatch routes keep
+  server loads: they derive content from the rule engine and the Musixmatch corpus, which stay out
+  of the client bundle.
+  `e2e/guide-navigation.spec.ts` pins topic clicks that request no data.
 - `SectionSplit` keeps one mounted finder and a normal document-scrolling reader. Desktop
   has a sticky, independently scrollable sidebar. Its search control keeps the same desktop
   position between the directory and articles. The directory headline keeps the pre-redesign
