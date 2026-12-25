@@ -72,6 +72,18 @@ describe('where a lone press of an edit would be written again', () => {
 		expect(handle.linkedCopies!({ ...chase(first), baseRevision: -1 })).toEqual([]);
 	});
 
+	it('follows a link made or taken off with no lyric changed', () => {
+		const { handle, chase, places } = mount();
+		const { first, second } = places();
+		expect(handle.linkedCopies!(chase(first))).toHaveLength(1);
+
+		handle.linkSections!({ headers: [0] });
+		expect(handle.linkedCopies!(chase(first))).toEqual([]);
+
+		handle.linkSections!({ headers: [0, genius.lastIndexOf('[Chorus]')] });
+		expect(handle.linkedCopies!(chase(first))).toEqual([{ ...chase(second).edits[0] }]);
+	});
+
 	it('names none while the section is edited on its own', () => {
 		const { handle, chase, places } = mount();
 		expect(handle.typeOnlyHere!(0)).toBe(true);

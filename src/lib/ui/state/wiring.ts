@@ -323,15 +323,15 @@ export function filterForEditorState(
 	options: EditorStateFilter = {}
 ): Diagnostic[] {
 	const settled = options.settled ?? true;
-	const kept = dropLinkedRepeats(snapshot, diagnostics, sectionLinks);
+	// One left-to-right pass rather than `lineNumberAt` per position, which is an
+	// O(offset) walk: this asks about nearly every finding and every linked
+	// section, on every keystroke and every caret move.
+	const lineAt = lineNumberLookup(snapshot.text);
+	const kept = dropLinkedRepeats(diagnostics, sectionLinks, lineAt);
 	if (settled && kept.every((diagnostic) => (diagnostic.settlesOn ?? 'line') !== 'caret')) {
 		return [...kept];
 	}
-	const caretLines = linesUnderTheCaret(snapshot, sectionLinks);
-	// One left-to-right pass rather than `lineNumberAt` per diagnostic, which is
-	// an O(offset) walk: this used to run for two rule ids and now runs for
-	// nearly every finding, on every keystroke and every caret move.
-	const lineAt = lineNumberLookup(snapshot.text);
+	const caretLines = linesUnderTheCaret(snapshot, sectionLinks, lineAt);
 	return kept.filter((diagnostic) => {
 		switch (diagnostic.settlesOn ?? 'line') {
 			case 'character':
@@ -365,13 +365,13 @@ export function filterForEditorState(
  */
 function linesUnderTheCaret(
 	snapshot: EditorSnapshot,
-	sectionLinks: readonly SectionLink[]
+	sectionLinks: readonly SectionLink[],
+	lineAt: (offset: number) => number
 ): Set<number> {
 	if (snapshot.selection.anchor !== snapshot.selection.head) return new Set();
 
-	const { text } = snapshot;
 	const caret = snapshot.selection.head;
-	const activeLine = lineNumberAt(text, caret);
+	const activeLine = lineAt(caret);
 	const lines = new Set([activeLine]);
 	const section = snapshot.parsed.sections.find(
 		(candidate) =>
@@ -380,18 +380,17 @@ function linesUnderTheCaret(
 	);
 	if (!section?.header) return lines;
 
-	const headerLine = lineNumberAt(text, section.header.from);
+	const headerLine = lineAt(section.header.from);
 	const link = sectionLinks.find((candidate) => candidate.lines.includes(headerLine));
 	for (const peerHeaderLine of link?.lines ?? []) {
 		if (peerHeaderLine === headerLine) continue;
 		const peer = snapshot.parsed.sections.find(
-			(candidate) =>
-				candidate.header && lineNumberAt(text, candidate.header.from) === peerHeaderLine
+			(candidate) => candidate.header && lineAt(candidate.header.from) === peerHeaderLine
 		);
 		const peerLast = peer?.lines.at(-1);
 		if (!peerLast) continue;
 		const mirrored = peerHeaderLine + activeLine - headerLine;
-		if (mirrored > peerHeaderLine && mirrored <= lineNumberAt(text, peerLast.from)) {
+		if (mirrored > peerHeaderLine && mirrored <= lineAt(peerLast.from)) {
 			lines.add(mirrored);
 		}
 	}
@@ -413,15 +412,15 @@ function linesUnderTheCaret(
  * carry one correction between them.
  */
 function dropLinkedRepeats(
-	snapshot: EditorSnapshot,
 	diagnostics: readonly Diagnostic[],
-	sectionLinks: readonly SectionLink[]
+	sectionLinks: readonly SectionLink[],
+	lineAt: (offset: number) => number
 ): readonly Diagnostic[] {
 	if (sectionLinks.length === 0) return diagnostics;
 	return diagnostics.filter((diagnostic) => {
 		if (diagnostic.ruleId !== 'section.unlinked-repeat') return true;
 		const occurrenceLines = [diagnostic, ...(diagnostic.relatedRanges ?? [])].map((range) =>
-			lineNumberAt(snapshot.text, range.from)
+			lineAt(range.from)
 		);
 		return !sectionLinks.some((link) => occurrenceLines.every((line) => link.lines.includes(line)));
 	});

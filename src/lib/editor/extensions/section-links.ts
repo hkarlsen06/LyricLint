@@ -849,19 +849,24 @@ function memberGroups(state: EditorState, parsed: ParsedDocument): number[][] {
 	return groups;
 }
 
+const linkedBodies = new WeakMap<EditorState, readonly TextRange[]>();
+
 /**
  * Whether an edit here sits under the header of a linked section, which is the
  * only place the mirror carries one from. A caller about to plan many edits
  * asks this first and plans only the ones that could have a copy.
  */
 export function inLinkedSection(state: EditorState, range: TextRange): boolean {
-	const parsed = parsedDocumentForState(state);
-	return memberGroups(state, parsed)
-		.flat()
-		.some((header) => {
-			const owned = passageBounds(parsed, header);
-			return !!owned && owned.from <= range.from && range.to <= owned.to;
-		});
+	// One reading per state: the panel asks this of every fix it plans.
+	let bodies = linkedBodies.get(state);
+	if (!bodies) {
+		const parsed = parsedDocumentForState(state);
+		bodies = memberGroups(state, parsed)
+			.flat()
+			.flatMap((header) => passageBounds(parsed, header) ?? []);
+		linkedBodies.set(state, bodies);
+	}
+	return bodies.some((owned) => owned.from <= range.from && range.to <= owned.to);
 }
 
 /**
