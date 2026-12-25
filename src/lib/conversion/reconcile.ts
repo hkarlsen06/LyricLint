@@ -155,9 +155,16 @@ export function updateEmptySections(document: ConversionDocument): void {
 	}));
 }
 
-function projectedRange(projection: Projection, id: string): TextRange | undefined {
-	const segments = projection.segments.filter((segment) => segment.recordId === id);
-	return segments.length ? { from: segments[0]!.from, to: segments.at(-1)!.to } : undefined;
+/** Each record's visible extent, from its first segment to its last. */
+function projectedRanges(projection: Projection): Map<string, TextRange> {
+	const ranges = new Map<string, TextRange>();
+	for (const { recordId, from, to } of projection.segments) {
+		if (recordId === undefined) continue;
+		const range = ranges.get(recordId);
+		if (range) range.to = to;
+		else ranges.set(recordId, { from, to });
+	}
+	return ranges;
 }
 
 function sharedChanges(projection: Projection, changes: readonly TextEdit[]): TextEdit[] {
@@ -1017,10 +1024,12 @@ function reconcileGenius(
 			contentOffset(fresh, mapVisible(projectOffset(projection, at, affinity), affinity), affinity),
 			affinity
 		);
+	const previousRanges = projectedRanges(projection);
+	const freshRanges = projectedRanges(fresh);
 	const mappedRange = (id: string) => {
 		const section = document.sections.find((entry) => entry.id === id);
 		const old =
-			projectedRange(projection, id) ??
+			previousRanges.get(id) ??
 			(section?.literalHeaderRange
 				? {
 						from: projectOffset(projection, section.literalHeaderRange.from, 1),
@@ -1029,14 +1038,17 @@ function reconcileGenius(
 				: undefined);
 		return old ? { from: mapVisible(old.from, 1), to: mapVisible(old.to, -1) } : undefined;
 	};
+	const mappedRanges = new Map(
+		[...document.sections, ...document.wrappers].map(({ id }) => [id, mappedRange(id)])
+	);
 	const used = new Set<string>();
 	const sectionIds = new Map<string, string>();
 	const wrapperIds = new Map<string, string>();
 	for (const section of next.sections) {
 		const previousId = section.id;
-		const range = projectedRange(fresh, section.id)!;
+		const range = freshRanges.get(section.id)!;
 		const old = document.sections.find((entry) => {
-			const expected = mappedRange(entry.id);
+			const expected = mappedRanges.get(entry.id);
 			return !used.has(entry.id) && expected?.from === range.from && expected.to === range.to;
 		});
 		section.id = old?.id ?? allocateId(next, 'section');
@@ -1054,7 +1066,7 @@ function reconcileGenius(
 			continue;
 		}
 		const range =
-			projectedRange(projection, previous.id) ??
+			previousRanges.get(previous.id) ??
 			(previous.literalHeaderRange
 				? {
 						from: projectOffset(projection, previous.literalHeaderRange.from, 1),
@@ -1090,9 +1102,9 @@ function reconcileGenius(
 	next.sections.sort((a, b) => a.at - b.at || a.order - b.order);
 	for (const wrapper of next.wrappers) {
 		const previousId = wrapper.id;
-		const range = projectedRange(fresh, wrapper.id)!;
+		const range = freshRanges.get(wrapper.id)!;
 		const old = document.wrappers.find((entry) => {
-			const expected = mappedRange(entry.id);
+			const expected = mappedRanges.get(entry.id);
 			return (
 				!used.has(entry.id) &&
 				entry.kind === wrapper.kind &&
@@ -1268,8 +1280,9 @@ export function reconcileEdit(
 	// Generated markers have no shared lyric extent. An explicit edit to their
 	// displayed bytes turns that complete marker into authored literal text before
 	// applying the edit. This prevents stale facts from recreating deleted syntax.
+	const ranges = projectedRanges(projection);
 	const touchedMarkers = document.markers.filter((marker) => {
-		const range = projectedRange(projection, marker.id);
+		const range = ranges.get(marker.id);
 		return (
 			range &&
 			changes.some(
