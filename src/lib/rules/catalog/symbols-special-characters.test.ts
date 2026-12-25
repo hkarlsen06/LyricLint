@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { symbolsSpecialCharactersRule as rule } from './symbols-special-characters.js';
-import { checkRule, fixInserts, markedText } from '../rule-test-utils.js';
+import { applyRuleFixes, checkRule, fixInserts, markedText } from '../rule-test-utils.js';
 
 describe('symbols.special-characters', () => {
 	it('previews the exact reviewed symbol replacements in English lyric text', () => {
@@ -10,6 +10,12 @@ describe('symbols.special-characters', () => {
 		expect(markedText(text, findings)).toEqual(['&', '°', '★', '®']);
 		expect(fixInserts(findings)).toEqual(['and', ' degrees', '', '']);
 		expect(findings.every((finding) => finding.fixes?.[0]?.kind === 'preview')).toBe(true);
+	});
+
+	it('keeps a unit letter apart from the spelled-out degrees', () => {
+		expect(applyRuleFixes(rule, "[Verse]\nIt's 37°C outside")).toBe(
+			"[Verse]\nIt's 37 degrees C outside"
+		);
 	});
 
 	it('preserves compact brand symbols and avoids English replacements in other languages', () => {

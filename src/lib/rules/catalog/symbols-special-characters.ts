@@ -61,7 +61,9 @@ export const symbolsSpecialCharactersRule: RuleDefinition = {
 
 					const compactPrefix = line.text.slice(0, offset).match(/[\p{L}\p{N}:]+$/u)?.[0] ?? '';
 					if (/\p{L}/u.test(compactPrefix) && /\d/u.test(compactPrefix)) continue;
-					const replacement = `${/\s$/u.test(line.text.slice(0, offset)) ? '' : ' '}degrees`;
+					const before = /\s$/u.test(line.text.slice(0, offset)) ? '' : ' ';
+					const after = /^[\p{L}\p{N}]/u.test(line.text.slice(offset + 1)) ? ' ' : '';
+					const replacement = `${before}degrees${after}`;
 					findings.push(
 						diagnostic(
 							this,
