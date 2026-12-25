@@ -9,6 +9,8 @@ Touches: `src/lib/ui/state/media-spotify.ts`, `src/lib/ui/state/spotify-auth.ts`
 - The way in is a search (one field, link-or-query); a sign-in redirect carries the intent
   through `sessionStorage`, and `resumeSignIn` re-parses it: a link attaches, a query
   reopens the picker (`takeResumedQuery`, cleared on read).
+- Switching tracks pauses the one playing. Player state and poll results are ignored until
+  the attached track has been sent to the device, so the old one cannot rename or move it.
 - There is no cue: attaching fetches metadata only, the `PUT /me/player/play` is deferred to
   the first `play()` (`started`), and a restored playhead is spent as `position_ms` there,
   never as a seek. Both layers are used on purpose: SDK for playback/position, Web API for

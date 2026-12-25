@@ -395,6 +395,7 @@ describe('createSpotifySource', () => {
 
 	it('maps player state onto the transport events', async () => {
 		const harness = await attach();
+		harness.source.play();
 
 		harness.player.emit('player_state_changed', {
 			paused: false,
@@ -421,6 +422,25 @@ describe('createSpotifySource', () => {
 		});
 		harness.player.emit('player_state_changed', { paused: true, position: 0, duration: 212_000 });
 		expect(harness.events.ended).toHaveBeenCalled();
+	});
+
+	it('stops the old track on a switch and takes nothing more from it', async () => {
+		const harness = await attach();
+		harness.source.play();
+		await vi.waitFor(() => expect(harness.playCalls()).toHaveLength(1));
+
+		await harness.source.load(otherTrackId);
+		expect(harness.player.paused).toBe(1);
+
+		vi.mocked(harness.events.named).mockClear();
+		harness.player.emit('player_state_changed', {
+			paused: true,
+			position: 61_000,
+			duration: 212_000,
+			track_window: { current_track: { name: 'Old track' } }
+		});
+		expect(harness.events.named).not.toHaveBeenCalled();
+		expect(harness.source.time).toBe(0);
 	});
 
 	it('reports an account without Premium in words that name the way out', async () => {

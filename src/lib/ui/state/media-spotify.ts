@@ -393,6 +393,9 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 
 	let trackId: string | undefined;
 	let started = false;
+	// Whether this track has been sent to the device. Until it has, what the
+	// player reports is about the track before it.
+	let sent = false;
 	let wantPlaying = false;
 	let reportedDuration = Number.NaN;
 	let known = 0;
@@ -488,7 +491,7 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 	}
 
 	function onStateChanged(state: SpotifyPlaybackState | null): void {
-		if (state === null) return;
+		if (state === null || !sent) return;
 		known = state.position / 1000;
 		if (state.duration > 0) reportDuration(state.duration / 1000);
 
@@ -520,7 +523,9 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 		if (stopPoll) return;
 		stopPoll = schedule(() => {
 			void (async () => {
+				const id = trackId;
 				const state = await player?.getCurrentState();
+				if (id !== trackId) return;
 				if (state) {
 					known = state.position / 1000;
 					if (state.duration > 0) reportDuration(state.duration / 1000);
@@ -635,15 +640,22 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 
 	/** The one call the SDK cannot make for itself: start this track here. */
 	async function startPlayback(at: number): Promise<void> {
-		if (trackId === undefined || deviceId === undefined) return;
+		const id = trackId;
+		if (id === undefined || deviceId === undefined) return;
+		sent = true;
 		const response = await call(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({
-				uris: [`spotify:track:${trackId}`],
+				uris: [`spotify:track:${id}`],
 				position_ms: Math.max(0, Math.round(at * 1000))
 			})
 		});
+		if (trackId !== id) {
+			// This start landed after the switch, and would be left playing.
+			if (!sent) void player?.pause().catch(() => {});
+			return;
+		}
 		if (response === undefined) return;
 		if (!response.ok) {
 			events.failed(
@@ -667,6 +679,7 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 		deviceId = undefined;
 		ready = undefined;
 		started = false;
+		sent = false;
 	}
 
 	const source: SpotifySource = {
@@ -683,7 +696,14 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 		},
 
 		async load(nextTrackId, startAt) {
-			if (nextTrackId !== trackId) started = false;
+			if (nextTrackId !== trackId) {
+				if (sent) {
+					void player?.pause().catch(() => {});
+					endPoll();
+				}
+				started = false;
+				sent = false;
+			}
 			trackId = nextTrackId;
 			known = startAt ?? 0;
 			// Shown at once, the way a restored file position is, and held for the
