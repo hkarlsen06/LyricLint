@@ -278,6 +278,18 @@ describe('lossless shared conversion', () => {
 		expect(rendered(removed.document, 'genius').text).toBe('[Verse]\nMoon rises');
 	});
 
+	it('removes one voice and keeps every other voice assignment', () => {
+		const document = imported('[Verse: Mira]\nOne\n\n[Chorus: Noor]\nTwo');
+		const [mira, noor] = document.voices;
+		const removed = value(
+			resolveDecision(document, rendered(document, 'musixmatch'), {
+				kind: 'removeDetail',
+				detailId: noor!.id
+			})
+		);
+		expect(removed.document.voices).toEqual([mira]);
+	});
+
 	it('keeps the underlying Musixmatch form through an unrelated Genius syntax edit', () => {
 		const document = imported('11 lights', 'musixmatch');
 		const decision = value(

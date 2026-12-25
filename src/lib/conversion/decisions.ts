@@ -747,7 +747,7 @@ export function resolveDecision(
 				(entry) => entry.id !== (wrapper?.id ?? voice?.wrapperId)
 			);
 			next.voices = next.voices.filter(
-				(entry) => entry.id !== action.detailId && entry.wrapperId !== wrapper?.id
+				(entry) => entry.id !== action.detailId && (!wrapper || entry.wrapperId !== wrapper.id)
 			);
 			next.languageRanges = next.languageRanges.filter((entry) => entry.id !== action.detailId);
 			next.forms = next.forms.filter(
