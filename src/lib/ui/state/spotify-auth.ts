@@ -308,6 +308,9 @@ interface TokenResponse {
 	error?: string;
 }
 
+/** Spotify saying no, as opposed to not being reachable. */
+class SpotifyRefusal extends Error {}
+
 async function exchange(body: Record<string, string>): Promise<SpotifyTokens> {
 	const response = await fetch(tokenEndpoint, {
 		method: 'POST',
@@ -319,7 +322,9 @@ async function exchange(body: Record<string, string>): Promise<SpotifyTokens> {
 	// decides whether this is a session at all checked on the next line.
 	const payload: TokenResponse = await response.json().catch(() => ({}));
 	if (!response.ok || payload.access_token === undefined) {
-		throw new Error(payload.error_description ?? payload.error ?? 'Spotify refused the sign-in.');
+		const message = payload.error_description ?? payload.error ?? 'Spotify refused the sign-in.';
+		if (response.status === 400 || response.status === 401) throw new SpotifyRefusal(message);
+		throw new Error(message);
 	}
 	// Built a field at a time rather than spread conditionally: a grant that came
 	// back with no refresh token has none, rather than one that is there and empty.
@@ -418,6 +423,9 @@ export function spotifySignedIn(): boolean {
  * optional the way it would be for a one-shot API call. Concurrent callers share
  * one refresh, because the SDK and a `play` call routinely want a token in the
  * same tick and Spotify invalidates a refresh token once it has been spent.
+ *
+ * Rejects when Spotify cannot be reached: the session is still good, so that is
+ * not the signed-out `undefined`.
  */
 export async function spotifyAccessToken(): Promise<string | undefined> {
 	const current = held();
@@ -438,7 +446,8 @@ export async function spotifyAccessToken(): Promise<string | undefined> {
 			remember({ ...next, refreshToken: next.refreshToken ?? current.refreshToken });
 			return tokens?.accessToken;
 		})
-		.catch(() => {
+		.catch((error: unknown) => {
+			if (!(error instanceof SpotifyRefusal)) throw error;
 			// A refused refresh is a session that is over, so it is cleared from
 			// storage too, because otherwise every later reload rehydrates a dead token and
 			// spends a network round trip discovering that again.

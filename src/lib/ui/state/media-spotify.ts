@@ -292,7 +292,12 @@ export async function searchSpotifyTracks(
 	const trimmed = query.trim();
 	if (trimmed === '') return { results: [] };
 
-	const token = await deps.token();
+	let token: string | undefined;
+	try {
+		token = await deps.token();
+	} catch {
+		return { error: 'Spotify could not be reached.' };
+	}
 	if (token === undefined)
 		return { error: 'That Spotify sign-in expired. Search again to sign in.' };
 
@@ -433,14 +438,14 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 		init?: RequestInit,
 		stale?: () => boolean
 	): Promise<Response | undefined> {
-		const token = await deps.token();
-		if (token === undefined) {
-			if (!stale?.()) {
-				events.failed('That Spotify sign-in expired. Add the track again to sign in.');
-			}
-			return undefined;
-		}
 		try {
+			const token = await deps.token();
+			if (token === undefined) {
+				if (!stale?.()) {
+					events.failed('That Spotify sign-in expired. Add the track again to sign in.');
+				}
+				return undefined;
+			}
 			return await request(`${webApi}${path}`, {
 				...init,
 				headers: { ...init?.headers, authorization: `Bearer ${token}` }
@@ -573,22 +578,27 @@ export function createSpotifySource(deps: SpotifySourceDependencies): SpotifySou
 			const built = new sdk.Player({
 				name: 'LyricLint',
 				getOAuthToken: (callback) => {
-					void deps.token().then((token) => {
-						if (token !== undefined) {
-							callback(token);
-							return;
-						}
-						// A refused refresh, and the SDK has nowhere to report it: the
-						// callback is simply never made, and it arms no timeout of its
-						// own. Left silent, a session that expired mid-track took the
-						// transport dead with it: the glyphs answered and nothing
-						// happened, forever. Before the device arrives `fail` also
-						// settles `connect()`, which would otherwise wait out the
-						// 20-second timeout and then blame the loader.
-						const message = 'That Spotify sign-in expired. Add the track again to sign in.';
+					const report = (message: string) => {
 						if (settled) events.failed(message);
 						else fail(message);
-					});
+					};
+					void deps.token().then(
+						(token) => {
+							if (token !== undefined) {
+								callback(token);
+								return;
+							}
+							// A refused refresh, and the SDK has nowhere to report it: the
+							// callback is simply never made, and it arms no timeout of its
+							// own. Left silent, a session that expired mid-track took the
+							// transport dead with it: the glyphs answered and nothing
+							// happened, forever. Before the device arrives `fail` also
+							// settles `connect()`, which would otherwise wait out the
+							// 20-second timeout and then blame the loader.
+							report('That Spotify sign-in expired. Add the track again to sign in.');
+						},
+						() => report('Spotify could not be reached.')
+					);
 				},
 				volume: 1
 			});

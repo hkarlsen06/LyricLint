@@ -21,7 +21,8 @@ import {
 	completeSpotifySignIn,
 	setSpotifyTokens,
 	spotifyRedirectAllowed,
-	spotifySignedIn
+	spotifySignedIn,
+	spotifyAccessToken
 } from './spotify-auth.js';
 
 const trackId = '4cOdK2wGLETKBW3PvgPWqT';
@@ -758,6 +759,41 @@ describe('the Spotify session', () => {
 		}
 
 		setSpotifyTokens(undefined);
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps the session when a refresh cannot reach Spotify, and ends it when refused', async () => {
+		const store = new Map<string, string>();
+		vi.stubGlobal('sessionStorage', {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => void store.set(key, value),
+			removeItem: (key: string) => void store.delete(key)
+		});
+		vi.stubGlobal('location', { protocol: 'https:', hostname: '127.0.0.1', origin: 'https://x' });
+		setSpotifyTokens({ accessToken: 'a', refreshToken: 'r', expiresAt: Date.now() - 1 });
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => {
+				throw new TypeError('Failed to fetch');
+			})
+		);
+		await expect(spotifyAccessToken()).rejects.toThrow('Failed to fetch');
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 503 }))
+		);
+		await expect(spotifyAccessToken()).rejects.toThrow();
+		expect(spotifySignedIn()).toBe(true);
+		expect(store.size).toBe(1);
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('{"error":"invalid_grant"}', { status: 400 }))
+		);
+		await expect(spotifyAccessToken()).resolves.toBeUndefined();
+		expect(spotifySignedIn()).toBe(false);
+		expect(store.size).toBe(0);
 		vi.unstubAllGlobals();
 	});
 

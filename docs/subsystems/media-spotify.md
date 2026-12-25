@@ -21,7 +21,9 @@ Touches: `src/lib/ui/state/media-spotify.ts`, `src/lib/ui/state/spotify-auth.ts`
   value in `vite.config.ts`. Dev mode is permanent (5-user allowlist, `/search` capped at
   10, no batch endpoints; do not "optimise" the metadata read into one).
 - Tokens live in `sessionStorage`, neither longer (credential at rest; untouched-page reach)
-  nor shorter (module memory dies on reload); a refused refresh clears storage too.
+  nor shorter (module memory dies on reload); a refused refresh (400 or 401) clears storage
+  too. A network failure, 429 or 5xx keeps the tokens, and `spotifyAccessToken` rejects so
+  callers say Spotify could not be reached rather than that the sign-in expired.
 - Spotify refuses the *name* `localhost`, and its `Insecure` error means the host: dev runs
   on `https://127.0.0.1:5173/`. `spotifyRedirectAllowed()` reports, never rewrites: a
   retargeted origin loses the PKCE verifier.
