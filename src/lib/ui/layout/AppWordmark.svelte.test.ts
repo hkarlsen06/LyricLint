@@ -246,7 +246,16 @@ describe('AppWordmark', () => {
 		// released lockup, the second tap could never close it.
 		await render(AppWordmark);
 		const element = lockup();
+		const settled = () =>
+			Promise.all(element.getAnimations().map((animation) => animation.finished));
+		await userEvent.unhover(element);
 		await press(element);
+		await settled();
+
+		// Hovered only once it has shrunk, so the pointer cannot be left outside it.
+		await userEvent.hover(element);
+		expect(element.matches(':hover')).toBe(true);
+		await settled();
 
 		expect(element.dataset.state).toBe('released');
 		// `released` is absent from the open-state selector list in the component's styles,
