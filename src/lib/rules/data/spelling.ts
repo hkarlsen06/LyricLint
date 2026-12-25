@@ -561,7 +561,7 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		isException: (context) => /\b(?:wu-tang|wu tang|song|track)\b/u.test(nearby(context)),
 		isSufficientContext: (context) =>
 			/\b(?:money|cash|dollars?|bands?|stacks?|paid|pay|rich)\b/u.test(nearby(context)),
-		resolvePreferred: () => 'cream'
+		resolvePreferred: (context) => (/^Cre[ae]m$/u.test(context.match) ? 'Cream' : 'cream')
 	},
 	{
 		preferred: ['HAM'],

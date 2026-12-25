@@ -94,6 +94,11 @@ describe('standardized spelling data', () => {
 		expect(replacements('I stack money, C.R.E.A.M.')).toEqual(['cream']);
 	});
 
+	it('keeps the capital of a capitalized Cream near money', () => {
+		expect(replacements('Cream, get the money')).toEqual([]);
+		expect(replacements('Creem, get the money')).toEqual(['Cream']);
+	});
+
 	it('maps curated common misspellings to the reviewed spelling', () => {
 		expect(
 			replacements("im'a coz okey tryina ey eyy ayee thoe yall ya'll bougy whoah choper")
