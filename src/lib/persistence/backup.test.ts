@@ -470,6 +470,26 @@ describe('workspace backup', () => {
 		destinationBackup.destroy();
 	});
 
+	it('writes imported ignores once, so the reload that follows cannot cut them short', async () => {
+		const source = await database('ignores-source');
+		await source.drafts.add(draft('a', 'One'));
+		await source.draftIgnores.add({ draftId: 'a', keys: ['one', 'two'], updatedAt: '2026-07-02' });
+		const sourceBackup = createWorkspaceBackup(source);
+		const file = new File([await sourceBackup.serialize()], 'backup.json');
+		sourceBackup.destroy();
+
+		const destination = await database('ignores-destination');
+		const ignoreStore = await createDraftIgnoreStore(destination);
+		const put = vi.spyOn(destination.draftIgnores, 'put');
+		const backup = createWorkspaceBackup(destination, { ignoreStore });
+		await backup.restore(file);
+		backup.destroy();
+
+		expect(put).not.toHaveBeenCalled();
+		expect((await destination.draftIgnores.get('a'))?.keys).toEqual(['one', 'two']);
+		expect(ignoreStore.list('a')).toEqual(['one', 'two']);
+	});
+
 	it('rejects malformed data before importing anything', async () => {
 		const db = await database('invalid');
 		await db.drafts.add(draft('safe', 'keep me'));

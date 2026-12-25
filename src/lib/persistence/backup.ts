@@ -917,14 +917,18 @@ export function createWorkspaceBackup(
 			);
 			// The rows are already written; this is the mirror the doomed pre-reload
 			// session goes on answering from, so a restore made with no reload behind
-			// it still reads back what it imported.
+			// it still reads back what it imported. It reads the rows and never writes
+			// them: one write per key could be cut off by the reload, and the shorter
+			// list it had reached would replace the imported one.
 			if (ignoreStore) {
-				for (const { draftId, keys } of backup.ignoredDiagnostics) {
-					// SAFETY: the parse refused any ignored-diagnostics row naming a draft
-					// this backup does not carry, and the transaction mapped every draft.
-					const importedDraftId = draftIdMap.get(draftId) as string;
-					for (const key of keys) ignoreStore.ignore(importedDraftId, key);
-				}
+				await Promise.all(
+					backup.ignoredDiagnostics.map(({ draftId }) => {
+						const importedDraftId = draftIdMap.get(draftId);
+						return importedDraftId && ignoreStore.reloadDraft?.(importedDraftId);
+					})
+				).catch(() => {
+					// The import is already saved, so a failed read must not report it as failed.
+				});
 			}
 			return backup.drafts.length;
 		},
