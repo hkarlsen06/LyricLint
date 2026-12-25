@@ -436,6 +436,31 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 		await expect.element(page.getByText('First issue', { exact: true })).toBeVisible();
 	});
 
+	it('stops at findings that overlap, touch or share the range of the one before', async () => {
+		const names = ['Outer', 'Inner', 'Inner twin', 'Touching'];
+		const { handle } = await mount({
+			text: 'one two three',
+			selection: { anchor: 13, head: 13 },
+			diagnostics: [
+				diagnostic(0, 7, 'Outer'),
+				diagnostic(4, 7, 'Inner'),
+				diagnostic(4, 7, 'Inner twin'),
+				diagnostic(7, 13, 'Touching')
+			]
+		});
+
+		for (const name of names) {
+			handle.focus();
+			await userEvent.keyboard('{F2}');
+			await expect.element(page.getByText(name, { exact: true })).toBeVisible();
+		}
+		for (const name of names.toReversed().slice(1)) {
+			handle.focus();
+			await userEvent.keyboard('{Shift>}{F2}{/Shift}');
+			await expect.element(page.getByText(name, { exact: true })).toBeVisible();
+		}
+	});
+
 	// `Mod-Shift-.` is `Mod-.` one modifier up: the unshifted chord opens the
 	// nearest fix, the shifted one walks the findings, and it wraps, because a
 	// "next" that dead-ends on the last row is a press that reads as broken. It

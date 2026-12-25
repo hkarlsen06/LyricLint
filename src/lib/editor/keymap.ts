@@ -251,6 +251,9 @@ function insertUnknownMarker(callbacks: LyricEditorCallbacks): (view: EditorView
 	};
 }
 
+/** The finding each editor last activated, to tell apart findings that share one range. */
+const lastActivated = new WeakMap<EditorView, Diagnostic>();
+
 function activateDiagnostic(
 	view: EditorView,
 	callbacks: LyricEditorCallbacks,
@@ -261,6 +264,7 @@ function activateDiagnostic(
 		selection: { anchor: diagnostic.from, head: diagnostic.to },
 		scrollIntoView: true
 	});
+	lastActivated.set(view, diagnostic);
 	if (callbacks.onDiagnosticActivateIntent) {
 		callbacks.onDiagnosticActivateIntent(diagnostic, intent);
 	} else {
@@ -292,7 +296,22 @@ export function navigateDiagnostic(
 			return refuse(callbacks, 'No diagnostics.');
 		}
 
-		const position = view.state.selection.main.head;
+		// A selected finding steps by its place in the list, so one that overlaps it, touches it
+		// or shares its range still gets its turn.
+		const { from, to, head: position } = view.state.selection.main;
+		const last = lastActivated.get(view);
+		const isSelected = (candidate: Diagnostic) => candidate.from === from && candidate.to === to;
+		const exact = diagnostics.findIndex(
+			(candidate) =>
+				isSelected(candidate) &&
+				candidate.ruleId === last?.ruleId &&
+				candidate.message === last.message
+		);
+		const current = exact === -1 ? diagnostics.findIndex(isSelected) : exact;
+		if (current !== -1) {
+			const next = diagnostics.at((current + direction) % diagnostics.length);
+			return next ? activateDiagnostic(view, callbacks, next, 'navigate') : true;
+		}
 		const diagnostic =
 			direction === 1
 				? (diagnostics.find((candidate) => candidate.from > position) ?? diagnostics[0])
