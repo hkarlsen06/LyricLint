@@ -11,6 +11,15 @@ Touches: `src/service-worker/` (the worker and its own `tsconfig.json`), `src/ro
   a newer deploy). Navigations: network-first with preload, falling back to the cached copy
   then the `/` shell; a 5xx is an outage, a 404 is answered truthfully. Static/prerendered:
   this version's snapshot, written only at install or by a navigation landing fresh markup.
+- A navigation waits `headerWaitMs` (3 s) for response headers. If the network is still silent and
+  this path has a cached copy, the copy answers. An answer inside the limit always wins. Without a
+  copy of that page the navigation keeps waiting: only a real failure shows the `/` shell. The limit
+  covers headers only, so a body that stalls after them still stalls the page.
+- An answer that arrives after the copy was shown still refreshes the snapshot, under the same
+  conditions as any navigation (`response.ok`, a page of ours). The worker first caches the hashed
+  scripts and styles the new markup names, because no page loads them; if one is unavailable the old
+  copy stays.
+  Without that, a late answer from a newer deploy would leave offline a page with no chunks.
 - The snapshot is one copy per URL: lookups ignore `Vary`, a page is keyed by its path whatever
   its query string, and nothing whose content type contradicts its extension (`.js`, `.css`,
   `.wasm`) is written, at install or on sight.
@@ -36,5 +45,5 @@ Touches: `src/service-worker/` (the worker and its own `tsconfig.json`), `src/ro
   worker's strategies.
 - `/assistant-release.json` identifies the deployed website for assistant rollouts. It always
   bypasses the worker, including navigations, and `static/_headers` marks it `no-store`.
-- Pinned in `e2e/lyriclint.spec.ts` (`offline reopen`, precache scope + read-admission);
+- Pinned in `e2e/lyriclint.spec.ts` (`offline reopen`, the silent link, precache scope + read-admission);
   the waiting-update and version-poll paths are verified by hand.

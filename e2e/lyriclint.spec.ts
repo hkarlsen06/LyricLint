@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { corpusMetadata } from '../services/rules-assistant/generated/rules-context-meta.js';
 import { musixmatchCorpusMetadata } from '../services/rules-assistant/generated/musixmatch-context-meta.js';
@@ -1137,6 +1139,74 @@ test('offline reopen from cache via the service worker', async ({ page, context 
 	await expect(editor(page)).toBeVisible();
 	await expectDocText(page, text);
 	await context.setOffline(false);
+});
+
+/**
+ * A link that accepts the request and never answers does not error, so only the
+ * worker's own limit gets the reader to the copy they already have. Playwright
+ * cannot hold a navigation preload, so the silence comes from a real server.
+ */
+test('a silent link opens the cached page, and its late answer refreshes the copy', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	let silent = false;
+	const held = new Map<string, ServerResponse>();
+	const server = createServer(async (request, response) => {
+		const url = request.url ?? '/';
+		if (silent) {
+			held.set(url, response);
+			return;
+		}
+		const answer = await fetch(new URL(url, baseURL));
+		response.writeHead(answer.status, {
+			'content-type': answer.headers.get('content-type') ?? 'application/octet-stream'
+		});
+		response.end(Buffer.from(await answer.arrayBuffer()));
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	const cachedMarkup = (path: string) =>
+		page.evaluate(async (key) => (await caches.match(key))?.text() ?? '', path);
+
+	try {
+		await page.goto(`${origin}/workbench/`);
+		await page.evaluate(() => navigator.serviceWorker.ready);
+		await expect
+			.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+			.toBe(true);
+		silent = true;
+
+		// A page nobody has read has no copy, and silence is not a failure, so its
+		// navigation goes on waiting instead of showing the front page. The two
+		// waits overlap to keep the test short.
+		const unread = await context.newPage();
+		await Promise.all([
+			page.goto(`${origin}/workbench/`, { waitUntil: 'commit' }),
+			expect(
+				unread.goto(`${origin}/guidelines/`, { waitUntil: 'commit', timeout: 4_500 })
+			).rejects.toThrow(/Timeout/u)
+		]);
+		await unread.close();
+		await expect(editor(page)).toBeVisible();
+
+		// The late answer names a chunk the snapshot lacks, as after a deploy. It
+		// must not replace a copy that works offline until that chunk is held.
+		const chunk = '/_app/immutable/chunks/late-deploy.js';
+		const fresh = (await cachedMarkup('/workbench/')).replace(
+			'</head>',
+			`<link rel="modulepreload" href="${chunk}"></head>`
+		);
+		held.get('/workbench/')?.writeHead(200, { 'content-type': 'text/html' }).end(fresh);
+		await expect.poll(() => held.has(chunk)).toBe(true);
+		expect(await cachedMarkup('/workbench/')).not.toContain(chunk);
+		held.get(chunk)?.writeHead(200, { 'content-type': 'text/javascript' }).end('export {};');
+		await expect.poll(() => cachedMarkup('/workbench/')).toContain(chunk);
+	} finally {
+		server.closeAllConnections();
+		server.close();
+	}
 });
 
 /**

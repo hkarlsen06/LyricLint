@@ -13,7 +13,8 @@ import { self as worker } from '$app/service-worker';
  *   self-heal is what lets an old worker serve a newer deploy's page: the
  *   page's new chunks miss the old snapshot, come from the network, and join it.
  * - A navigation is network-first. What the user sees online is the deployed
- *   site, always; the snapshot answers only when the network cannot. The
+ *   site; the snapshot answers only when the network fails, or has sent no
+ *   response headers within `headerWaitMs` and this page has a copy. The
  *   worker's version therefore decides nothing about freshness. It is only
  *   how good the offline copy is.
  * - A static or prerendered URL can change between deploys, so it belongs to
@@ -217,19 +218,101 @@ async function immutableAsset(event: FetchEvent): Promise<Response> {
 	return response;
 }
 
+/**
+ * How long a navigation waits for response headers before the snapshot answers.
+ *
+ * A link that accepts the request and then goes quiet (a train, a captive
+ * portal, a dying signal) never errors, so without a limit the page stays blank
+ * for as long as the browser cares to wait. Three seconds is longer than a slow
+ * 4G connection needs to deliver headers, so a link that works still shows the
+ * deployed page, and it is short enough that a reader has not given up.
+ */
+const headerWaitMs = 3000;
+
+async function fromNetwork(event: FetchEvent): Promise<Response> {
+	const preloaded: Response | undefined = await event.preloadResponse;
+	return preloaded ?? fetch(event.request);
+}
+
+/**
+ * This page's cached copy, once the network has been silent for `headerWaitMs`.
+ *
+ * `undefined` leaves the navigation to the network: it settled in time, one way
+ * or the other, or there is no copy of this page. The `/` shell is never the
+ * answer here, because a slow link has not failed.
+ */
+async function copyWhenSilent(
+	network: Promise<Response>,
+	request: Request
+): Promise<Response | undefined> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const silent = await Promise.race([
+		network.then(
+			() => false,
+			() => false
+		),
+		new Promise<boolean>((resolve) => {
+			timer = setTimeout(() => resolve(true), headerWaitMs);
+		})
+	]);
+	clearTimeout(timer);
+	if (!silent) return undefined;
+	// Unreadable storage must not fail a navigation the network may yet answer.
+	return caches.match(request, onePage).catch(() => undefined);
+}
+
+function refreshesSnapshot(request: Request, response: Response): boolean {
+	return response.ok && pagePaths.has(new URL(request.url).pathname);
+}
+
+/**
+ * Refresh a page's copy from an answer that came after the copy was shown.
+ *
+ * A page normally loads the chunks its markup names, and they join the snapshot
+ * on sight. Nothing loads this markup, so after a deploy it would replace a copy
+ * that works offline with one whose chunks are missing. Hold its scripts and
+ * styles first; if one cannot be had, the old copy stays.
+ */
+async function refreshLate(request: Request, response: Response): Promise<void> {
+	if (!refreshesSnapshot(request, response)) return;
+	const markup = await response.clone().text();
+	const named = markup.match(/[^"'()<>\s]*_app\/immutable\/[^"'()<>\s]+\.(?:js|css)/gu) ?? [];
+	const assets = new Set(named.map((asset) => new URL(asset, request.url).href));
+	const cache = await caches.open(cacheName);
+	await Promise.all(
+		[...assets].map(async (asset) => {
+			if (await caches.match(asset, oneCopy)) return;
+			const fetched = await fetch(asset);
+			if (!fetched.ok || contentTypeMismatch(new URL(asset).pathname, fetched)) {
+				throw new Error(`Could not refresh ${request.url}: ${asset} is unavailable`);
+			}
+			await cache.put(asset, fetched);
+		})
+	);
+	await cache.put(new URL(request.url).pathname, response);
+}
+
 async function navigation(event: FetchEvent): Promise<Response> {
 	const request = event.request;
+	const network = fromNetwork(event);
+	const copy = await copyWhenSilent(network, request);
+	if (copy) {
+		// The page is already shown, so a late failure has nobody to tell.
+		event.waitUntil(
+			network.then((response) => refreshLate(request, response)).catch(() => undefined)
+		);
+		return copy;
+	}
 	try {
-		const preloaded: Response | undefined = await event.preloadResponse;
-		const response = preloaded ?? (await fetch(request));
+		const response = await network;
 		// A page of ours that arrived whole refreshes its own offline copy. This
 		// is how a visited rules page earns a place in the snapshot, and how the
 		// precached pair stays current between worker updates. Keyed by path, so a
 		// page opened with a hundred different searches is still one entry.
-		const { pathname } = new URL(request.url);
-		if (response.ok && pagePaths.has(pathname)) {
-			const copy = response.clone();
-			event.waitUntil(caches.open(cacheName).then((cache) => cache.put(pathname, copy)));
+		if (refreshesSnapshot(request, response)) {
+			const { pathname } = new URL(request.url);
+			const fresh = response.clone();
+			event.waitUntil(caches.open(cacheName).then((cache) => cache.put(pathname, fresh)));
 		}
 		// An origin answering 5xx is an outage, and a snapshot of the page beats
 		// an error about it. A 404 is not: it is answered truthfully.
