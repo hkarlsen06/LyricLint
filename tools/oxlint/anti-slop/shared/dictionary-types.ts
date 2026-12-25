@@ -180,9 +180,19 @@ function aliasSubstitution(
 	const arguments_ = type.typeArguments?.params ?? [];
 	const next = new Map(base);
 	for (const [index, parameter] of parameters.entries()) {
-		const argument = arguments_[index] ?? parameter.default;
+		const explicit = arguments_[index];
+		const argument = explicit ?? parameter.default;
 		if (argument === null || argument === undefined) return null;
-		next.set(parameter.name.name, resolvedSubstitutionArgument(argument, next));
+		// Arguments are written in the caller's scope; only a default sees the parameters before it.
+		const resolved = resolvedSubstitutionArgument(argument, explicit ? base : next);
+		// Binding one that still names an unbound parameter of this alias could loop forever.
+		const cyclic =
+			explicit !== undefined &&
+			parameters.some(
+				({ name }) => !base.has(name.name) && isUnappliedReferenceTo(resolved, name.name),
+			);
+		if (cyclic) next.delete(parameter.name.name);
+		else next.set(parameter.name.name, resolved);
 	}
 	return next;
 }
