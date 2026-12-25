@@ -1374,6 +1374,22 @@ describe('general answer normalization', () => {
 		expect(validated.blocks[0]!.text).toBe(text);
 	});
 
+	it('keeps only the first citation of a rule re-attached to a later block', () => {
+		const block = { kind: 'prose', ruleIds: [RULE_ID], sourceIds: [] };
+		const validated = validateAnswer(
+			{
+				scope: 'reviewed',
+				blocks: [
+					{ ...block, text: 'x' },
+					{ ...block, text: 'y' }
+				]
+			},
+			knownRules,
+			knownSources
+		);
+		expect(validated.blocks.map((entry) => entry.ruleIds)).toEqual([[RULE_ID], []]);
+	});
+
 	it('strips hand-typed trailing rule ids and interleaved citation markers', () => {
 		const validated = validateAnswer(
 			{
