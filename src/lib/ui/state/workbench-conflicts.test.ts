@@ -18,12 +18,19 @@ import { recoverStartupDraft } from '#lib/persistence/recovery.js';
 import { createFeedbackState } from './feedback.svelte.js';
 import { createMediaPlayer } from './media-player.svelte.js';
 import { StubAudio } from './media-test-audio.js';
+import { createStubPoll, createStubYouTubeApi, stubPlayerState } from './media-test-youtube.js';
+import { resetAppleMusic, type AppleMusicInstance } from './media-apple.js';
+import type { SpotifyPlaybackState } from './media-spotify.js';
+import { setSpotifyTokens } from './spotify-auth.js';
 import { createWorkbenchController } from './workbench.svelte.js';
 
 const databases: LyricLintDatabase[] = [];
 const backups: ReturnType<typeof createWorkspaceBackup>[] = [];
 afterEach(async () => {
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	setSpotifyTokens(undefined);
+	resetAppleMusic();
 	for (const backup of backups.splice(0)) backup.destroy();
 	for (const database of databases.splice(0)) {
 		closeDatabase(database);
@@ -86,11 +93,21 @@ function linkedFile(database: LyricLintDatabase): string[] {
 	return writes;
 }
 
-async function setup(debounceMs = 60_000, options: { linked?: boolean } = {}) {
-	const database = await openDatabase(`workbench-conflicts-${crypto.randomUUID()}`);
-	databases.push(database);
+interface SetupOptions {
+	linked?: boolean;
+	/** Another tab or a later session over a workspace that already exists. */
+	database?: LyricLintDatabase;
+	player?: Partial<Parameters<typeof createMediaPlayer>[0]>;
+}
+
+async function setup(debounceMs = 60_000, options: SetupOptions = {}) {
+	const database =
+		options.database ?? (await openDatabase(`workbench-conflicts-${crypto.randomUUID()}`));
+	if (!options.database) databases.push(database);
 	const repository = createDraftRepository(database);
-	const initial = await repository.create(record('[Verse]\nOriginal'));
+	const initial =
+		(await repository.get('song')) ?? (await repository.create(record('[Verse]\nOriginal')));
+	const feedback = createFeedbackState();
 	const ignores = await createDraftIgnoreStore(database);
 	const mediaRepository = createMediaRepository(database);
 	const storage = createMemorySessionStorage();
@@ -113,12 +130,14 @@ async function setup(debounceMs = 60_000, options: { linked?: boolean } = {}) {
 	};
 	const audio = new StubAudio();
 	const player = createMediaPlayer({
-		feedback: createFeedbackState(),
+		feedback,
 		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
-		revokeObjectUrl() {}
+		revokeObjectUrl() {},
+		...options.player
 	});
 	const controller = createWorkbenchController({
+		feedback,
 		initialDraft: initial,
 		initialSnapshot: current,
 		editor,
@@ -136,6 +155,7 @@ async function setup(debounceMs = 60_000, options: { linked?: boolean } = {}) {
 	await vi.waitFor(() => expect(controller.media?.restoring).toBe(false));
 	return {
 		database,
+		feedback,
 		backup,
 		backupWrites,
 		autosave,
@@ -614,9 +634,19 @@ describe('actual workbench mutation order across competing writers', () => {
 	});
 });
 
-describe('playback progress through the real workbench wiring', () => {
-	type Run = Awaited<ReturnType<typeof setup>>;
+type Run = Awaited<ReturnType<typeof setup>>;
 
+/** Every transaction already issued has finished once these overlapping ones have. */
+async function settled(run: Run) {
+	await run.database.transaction(
+		'rw',
+		run.database.drafts,
+		run.database.mediaHandles,
+		async () => void (await run.database.mediaHandles.count())
+	);
+}
+
+describe('playback progress through the real workbench wiring', () => {
 	/** A saved draft with stored audio, playing from the start on a clock the test owns. */
 	async function playing(options: { linked?: boolean } = {}) {
 		// Before setup: a real backup timer left running would absorb later deadlines.
@@ -638,15 +668,6 @@ describe('playback progress through the real workbench wiring', () => {
 			run.audio.dispatchEvent(new Event('timeupdate'));
 			await settled(run);
 		}
-	}
-	/** Every transaction already issued has finished once these overlapping ones have. */
-	async function settled(run: Run) {
-		await run.database.transaction(
-			'rw',
-			run.database.drafts,
-			run.database.mediaHandles,
-			async () => void (await run.database.mediaHandles.count())
-		);
 	}
 	const stored = async (run: Run, id = 'song') => ({
 		draft: await run.database.drafts.get(id),
@@ -818,5 +839,403 @@ describe('playback progress through the real workbench wiring', () => {
 		);
 		expect((await stored(run)).position).toBeGreaterThanOrEqual(5);
 		run.player.destroy();
+	});
+
+	it.each([
+		['types', async (run: Run) => run.edit('[Verse]\nTyped in the stale tab')],
+		['pauses', async (run: Run) => run.player.pause()],
+		['is hidden', async (run: Run) => void (await run.controller.flushAutosave())]
+	])('keeps both tabs’ work and says so once a stale playing tab %s', async (_name, act) => {
+		const stale = await playing();
+		stale.edit('[Verse]\nWritten in the first tab');
+		await listen(stale, 1);
+		await vi.waitFor(() => expect(stale.controller.saveStatus).toBe('saved'));
+
+		const other = await setup(250, { database: stale.database });
+		await other.controller.media?.attachFile(new File(['other'], 'other.wav'));
+		other.edit('[Chorus]\nWritten in the second tab');
+		await other.controller.flushAutosave();
+		const second = await stored(other);
+		const secondMedia = await other.mediaRepository.get('song');
+
+		await listen(stale, 12);
+		expect(await stored(stale)).toEqual(second);
+		expect(await stale.database.drafts.count()).toBe(1);
+		expect(stale.feedback.toasts).toEqual([]);
+
+		await act(stale);
+		await vi.advanceTimersByTimeAsync(250);
+		await vi.waitFor(() => expect(stale.controller.draftId).not.toBe('song'));
+		await settled(stale);
+		expect(await stored(stale)).toEqual(second);
+		expect(await stale.mediaRepository.get('song')).toEqual(secondMedia);
+		const copy = await stored(stale, stale.controller.draftId);
+		expect(copy.draft?.text).toBe(stale.controller.snapshot.text);
+		expect(copy.position).toBe(13);
+		expect((await stale.mediaRepository.get(stale.controller.draftId))?.name).toBe('local.wav');
+		expect(stale.feedback.announcement).toBe(
+			'Another tab saved this draft. Your edits were saved as a separate conflict copy.'
+		);
+		expect(stale.feedback.toasts.map((toast) => toast.message)).toEqual([
+			'Your edits were saved as a separate conflict copy.'
+		]);
+		// The copy is this tab's own, so its checkpoints are accepted again.
+		if (stale.player.playing) {
+			await listen(stale, 6);
+			expect((await stored(stale, stale.controller.draftId)).position).toBeGreaterThan(13);
+		}
+		stale.player.destroy();
+		other.player.destroy();
+	});
+});
+
+/** What a service's own player does, said through the stub that stands in for it. */
+interface ServiceDriver {
+	player: SetupOptions['player'];
+	attach(run: Run): Promise<void>;
+	/** The service's player arrives, which a reconnect waits for as well. */
+	arrive(run: Run): Promise<void>;
+	start(at: number): void;
+	/** A periodic report while the service says it is playing. */
+	tick(at: number): void;
+	pause(at: number): void;
+	/** A position the service reports while it is already paused. */
+	pausedReport(at: number): void;
+	/** The service says it is waiting for data. Only YouTube has a word for that. */
+	stall(): void;
+	/** The service learns the title after playback has begun. */
+	name(): void;
+	end(length: number): void;
+	/** Where the service leaves the playhead when a track ends. */
+	endsAt(length: number): number;
+	identity: Record<string, string>;
+	title: string;
+}
+
+function youtubeDriver(): ServiceDriver {
+	const api = createStubYouTubeApi();
+	const poll = createStubPoll();
+	const video = () => api.players.at(-1)!;
+	const pausedAt = (at: number) => {
+		video().currentTime = at;
+		video().setState(stubPlayerState.PAUSED);
+	};
+	return {
+		player: { loadYouTubeApi: api.load, scheduleYouTubePoll: poll.schedule },
+		async attach(run) {
+			await run.controller.media?.attachYouTube('https://youtu.be/dQw4w9WgXcQ');
+		},
+		async arrive(run) {
+			const element = () =>
+				Object.assign(new EventTarget(), {
+					appendChild: (child: Node) => child,
+					remove() {}
+				}) as HTMLElement;
+			vi.stubGlobal('document', { createElement: element });
+			run.player.mountVideo(element());
+			video().ready({ duration: 300 });
+		},
+		start(at) {
+			video().currentTime = at;
+		},
+		tick(at) {
+			video().currentTime = at;
+			poll.advance();
+		},
+		pause: pausedAt,
+		pausedReport: pausedAt,
+		stall: () => video().setState(stubPlayerState.BUFFERING),
+		name: () => video().ready({ title: 'Late title' }),
+		end(length) {
+			video().currentTime = length;
+			video().setState(stubPlayerState.ENDED);
+		},
+		endsAt: (length) => length,
+		identity: { source: 'youtube', videoId: 'dQw4w9WgXcQ' },
+		title: 'Late title'
+	};
+}
+
+function spotifyDriver(): ServiceDriver {
+	const trackId = '4cOdK2wGLETKBW3PvgPWqT';
+	const poll = createStubPoll();
+	const listeners = new Map<string, (payload: never) => void>();
+	const emit = (event: string, payload: unknown) => listeners.get(event)?.(payload as never);
+	let state: SpotifyPlaybackState = { paused: true, position: 0, duration: 300_000 };
+	const change = (paused: boolean, at: number) => {
+		state = { ...state, paused, position: at * 1000 };
+		emit('player_state_changed', state);
+	};
+	setSpotifyTokens({ accessToken: 'token', expiresAt: Date.now() + 3_600_000 });
+	return {
+		player: {
+			loadSpotifySdk: async () => ({
+				Player: class {
+					async connect() {
+						emit('ready', { device_id: 'device' });
+						return true;
+					}
+					disconnect() {}
+					addListener(event: string, listener: (payload: never) => void) {
+						listeners.set(event, listener);
+						return true;
+					}
+					getCurrentState = async () => state;
+					async pause() {}
+					async resume() {}
+					async seek() {}
+				}
+			}),
+			spotifyToken: async () => 'token',
+			// The catalogue read is refused, so the name can only come from the player.
+			spotifyRequest: (async (url: RequestInfo | URL) =>
+				new Response(null, {
+					status: String(url).includes('/tracks/') ? 503 : 204
+				})) as typeof fetch,
+			scheduleSpotifyPoll: poll.schedule
+		},
+		async attach(run) {
+			await run.controller.media?.attachSpotify(`spotify:track:${trackId}`);
+		},
+		arrive: async () => {},
+		start: (at) => change(false, at),
+		tick(at) {
+			state = { ...state, position: at * 1000 };
+			poll.advance();
+		},
+		pause: (at) => change(true, at),
+		pausedReport: (at) => change(true, at),
+		stall() {},
+		name() {
+			state = {
+				...state,
+				track_window: { current_track: { name: 'Late title', artists: [{ name: 'Mul' }] } }
+			};
+			emit('player_state_changed', state);
+		},
+		end: () => change(true, 0),
+		// Spotify reports the end of a track as a pause at the top of it.
+		endsAt: () => 0,
+		identity: { source: 'spotify', trackId },
+		title: 'Mul — Late title'
+	};
+}
+
+function appleDriver(): ServiceDriver {
+	const songId = '1091453645';
+	const listeners = new Map<string, (event: never) => void>();
+	const emit = (event: string, payload: unknown) => listeners.get(event)?.(payload as never);
+	const named = Promise.withResolvers<Response>();
+	const music: AppleMusicInstance & { currentPlaybackTime: number } = {
+		isAuthorized: true,
+		storefrontId: 'no',
+		currentPlaybackTime: 0,
+		currentPlaybackDuration: 300,
+		playbackRate: 1,
+		authorize: async () => 'token',
+		setQueue: async () => undefined,
+		play: async () => undefined,
+		pause() {},
+		stop: async () => undefined,
+		seekToTime: async () => undefined,
+		addEventListener: (event: string, listener: (event: never) => void) =>
+			void listeners.set(event, listener),
+		removeEventListener: (event: string) => void listeners.delete(event)
+	};
+	const time = (at: number) => {
+		music.currentPlaybackTime = at;
+		emit('playbackTimeDidChange', { currentPlaybackTime: at, currentPlaybackDuration: 300 });
+	};
+	return {
+		player: {
+			loadMusicKit: async () => ({
+				PlaybackStates: { playing: 2, paused: 3, ended: 5, waiting: 8 },
+				configure: async () => music
+			}),
+			appleMusicRequest: (async () => (await named.promise).clone()) as typeof fetch
+		},
+		// Not awaited: the attach resolves with the name, which is what arrives late.
+		async attach(run) {
+			void run.controller.media?.attachAppleMusicSong(songId, `music.apple.com/song/${songId}`);
+		},
+		arrive: async () => {},
+		start(at) {
+			music.currentPlaybackTime = at;
+			emit('playbackStateDidChange', { state: 2 });
+		},
+		tick: time,
+		pause(at) {
+			time(at);
+			emit('playbackStateDidChange', { state: 3 });
+		},
+		pausedReport: time,
+		stall: () => emit('playbackStateDidChange', { state: 8 }),
+		name: () =>
+			named.resolve(
+				new Response(
+					JSON.stringify({ data: [{ attributes: { name: 'Late title', artistName: 'Kygo' } }] })
+				)
+			),
+		end(length) {
+			time(length);
+			emit('playbackStateDidChange', { state: 5 });
+		},
+		endsAt: (length) => length,
+		identity: { source: 'apple', songId },
+		title: 'Kygo — Late title'
+	};
+}
+
+describe.each([
+	['YouTube', youtubeDriver],
+	['Spotify', spotifyDriver],
+	['Apple Music', appleDriver]
+])('playback progress reported by %s', (_service, createDriver) => {
+	async function playing() {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		const driver = createDriver();
+		const run = await setup(250, { player: driver.player });
+		const checkpoints = vi.spyOn(run.mediaRepository, 'checkpointPosition');
+		await driver.attach(run);
+		await driver.arrive(run);
+		await vi.advanceTimersByTimeAsync(1000);
+		await begin(run, driver, 0);
+		return { run, driver, checkpoints };
+	}
+	/** Playing, with nothing pending and the throttle just started. */
+	async function begin(run: Run, driver: ServiceDriver, at: number) {
+		run.player.play();
+		driver.start(at);
+		await vi.advanceTimersByTimeAsync(1000);
+		await run.controller.flushAutosave();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(run.controller.saveStatus).toBe('saved');
+		expect(run.player.playing).toBe(true);
+	}
+	/** One report a second, at whatever position the service gives. */
+	async function report(run: Run, positions: number[], send: (at: number) => void) {
+		for (const at of positions) {
+			await vi.advanceTimersByTimeAsync(1000);
+			send(at);
+			await settled(run);
+		}
+	}
+	const from = (start: number, count: number) => Array.from({ length: count }, (_, i) => start + i);
+	const row = async (run: Run) => (await run.mediaRepository.get('song'))!;
+	const generation = async (run: Run) =>
+		(await run.database.drafts.get('song'))!.storageGeneration!;
+
+	it('checkpoints progress, a stall and a jump backwards without saving the draft', async () => {
+		const { run, driver, checkpoints } = await playing();
+		const before = await row(run);
+		const saved = await generation(run);
+		expect(before).toMatchObject(driver.identity);
+
+		await report(run, from(1, 12), driver.tick);
+		expect((await row(run)).position).toBeGreaterThanOrEqual(7);
+		driver.stall();
+		await report(run, Array(6).fill(12), driver.tick);
+		expect((await row(run)).position).toBe(12);
+		expect(run.player.playing).toBe(true);
+		// An ad, or a listener moving the service's own playhead.
+		await report(run, Array(6).fill(2), driver.tick);
+		expect((await row(run)).position).toBe(2);
+		await report(run, from(60, 6), driver.tick);
+
+		const after = await row(run);
+		expect(after.position).toBeGreaterThanOrEqual(60);
+		expect({ ...after, position: 0 }).toEqual({ ...before, position: 0 });
+		expect(await generation(run)).toBe(saved);
+		expect(checkpoints.mock.calls.length).toBeGreaterThanOrEqual(5);
+		expect(await Promise.all(checkpoints.mock.results.map((result) => result.value))).not.toContain(
+			false
+		);
+		run.player.destroy();
+	});
+
+	it('saves a name that arrives during playback and keeps checkpointing after it', async () => {
+		const { run, driver, checkpoints } = await playing();
+		const before = await row(run);
+		await report(run, from(1, 6), driver.tick);
+		driver.name();
+		// Longer than the debounce, and a report lands while that save is pending.
+		await report(run, [7, 8], driver.tick);
+		await vi.waitFor(async () => expect((await row(run)).name).toBe(driver.title));
+		expect(await row(run)).toMatchObject({ ...driver.identity, attachedAt: before.attachedAt });
+
+		const saved = await generation(run);
+		checkpoints.mockClear();
+		await report(run, from(9, 16), driver.tick);
+		expect(checkpoints.mock.calls.length).toBeGreaterThanOrEqual(3);
+		expect(await Promise.all(checkpoints.mock.results.map((result) => result.value))).not.toContain(
+			false
+		);
+		expect((await row(run)).position).toBeGreaterThanOrEqual(20);
+		expect((await row(run)).name).toBe(driver.title);
+		expect(await generation(run)).toBe(saved);
+		run.player.destroy();
+	});
+
+	it('takes the guarded save for a position reported while paused', async () => {
+		const { run, driver, checkpoints } = await playing();
+		await report(run, from(1, 3), driver.tick);
+		driver.pause(3);
+		await run.controller.flushAutosave();
+		const saved = await generation(run);
+		expect((await row(run)).position).toBe(3);
+		checkpoints.mockClear();
+
+		await vi.advanceTimersByTimeAsync(6000);
+		driver.pausedReport(40);
+		await vi.advanceTimersByTimeAsync(250);
+		await vi.waitFor(async () => expect((await row(run)).position).toBe(40));
+		expect(await generation(run)).toBeGreaterThan(saved);
+		expect(checkpoints).not.toHaveBeenCalled();
+		expect(await row(run)).toMatchObject(driver.identity);
+		run.player.destroy();
+	});
+
+	it('saves the end of the track through the guarded save', async () => {
+		const { run, driver } = await playing();
+		await report(run, from(290, 8), driver.tick);
+		const saved = await generation(run);
+		driver.end(300);
+		expect(run.player.playing).toBe(false);
+		expect(run.autosave.status()).toBe('scheduled');
+		await run.controller.flushAutosave();
+		expect(await generation(run)).toBeGreaterThan(saved);
+		expect(await row(run)).toMatchObject({ ...driver.identity, position: driver.endsAt(300) });
+		run.player.destroy();
+	});
+
+	it('reconnects in a later session and checkpoints against the stored attachment', async () => {
+		const { run, driver } = await playing();
+		driver.name();
+		await report(run, from(1, 8), driver.tick);
+		await run.controller.flushAutosave();
+		const before = await row(run);
+		expect(before).toMatchObject({ name: driver.title, position: 8 });
+		run.player.destroy();
+
+		const later = createDriver();
+		const next = await setup(250, { database: run.database, player: later.player });
+		// A signed-in Spotify comes back by itself. The other two wait for the press,
+		// which is not awaited because Apple Music resolves it with the late name.
+		if (next.controller.media?.pendingName) void next.controller.media.reconnect();
+		await vi.advanceTimersByTimeAsync(100);
+		await later.arrive(next);
+		later.name();
+		const checkpoints = vi.spyOn(next.mediaRepository, 'checkpointPosition');
+		expect(next.player.currentTime).toBe(8);
+		await begin(next, later, 8);
+		await report(next, from(9, 12), later.tick);
+		const after = await row(next);
+		expect(after.position).toBeGreaterThanOrEqual(14);
+		expect({ ...after, position: 0 }).toEqual({ ...before, position: 0 });
+		expect(checkpoints.mock.calls.length).toBeGreaterThanOrEqual(2);
+		expect(await Promise.all(checkpoints.mock.results.map((result) => result.value))).not.toContain(
+			false
+		);
+		next.player.destroy();
 	});
 });
