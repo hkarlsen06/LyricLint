@@ -31,6 +31,10 @@ describe('section.localized-header-preference', () => {
 		);
 	});
 
+	it('applies the Norwegian preference to a regional Norwegian code', () => {
+		expect(applyRuleFixes(rule, '[Bridge]\nEn natt', { language: 'no-NO' })).toBe('[Bro]\nEn natt');
+	});
+
 	it('normalizes accents and an adjacent transposition to the sourced Bridge preference', () => {
 		for (const header of ['Brídge', 'Brigde']) {
 			const text = `[${header}]\nEn natt`;

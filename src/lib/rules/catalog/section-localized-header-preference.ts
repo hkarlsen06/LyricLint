@@ -1,4 +1,5 @@
 import type { ParsedDocument, RuleDefinition } from '#lib/core/types.js';
+import { resolveLanguageTag } from '#lib/languages/registry.js';
 import { diagnostic, replacementFix } from './utils.js';
 
 interface LocalizedHeaderPreference {
@@ -87,7 +88,7 @@ export function localizedHeaderPreference(
 	headerName: string,
 	withChorusAffixes = false
 ): LocalizedHeaderPreference | undefined {
-	if (language !== 'no') {
+	if (resolveLanguageTag(language) !== 'no') {
 		return undefined;
 	}
 	const key = preferenceKey(headerName);
