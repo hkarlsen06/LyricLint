@@ -411,7 +411,9 @@ describe('EditorPane', () => {
 		// appear for lines with two or more diagnostics). The underline carries no
 		// native tooltip (the hover popover is the tooltip), so it is found by the
 		// label it exposes instead.
-		await expect.element(page.getByLabelText('warning: Stale issue')).toBeVisible();
+		await expect
+			.element(page.getByLabelText('Warning: Stale issue', { exact: true }))
+			.toBeVisible();
 		await vi.waitFor(() => expect(handle).toBeDefined());
 		if (!handle) {
 			throw new Error('Editor did not expose its handle.');
@@ -430,7 +432,9 @@ describe('EditorPane', () => {
 			}
 		});
 
-		await expect.element(page.getByLabelText('warning: Stale issue')).not.toBeInTheDocument();
+		await expect
+			.element(page.getByLabelText('Warning: Stale issue', { exact: true }))
+			.not.toBeInTheDocument();
 		expect(handle.getSnapshot().diagnostics).toEqual([]);
 	});
 

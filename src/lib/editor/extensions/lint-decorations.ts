@@ -357,7 +357,10 @@ class BlankLineDiagnosticWidget extends WidgetType {
 			`ll-diagnostic-range ll-diagnostic-blank-line ` +
 			`ll-diagnostic-blank-line-${this.diagnostic.severity}`;
 		marker.textContent = '↵';
-		marker.setAttribute('aria-label', `${this.diagnostic.severity}: ${this.diagnostic.message}`);
+		marker.setAttribute(
+			'aria-label',
+			`${severityWord[this.diagnostic.severity]}: ${this.diagnostic.message}`
+		);
 		marker.setAttribute(diagnosticRangeAttribute, `${this.diagnostic.from}:${this.diagnostic.to}`);
 		marker.setAttribute(diagnosticAnchorAttribute, `${this.range.from}:${this.range.to}`);
 		return marker;
@@ -417,7 +420,7 @@ function buildDecorations(
 						`ll-diagnostic-range ll-diagnostic-${diagnostic.severity}` +
 						(diagnostic === active ? ' ll-diagnostic-range--active' : ''),
 					attributes: {
-						'aria-label': `${diagnostic.severity}: ${diagnostic.message}`,
+						'aria-label': `${severityWord[diagnostic.severity]}: ${diagnostic.message}`,
 						// No native `title`: the popover is this underline's tooltip, and
 						// a browser tooltip would sit on top of it saying the same thing.
 						//
