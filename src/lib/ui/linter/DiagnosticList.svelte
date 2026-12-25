@@ -261,9 +261,13 @@
 		(
 			key: string,
 			part: 'lyrics' | 'explanation' | 'actions',
-			height: (element: HTMLElement) => number
+			height: (element: HTMLElement) => number,
+			place: string
 		): Attachment<HTMLElement> =>
 		(element) => {
+			// Read so another place is measured on arrival. Between those, the
+			// observer hears every change of size.
+			void place;
 			// Unrounded, because `offsetHeight` would add up to half a pixel to the
 			// row; and once on arrival, so the reserve is in place before a press
 			// can land in the first frame.
@@ -750,6 +754,10 @@
 		{#each rows as row (row.key)}
 			{@const diagnostic = shownMember(row)}
 			{@const expanded = row.key === expandedKey}
+			<!-- Every key makes new row objects. An attachment reads these strings
+			     instead, so it lays the panel out again only when its place changed. -->
+			{@const listKey = row.key}
+			{@const placeKey = `${rowKey(diagnostic)} ${row.members.indexOf(diagnostic)}/${row.members.length}`}
 			<li
 				data-diagnostic-key={cardKey(diagnostic)}
 				hidden={focusedOnly && row.key !== selectedKey}
@@ -844,11 +852,11 @@
 						>
 							<!-- Measured with the sentence under the lines, so the reserve keeps
 							     its room once the linked lines are answered. -->
-							<div {@attach reserving && measure(row.key, 'lyrics', boxHeight)}>
+							<div {@attach reserving && measure(listKey, 'lyrics', boxHeight, placeKey)}>
 								<ol
 									aria-label={row.members.length > 1 ? 'Lyric lines' : 'Lyric line'}
 									style:--lyric-line-digits={lineDigits(row)}
-									{@attach followPlace(rowKey(diagnostic))}
+									{@attach followPlace(placeKey)}
 								>
 									{#each row.members as member (rowKey(member))}
 										{@const line = lineFor?.(member.from)}
@@ -899,7 +907,7 @@
 						style:--diagnostic-list-explanation-reserve={openReserve?.explanation
 							? `${openReserve.explanation.height}px`
 							: undefined}
-						{@attach reserving && measure(row.key, 'actions', belowExplanation)}
+						{@attach reserving && measure(listKey, 'actions', belowExplanation, placeKey)}
 					>
 						<!-- One place's card at a time, keyed by that place's row identity so
 						     another place never inherits its controls. -->
@@ -946,7 +954,7 @@
 						<div
 							class="diagnostic-list__reserve"
 							aria-hidden="true"
-							{@attach measure(row.key, 'explanation', boxHeight)}
+							{@attach measure(listKey, 'explanation', boxHeight, placeKey)}
 						>
 							{#each explanations(row) as text (text)}
 								<p class="diagnostic-explanation" data-text={text}></p>

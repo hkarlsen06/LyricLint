@@ -217,7 +217,8 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   places lists every place under its line number and marks the open one (`aria-current`, a
   filled number). Each of those lines is a press that opens its place (`Show line 9`), as the
   stepper would. The list is ten lines tall at most and scrolls the rest inside itself,
-  following the open place, so the fix stays within reach below it. A finding with nothing to write, and a fix computed for an older revision,
+  following the open place when that place changes and not on each key, so the fix stays within
+  reach below it. A finding with nothing to write, and a fix computed for an older revision,
   mark the flagged words instead: a fill and the severity's wavy underline. A removed or
   added line break draws as `↵`. The lines are a preview and never the lyrics: they cannot
   be selected, so a copy of the card never carries a half-applied fix, and the document's
@@ -225,7 +226,7 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   neither does a phone's open finding, whose lyrics are in the editor above it. Pins:
   `excerpt.test.ts`, `LinterPanel.svelte.test.ts` (*draws every place of the open row…*,
   *marks the flagged words…*, *draws the fix the reader reaches for…*, *leaves the lyric to
-  the real lyrics…*, *opens the place of a listed line that is pressed*).
+  the real lyrics…*, *opens the place of a listed line that is pressed*, *brings the open place into the lyric list…*).
 - An open card can be collapsed by pressing its heading again. Collapsing it, leaving Review,
   or hiding the panels releases that card's preview; returning to Review resumes an expanded
   card's preview. Pins: `LinterPanel.svelte.test.ts` (*collapses the open finding…*,

@@ -1259,6 +1259,51 @@ describe('one row per decision', () => {
 		expect(current()).toBe(1);
 	});
 
+	test('brings the open place into the lyric list when it changes, and never on a typed key', async () => {
+		const { controller, editor } = lintedWorkbench(
+			`[Verse]\n${Array.from({ length: 16 }, (_, line) => `We go on ${line} times,`).join('\n')}`
+		);
+		await render(LinterPanel, { controller });
+		const list = () => screen.getByRole('list', { name: 'Lyric lines' });
+		const inView = () => {
+			const box = lyricLines()
+				.find((line) => line.ariaCurrent === 'true')!
+				.getBoundingClientRect();
+			const port = list().getBoundingClientRect();
+			return box.top >= port.top - 1 && box.bottom <= port.bottom + 1;
+		};
+		for (let step = 0; step < 14; step += 1)
+			await fireEvent.click(screen.getByRole('button', { name: 'Next place' }));
+		await settled();
+		expect(list().scrollTop).toBeGreaterThan(0);
+		expect(inView()).toBe(true);
+
+		// The reader scrolled the list; a key in the lyrics leaves it there.
+		list().scrollTop = 0;
+		const at = controller.snapshot.text.indexOf('We go');
+		editor.dispatchAtomic({
+			baseRevision: controller.snapshot.revision,
+			edits: [{ from: at, to: at, insert: 'a' }]
+		});
+		await settled();
+		expect(lyricLines()[0]!.textContent).toContain('aWe go on 0');
+		expect(list().scrollTop).toBe(0);
+
+		// Another place, and an open place whose neighbour was answered, both show.
+		await fireEvent.click(screen.getByRole('button', { name: 'Next place' }));
+		await settled();
+		expect(inView()).toBe(true);
+		list().scrollTop = 0;
+		const comma = controller.snapshot.text.indexOf(',');
+		editor.dispatchAtomic({
+			baseRevision: controller.snapshot.revision,
+			edits: [{ from: comma, to: comma + 1, insert: '' }]
+		});
+		await settled();
+		expect(lyricLines()).toHaveLength(15);
+		expect(inView()).toBe(true);
+	});
+
 	test('keeps the fix button still while the lyric lines of answered places leave', async () => {
 		const { controller } = lintedWorkbench(cityLightsPasted);
 		await render(LinterPanel, { controller });
