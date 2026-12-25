@@ -1487,6 +1487,7 @@ export function createLyricEditor(
 			});
 		},
 		clearPreview() {
+			if (view.state.field(fixPreviewField).size === 0) return;
 			view.dispatch({
 				effects: setFixPreviewEffect.of(undefined),
 				annotations: Transaction.addToHistory.of(false)

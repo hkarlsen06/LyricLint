@@ -467,13 +467,14 @@ export function dispatchConversionTransactions(
 	let startSnapshot: ReturnType<EditorView['scrollSnapshot']> | undefined;
 	// A hidden editor can retain geometry from an earlier projection. Its viewport
 	// is not a reading position and must not become a scroll target in the new document.
+	// Asked last: it brings styles up to date, and nearly every transaction keeps its profile.
 	if (
 		view.inView &&
-		view.dom.checkVisibility() &&
 		transactions.some(
 			(transaction) =>
 				profileForState(transaction.startState) !== profileForState(transaction.state)
-		)
+		) &&
+		view.dom.checkVisibility()
 	) {
 		const top = view.scrollDOM.scrollTop - view.documentPadding.top;
 		const block = view.lineBlockAtHeight(Math.max(0, top));

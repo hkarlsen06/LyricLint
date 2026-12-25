@@ -650,6 +650,7 @@ interface Placement {
 	/** The link controls an inline receipt sits after. */
 	controls: HTMLElement | undefined;
 	side: 'top' | 'bottom';
+	top: number;
 	left: number;
 	x: number;
 	y: number;
@@ -1026,6 +1027,7 @@ class LinkedEditSurface {
 			seat,
 			controls,
 			side,
+			top: view.scrollDOM.offsetTop,
 			left: view.contentDOM.getBoundingClientRect().left - view.dom.getBoundingClientRect().left,
 			x,
 			y,
@@ -1046,7 +1048,7 @@ class LinkedEditSurface {
 		this.dock.classList.toggle('ll-link-dock--scope', placement.scope);
 		this.dock.classList.toggle('ll-link-dock--receipt', docked);
 		this.dock.style.setProperty('--ll-link-dock-left', `${placement.left}px`);
-		this.dock.style.setProperty('--ll-link-dock-top', `${view.scrollDOM.offsetTop}px`);
+		this.dock.style.setProperty('--ll-link-dock-top', `${placement.top}px`);
 		this.dock.style.setProperty('--ll-link-dock-clear', `${placement.clear}px`);
 		const seated = placement.receipt === 'inline';
 		const seat = seated ? placement.controls : undefined;
