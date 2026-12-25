@@ -1087,6 +1087,27 @@ describe('workbench draft safety', () => {
 		expect(controller.feedback.announcement).toBe("Deleted 'scribe.");
 	});
 
+	test('deleting the open draft passes over an unreadable next one', async () => {
+		const first = { ...draft('draft-a'), updatedAt: '2026-07-20T12:00:00.000Z' };
+		const broken = { ...draft('draft-b'), updatedAt: '2026-07-20T11:00:00.000Z' };
+		const older = draft('draft-c');
+		const baseRepository = createInMemoryDraftRepository([first, broken, older]);
+		const repository: DraftRepository = {
+			...baseRepository,
+			async get(id) {
+				if (id === broken.id) throw new Error('unreadable');
+				return baseRepository.get(id);
+			}
+		};
+		const { controller } = setup({ initial: first, repository });
+
+		await controller.deleteDraft(first.id);
+
+		expect(controller.draftId).toBe(older.id);
+		expect(controller.feedback.announcement).toBe('Deleted First song.');
+		expect((await baseRepository.list()).map(({ id }) => id)).toEqual([broken.id, older.id]);
+	});
+
 	test('a refused delete reports the failure instead of failing silently', async () => {
 		const first = draft('draft-a');
 		const second = draft('draft-b');

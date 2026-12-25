@@ -774,8 +774,13 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					// mirror is what would otherwise go on answering for a deleted draft.
 					deps.ignoreStore?.clearDraft(id, false);
 					if (id === draftId) {
-						const remaining = await deps.repository.list();
-						const next = remaining[0] ? await deps.repository.get(remaining[0].id) : undefined;
+						// An unreadable row is passed over, not recovered: a delete writes no
+						// new 'scribe, and opening that row is what recovers it.
+						let next: DraftRecord | undefined;
+						for (const candidate of await deps.repository.list()) {
+							next = await deps.repository.get(candidate.id).catch(() => undefined);
+							if (next) break;
+						}
 						if (next) {
 							await deps.ignoreStore?.reloadDraft?.(next.id);
 							await deps.repository.setCurrent(next.id);

@@ -160,7 +160,8 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   The confirm takes the trigger's own slot
   (`RemoveButton`, shared by every list that offers a way out of a row) and moves focus onto
   itself; the armed row is the list's state, one question open at a time. Deleting the open
-  draft loads the next one without sending focus to the lyrics: it goes to the next row.
+  draft loads the next one that reads (an unreadable row is left as it is) without sending focus
+  to the lyrics: it goes to the next row.
   Cancel returns focus to the restored Delete control, keeping Escape within the menu.
 - An untouched new blank draft is transient: it writes no record. New still moves the
   current-draft pointer to it (`setCurrent(id, { unsaved: true })`), so a reload reopens a blank
