@@ -1068,6 +1068,25 @@ describe('workbench draft safety', () => {
 		expect((await repository.get(first.id))?.writing).toEqual(controller.writing);
 	});
 
+	test('deletes a draft that cannot be read', async () => {
+		const first = draft('draft-a');
+		const second = draft('draft-b');
+		const baseRepository = createInMemoryDraftRepository([first, second]);
+		const repository: DraftRepository = {
+			...baseRepository,
+			async get(id) {
+				if (id === second.id) throw new Error('unreadable');
+				return baseRepository.get(id);
+			}
+		};
+		const { controller } = setup({ initial: first, repository });
+
+		await controller.deleteDraft(second.id);
+
+		expect(await baseRepository.get(second.id)).toBeUndefined();
+		expect(controller.feedback.announcement).toBe("Deleted 'scribe.");
+	});
+
 	test('a refused delete reports the failure instead of failing silently', async () => {
 		const first = draft('draft-a');
 		const second = draft('draft-b');

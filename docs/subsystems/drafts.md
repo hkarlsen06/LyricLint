@@ -174,7 +174,7 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   Authored writing state (including an edited export), performers, original text or a
   comparison baseline each protect a wordless draft from the historical sweep.
   The editor shares that check (`hasSavedWork`) so a rename after reload persists.
-  Explicit Delete remains the way to remove saved work.
+  Explicit Delete remains the way to remove saved work, including a row this build cannot read.
 - A landed save re-reads the drafts list, bounded by `sawPendingSave`; `noteSaveStatus` in
   `draft-store.svelte.ts` is the one place `saveStatus` is assigned.
 - The list caches derived summaries in memory, never on disk. Committed Dexie mutation keys

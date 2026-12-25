@@ -764,7 +764,8 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 				let canceled: ReturnType<typeof suspendSaves> | undefined;
 				let committed = false;
 				try {
-					const deleted = await deps.repository.get(id);
+					// Read for its title alone: a row this build cannot read must still delete.
+					const deleted = await deps.repository.get(id).catch(() => undefined);
 					canceled = suspendSaves(id);
 					await canceled.ready;
 					await deps.repository.delete(id);
