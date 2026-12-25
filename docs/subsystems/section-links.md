@@ -156,7 +156,8 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   Exact duplicate bodies and subsets still connect without quadratic comparison. Discovery uses
   `linkBodySimilarity`, which scores `alignPassages` ranges and shares its lexical counting owner;
   the automatic discovery ceiling remains 400 words and the threshold half the shorter body.
-- Discovery reuses lexical facts and pair scores by complete body text, plus the boolean answer
+- Discovery reuses lexical facts and pair scores by complete body text, in either order (an
+  alignment and its mirror share the same characters), plus the boolean answer
   for unchanged same-kind groups. Cache limits never skip candidate pairs or retain diagnostic
   ranges. A pair with no common lexical word can be rejected before alignment; a shared word
   still requires the ordinary ambiguity-aware aligner. Caller token ceilings apply on cache hits.

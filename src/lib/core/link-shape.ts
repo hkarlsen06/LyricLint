@@ -65,8 +65,13 @@ interface ComparableBody {
 // Bound retained text as well as body count. Pair scores have weak endpoints,
 // so retiring a body also releases its old comparisons instead of keeping a
 // second copy of its text in every pair key.
-const BODY_CACHE_LIMIT = 128;
-const BODY_CACHE_CHARACTERS = 262_144;
+//
+// Discovery compares every section with every other in document order, so a
+// document with more distinct bodies than the limit evicts each one before it
+// is read again and repeats the whole search on every key. Pair scores grow with
+// the square of the limit: raise it only after measuring a cache full of them.
+const BODY_CACHE_LIMIT = 1024;
+const BODY_CACHE_CHARACTERS = 524_288;
 const comparableBodies = new Map<string, ComparableBody>();
 let retainedBodyCharacters = 0;
 
@@ -382,7 +387,10 @@ export function linkBodySimilarity(
 	if (leftBody.wordCount > maxTokens || rightBody.wordCount > maxTokens) {
 		return 0;
 	}
-	let similarity = leftBody.similarities.get(rightBody);
+	// The aligner forces the same pairs and the same text between them whichever
+	// body it reads first, and the shorter length has no direction either. A score
+	// is therefore stored under one body and read from both.
+	let similarity = leftBody.similarities.get(rightBody) ?? rightBody.similarities.get(leftBody);
 	if (similarity === undefined) {
 		// Without one common lexical word, no passage can correspond. This is a
 		// rejection only; a shared word still needs the full ambiguity-aware

@@ -137,6 +137,21 @@ describe('discovering copies by their shared lyrics', () => {
 		}
 	});
 
+	it('aligns a pair once for both directions and keeps a long song for the next pass', () => {
+		const bodies = Array.from({ length: 160 }, (_, index) => `Hold on tight ${index}verse words`);
+		const align = vi.spyOn(passages, 'alignPassages');
+		try {
+			for (let revision = 0; revision < 2; revision++) {
+				for (const left of bodies) {
+					for (const right of bodies) linkBodySimilarity(left, right);
+				}
+			}
+			expect(align).toHaveBeenCalledTimes((160 * 159) / 2);
+		} finally {
+			align.mockRestore();
+		}
+	});
+
 	it('uses lexical rejection only where the full aligner also finds no shared passage', () => {
 		const bodies = [
 			'Hold on tight',
@@ -164,6 +179,7 @@ describe('discovering copies by their shared lyrics', () => {
 				expect(linkBodySimilarity(left, right)).toBe(
 					characters / Math.min(left.length, right.length)
 				);
+				expect(linkBodySimilarity(right, left)).toBe(linkBodySimilarity(left, right));
 			}
 		}
 	});
@@ -181,7 +197,7 @@ describe('discovering copies by their shared lyrics', () => {
 		const left = 'Another shared passage across the hills';
 		const right = `${left} tonight`;
 		const expected = linkBodySimilarity(left, right);
-		for (let index = 0; index < 150; index++) {
+		for (let index = 0; index < 600; index++) {
 			linkBodySimilarity(`eviction${index} only`, `different${index} words`);
 		}
 		expect(linkBodySimilarity(left, right)).toBe(expected);
