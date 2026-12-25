@@ -29,6 +29,34 @@ interface RecognizedTerm {
 	sourceIds: readonly string[];
 }
 
+const termsByLanguage = new Map<string, ReadonlyMap<string, RecognizedTerm>>();
+
+/**
+ * Every reviewed term by its lowercase spelling, built once per selected pack.
+ * All languages without a lintable pack share one entry, so an unknown tag
+ * cannot grow the cache. Where packs share a term, the first one keeps it.
+ */
+function recognizedTerms(language: string): ReadonlyMap<string, RecognizedTerm> {
+	const selected = getLanguagePack(language);
+	const lintable = canLintHeaderLanguage(selected);
+	const key = lintable ? selected.tag : 'und';
+	const cached = termsByLanguage.get(key);
+	if (cached) return cached;
+
+	const packs = lintable
+		? [selected, ...reviewedLanguagePacks.filter((pack) => pack.tag !== selected.tag)]
+		: reviewedLanguagePacks;
+	const terms = new Map<string, RecognizedTerm>();
+	for (const pack of packs) {
+		for (const term of pack.headers.flatMap((header) => header.terms)) {
+			const normalized = term.toLocaleLowerCase('en');
+			if (!terms.has(normalized)) terms.set(normalized, { term, sourceIds: pack.sourceIds });
+		}
+	}
+	termsByLanguage.set(key, terms);
+	return terms;
+}
+
 /**
  * The reviewed spelling of a song-part name, preferring the document's own
  * language so a Norwegian draft converts `Refreng:` with Norwegian provenance
@@ -40,22 +68,7 @@ interface RecognizedTerm {
  * already owns that decision and will see the bracketed header afterwards.
  */
 function canonicalTerm(name: string, language: string): RecognizedTerm | undefined {
-	const normalized = name.trim().toLocaleLowerCase('en');
-	const selected = getLanguagePack(language);
-	const packs = canLintHeaderLanguage(selected)
-		? [selected, ...reviewedLanguagePacks.filter((pack) => pack.tag !== selected.tag)]
-		: reviewedLanguagePacks;
-
-	for (const pack of packs) {
-		for (const header of pack.headers) {
-			for (const term of header.terms) {
-				if (term.toLocaleLowerCase('en') === normalized) {
-					return { term, sourceIds: pack.sourceIds };
-				}
-			}
-		}
-	}
-	return undefined;
+	return recognizedTerms(language).get(name.trim().toLocaleLowerCase('en'));
 }
 
 /** True only for cased scripts, so Hangul and Arabic never read as shouting. */
