@@ -145,7 +145,7 @@ function acceptedOrigin(env: Env, origin: string | null): string | undefined {
 	return origin !== null && allowedOrigins(env).includes(origin) ? origin : undefined;
 }
 
-function corsHeaders(env: Env, origin = allowedOrigins(env)[0]): HeadersInit {
+function corsHeaders(origin: string | undefined): HeadersInit {
 	// An origin the allowlist did not match gets no `allow-origin` header at all,
 	// since an empty or wildcard one would be a weaker refusal than saying nothing.
 	const headers: Record<string, string> = {};
@@ -159,17 +159,15 @@ function corsHeaders(env: Env, origin = allowedOrigins(env)[0]): HeadersInit {
 }
 
 function json(
-	env: Env,
 	body: ResponseBody,
 	status = 200,
 	extra?: Record<string, string>,
 	origin?: string
 ): Response {
-	return Response.json(body, { status, headers: { ...corsHeaders(env, origin), ...extra } });
+	return Response.json(body, { status, headers: { ...corsHeaders(origin), ...extra } });
 }
 
 function streamedToolCalls(
-	env: Env,
 	body: {
 		calls: ProviderToolCall[];
 		providerItems: string;
@@ -185,7 +183,7 @@ function streamedToolCalls(
 	return new Response(events.map((event) => `${JSON.stringify(event)}\n`).join(''), {
 		status: 200,
 		headers: {
-			...corsHeaders(env, origin),
+			...corsHeaders(origin),
 			...extra,
 			'content-type': 'application/x-ndjson; charset=utf-8',
 			'cache-control': 'no-store'
@@ -243,11 +241,12 @@ export function createHandler(options: HandlerOptions = {}) {
 		let metricUsage: ProviderUsage | undefined;
 		let metricSpendUsd = 0;
 		try {
+			const origin = request.headers.get('origin');
+			// Resolved first, so the site can read the kill switch's refusal too.
+			responseOrigin = acceptedOrigin(env, origin);
 			if (env.ASSISTANT_DISABLED === 'true') {
 				throw new ApiError('service_disabled', 'The assistant is switched off right now.');
 			}
-			const origin = request.headers.get('origin');
-			responseOrigin = acceptedOrigin(env, origin);
 			if (!responseOrigin) {
 				throw new ApiError('invalid_request', 'Origin not allowed.');
 			}
@@ -662,7 +661,7 @@ export function createHandler(options: HandlerOptions = {}) {
 					return new Response(stream, {
 						status: 200,
 						headers: {
-							...corsHeaders(env, responseOrigin),
+							...corsHeaders(responseOrigin),
 							...responseHeaders,
 							'content-type': 'application/x-ndjson; charset=utf-8',
 							'cache-control': 'no-store'
@@ -726,7 +725,6 @@ export function createHandler(options: HandlerOptions = {}) {
 							requestId
 						});
 						return streamedToolCalls(
-							env,
 							{
 								calls: result.calls,
 								providerItems: result.providerItems,
@@ -814,7 +812,7 @@ export function createHandler(options: HandlerOptions = {}) {
 					}
 				};
 				const responseHeaders = { 'set-cookie': await setCookie() };
-				return json(env, responseBody, 200, responseHeaders, responseOrigin);
+				return json(responseBody, 200, responseHeaders, responseOrigin);
 			} catch (error) {
 				// The attempt happened: keep the daily unit, release the slots, count
 				// any spend the failed call still incurred. The cookie a passed
@@ -851,13 +849,7 @@ export function createHandler(options: HandlerOptions = {}) {
 				requestId
 			});
 			const headers = rescueCookie ? { 'set-cookie': await rescueCookie() } : undefined;
-			return json(
-				env,
-				{ requestId, ...errorBody(apiError) },
-				apiError.status,
-				headers,
-				responseOrigin
-			);
+			return json({ requestId, ...errorBody(apiError) }, apiError.status, headers, responseOrigin);
 		}
 	};
 }
@@ -870,17 +862,12 @@ const worker = {
 		const requestOrigin = acceptedOrigin(env, request.headers.get('origin'));
 		if (request.method === 'OPTIONS') {
 			if (!requestOrigin) {
-				return json(
-					env,
-					{ error: { code: 'invalid_request', message: 'Origin not allowed.' } },
-					400
-				);
+				return json({ error: { code: 'invalid_request', message: 'Origin not allowed.' } }, 400);
 			}
-			return new Response(null, { status: 204, headers: corsHeaders(env, requestOrigin) });
+			return new Response(null, { status: 204, headers: corsHeaders(requestOrigin) });
 		}
 		if (request.method === 'GET' && url.pathname === '/health') {
 			return json(
-				env,
 				{
 					status: env.ASSISTANT_DISABLED === 'true' ? 'disabled' : 'ok',
 					ruleSetVersion: corpus.ruleSetVersion,
@@ -896,7 +883,6 @@ const worker = {
 			return defaultHandler(request, env);
 		}
 		return json(
-			env,
 			{ error: { code: 'invalid_request', message: 'No such endpoint.' } },
 			404,
 			undefined,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHandler } from '../src/index';
+import worker, { createHandler } from '../src/index';
 import { FINAL_ROUND_INSTRUCTION } from '../src/prompt';
 import { LIMITS, MAX_TOOL_ROUNDS, MODEL, REQUEST_RULES, SESSION_RULES } from '../src/config';
 import { corpus } from '../src/corpus';
@@ -552,6 +552,29 @@ describe('the answers endpoint', () => {
 			);
 			expect(response.status).toBe(200);
 			expect(response.headers.get('access-control-allow-origin')).toBe('https://dev.lyriclint.com');
+		});
+	});
+
+	describe('CORS on refusals', () => {
+		it('names no origin it refused and echoes the one it switched off', async () => {
+			const foreign = 'https://evil.example';
+			const preflight = await worker.fetch(
+				new Request('https://api.lyriclint.com/v1/answers', {
+					method: 'OPTIONS',
+					headers: { origin: foreign }
+				}),
+				makeEnv()
+			);
+			expect(preflight.headers.get('access-control-allow-origin')).toBeNull();
+			const handler = createHandler({ provider: providerReturning(validAnswer()) });
+			const refused = await handler(makeRequest(requestBody(), { origin: foreign }), makeEnv());
+			expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+			const disabled = await handler(
+				makeRequest(requestBody(), { origin: 'https://dev.lyriclint.com' }),
+				makeEnv({ ASSISTANT_DISABLED: 'true' })
+			);
+			expect(disabled.status).toBe(503);
+			expect(disabled.headers.get('access-control-allow-origin')).toBe('https://dev.lyriclint.com');
 		});
 	});
 
