@@ -25,10 +25,11 @@ function isRecord(value: Json | undefined): value is JsonObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The newest saved version in a `/versions` answer, read without trusting its shape. */
-function newestOf(payload: Json): AnnotationVersion | undefined {
+/** The newest saved version in a `/versions` answer. A shape it cannot read throws. */
+export function newestOf(payload: Json): AnnotationVersion | undefined {
 	const response = isRecord(payload) ? payload.response : undefined;
-	const versions = isRecord(response) && Array.isArray(response.versions) ? response.versions : [];
+	const versions = isRecord(response) ? response.versions : undefined;
+	if (!Array.isArray(versions)) throw new Error('the answer lists no versions');
 	let newest: { at: number; user: Json | undefined } | undefined;
 	for (const version of versions) {
 		if (!isRecord(version) || typeof version.created_at !== 'number') continue;
@@ -36,7 +37,10 @@ function newestOf(payload: Json): AnnotationVersion | undefined {
 			newest = { at: version.created_at, user: version.user };
 		}
 	}
-	if (!newest) return undefined;
+	if (!newest) {
+		if (versions.length > 0) throw new Error('no version carries a date');
+		return undefined;
+	}
 	const user = isRecord(newest.user) ? newest.user : {};
 	return {
 		editedOn: new Date(newest.at * 1000).toISOString().slice(0, 10),
@@ -76,31 +80,33 @@ async function newestVersion(annotationId: number): Promise<AnnotationVersion | 
 	return newestOf(payload);
 }
 
-const annotations = [...sourceRegistry.values()].flatMap((source) =>
-	source.annotationId === undefined ? [] : [{ source, annotationId: source.annotationId }]
-);
-let stale = 0;
-let unread = 0;
-for (const { source, annotationId } of annotations) {
-	try {
-		const newest = await newestVersion(annotationId);
-		// A source verified on the day of an edit may have been read before it.
-		if (newest && newest.editedOn >= source.lastVerifiedAt) {
-			stale += 1;
+if (import.meta.main) {
+	const annotations = [...sourceRegistry.values()].flatMap((source) =>
+		source.annotationId === undefined ? [] : [{ source, annotationId: source.annotationId }]
+	);
+	let stale = 0;
+	let unread = 0;
+	for (const { source, annotationId } of annotations) {
+		try {
+			const newest = await newestVersion(annotationId);
+			// A source verified on the day of an edit may have been read before it.
+			if (newest && newest.editedOn >= source.lastVerifiedAt) {
+				stale += 1;
+				console.log(
+					`${source.id}  ${source.url}  verified ${source.lastVerifiedAt}, edited ${newest.editedOn} by ${newest.author} (${newest.role})`
+				);
+			}
+		} catch (error) {
+			unread += 1;
 			console.log(
-				`${source.id}  ${source.url}  verified ${source.lastVerifiedAt}, edited ${newest.editedOn} by ${newest.author} (${newest.role})`
+				`${source.id}  could not be read: ${error instanceof Error ? error.message : String(error)}`
 			);
 		}
-	} catch (error) {
-		unread += 1;
-		console.log(
-			`${source.id}  could not be read: ${error instanceof Error ? error.message : String(error)}`
-		);
+		// One request a second is well under what the site tolerates from a browser.
+		await new Promise((resolve) => setTimeout(resolve, 1000));
 	}
-	// One request a second is well under what the site tolerates from a browser.
-	await new Promise((resolve) => setTimeout(resolve, 1000));
+	console.log(
+		`${annotations.length} annotations read; ${stale} edited on or after their verification date; ${unread} unread.`
+	);
+	process.exitCode = stale > 0 || unread > 0 ? 1 : 0;
 }
-console.log(
-	`${annotations.length} annotations read; ${stale} edited on or after their verification date; ${unread} unread.`
-);
-process.exitCode = stale > 0 || unread > 0 ? 1 : 0;

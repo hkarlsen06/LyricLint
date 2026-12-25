@@ -211,7 +211,7 @@ bun run release:check <40-character-revision>
 An optional second argument selects a site URL. A mismatched revision, failed response, malformed
 release or unsupported corpus exits nonzero.
 
-`bun run perf:test` runs deterministic tests for the performance harnesses and release-check CLI.
+`bun run perf:test` runs deterministic tests for the performance harnesses and maintenance scripts.
 The `checks` job and the complete local `bun run test` chain both include it. These checks validate
 measurement failures and output equivalence without imposing timing thresholds on shared CI runners.
 
