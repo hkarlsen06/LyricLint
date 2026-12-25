@@ -165,13 +165,13 @@ function expansionFix(
 	const edits: TextEdit[] = [];
 
 	if (group.ambiguousAmpersands.length === 0) {
-		edits.push({ from: group.nameRange.from, to: group.nameRange.to, insert: expansion });
 		// The expansion is a joint group, and the unison guideline separates
 		// groups with commas alone, so a serial ampersand in front of the
 		// identifier becomes the comma the written-out form wants.
 		if (group.separatorBefore && group.separatorBefore.includes('&')) {
 			edits.push({ from: group.from - group.separatorBefore.length, to: group.from, insert: ', ' });
 		}
+		edits.push({ from: group.nameRange.from, to: group.nameRange.to, insert: expansion });
 	} else {
 		// The identifier shares one style run with real names ("B & Both"), so
 		// the whole run is rewritten: the names it keeps stay ampersand-joined,

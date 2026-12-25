@@ -23,6 +23,9 @@ describe('performer.collective-identifier', () => {
 		expect(applyEdits(text, finding?.fixes?.[0]?.edit.edits ?? [])).toBe(
 			'[Chorus: Mein, <i>KrissyB</i>, <b>Mein & KrissyB</b>]\nLine'
 		);
+		// The editor refuses an edit whose parts are out of order.
+		const starts = finding?.fixes?.[0]?.edit.edits.map((edit) => edit.from) ?? [];
+		expect(starts).toEqual(starts.toSorted((left, right) => left - right));
 	});
 
 	it('expands All to every named performer under the selected language', () => {
