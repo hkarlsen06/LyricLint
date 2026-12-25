@@ -101,7 +101,7 @@ function capTitle(title: string): string {
  */
 function plainLine(title: string): string {
 	return title
-		.replace(/(?: *[\p{Cc}\p{Zl}\p{Zp}] *)+/gu, ' ')
+		.replace(/[ \p{Cc}\p{Zl}\p{Zp}]+/gu, (run) => (/[^ ]/u.test(run) ? ' ' : run))
 		.replace(/[\u202A-\u202E\u2066-\u2069]/gu, '');
 }
 

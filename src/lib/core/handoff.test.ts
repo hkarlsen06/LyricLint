@@ -163,5 +163,7 @@ describe('handoff optional fields', () => {
 		expect(await decode('‮gnos‬ ⁧שלום⁩ ⁦x⁩')).toBe('gnos שלום x');
 		expect(await decode('\u0000\u001B[31m\u007F')).toBe('[31m');
 		expect(await decode('\n‮⁩\n')).toBeUndefined();
+		// A quadratic match over the run would outlast the test's timeout.
+		expect(await decode(`City${' '.repeat(200_000)}Lights`)).toBe('City');
 	});
 });
