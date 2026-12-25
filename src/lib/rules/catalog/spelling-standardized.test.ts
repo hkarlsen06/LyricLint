@@ -104,6 +104,9 @@ describe('spelling.standardized', () => {
 
 	it('resolves line-position-dependent spellings from the whole line', () => {
 		expect(fixInserts(checkRule(rule, '[Verse]\nok\nWell, ok then'))).toEqual(['Okay', 'okay']);
+		// Markup, a bracket or a quote in front of the word leaves it opening the line.
+		for (const line of ["<i>Ok, let's go</i>", "(Ok, let's go)", '"Ok," she said'])
+			expect(fixInserts(checkRule(rule, `[Verse]\n${line}`))).toEqual(['Okay']);
 	});
 
 	it('only matches complete words', () => {

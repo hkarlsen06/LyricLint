@@ -72,8 +72,7 @@ function nearby(context: SpellingMatchContext, radius = 36): string {
 }
 
 function isLineStart(context: SpellingMatchContext): boolean {
-	const lineFrom = Math.max(context.text.lastIndexOf('\n', context.from - 1) + 1, 0);
-	return context.text.slice(lineFrom, context.from).trim().length === 0;
+	return /(?:^|\n)[\s([{"“”«»„']*$/u.test(textBefore(context));
 }
 
 function preserveSimpleCase(found: string, preferred: string): string {
