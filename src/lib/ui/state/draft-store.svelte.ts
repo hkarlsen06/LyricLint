@@ -44,6 +44,7 @@ import type {
 	SectionLink
 } from '#lib/core/types.js';
 import type { FeedbackState } from './feedback.svelte.js';
+import type { ProgressCheckpoint } from './media-store.svelte.js';
 import { NOTICE_TOAST_DURATION } from './feedback.svelte.js';
 import { cloneRoster } from './roster-store.svelte.js';
 import { hasSavedWork } from '#lib/persistence/recovery.js';
@@ -180,6 +181,8 @@ interface DraftStore {
 	 * text is now worth keeping. Attaching audio is the one caller.
 	 */
 	keepDraft(): void;
+	/** Whether running audio may record its position without saving the draft. */
+	progressCheckpoint(ownerId: string): ProgressCheckpoint;
 	setSaveStatus(status: AutosaveStatus): void;
 	flushAutosave(): Promise<void>;
 	setTitle(title: string): Promise<void>;
@@ -592,6 +595,15 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		draftFromSnapshot,
 		scheduleSave: () => scheduleSave(),
 		keepDraft: () => scheduleSave(true),
+		progressCheckpoint(ownerId) {
+			const status = deps.autosave.status();
+			if (status === 'failed') return 'guarded';
+			// Every scheduled snapshot captures the live playhead, so a save on its way
+			// already records it, and it moves the generation a checkpoint would check.
+			// Audio still owned by the draft being left was saved before the switch.
+			if (ownerId !== draftId || status === 'scheduled' || status === 'saving') return 'covered';
+			return storageGeneration === undefined ? 'guarded' : { generation: storageGeneration };
+		},
 		setSaveStatus(status) {
 			noteSaveStatus(status);
 		},

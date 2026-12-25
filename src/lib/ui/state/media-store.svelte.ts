@@ -127,6 +127,16 @@ export interface SpotifySignInFlow {
 	beginSignIn(link: string): Promise<boolean>;
 }
 
+/**
+ * What the draft store lets a periodic progress checkpoint do.
+ *
+ * A generation is the one this tab owns, and allows a write of the position
+ * alone. `covered` means a pending save already carries the playhead. `guarded`
+ * asks for the full draft save: the draft has no generation yet, or its last
+ * save failed and the checkpoint is what retries it.
+ */
+export type ProgressCheckpoint = { generation: number } | 'covered' | 'guarded';
+
 interface MediaStoreDependencies {
 	repository: MediaRepository;
 	feedback: FeedbackState;
@@ -150,6 +160,8 @@ interface MediaStoreDependencies {
 	onAttached?: () => void;
 	/** When provided, all local media writes belong to the draft's CAS transaction. */
 	onStorageChange?: (draftId: string) => void;
+	/** How a running playhead may be recorded now. Absent means through `onStorageChange`. */
+	progressCheckpoint?: (draftId: string) => ProgressCheckpoint;
 	/** Request a prompt portable backup after a pause, seek, or final position checkpoint lands. */
 	onPositionSettled?: () => void;
 	/**
@@ -515,13 +527,45 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 		}
 	}
 
+	/**
+	 * Record a playhead that is still moving, without saving the draft again.
+	 *
+	 * Committing the whole draft here bumped its generation every five seconds,
+	 * and a changed draft row is what rewrites a linked backup promptly.
+	 *
+	 * `lastWritten` stays as it was, because a refused checkpoint writes nothing:
+	 * the next pause, hide or switch must still take the full save.
+	 */
+	async function checkpointProgress(position: number): Promise<void> {
+		const draftId = ownerDraftId;
+		if (draftId === undefined) return;
+		const basis = deps.progressCheckpoint?.(draftId) ?? 'guarded';
+		const record = localRecord;
+		if (basis === 'guarded' || !deps.repository.checkpointPosition || record?.draftId !== draftId) {
+			await writePosition(position);
+			return;
+		}
+		lastWriteAt = clock();
+		if (basis === 'covered') return;
+		localRecord = { ...record, position };
+		try {
+			await deps.repository.checkpointPosition(record, position, basis.generation);
+		} catch {
+			// Storage refused outright, which is not the same as another writer owning
+			// the draft. The full save retries it and reports a failure that persists.
+			if (ownerDraftId === draftId) await writePosition(position);
+		}
+	}
+
 	player.setProgressListener((time, reason) => {
 		if (reason === 'settled') {
 			void writePosition(time, true);
 			return;
 		}
 		if (clock() - lastWriteAt < positionWriteIntervalMs) return;
-		void writePosition(time);
+		// A playhead placed by hand, or reported while paused, is not a checkpoint.
+		if (reason === 'progress' && player.playing) void checkpointProgress(time);
+		else void writePosition(time);
 	});
 
 	// A video arrives as an id and becomes a title once Google's player answers.

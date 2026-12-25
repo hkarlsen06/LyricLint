@@ -250,8 +250,12 @@ interface SongAttachment {
  * `settled` means playback has come to rest (a pause or the end of the track)
  * and is the moment a listener should write the position down rather than
  * waiting for its next threshold.
+ *
+ * `seek` is the scrubber's own path. It is throttled like `progress`, and named
+ * apart because a playhead the user placed is not the periodic report of one
+ * that is running.
  */
-type ProgressReason = 'progress' | 'settled';
+type ProgressReason = 'progress' | 'seek' | 'settled';
 
 type ProgressListener = (time: number, reason: ProgressReason) => void;
 
@@ -824,7 +828,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	 * Place the playhead, clamped to the track. Never starts or stops playback.
 	 *
 	 * Every discrete press lands here (a nudge, a step to the next line) as
-	 * against `seek`, which is the scrubber's path and reports ordinary progress.
+	 * against `seek`, which is the scrubber's path and never reports as settled.
 	 */
 	function moveTo(target: number): void {
 		const source = active;
@@ -1218,7 +1222,7 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 			source.seek(clamp(time, 0, source.duration));
 			currentTime = source.time;
 			rewindOnResume = false;
-			progressListener?.(source.time, 'progress');
+			progressListener?.(source.time, 'seek');
 		},
 
 		setRate(nextRate) {

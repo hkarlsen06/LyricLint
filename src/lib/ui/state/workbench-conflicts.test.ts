@@ -21,7 +21,10 @@ import { StubAudio } from './media-test-audio.js';
 import { createWorkbenchController } from './workbench.svelte.js';
 
 const databases: LyricLintDatabase[] = [];
+const backups: ReturnType<typeof createWorkspaceBackup>[] = [];
 afterEach(async () => {
+	vi.useRealTimers();
+	for (const backup of backups.splice(0)) backup.destroy();
 	for (const database of databases.splice(0)) {
 		closeDatabase(database);
 		await Dexie.delete(database.name);
@@ -56,7 +59,34 @@ function snapshot(draft: DraftRecord, revision = 0): EditorSnapshot {
 		canRedo: false
 	};
 }
-async function setup(debounceMs = 60_000) {
+/** A linked file whose finished writes are readable; workspace reads stay real. */
+function linkedFile(database: LyricLintDatabase): string[] {
+	const writes: string[] = [];
+	const handle = {
+		kind: 'file' as const,
+		name: 'workspace.json',
+		getFile: async () => new File([], 'workspace.json'),
+		isSameEntry: async () => false,
+		queryPermission: async () => 'granted' as const,
+		requestPermission: async () => 'granted' as const,
+		createWritable: async () =>
+			Object.assign(new WritableStream(), {
+				write: async (data: FileSystemWriteChunkType) => void writes.push(String(data)),
+				close: async () => {},
+				seek: async () => {},
+				truncate: async () => {}
+			})
+	};
+	vi.spyOn(database.backupHandles, 'get').mockResolvedValue({
+		key: 'workspace',
+		name: handle.name,
+		handle,
+		linkedAt: '2026-09-16'
+	});
+	return writes;
+}
+
+async function setup(debounceMs = 60_000, options: { linked?: boolean } = {}) {
 	const database = await openDatabase(`workbench-conflicts-${crypto.randomUUID()}`);
 	databases.push(database);
 	const repository = createDraftRepository(database);
@@ -66,6 +96,11 @@ async function setup(debounceMs = 60_000) {
 	const storage = createMemorySessionStorage();
 	const checkpoint = createDepartureCheckpoint(() => storage);
 	const autosave = createAutosaveController(repository, { debounceMs, checkpoint });
+	const backupWrites = options.linked ? linkedFile(database) : [];
+	const backup = options.linked
+		? createWorkspaceBackup(database, { ignoreStore: ignores })
+		: undefined;
+	if (backup) backups.push(backup);
 	let current = snapshot(initial);
 	const editor: EditorHandle = {
 		focus() {},
@@ -92,6 +127,7 @@ async function setup(debounceMs = 60_000) {
 		ignoreStore: ignores,
 		mediaRepository,
 		mediaPlayer: player,
+		backup,
 		onOpenDraft(draft) {
 			current = snapshot(draft);
 			return current;
@@ -100,6 +136,8 @@ async function setup(debounceMs = 60_000) {
 	await vi.waitFor(() => expect(controller.media?.restoring).toBe(false));
 	return {
 		database,
+		backup,
+		backupWrites,
 		autosave,
 		checkpoint,
 		repository,
@@ -572,6 +610,213 @@ describe('actual workbench mutation order across competing writers', () => {
 		const recovered = await recoverStartupDraft(competingRepository, run.mediaRepository);
 		expect(recovered.text).toBe('[Chorus]\nNewer work');
 		expect((await run.repository.get('song'))?.text).toBe(recovered.text);
+		run.player.destroy();
+	});
+});
+
+describe('playback progress through the real workbench wiring', () => {
+	type Run = Awaited<ReturnType<typeof setup>>;
+
+	/** A saved draft with stored audio, playing from the start on a clock the test owns. */
+	async function playing(options: { linked?: boolean } = {}) {
+		// Before setup: a real backup timer left running would absorb later deadlines.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		const run = await setup(250, options);
+		await run.controller.media?.attachFile(new File(['local'], 'local.wav'));
+		run.audio.setDuration(600);
+		await vi.advanceTimersByTimeAsync(2000);
+		// The last step before playing, because writing the position starts the throttle.
+		await run.controller.flushAutosave();
+		await run.backup?.flush();
+		run.player.play();
+		return run;
+	}
+	async function listen(run: Run, seconds: number) {
+		for (let second = 0; second < seconds; second += 1) {
+			await vi.advanceTimersByTimeAsync(1000);
+			run.audio.currentTime += 1;
+			run.audio.dispatchEvent(new Event('timeupdate'));
+			await settled(run);
+		}
+	}
+	/** Every transaction already issued has finished once these overlapping ones have. */
+	async function settled(run: Run) {
+		await run.database.transaction(
+			'rw',
+			run.database.drafts,
+			run.database.mediaHandles,
+			async () => void (await run.database.mediaHandles.count())
+		);
+	}
+	const stored = async (run: Run, id = 'song') => ({
+		draft: await run.database.drafts.get(id),
+		position: (await run.mediaRepository.get(id))?.position
+	});
+
+	it('records progress without committing the draft row', async () => {
+		const run = await playing();
+		const before = await run.database.drafts.get('song');
+		const save = vi.spyOn(run.autosave, 'schedule');
+		await listen(run, 12);
+		expect(await stored(run)).toEqual({ draft: before, position: 10 });
+		expect(save).not.toHaveBeenCalled();
+		expect(run.controller.saveStatus).toBe('saved');
+		run.player.destroy();
+	});
+
+	it('rewrites a linked backup at the position cadence, and promptly on pause', async () => {
+		const run = await playing({ linked: true });
+		await listen(run, 4);
+		const writes = run.backupWrites.length;
+		await listen(run, 30);
+		expect(run.backupWrites).toHaveLength(writes);
+		await listen(run, 2);
+		await vi.waitFor(() => expect(run.backupWrites).toHaveLength(writes + 1));
+		expect(parseWorkspaceBackup(run.backupWrites.at(-1)!).media[0].position).toBeGreaterThanOrEqual(
+			30
+		);
+		run.player.pause();
+		await vi.advanceTimersByTimeAsync(2000);
+		await vi.waitFor(() =>
+			expect(parseWorkspaceBackup(run.backupWrites.at(-1)!).media[0].position).toBe(36)
+		);
+		run.player.destroy();
+	});
+
+	it('leaves a competing generation alone until a pause forks through the guarded save', async () => {
+		const run = await playing();
+		const generation = (await run.database.drafts.get('song'))!.storageGeneration!;
+		await run.repository.compareAndSave!(record('[Chorus]\nNewer work'), generation);
+		const remote = await stored(run);
+		await listen(run, 12);
+		expect(await stored(run)).toEqual(remote);
+		expect(await run.database.drafts.count()).toBe(1);
+		expect(run.controller.draftId).toBe('song');
+		run.player.pause();
+		await run.controller.flushAutosave();
+		expect(run.controller.draftId).not.toBe('song');
+		expect(await stored(run)).toEqual(remote);
+		expect((await stored(run, run.controller.draftId)).position).toBe(12);
+		run.player.destroy();
+	});
+
+	it('never brings back a deleted draft or its audio', async () => {
+		const run = await playing();
+		await run.repository.delete('song');
+		await listen(run, 12);
+		expect(await run.database.drafts.count()).toBe(0);
+		expect(await run.database.mediaHandles.count()).toBe(0);
+		run.player.destroy();
+	});
+
+	it('never writes one recording’s playhead onto another attachment', async () => {
+		const run = await playing();
+		const swapped = {
+			draftId: 'song',
+			name: 'local.wav',
+			recordingId: 'file:other',
+			attachedAt: '2026-09-17T00:00:00Z',
+			position: 3
+		};
+		await run.database.mediaHandles.put(swapped);
+		await listen(run, 12);
+		expect(await run.mediaRepository.get('song')).toEqual(swapped);
+		run.player.destroy();
+	});
+
+	it('does not restore audio detached while a checkpoint is in flight', async () => {
+		const run = await playing();
+		await listen(run, 4);
+		await vi.advanceTimersByTimeAsync(1000);
+		run.audio.currentTime = 5;
+		run.audio.dispatchEvent(new Event('timeupdate'));
+		await run.controller.media?.detach();
+		await run.controller.flushAutosave();
+		await settled(run);
+		expect(await run.mediaRepository.get('song')).toBeUndefined();
+		expect(await run.repository.get('song')).toBeDefined();
+		run.player.destroy();
+	});
+
+	it.each([
+		['pause', (run: Run) => run.player.pause()],
+		['step', (run: Run) => run.player.nudge(-2)],
+		['scrub', (run: Run) => run.player.seek(200)]
+	])('schedules the guarded draft save with the position on %s', async (_name, act) => {
+		const run = await playing();
+		await listen(run, 5);
+		// A scrub is throttled with progress, so the throttle has to be open for it.
+		await vi.advanceTimersByTimeAsync(5000);
+		const before = (await run.database.drafts.get('song'))!.storageGeneration!;
+		act(run);
+		// Asked of the autosave, because a flush would add the position by itself.
+		expect(run.autosave.status()).toBe('scheduled');
+		await run.autosave.flush();
+		const after = await stored(run);
+		expect(after.draft?.storageGeneration).toBe(before + 1);
+		expect(after.position).toBe(run.audio.currentTime);
+		run.player.destroy();
+	});
+
+	it('commits the guarded draft save on hide, even at the last checkpoint’s position', async () => {
+		const run = await playing();
+		await listen(run, 5);
+		const before = await stored(run);
+		expect(before.position).toBe(run.audio.currentTime);
+		await run.controller.flushAutosave();
+		const after = await stored(run);
+		expect(after.draft?.storageGeneration).toBe(before.draft!.storageGeneration! + 1);
+		expect(after.position).toBe(before.position);
+		run.player.destroy();
+	});
+
+	it('leaves the playhead to a pending save and survives a crash after either', async () => {
+		const run = await playing();
+		await listen(run, 4);
+		const checkpoint = vi.spyOn(run.mediaRepository, 'checkpointPosition');
+		await vi.advanceTimersByTimeAsync(1000);
+		run.audio.currentTime = 5;
+		run.edit('[Verse]\nTyped while playing');
+		run.ignores.ignore('song', 'kept');
+		run.audio.dispatchEvent(new Event('timeupdate'));
+		expect(checkpoint).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(250);
+		await vi.waitFor(() => expect(run.controller.saveStatus).toBe('saved'));
+		expect((await stored(run)).position).toBe(5);
+		await listen(run, 6);
+		expect(checkpoint).toHaveBeenCalledTimes(1);
+		// Nothing below was flushed: this is what a killed page leaves behind.
+		const recovered = await recoverStartupDraft(run.repository, run.mediaRepository);
+		expect(recovered.text).toBe('[Verse]\nTyped while playing');
+		expect(recovered.conversion).toBeDefined();
+		expect((await run.database.draftIgnores.get('song'))?.keys).toEqual(['kept']);
+		expect((await run.mediaRepository.get('song'))?.position).toBe(10);
+		run.player.destroy();
+	});
+
+	it('still retries a failed draft save while audio plays', async () => {
+		const run = await playing();
+		vi.spyOn(run.database.drafts, 'put').mockImplementationOnce(() => {
+			throw new Error('Disk refused the write');
+		});
+		run.edit('[Verse]\nMust not be lost');
+		await vi.advanceTimersByTimeAsync(250);
+		await vi.waitFor(() => expect(run.controller.saveStatus).toBe('failed'));
+		await listen(run, 6);
+		await vi.waitFor(() => expect(run.controller.saveStatus).toBe('saved'));
+		expect((await run.repository.get('song'))?.text).toBe('[Verse]\nMust not be lost');
+		run.player.destroy();
+	});
+
+	it('falls back to the guarded save when storage refuses the checkpoint', async () => {
+		const run = await playing();
+		const before = (await run.database.drafts.get('song'))!.storageGeneration!;
+		vi.spyOn(run.mediaRepository, 'checkpointPosition').mockRejectedValueOnce(new Error('Refused'));
+		await listen(run, 6);
+		await vi.waitFor(async () =>
+			expect((await run.database.drafts.get('song'))?.storageGeneration).toBe(before + 1)
+		);
+		expect((await stored(run)).position).toBeGreaterThanOrEqual(5);
 		run.player.destroy();
 	});
 });

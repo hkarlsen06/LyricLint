@@ -804,6 +804,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 						if (ownerId === draft.draftId) draft.keepDraft();
 					}
 				: undefined,
+			progressCheckpoint: deps.repository.compareAndSave ? draft.progressCheckpoint : undefined,
 			onPositionSettled: deps.backup?.schedule,
 			onTitleSuggestion: (title) => void nameDraftAfterSource(title)
 		};

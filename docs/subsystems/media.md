@@ -25,8 +25,17 @@ Touches: `src/lib/ui/state/media-player.svelte.ts`, `src/lib/ui/state/media-stor
   position, alongside a draft save. It returns `undefined` while restoration is unresolved and
   `null` for an explicit detach. After an atomic conflict copy, `adoptDraftId()` moves the
   existing player's write ownership to the saved copy without detaching or restarting playback.
-  In a generation-aware workbench, all media writes (attachment, detach, name, and playhead)
-  schedule the guarded draft save instead of writing first under a potentially stale draft ID.
+  In a generation-aware workbench, attachment, detach, name, and every settled or placed playhead
+  (pause, end, step, scrub, page-hide, draft switch) schedule the guarded draft save instead of
+  writing first under a potentially stale draft ID. The one exception is the five-second
+  checkpoint of audio that is still running. `checkpointPosition` verifies in one transaction that
+  the draft exists at the generation this tab owns and that the stored attachment is the same one,
+  then moves `position` alone. It never writes the draft row or its generation, so a linked backup
+  keeps its 30 s position cadence. A refused check writes nothing and says nothing; the next
+  guarded save settles the conflict. The checkpoint is skipped while a save is pending, because
+  that save already carries the playhead. It becomes the guarded save when the last save failed,
+  the draft has no generation yet, or storage rejects the checkpoint itself
+  (`workbench-conflicts.test.ts`).
   Flush media checkpoints before flushing autosave. Standalone legacy media-store consumers
   retain their direct repository behavior.
 

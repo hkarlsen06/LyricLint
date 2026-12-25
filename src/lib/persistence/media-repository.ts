@@ -32,6 +32,21 @@ export interface MediaRepository {
 	 */
 	savePosition(draftId: string, position: number): Promise<void>;
 	/**
+	 * Record progress for a tab that owns the draft at `generation`.
+	 *
+	 * One transaction checks that the draft still exists at that generation and
+	 * still holds this attachment, then moves the playhead alone. The draft row is
+	 * read and never written, so its generation stands. False means another writer
+	 * owns the draft now, and nothing was written.
+	 *
+	 * Optional, because a store without draft generations has nothing to check.
+	 */
+	checkpointPosition?(
+		attachment: MediaHandleRecord,
+		position: number,
+		generation: number
+	): Promise<boolean>;
+	/**
 	 * Rename the remembered source, for the one that arrives late.
 	 *
 	 * A file is named before it is opened; a video is an id until Google's player
@@ -41,6 +56,19 @@ export interface MediaRepository {
 	saveName(draftId: string, name: string): Promise<void>;
 	detach(draftId: string): Promise<void>;
 	clear(): Promise<void>;
+}
+
+/** The name and handle can change on one attachment; a new attachment changes one of these. */
+function isSameAttachment(stored: MediaHandleRecord, held: MediaHandleRecord): boolean {
+	return (
+		stored.attachedAt === held.attachedAt &&
+		stored.recordingId === held.recordingId &&
+		stored.size === held.size &&
+		stored.source === held.source &&
+		stored.videoId === held.videoId &&
+		stored.trackId === held.trackId &&
+		stored.songId === held.songId
+	);
 }
 
 /**
@@ -87,6 +115,20 @@ export function createMediaRepository(database: LyricLintDatabase): MediaReposit
 
 		async savePosition(draftId, position) {
 			await database.mediaHandles.update(draftId, { position });
+		},
+
+		async checkpointPosition(attachment, position, generation) {
+			const { draftId } = attachment;
+			return await database.transaction('rw', database.drafts, database.mediaHandles, async () => {
+				const [draft, stored] = await Promise.all([
+					database.drafts.get(draftId),
+					database.mediaHandles.get(draftId)
+				]);
+				if (!draft || (draft.storageGeneration ?? 0) !== generation) return false;
+				if (!stored || !isSameAttachment(stored, attachment)) return false;
+				await database.mediaHandles.update(draftId, { position });
+				return true;
+			});
 		},
 
 		async saveName(draftId, name) {

@@ -95,7 +95,10 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   document switch still refuses stale actions.
   A failed transaction retains the complete pending snapshot and reports failure. Editor undo
   revisions and timestamps never arbitrate competing writers. Media attachment, detach, title,
-  playhead, and ignored-diagnostic changes remain local until that same guarded transaction.
+  settled playhead, and ignored-diagnostic changes remain local until that same guarded transaction.
+  Progress of running audio is the exception: it checks the same generation and writes only the
+  stored position (`docs/subsystems/media.md`), so playback alone changes no draft row,
+  `updatedAt` or menu order.
   Consumers without a draft generation context retain their legacy direct-storage behavior.
 - Immediate reload uses a versioned, tab-scoped session-storage departure checkpoint, written
   synchronously on `beforeunload`, `pagehide`, or hidden visibility before async flushing. It keeps

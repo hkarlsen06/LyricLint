@@ -305,7 +305,7 @@ describe('media player playhead memory', () => {
 
 	// A drag across the track crosses the whole timeline; writing each step down
 	// would be an IndexedDB write per pixel.
-	it('reports a scrub as ordinary progress, not as settled', () => {
+	it('reports a scrub as a seek, not as settled', () => {
 		const { player } = setup();
 		const seen: string[] = [];
 		player.setProgressListener((_time, reason) => seen.push(reason));
@@ -313,7 +313,7 @@ describe('media player playhead memory', () => {
 		player.seek(10);
 		player.seek(20);
 
-		expect(seen).toEqual(['progress', 'progress']);
+		expect(seen).toEqual(['seek', 'seek']);
 	});
 });
 
