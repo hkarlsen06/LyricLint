@@ -304,22 +304,27 @@ export function bindTransportShortcuts(options: TransportShortcutOptions): () =>
 			return;
 		}
 
+		// A repeat of a claimed space still scrolls the page. Asked before the
+		// action is matched, because a tap claims the scrubber and the toggle
+		// matches nothing there.
+		if (
+			keystroke.repeat &&
+			claimedSpace &&
+			isBareSpace(keystroke) &&
+			!spaceTypesOrPresses(keystroke.target)
+		) {
+			keystroke.preventDefault();
+			return;
+		}
+
 		const action = matchTransportAction(keystroke);
 		if (action === undefined) return;
 
 		// Held down, a nudge is a scrub and that is worth having. Held down, the
 		// middle key would start and stop the track dozens of times a second and
 		// come to rest wherever the last repeat happened to land, so it answers
-		// once per press. A repeat of a modifier combination has no default worth
-		// taking, but a bare space does, and it is the page scrolling: the first
-		// press pauses the tape, and every repeat after it would run the document
-		// out from under the reader still holding the key. Only a space this
-		// listener actually claimed is held on to, or a held space with nothing
-		// attached would be eaten by a control that is not on screen.
-		if (action === 'toggle' && keystroke.repeat) {
-			if (claimedSpace && isBareSpace(keystroke)) keystroke.preventDefault();
-			return;
-		}
+		// once per press.
+		if (action === 'toggle' && keystroke.repeat) return;
 
 		if (!options.transport(action)) {
 			if (isBareSpace(keystroke)) claimedSpace = false;

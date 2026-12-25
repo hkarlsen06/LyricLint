@@ -584,6 +584,22 @@ describe('bindTransportShortcuts', () => {
 		expect(held.defaultPrevented).toBe(true);
 	});
 
+	// A run's tap claims the scrubber, where the toggle matches nothing.
+	it('keeps a space held on the scrubber from scrolling during a run', () => {
+		const target = document.createElement('div');
+		const scrubber = target.appendChild(document.createElement('input'));
+		scrubber.type = 'range';
+		const tap = vi.fn(() => true);
+		bindTransportShortcuts({ target, transport: () => true, tap });
+
+		const first = press(scrubber, { code: 'Space' });
+		const held = press(scrubber, { code: 'Space', repeat: true });
+
+		expect(tap).toHaveBeenCalledOnce();
+		expect(first.defaultPrevented).toBe(true);
+		expect(held.defaultPrevented).toBe(true);
+	});
+
 	// And a control that is not on screen must not eat a key press, held or not:
 	// nothing answered the first press, so the repeats are the page's own.
 	it('leaves a held space alone when there is nothing to transport', () => {
