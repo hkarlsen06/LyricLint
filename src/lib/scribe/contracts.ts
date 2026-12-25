@@ -1,8 +1,8 @@
 export class ScribeFormatError extends Error {}
 
 /**
- * The ceiling a `.lls` is read under, mirroring `MAX_BACKUP_BYTES` in
- * `persistence/backup.ts`.
+ * The ceiling a `.lls` is read under, mirroring `MAX_JSON_BYTES` in
+ * `persistence/backup-reader.ts`.
  *
  * A Scribe is a shared file, which is the one path in this application where
  * somebody else's bytes become workspace state, so the size is refused before

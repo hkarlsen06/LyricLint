@@ -122,6 +122,12 @@ Touches: `src/lib/ui/layout/DraftMenu.svelte`, `src/lib/ui/layout/DraftMenuBody.
   latest visible text and the last valid checkpoint; unreadable originals carry a source-draft
   reference as portable provenance, and inputs beyond the engine limit retain exact text without inventing a checkpoint.
 
+- A backup has no size limit as a whole, so a large library's export can always be imported. Up to 50 MB the file is
+  parsed whole. A larger file must open with `format` and `version`, as every export does, and is
+  then read record by record (`backup-reader.ts`). Each record passes the same checks as in a small
+  file and may be 50 MB at most, so no file makes the browser parse more at once than that. Reading
+  stops at the first bad record, and nothing is written until the whole file has passed.
+  Pin: `backup-reader.test.ts`.
 - A recovery's `sourceDraftId` is portable provenance, never lookup authority. Its separate
   `localSourceDraftId` names the original owned by this workspace; null means unavailable.
   Scribe serialization and parsing clear that association, including hand-edited files. Backups

@@ -13,6 +13,13 @@ import Dexie, { type ObservabilitySet } from 'dexie';
 import { randomId } from '../core/random-id.js';
 import { mutatedKeys } from './mutation-keys.js';
 import { UNSAVED_CURRENT_KEY } from './draft-repository.js';
+import {
+	invalidBackup,
+	MAX_JSON_BYTES,
+	readBackupEntries,
+	WorkspaceBackupError,
+	type Json
+} from './backup-reader.js';
 import { ASSISTANT_DRAFT_ACCESS_PREFIX } from '../assistant/permissions.js';
 import {
 	MAX_RECENT_LANGUAGES,
@@ -32,7 +39,6 @@ import type {
 const FORMAT = 'lyriclint-workspace';
 const VERSION = 3;
 const HANDLE_KEY = 'workspace';
-const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 const AUTOSAVE_DELAY_MS = 750;
 const POSITION_BACKUP_DELAY_MS = 30_000;
 const CURRENT_DRAFT_KEY = 'currentDraftId';
@@ -105,14 +111,7 @@ interface WorkspaceBackupOptions {
 	ignoreStore?: DraftIgnoreStore;
 }
 
-export class WorkspaceBackupError extends Error {}
-
-/**
- * Anything `JSON.parse` can hand back. A backup file is somebody else's bytes
- * until every field below has been read out of it, so this is the only thing
- * the parsers may say about their input before they have checked it.
- */
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+export { WorkspaceBackupError };
 
 /** A JSON object, which is the shape every record in a backup has to be. */
 type JsonObject = { [key: string]: Json };
@@ -428,34 +427,99 @@ function parseIgnoredDiagnostics(value: Json): IgnoredDiagnosticsRecord {
 	};
 }
 
+function unsupportedBackup(): WorkspaceBackupError {
+	return new WorkspaceBackupError('This LyricLint backup version is not supported.');
+}
+
+function incompleteBackup(): WorkspaceBackupError {
+	return new WorkspaceBackupError('This LyricLint backup is incomplete.');
+}
+
+function supportedVersion(
+	format: Json | undefined,
+	version: Json | undefined
+): WorkspaceBackupFile['version'] {
+	if (format !== FORMAT || (version !== 1 && version !== 2 && version !== VERSION)) {
+		throw unsupportedBackup();
+	}
+	return version;
+}
+
 export function parseWorkspaceBackup(text: string): WorkspaceBackupFile {
 	let value: Json;
 	try {
 		value = JSON.parse(text);
 	} catch {
-		throw new WorkspaceBackupError('This is not a valid LyricLint backup file.');
+		throw invalidBackup();
 	}
-	if (
-		!isRecord(value) ||
-		value.format !== FORMAT ||
-		(value.version !== 1 && value.version !== 2 && value.version !== VERSION)
-	) {
-		throw new WorkspaceBackupError('This LyricLint backup version is not supported.');
-	}
+	if (!isRecord(value)) throw unsupportedBackup();
+	const version = supportedVersion(value.format, value.version);
 	if (
 		!Array.isArray(value.drafts) ||
 		!Array.isArray(value.appMetadata) ||
 		!Array.isArray(value.media) ||
 		!Array.isArray(value.ignoredDiagnostics)
 	) {
-		throw new WorkspaceBackupError('This LyricLint backup is incomplete.');
+		throw incompleteBackup();
 	}
 
-	const drafts = value.drafts.map(parseDraft);
-	if (value.version !== 3 && drafts.some((draft) => draft.writing !== undefined))
+	return checkedBackup({
+		version,
+		createdAt: value.createdAt,
+		drafts: value.drafts.map(parseDraft),
+		appMetadata: value.appMetadata.map(parseMetadata),
+		media: value.media.map(parseMedia),
+		ignoredDiagnostics: value.ignoredDiagnostics.map(parseIgnoredDiagnostics)
+	});
+}
+
+/**
+ * Read a backup too large to parse in one piece.
+ *
+ * Every export opens with its format and version, so a file that does not is
+ * refused before its content is read. Each record then passes the same parser
+ * as in a small file, on its own, before the next one is read.
+ */
+async function readLargeBackup(file: File): Promise<WorkspaceBackupFile> {
+	const drafts: DraftRecord[] = [];
+	const appMetadata: AppMetadataRecord[] = [];
+	const media: SerializableMediaRecord[] = [];
+	const ignoredDiagnostics: IgnoredDiagnosticsRecord[] = [];
+	const lists = new Map<string, (value: Json) => void>([
+		['drafts', (value) => drafts.push(parseDraft(value))],
+		['appMetadata', (value) => appMetadata.push(parseMetadata(value))],
+		['media', (value) => media.push(parseMedia(value))],
+		['ignoredDiagnostics', (value) => ignoredDiagnostics.push(parseIgnoredDiagnostics(value))]
+	]);
+	const opened = new Set<string>();
+	let formatRead = false;
+	let version: WorkspaceBackupFile['version'] | undefined;
+	let createdAt: Json | undefined;
+	for await (const entry of readBackupEntries(file, new Set(lists.keys()))) {
+		if (version === undefined) {
+			const expected = formatRead ? 'version' : 'format';
+			if (entry.kind !== 'field' || entry.key !== expected) throw unsupportedBackup();
+			if (formatRead) version = supportedVersion(FORMAT, entry.value);
+			else if (entry.value !== FORMAT) throw unsupportedBackup();
+			formatRead = true;
+		} else if (entry.kind === 'list') opened.add(entry.key);
+		else if (entry.kind === 'item') lists.get(entry.key)?.(entry.value);
+		else if (entry.key === 'createdAt') createdAt = entry.value;
+	}
+	if (version === undefined) throw unsupportedBackup();
+	if (opened.size !== lists.size) throw incompleteBackup();
+	return checkedBackup({ version, createdAt, drafts, appMetadata, media, ignoredDiagnostics });
+}
+
+/** What has to hold between the records, once each one has been read on its own. */
+function checkedBackup(
+	content: Omit<WorkspaceBackupFile, 'format' | 'createdAt'> & { createdAt: Json | undefined }
+): WorkspaceBackupFile {
+	const { version, createdAt, drafts, appMetadata, media, ignoredDiagnostics } = content;
+	if (version !== 3 && drafts.some((draft) => draft.writing !== undefined))
 		throw new WorkspaceBackupError('Writing state requires backup version 3.');
 	if (
-		value.version === 1 &&
+		version === 1 &&
 		drafts.some(
 			(draft) =>
 				draft.conversion !== undefined ||
@@ -465,9 +529,6 @@ export function parseWorkspaceBackup(text: string): WorkspaceBackupFile {
 	) {
 		throw new WorkspaceBackupError('A conversion backup must use the current file version.');
 	}
-	const appMetadata = value.appMetadata.map(parseMetadata);
-	const media = value.media.map(parseMedia);
-	const ignoredDiagnostics = value.ignoredDiagnostics.map(parseIgnoredDiagnostics);
 	unique(
 		drafts.map((draft) => draft.id),
 		"'scribe IDs"
@@ -492,15 +553,8 @@ export function parseWorkspaceBackup(text: string): WorkspaceBackupFile {
 		throw new WorkspaceBackupError("Backup data refers to a missing 'scribe.");
 	}
 
-	return {
-		format: FORMAT,
-		version: value.version,
-		createdAt: stringField(value, 'createdAt'),
-		drafts,
-		appMetadata,
-		media,
-		ignoredDiagnostics
-	};
+	if (!isString(createdAt)) throw new WorkspaceBackupError('Invalid createdAt in backup.');
+	return { format: FORMAT, version, createdAt, drafts, appMetadata, media, ignoredDiagnostics };
 }
 
 async function createBackupFile(
@@ -743,10 +797,10 @@ export function createWorkspaceBackup(
 			return serializeBackupFile(await createBackupFile(database, now, ignoreStore));
 		},
 		async restore(file) {
-			if (file.size > MAX_BACKUP_BYTES) {
-				throw new WorkspaceBackupError('This backup file is too large to import.');
-			}
-			const backup = parseWorkspaceBackup(await file.text());
+			const backup =
+				file.size > MAX_JSON_BYTES
+					? await readLargeBackup(file)
+					: parseWorkspaceBackup(await file.text());
 			const draftIdMap = await database.transaction(
 				'rw',
 				database.drafts,
