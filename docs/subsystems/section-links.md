@@ -159,8 +159,11 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
 - Discovery reuses lexical facts and pair scores by complete body text, in either order (an
   alignment and its mirror share the same characters), plus the boolean answer
   for unchanged same-kind groups. Cache limits never skip candidate pairs or retain diagnostic
-  ranges. A pair with no common lexical word can be rejected before alignment; a shared word
-  still requires the ordinary ambiguity-aware aligner. Caller token ceilings apply on cache hits.
+  ranges. A pair with no common lexical word scores zero before alignment. A decision
+  (`bodiesAreSimilarEnoughToLink`) may also reject a pair unaligned when `sharedTextLimit`, an upper
+  bound on what the aligner could share, is already under the threshold. The bound only rejects:
+  every accepted pair, and every score `linkBodySimilarity` returns for a pair with a common word,
+  comes from the ordinary ambiguity-aware aligner. Caller token ceilings apply on cache hits.
 - Stored correspondence is editing intent, never a fresh diff after typing. Membership changes
   use `extendPassages`: retain established connections, split at their boundaries, add compatible
   recipients, and preserve old local wording. Equal text does not silently reconnect exclusions.

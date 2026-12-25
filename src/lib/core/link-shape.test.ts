@@ -6,6 +6,7 @@ import {
 	expandOverHoles,
 	holeContaining,
 	linkBodySimilarity,
+	MIN_LINK_SIMILARITY,
 	translateSpan
 } from './link-shape.js';
 
@@ -182,6 +183,45 @@ describe('discovering copies by their shared lyrics', () => {
 				expect(linkBodySimilarity(right, left)).toBe(linkBodySimilarity(left, right));
 			}
 		}
+	});
+
+	it('decides without aligning where the shared text cannot reach the threshold', () => {
+		const left = 'Hold on while the river carries every lantern home';
+		const right = 'Hold on because nobody answered yesterday morning';
+		const align = vi.spyOn(passages, 'alignPassages');
+		try {
+			expect(bodiesAreSimilarEnoughToLink(left, right)).toBe(false);
+			expect(bodiesAreSimilarEnoughToLink(right, left)).toBe(false);
+			expect(align).not.toHaveBeenCalled();
+			// The score itself is still the aligner's, even after the decision was stored.
+			expect(linkBodySimilarity(right, left)).toBe('Hold on'.length / right.length);
+			linkBodySimilarity(left, right);
+			expect(align).toHaveBeenCalledTimes(1);
+			expect(bodiesAreSimilarEnoughToLink(left, right)).toBe(false);
+		} finally {
+			align.mockRestore();
+		}
+	});
+
+	it('counts repeated words and the text between them before refusing a pair', () => {
+		const wide = ' ... --------------------------- ... ';
+		const copies = [
+			// Mostly glue, which only the aligner can call shared.
+			[`one${wide}two`, `one${wide}two three`],
+			[`${wide}one two`, `${wide}one two${wide}`],
+			['<i>Hold</i> on, [my love](123)', '<i>Hold</i> on, [my love](123) tonight'],
+			['la la la la', 'la la la la oh'],
+			['愛 夜 心', '愛 夜 心 夢']
+		] as const;
+		for (const [left, right] of copies) {
+			const similar = linkBodySimilarity(left, right) >= MIN_LINK_SIMILARITY;
+			// A trailing space makes a new pair, so the decision is not read from the score.
+			expect(bodiesAreSimilarEnoughToLink(`${left} `, `${right} `)).toBe(
+				linkBodySimilarity(`${left} `, `${right} `) >= MIN_LINK_SIMILARITY
+			);
+			expect(bodiesAreSimilarEnoughToLink(left, right)).toBe(similar);
+		}
+		expect(bodiesAreSimilarEnoughToLink(...copies[0])).toBe(true);
 	});
 
 	it('keeps caller ceilings and exact-copy behavior after a permissive result is cached', () => {

@@ -88,11 +88,28 @@ export function passageWordCount(text: string): number {
 	return text.length > MAX_BODY_LENGTH ? Infinity : lyricWords(text).length;
 }
 
-/** Pure lexical facts for discovery, using correspondence's syntax and length guards. */
+/**
+ * Pure lexical facts for discovery, using correspondence's syntax and length guards.
+ *
+ * `words` counts each word. `longestGaps[n]` is the length of the `n` longest
+ * stretches outside the words, the ones before the first and after the last included.
+ */
 export function passageLexicon(text: string) {
-	if (text.length > MAX_BODY_LENGTH) return { wordCount: Infinity, words: new Set<string>() };
-	const words = lyricWords(text);
-	return { wordCount: words.length, words: new Set(words.map((word) => word.text)) };
+	const words = new Map<string, number>();
+	if (text.length > MAX_BODY_LENGTH) return { wordCount: Infinity, words, longestGaps: [0] };
+	const found = lyricWords(text);
+	const gaps: number[] = [];
+	let end = 0;
+	for (const word of found) {
+		words.set(word.text, (words.get(word.text) ?? 0) + 1);
+		gaps.push(word.from - end);
+		end = word.to;
+	}
+	gaps.push(text.length - end);
+	gaps.sort((a, b) => b - a);
+	let total = 0;
+	const longestGaps = [0, ...gaps.map((gap) => (total += gap))];
+	return { wordCount: found.length, words, longestGaps };
 }
 
 function words(body: PassageBody, bodyIndex: number, firstId: number): Word[] {

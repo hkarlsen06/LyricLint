@@ -56,11 +56,12 @@ export const MIN_LINK_SIMILARITY = 0.5;
 /** Keep automatic discovery far below the one-off link aligner's hard ceiling. */
 export const MAX_LINK_DISCOVERY_TOKENS = 400;
 
-interface ComparableBody {
-	wordCount: number;
-	words: ReadonlySet<string>;
+interface ComparableBody extends ReturnType<typeof passageLexicon> {
 	similarities: WeakMap<ComparableBody, number>;
 }
+
+/** Stored for a pair known to miss `MIN_LINK_SIMILARITY` whose score nobody has asked for. */
+const TOO_LITTLE_SHARED = -1;
 
 // Bound retained text as well as body count. Pair scores have weak endpoints,
 // so retiring a body also releases its old comparisons instead of keeping a
@@ -361,6 +362,32 @@ export function alignBodies(bodies: readonly string[]): TextRange[][] {
 }
 
 /**
+ * The most characters `alignPassages` could find these two bodies share.
+ *
+ * It shares words and the gaps between them, nothing else. Every word it shares
+ * pairs one occurrence here with one identical occurrence there, so a word
+ * counts at most as often as the body holding fewer of it. That makes `count`
+ * words at most, however the alignment settles ties. A gap is shared only whole,
+ * only with its exact text in both bodies, and only beside shared words or an
+ * end of the body. Each shared gap but the first follows a shared word of its
+ * own, so there are at most `count + 1`, and they are no longer than that many
+ * of the longest gaps in either body. Zero words in common means zero shared.
+ */
+function sharedTextLimit(left: ComparableBody, right: ComparableBody): number {
+	const [fewer, more] = left.words.size <= right.words.size ? [left, right] : [right, left];
+	let count = 0;
+	let characters = 0;
+	for (const [word, occurrences] of fewer.words) {
+		const common = Math.min(occurrences, more.words.get(word) ?? 0);
+		count += common;
+		characters += common * word.length;
+	}
+	if (count === 0) return 0;
+	const gaps = (body: ComparableBody): number => body.longestGaps[count + 1];
+	return characters + Math.min(gaps(left), gaps(right));
+}
+
+/**
  * The fraction of the shorter body already shared by two possible copies.
  *
  * It deliberately uses `alignPassages`, so the words a discovery score calls
@@ -372,6 +399,16 @@ export function linkBodySimilarity(
 	left: string,
 	right: string,
 	options: { maxTokens?: number } = {}
+): number {
+	return bodySimilarity(left, right, options, false);
+}
+
+/** `decisionOnly` lets a pair that cannot reach the threshold answer without its score. */
+function bodySimilarity(
+	left: string,
+	right: string,
+	options: { maxTokens?: number },
+	decisionOnly: boolean
 ): number {
 	if (left.length === 0 || right.length === 0) {
 		return 0;
@@ -391,32 +428,28 @@ export function linkBodySimilarity(
 	// body it reads first, and the shorter length has no direction either. A score
 	// is therefore stored under one body and read from both.
 	let similarity = leftBody.similarities.get(rightBody) ?? rightBody.similarities.get(leftBody);
-	if (similarity === undefined) {
-		// Without one common lexical word, no passage can correspond. This is a
-		// rejection only; a shared word still needs the full ambiguity-aware
-		// alignment before it can count towards similarity.
-		const smaller = leftBody.words.size <= rightBody.words.size ? leftBody.words : rightBody.words;
-		const larger = smaller === leftBody.words ? rightBody.words : leftBody.words;
-		let sharesWord = false;
-		for (const word of smaller) {
-			if (larger.has(word)) {
-				sharesWord = true;
-				break;
-			}
+	if (similarity === undefined || (similarity === TOO_LITTLE_SHARED && !decisionOnly)) {
+		const shorter = Math.min(left.length, right.length);
+		// A rejection only: a pair that could still qualify needs the full
+		// ambiguity-aware alignment before anything counts towards similarity.
+		const limit = sharedTextLimit(leftBody, rightBody) / shorter;
+		if (limit === 0) {
+			similarity = 0;
+		} else if (decisionOnly && limit < MIN_LINK_SIMILARITY) {
+			similarity = TOO_LITTLE_SHARED;
+		} else {
+			const passages = alignPassages([
+				{ header: 0, from: 0, text: left },
+				{ header: 1, from: 0, text: right }
+			]);
+			const shared = passages.reduce(
+				(total, passage) => total + passage.members[0].to - passage.members[0].from,
+				0
+			);
+			similarity = shared / shorter;
 		}
-		if (!sharesWord) {
-			leftBody.similarities.set(rightBody, 0);
-			return 0;
-		}
-		const passages = alignPassages([
-			{ header: 0, from: 0, text: left },
-			{ header: 1, from: 0, text: right }
-		]);
-		const shared = passages.reduce(
-			(total, passage) => total + passage.members[0].to - passage.members[0].from,
-			0
-		);
-		similarity = shared / Math.min(left.length, right.length);
+		// A score replaces the refusal stored for the same pair in the other order.
+		rightBody.similarities.delete(leftBody);
 		leftBody.similarities.set(rightBody, similarity);
 	}
 	return similarity;
@@ -428,7 +461,7 @@ export function bodiesAreSimilarEnoughToLink(
 	right: string,
 	options: { maxTokens?: number } = {}
 ): boolean {
-	return linkBodySimilarity(left, right, options) >= MIN_LINK_SIMILARITY;
+	return bodySimilarity(left, right, options, true) >= MIN_LINK_SIMILARITY;
 }
 
 /**
