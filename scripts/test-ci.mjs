@@ -1,8 +1,8 @@
 /**
  * Runs every CI gate for the current commit on GitHub, without deploying.
  *
- * The commit goes to a throwaway `ci/<sha>` branch, which is removed when the
- * run ends. The repository is public, so the commit is visible there.
+ * The commit goes to a throwaway `ci/<sha>-<time>` branch, which is removed when
+ * the run ends. The repository is public, so the commit is visible there.
  */
 import { execFileSync } from 'node:child_process';
 import { RELEASE_GATES } from './ci-jobs.mjs';
@@ -18,8 +18,9 @@ if (capture('git', ['status', '--porcelain'])) {
 }
 
 const revision = capture('git', ['rev-parse', 'HEAD']);
-const branch = `ci/${revision.slice(0, 12)}`;
 const started = Date.now();
+// Unique per invocation, so an earlier run of this commit is never read as this one.
+const branch = `ci/${revision.slice(0, 12)}-${started}`;
 let runId;
 
 function readRun() {
