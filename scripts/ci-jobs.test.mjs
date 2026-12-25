@@ -74,6 +74,15 @@ test('a superseded or endless wait never reports success', async () => {
 	await assert.rejects(waitForJobs(['a', 'b'], { wait, readJobs, attempts: 3 }), /Gave up.*: b\./);
 });
 
+test('a dropped supersede check does not fail a green wait', async () => {
+	let reads = 0;
+	const readJobs = async () => succeeded(reads++ ? ['a'] : []);
+	const shouldStop = async () => {
+		throw new Error('HTTP 502');
+	};
+	assert.equal(await waitForJobs(['a'], { wait, readJobs, shouldStop }), true);
+});
+
 test('rides out a dropped API request but not an outage', async () => {
 	let reads = 0;
 	const readJobs = async () => {

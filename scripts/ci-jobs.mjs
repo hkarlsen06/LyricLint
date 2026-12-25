@@ -74,7 +74,8 @@ export async function waitForJobs(
 			pending = pendingJobs(names, jobs);
 			if (pending.length === 0) return true;
 		}
-		if (await shouldStop()) return false;
+		// A failed check says nothing about this run, so keep waiting and ask again.
+		if (await shouldStop().catch(() => false)) return false;
 		await wait();
 	}
 	throw new Error(`Gave up waiting for CI jobs: ${pending.join(', ')}.`);
