@@ -383,7 +383,7 @@
 				aria-label="Audio details"
 				aria-expanded={detailsVisible}
 				aria-controls={detailsId}
-				disabled={!!sync?.active}
+				disabled={!!sync?.active || !!retime}
 				onclick={() => (detailsOpen = !detailsOpen)}
 			>
 				Audio

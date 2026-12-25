@@ -956,6 +956,10 @@ describe('MediaStrip', () => {
 		).toHaveLength(0);
 		// The track name gives its room to the question, as it does to a run.
 		expect(page.getByText('track.mp3').elements()).toHaveLength(0);
+		// The question holds the details open, so the phone's disclosure is locked.
+		// Read from the DOM: at this width it is not displayed.
+		const disclosure = document.querySelector<HTMLButtonElement>('.media-strip__disclosure')!;
+		expect(disclosure.disabled).toBe(true);
 
 		await page.getByRole('button', { name: 'Restore previous' }).click();
 
@@ -963,6 +967,7 @@ describe('MediaStrip', () => {
 		await expect.element(page.getByRole('button', { name: 'Retime lyrics' })).toBeVisible();
 		await expect.element(page.getByText('track.mp3')).toBeVisible();
 		expect(page.getByRole('group', { name: 'Sync stopped early' }).elements()).toHaveLength(0);
+		expect(disclosure.disabled).toBe(false);
 	});
 
 	it('keeps the new timing on the other answer, and counts one line as one', async () => {
