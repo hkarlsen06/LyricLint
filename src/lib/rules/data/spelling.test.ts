@@ -82,6 +82,7 @@ describe('standardized spelling data', () => {
 	it('models cousin, tool, regional, and meaning exceptions', () => {
 		expect(replacements('My cuz fixed the garden hoe')).toEqual([]);
 		expect(replacements('Cuz I know that hoe')).toEqual(["'Cause", 'ho']);
+		expect(replacements('Cuz I told my cuz')).toEqual(["'Cause"]);
 		expect(replacements('I sharpened my hoe')).toEqual([]);
 		expect(replacements('Stay til sunrise', 'en-US')).toEqual(["'til"]);
 		expect(replacements('Stay til sunrise', 'en-GB')).toEqual([]);

@@ -288,12 +288,12 @@ export const standardizedSpellings: readonly StandardizedSpelling[] = [
 		pattern: word('cuz'),
 		exceptionDescription: '`cuz` remains valid when it means cousin.',
 		isException: (context) =>
-			/\b(?:my|your|his|her|our|their|little|big|favorite|favourite)\s+cuz\b/u.test(
-				nearby(context)
+			/\b(?:my|your|his|her|our|their|little|big|favorite|favourite)\s+$/iu.test(
+				context.text.slice(0, context.from)
 			),
 		isSufficientContext: (context) =>
 			isEnglishLanguage(context.language) &&
-			/\bcuz\s+(?:i|you|we|they|he|she|it|the|a|an)\b/u.test(nearby(context))
+			/^cuz\s+(?:i|you|we|they|he|she|it|the|a|an)\b/iu.test(context.text.slice(context.from))
 	},
 	{
 		preferred: ['okay'],
