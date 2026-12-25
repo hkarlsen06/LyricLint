@@ -58,6 +58,11 @@
 			return;
 
 		pendingNavigation = navigation;
+		// The editor's code is asked for only once the workbench has mounted, which
+		// on a slow link is one more round trip behind the splash. Fetch it beside
+		// the route instead. A failure is left for the editor's own import to report.
+		if (navigation.to.route.id === workbenchRoute)
+			void import('#lib/editor/create-editor.js').catch(() => {});
 		void navigation.complete.then(
 			() => {
 				if (pendingNavigation === navigation && (page.error || page.route.id !== workbenchRoute)) {

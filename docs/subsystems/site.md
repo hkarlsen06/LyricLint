@@ -33,7 +33,8 @@ Touches: `src/routes/(site)/+page.svelte`, `src/routes/(site)/+layout.svelte`,
   history, skips the splash because the guide remains mounted; so does browsing between
   `/docs/` pages, whose frame and sidebar stay mounted. Entering or leaving either section
   still uses it. Query and fragment changes within a page do not start it. The destination loads
-  concurrently and releases the splash on navigation completion. The workbench additionally
+  concurrently and releases the splash on navigation completion. The workbench's editor code is
+  requested with the route, not after it mounts. The workbench additionally
   waits for editor readiness, storage/editor failure, or its another-tab notice. Release waits
   visually for the spring and radial explosion to finish, including fast cached navigations.
   New input dismisses it immediately; a superseding route owns its own readiness wait.
