@@ -341,10 +341,8 @@ describe('assistant answer streaming', () => {
 	 * missing from the transcript for good. Only an *open* block can hold any:
 	 * a close already forces its own publish.
 	 *
-	 * What the turn finally resolves to is deliberately not asserted here. The
-	 * worker leaves a narration block open on a tool round, and what the reader
-	 * does with that is a separate question from whether the text reached the
-	 * surface before the calls did.
+	 * The Worker leaves that narration block open on a tool round, and the turn
+	 * still resolves to its calls.
 	 */
 	it('forces the streamed narration through before the tool calls arrive', async () => {
 		const events = [
@@ -370,7 +368,7 @@ describe('assistant answer streaming', () => {
 				})
 		);
 
-		await askAssistant({
+		const turn = await askAssistant({
 			chatId: 'chat-tools',
 			messages: [{ role: 'user', content: 'Check my draft.' }],
 			clientRuleSetVersion: 'v2',
@@ -378,7 +376,7 @@ describe('assistant answer streaming', () => {
 			toolsAvailable: true,
 			fetcher,
 			onProgress: progress
-		}).catch(() => undefined);
+		});
 
 		// Both deltas land within one throttle window, so only the forced publish
 		// carries the second one.
@@ -386,6 +384,7 @@ describe('assistant answer streaming', () => {
 			scope: 'general',
 			blocks: [{ kind: 'general', text: "Let me read the 'scribe.", ruleIds: [], sourceIds: [] }]
 		});
+		expect(turn).toMatchObject({ kind: 'tool_calls', calls: [{ name: 'read_scribe' }] });
 	});
 
 	/**

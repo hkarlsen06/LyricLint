@@ -377,13 +377,14 @@ async function readAnswerStream(
 		// outliving a settled turn would abort a controller nothing is reading.
 		clearTimeout(watchdog);
 	}
-	if (!quota || open.length > 0) {
+	if (!quota) {
 		throw new AssistantError('provider_error', 'The answer stream did not finish.');
 	}
+	// The Worker sends no `block_done` for narration that leads into tool calls.
 	if (toolCalls && providerItems !== undefined) {
 		return { kind: 'tool_calls', calls: toolCalls, providerItems, quota };
 	}
-	if (!requestId || !scope) {
+	if (open.length > 0 || !requestId || !scope) {
 		throw new AssistantError('provider_error', 'The answer stream did not finish.');
 	}
 	return { kind: 'answer', requestId, assistant: { scope, blocks: closed }, quota };
