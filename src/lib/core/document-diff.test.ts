@@ -19,6 +19,12 @@ describe('diffDocuments', () => {
 		expect(changed.segments).toEqual([{ kind: 'shared', text: current.split('\n')[0] }]);
 	});
 
+	test('a line appended at the end leaves the line above it unchanged', () => {
+		const diff = diffDocuments('One', 'One\nTwo');
+		expect(diff).toMatchObject({ changedLines: 0, addedLines: 1 });
+		expect(diff.hunks[0].notes).toEqual([]);
+	});
+
 	test('byte-identical texts report identical and no hunks', () => {
 		const text = '[Verse 1]\nHello world';
 		const diff = diffDocuments(text, text);

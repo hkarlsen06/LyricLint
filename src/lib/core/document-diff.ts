@@ -305,7 +305,7 @@ function buildChangeRows(
 		lineBreakNotes = [];
 	};
 
-	for (const segment of segments) {
+	for (const [position, segment] of segments.entries()) {
 		if (segment.kind === 'shared') {
 			const parts = segment.text.split('\n');
 			for (let index = 0; index < parts.length; index += 1) {
@@ -340,9 +340,14 @@ function buildChangeRows(
 			if (deletedParts[index].length > 0) pushChange(deletedParts[index], '');
 		}
 		const insertedParts = segment.inserted.split('\n');
+		const next = segments[position + 1];
+		// Text appended as whole new lines gets rows of its own and leaves the line
+		// above as it was. A split line, or a new empty last line, has only the note.
+		const needsBreakNote =
+			(next?.kind === 'shared' && !next.text.startsWith('\n')) || insertedParts.at(-1) === '';
 		for (let index = 0; index < insertedParts.length; index += 1) {
 			if (index > 0) {
-				if (hasShared) lineBreakNotes.push('Line break added');
+				if (hasShared && needsBreakNote) lineBreakNotes.push('Line break added');
 				closeRow('inserted');
 				at += 1;
 				line += 1;
