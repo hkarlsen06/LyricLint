@@ -93,6 +93,45 @@ function visibleRange(
 	};
 }
 
+/** Write a section's header legend from its voices, keeping names the roster does not know. */
+function rewriteLegend(
+	document: ConversionDocument,
+	section: SectionRecord,
+	performers: readonly PerformerRecord[]
+): void {
+	const parsed = parseDocument(section.header).sections[0]?.header;
+	if (!parsed) return;
+	const bySlot = new Map(
+		document.voices
+			.filter(
+				(voice) =>
+					voice.sectionId === section.id &&
+					voice.styleSlot &&
+					(voice.performerIds.length || voice.rawNameText)
+			)
+			.map((voice) => [voice.styleSlot!, voice])
+	);
+	const legend = serializeLegend(
+		[...bySlot]
+			.sort(([left], [right]) => left - right)
+			.map(([styleSlot, voice]) => ({
+				styleSlot,
+				members: voice.performerIds.length
+					? voice.performerIds
+							.map((id) => performers.find((performer) => performer.id === id)?.displayName)
+							.filter((name) => name !== undefined)
+					: [decodeLegendText(voice.rawNameText!)]
+			}))
+	);
+	const label = section.header
+		.slice(
+			parsed.from + 1,
+			parsed.legendRange ? section.header.indexOf(':', parsed.from) : parsed.to - 1
+		)
+		.trimEnd();
+	section.header = `${section.header.slice(0, parsed.from)}[${label}${legend ? `: ${legend}` : ''}]${section.header.slice(parsed.to)}`;
+}
+
 /** Reorder only after an explicit structural edit, preserving existing ties. */
 function orderSyntax(
 	document: ConversionDocument,
@@ -376,36 +415,7 @@ export function resolveDecision(
 				};
 			});
 			for (const section of next.sections)
-				if (affected.has(section.id)) {
-					const groups = next.voices.filter(
-						(voice) =>
-							voice.sectionId === section.id &&
-							voice.styleSlot &&
-							(voice.performerIds.length || voice.rawNameText)
-					);
-					const unique = [
-						...new Map(groups.map((voice) => [voice.styleSlot!, voice])).values()
-					].sort((a, b) => a.styleSlot! - b.styleSlot!);
-					const legend = serializeLegend(
-						unique.map((voice) => ({
-							styleSlot: voice.styleSlot!,
-							members: voice.performerIds.length
-								? voice.performerIds
-										.map((id) => context?.performers.find((entry) => entry.id === id)?.displayName)
-										.filter((name): name is string => name !== undefined)
-								: [decodeLegendText(voice.rawNameText!)]
-						}))
-					);
-					const parsed = parseDocument(section.header).sections[0]?.header;
-					if (!parsed) continue;
-					const label = section.header
-						.slice(
-							parsed.from + 1,
-							parsed.legendRange ? section.header.indexOf(':', parsed.from) : parsed.to - 1
-						)
-						.trimEnd();
-					section.header = `${section.header.slice(0, parsed.from)}[${label}${legend ? `: ${legend}` : ''}]${section.header.slice(parsed.to)}`;
-				}
+				if (affected.has(section.id)) rewriteLegend(next, section, context?.performers ?? []);
 			break;
 		}
 		case 'setContentKind':
@@ -930,32 +940,8 @@ export function resolveDecision(
 				orderSyntax(next, wrapper.id);
 				next.voices.push({ ...voice, wrapperId: wrapper.id });
 			} else next.voices.push(voice);
-			if (slot && action.performerIds.length) {
-				const groups = next.voices.filter(
-					(entry) => entry.sectionId === section.id && entry.styleSlot && entry.performerIds.length
-				);
-				const unique = [...new Map(groups.map((entry) => [entry.styleSlot!, entry])).values()].sort(
-					(a, b) => a.styleSlot! - b.styleSlot!
-				);
-				const parsed = parseDocument(section.header).sections[0]?.header;
-				if (parsed) {
-					const legend = serializeLegend(
-						unique.map((entry) => ({
-							styleSlot: entry.styleSlot!,
-							members: entry.performerIds
-								.map((id) => context!.performers.find((performer) => performer.id === id)!)
-								.filter(Boolean)
-						}))
-					);
-					const label = section.header
-						.slice(
-							parsed.from + 1,
-							parsed.legendRange ? section.header.indexOf(':', parsed.from) : parsed.to - 1
-						)
-						.trimEnd();
-					section.header = `${section.header.slice(0, parsed.from)}[${label}: ${legend}]${section.header.slice(parsed.to)}`;
-				}
-			}
+			if (slot && action.performerIds.length)
+				rewriteLegend(next, section, context?.performers ?? []);
 			break;
 		}
 		default:

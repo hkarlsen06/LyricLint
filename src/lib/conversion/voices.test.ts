@@ -109,6 +109,27 @@ describe('projected performer attribution', () => {
 		).toEqual([['ivo']]);
 	});
 
+	it('keeps an unrostered name in the header when another voice is assigned', () => {
+		const { model, projection } = projected('[Verse: Somebody]\nOne two\nThree four');
+		const at = projection.text.indexOf('Three');
+		const result = resolveDecision(
+			model,
+			projection,
+			{
+				kind: 'assignVoice',
+				sectionId: model.sections[0]!.id,
+				range: { from: at, to: at + 'Three four'.length },
+				performerIds: ['mira']
+			},
+			{ performers }
+		);
+		if (!result.ok) throw new Error(result.refusal.message);
+		expect(renderProfile(result.value.document, 'genius')).toMatchObject({
+			ok: true,
+			value: { text: '[Verse: Somebody & <i>Mira</i>]\nOne two\n<i>Three four</i>' }
+		});
+	});
+
 	it('keeps joint section and secondary groups independent across sections and annotations', () => {
 		const { projection, ranges } = projected(
 			'[Verse: Mira & <i>Noor</i>]\nMira <i>[Noor](123456)</i>\n\n[Chorus: Mira & Noor]\nTogether'
