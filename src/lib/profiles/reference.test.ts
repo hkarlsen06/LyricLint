@@ -6,7 +6,11 @@ import { ruleReferenceFromSlug, ruleReferences } from '#lib/rules/reference.js';
 import { profileSourceRegistry } from './sources.js';
 import { profileGuidelines } from './coverage.js';
 import { musixmatchPolicyCases } from './policy-cases.js';
-import { musixmatchReferenceCorpus, profileGuidelineTopic } from './reference.server.js';
+import {
+	musixmatchReferenceCorpus,
+	profileGuidelineProse,
+	profileGuidelineTopic
+} from './reference.server.js';
 import { referenceTopics } from '#lib/reference/topics.js';
 
 describe('Musixmatch public policy reference', () => {
@@ -52,11 +56,16 @@ describe('Musixmatch public policy reference', () => {
 		for (const claim of profileGuidelines) {
 			expect(referenceTopics.some((topic) => topic.id === profileGuidelineTopic(claim))).toBe(true);
 			const entry = corpus.find((candidate) => candidate.id === claim.id)!;
-			expect(entry.passages).toContain(claim.limit);
+			expect(entry.passages).toContain(profileGuidelineProse(claim.limit));
 			expect(entry.relatedRuleIds).toEqual(claim.ruleIds);
 			for (const rule of claim.ruleIds)
 				expect(corpus.some((candidate) => candidate.id === rule)).toBe(true);
 		}
+	});
+
+	it('shows source names in search text, never the Markdown locators', () => {
+		for (const entry of musixmatchReferenceCorpus())
+			expect([entry.summary, ...entry.passages].join('\n'), entry.id).not.toMatch(/\]\[|\[MXM-/u);
 	});
 
 	it('finds an unresolved header literal in the actual Musixmatch projection parser', () => {

@@ -1,6 +1,10 @@
 import { profileGuidelines } from './coverage.js';
 import { getProfileSource } from './sources.js';
-import { profileGuidelineTopic, profileGuidelineTitle } from './reference-topics.js';
+import {
+	profileGuidelineTopic,
+	profileGuidelineTitle,
+	profileGuidelineProse
+} from './reference-topics.js';
 export {
 	profileGuidelineTopic,
 	profileGuidelineTitle,
@@ -28,11 +32,11 @@ export function musixmatchReferenceCorpus(): ReferenceDocument[] {
 				topicTitle: topicTitle(topic),
 				title: profileGuidelineTitle(entry),
 				href: `/guidelines/musixmatch/${topic}/#${entry.id.toLowerCase()}`,
-				summary: entry.statement,
+				summary: profileGuidelineProse(entry.statement),
 				passages: [
-					entry.statement,
-					entry.limit,
-					entry.topic,
+					profileGuidelineProse(entry.statement),
+					profileGuidelineProse(entry.limit),
+					profileGuidelineProse(entry.topic),
 					entry.handling,
 					...entry.languages,
 					...entry.sourceIds.flatMap((id) => {
