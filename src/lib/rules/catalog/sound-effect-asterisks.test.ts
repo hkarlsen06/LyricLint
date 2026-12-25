@@ -23,6 +23,12 @@ describe('sound-effect.asterisks', () => {
 		);
 	});
 
+	it('names square brackets when the line sound is bracketed', () => {
+		const [finding] = checkRule(rule, '[Verse]\nA door slams [laughs]');
+		expect(finding?.explanation).toContain('in the square brackets');
+		expect(finding?.explanation).toContain('replace the brackets.');
+	});
+
 	it('treats a sound-shaped header as notation and replaces the complete header', () => {
 		const text = '[applause]\nA line';
 		const [finding] = checkRule(rule, text);

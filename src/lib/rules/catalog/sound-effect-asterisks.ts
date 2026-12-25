@@ -27,11 +27,12 @@ export const soundEffectAsterisksRule: RuleDefinition = {
 						const sound =
 							match.groups.braceSound ?? match.groups.bracketSound ?? match.text.slice(1, -1);
 						const replacement = `*${sound}*`;
+						const braced = match.text.startsWith('{');
 						return diagnostic(
 							this,
 							match,
 							'Use asterisks around this likely sound effect.',
-							'The words in the curly braces look like a sound effect, and Genius writes those between asterisks. Check that this is a sound and not a lyric before you replace the braces.',
+							`The words in the ${braced ? 'curly braces' : 'square brackets'} look like a sound effect, and Genius writes those between asterisks. Check that this is a sound and not a lyric before you replace the ${braced ? 'braces' : 'brackets'}.`,
 							[
 								replacementFix(
 									context,
