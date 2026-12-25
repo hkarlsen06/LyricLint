@@ -570,12 +570,10 @@
 		};
 	});
 
-	async function lintWithHarper(
-		request: Parameters<HarperDiagnosticProvider['lint']>[0],
-		generation: number
-	): Promise<Diagnostic[]> {
+	/** The provider for the current page lifetime, imported on first use. */
+	async function currentHarperProvider(): Promise<HarperDiagnosticProvider | undefined> {
 		const signal = harperLifetime.signal;
-		if (signal.aborted) return [];
+		if (signal.aborted) return undefined;
 		const provider =
 			harperProvider ??
 			ownedHarperProvider ??
@@ -586,7 +584,27 @@
 					() => harperLifetime.signal
 				));
 			})));
-		if (destroyed || signal.aborted || generation !== harperRequest || !provider) return [];
+		return destroyed || signal.aborted ? undefined : provider;
+	}
+
+	/**
+	 * Load the engine while the debounce runs, so the first answer waits for one
+	 * of them rather than both. A failure stays with the shared attempt, and the
+	 * lint that follows reports it.
+	 */
+	function prepareHarper(): void {
+		currentHarperProvider().then(
+			(provider) => provider?.prepare?.(),
+			() => undefined
+		);
+	}
+
+	async function lintWithHarper(
+		request: Parameters<HarperDiagnosticProvider['lint']>[0],
+		generation: number
+	): Promise<Diagnostic[]> {
+		const provider = await currentHarperProvider();
+		if (!provider || generation !== harperRequest) return [];
 		return provider.lint(request);
 	}
 
@@ -726,6 +744,7 @@
 		}
 
 		harperPending = true;
+		prepareHarper();
 		const language = controller.language;
 		const profile = snapshot.conversion?.profile ?? 'genius';
 		const { languageRanges } = projectionPolicyContext(snapshot);

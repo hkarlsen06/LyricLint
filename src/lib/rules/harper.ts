@@ -76,6 +76,8 @@ interface HarperDiagnosticRequest {
 }
 
 export interface HarperDiagnosticProvider {
+	/** Start loading the engine for a lint that is about to follow. Reports nothing itself. */
+	prepare?(): void;
 	lint(request: HarperDiagnosticRequest): Promise<Diagnostic[]>;
 	dispose(): Promise<void>;
 }
@@ -599,8 +601,9 @@ export async function createWorkerEngine(
  * Create one browser-worker-backed Harper provider.
  *
  * Construction does not fetch or instantiate the WASM module. The first
- * eligible English document triggers that work, so every other language keeps
- * the existing lightweight local rule path.
+ * eligible English document triggers that work, through `prepare` when its lint
+ * is scheduled or through the lint itself, so every other language keeps the
+ * existing lightweight local rule path.
  */
 export function createHarperDiagnosticProvider(
 	createEngine: HarperEngineFactory = createWorkerEngine,
@@ -633,6 +636,12 @@ export function createHarperDiagnosticProvider(
 	}
 
 	return {
+		prepare() {
+			if (lifetime.signal.aborted) return;
+			// The lint that follows awaits this same attempt, so it reports a failure
+			// or a cancellation exactly as if it had started the load itself.
+			engine().catch(() => undefined);
+		},
 		lint(request) {
 			const result = lintTail.then(async () => {
 				if (

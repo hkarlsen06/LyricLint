@@ -125,3 +125,73 @@ test('retains true empty coverage and the ready engine across a canceled departu
 	expect(createEngine).toHaveBeenCalledOnce();
 	await view.unmount();
 });
+
+/** A workspace whose Harper import and engine are counted, with nothing real behind them. */
+function countedHarper(createEngine: () => Promise<never>) {
+	const engine = vi.fn(createEngine);
+	const loadHarper = vi.fn(async () => ({
+		createHarperDiagnosticProvider: (
+			...[, ownerSignal]: Parameters<typeof createHarperDiagnosticProvider>
+		) => createHarperDiagnosticProvider(engine, ownerSignal)
+	}));
+	return { engine, loadHarper };
+}
+
+test('starts loading the engine when a lint is scheduled, before its debounce ends', async () => {
+	const native = await import('#lib/rules/engine.js');
+	const { controller } = createTestWorkbench({ text: '[Verse]\nshort line' });
+	controller.setLanguage('en');
+	const { engine, loadHarper } = countedHarper(() => new Promise<never>(() => {}));
+	// The debounce never ends here, so only the schedule itself can load anything.
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	await render(Workspace, {
+		controller,
+		editorComponent: MockEditorPane,
+		loadHarper,
+		loadNativeRules: async () => native
+	});
+	await vi.waitFor(() => expect(engine).toHaveBeenCalledOnce());
+	expect(loadHarper).toHaveBeenCalledOnce();
+});
+
+test.each([
+	['another language', 'fr', '[Couplet]\nDes mots en français', true],
+	['an empty document', 'en', '', true],
+	['grammar checking turned off', 'en', '[Verse]\nshort line', false]
+])('never loads Harper for %s', async (_name, language, text, enabled) => {
+	const { controller } = createTestWorkbench({ text });
+	controller.setLanguage(language);
+	if (!enabled) controller.setGrammarCheckEnabled(false);
+	const { engine, loadHarper } = countedHarper(() => new Promise<never>(() => {}));
+	await render(Workspace, { controller, editorComponent: MockEditorPane, loadHarper });
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	expect(loadHarper).not.toHaveBeenCalled();
+	expect(engine).not.toHaveBeenCalled();
+});
+
+test('a failed early load is reported once, by the lint that needed it', async () => {
+	const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const unhandled = vi.fn((event: PromiseRejectionEvent) => event.preventDefault());
+	window.addEventListener('unhandledrejection', unhandled);
+	try {
+		const { controller } = createTestWorkbench({ text: '[Verse]\nshort line' });
+		controller.setLanguage('en');
+		const { engine, loadHarper } = countedHarper(async () => {
+			throw new Error('connection lost');
+		});
+		await render(Workspace, { controller, editorComponent: MockEditorPane, loadHarper });
+		await waitFor(() =>
+			expect(error).toHaveBeenCalledWith(
+				'Harper grammar checking is unavailable.',
+				expect.objectContaining({ message: 'connection lost' })
+			)
+		);
+		expect(controller.snapshot.checksPending).toBeUndefined();
+		expect(error).toHaveBeenCalledOnce();
+		expect(engine).toHaveBeenCalledOnce();
+		expect(unhandled).not.toHaveBeenCalled();
+	} finally {
+		window.removeEventListener('unhandledrejection', unhandled);
+		error.mockRestore();
+	}
+});

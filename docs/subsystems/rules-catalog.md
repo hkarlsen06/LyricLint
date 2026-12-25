@@ -207,6 +207,9 @@ Touches: `src/lib/build/harper-wasm.ts`, `src/lib/rules/catalog/`, `src/lib/rule
   frame unpacks to `harper-thesaurus/thesaurus.txt`. Then update the version, sizes and hashes in
   `harper-wasm.ts`, and compare findings between the published and built files. Two published
   engines can disagree too: Harper's chunk cache uses a random hash seed. Compare them as a control.
+- Workspace calls the provider's optional `prepare` when it schedules a lint, so the engine loads during
+  the 250 ms debounce. It loads only where that lint would, and reports nothing: the lint awaits the same
+  attempt and owns its failure or cancellation. `harper-owner.svelte.test.ts` pins this.
 - Pending Harper engine imports belong to the provider's lifetime. Disposal cancels
   construction, and `beforeunload` cancels that initialization attempt before WebKit
   stops allowing the old document to create workers or fetch WASM. `pagehide` is too
