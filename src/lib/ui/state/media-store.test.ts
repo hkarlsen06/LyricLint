@@ -402,6 +402,38 @@ describe('media store across sessions', () => {
 		expect(media.pendingName).toBe('newer.mp3');
 	});
 
+	// A slow file (cloud or network) is still being read when the draft changes.
+	it('never attaches one draft’s file to the draft opened while it was being read', async () => {
+		let release = (): void => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		let reading = false;
+		const file = new File([''], 'older.mp3', { type: 'audio/mpeg' });
+		const handle = {
+			...fakeHandle(file, 'granted'),
+			async getFile() {
+				reading = true;
+				await gate;
+				return file;
+			}
+		} as FileSystemFileHandle;
+		const repository = createInMemoryMediaRepository();
+		await repository.attach({ draftId: 'draft-1', name: file.name, handle });
+		let draftId = 'draft-1';
+		const { media, player } = setup({ repository, draftId: () => draftId });
+
+		const older = media.openFor('draft-1');
+		await vi.waitFor(() => expect(reading).toBe(true));
+		draftId = 'draft-2';
+		await media.openFor('draft-2');
+		release();
+		await older;
+
+		expect(player.attached).toBe(false);
+		expect(await repository.get('draft-2')).toBeUndefined();
+	});
+
 	it('keeps a local file record saying so, so nothing has to guess later', async () => {
 		const { media, repository } = setup();
 		await media.attachFile(new File([''], 'track.mp3'));

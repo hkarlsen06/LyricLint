@@ -1375,10 +1375,21 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 				// A permission already granted for this origin needs no gesture, so the
 				// track simply comes back where it was left. Anything else waits to be
 				// asked. `adopt` carries the position through either path.
-				if (!pendingHandle?.queryPermission) return;
+				const handle = pendingHandle;
+				if (!handle?.queryPermission) return;
+				// Reading a file can outlast a draft switch, or a press that replaced
+				// the pending row, and this file must not land on what came after.
+				const attachment = attachGeneration;
+				const superseded = () =>
+					generation !== openGeneration ||
+					attachment !== attachGeneration ||
+					pendingHandle !== handle;
 				try {
-					if ((await pendingHandle.queryPermission({ mode: 'read' })) !== 'granted') return;
-					adopt(await pendingHandle.getFile(), pendingHandle);
+					if ((await handle.queryPermission({ mode: 'read' })) !== 'granted') return;
+					if (superseded()) return;
+					const file = await handle.getFile();
+					if (superseded()) return;
+					adopt(file, handle);
 				} catch {
 					// Leave it pending; the press will report what went wrong.
 				}
