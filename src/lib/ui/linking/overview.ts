@@ -117,8 +117,8 @@ export function overviewOf(
 		const key = ticked.map((section) => section.id).join(',');
 		if (available.some((row) => row.key === key)) return;
 		for (const section of ticked) covered.add(section.id);
-		const fact = reviewFact(model, false);
 		const state = reviewState(model, model.initial);
+		const fact = reviewFact(model, false, state);
 		const similar = model.units.filter(
 			(unit) => !model.initial.includes(unit.key) && (!unit.primary || unit.elsewhere)
 		);

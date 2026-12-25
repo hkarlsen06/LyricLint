@@ -574,11 +574,14 @@ export interface ReviewFact {
 }
 
 /** `3 choruses, 2 lines differ`: the one fact an overview row states about a set. */
-export function reviewFact(model: ReviewModel, linked: boolean): ReviewFact {
-	const state = reviewState(
+export function reviewFact(
+	model: ReviewModel,
+	linked: boolean,
+	state = reviewState(
 		model,
 		linked ? model.units.filter((unit) => unit.home).map((unit) => unit.key) : model.initial
-	);
+	)
+): ReviewFact {
 	const count = sectionCount(state.selected);
 	const empty = state.selected.filter((section) => section.empty);
 	if (!state.comparable) return { text: `${count}, too long to compare`, identical: false };
