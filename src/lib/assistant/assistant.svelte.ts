@@ -753,31 +753,17 @@ export function createAssistantState(deps: AssistantDeps) {
 	): Promise<void> {
 		const assistantMessageId = toolSession?.assistantMessageId;
 		if (!assistantMessageId) return;
-		const settled = (proposal: AssistantProposalRecord): AssistantProposalRecord => {
-			if (status === 'failed') {
-				const failed: AssistantProposalRecord = { ...proposal, status };
-				if (reason) failed.reason = reason;
-				return failed;
-			}
-			const offered: AssistantProposal = {
-				id: proposal.id,
-				anchor: proposal.anchor,
-				replacement: proposal.replacement,
-				note: proposal.note
-			};
-			if (proposal.applyTo) offered.applyTo = proposal.applyTo;
-			return status === 'applied'
-				? { ...offered, status: 'applied' }
-				: { ...offered, status: 'rejected' };
-		};
 		await updateLatestTurn(assistantMessageId, (calls) =>
 			calls.map((call) =>
 				call.name === 'propose_edits'
 					? {
 							...call,
-							proposals: call.proposals.map((proposal) =>
-								proposal.id === id && proposal.status === 'pending' ? settled(proposal) : proposal
-							)
+							proposals: call.proposals.map((proposal): AssistantProposalRecord => {
+								if (proposal.id !== id || proposal.status !== 'pending') return proposal;
+								return status === 'failed' && reason
+									? { ...proposal, status, reason }
+									: { ...proposal, status };
+							})
 						}
 					: call
 			)
