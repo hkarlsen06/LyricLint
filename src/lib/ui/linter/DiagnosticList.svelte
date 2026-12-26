@@ -149,10 +149,6 @@
 		onAnnounce?: (message: string) => void;
 	} = $props();
 
-	// The panel's reading order is shared with the state that follows it: after a
-	// fix the workbench hands the editor to the diagnostic this list leads with,
-	// so the two may not sort by different rules.
-	const cardKey = diagnosticKey;
 	const activeKey = $derived(active ? activeDiagnosticKey : undefined);
 	// One row per decision. A decision whose findings cannot share a row is keyed
 	// by its one finding's row identity, so it survives edits above it.
@@ -178,7 +174,7 @@
 		if (!first) return undefined;
 		if (members.length > 1) return `${members.length} places`;
 		if (!lineFor) return undefined;
-		return `Line ${lineFor(cardKey(first) === activeKey ? (activeDiagnosticRange?.from ?? first.from) : first.from)}`;
+		return `Line ${lineFor(diagnosticKey(first) === activeKey ? (activeDiagnosticRange?.from ?? first.from) : first.from)}`;
 	}
 
 	// Exactly one row sits expanded at a time, open on one of its places; before
@@ -199,7 +195,7 @@
 		};
 		const opening = (row: Decision | undefined) => row && { row, member: row.members[0]! };
 		return (
-			(activeKey ? find((member) => cardKey(member) === activeKey) : undefined) ??
+			(activeKey ? find((member) => diagnosticKey(member) === activeKey) : undefined) ??
 			(chosenKey ? find((member) => rowKey(member) === chosenKey) : undefined) ??
 			opening(rows.find((row) => row.key === chosenDecision)) ??
 			opening(rows[0])
@@ -759,21 +755,14 @@
 			{@const listKey = row.key}
 			{@const placeKey = `${rowKey(diagnostic)} ${row.members.indexOf(diagnostic)}/${row.members.length}`}
 			<li
-				data-diagnostic-key={cardKey(diagnostic)}
+				data-diagnostic-key={diagnosticKey(diagnostic)}
 				hidden={focusedOnly && row.key !== selectedKey}
 				class:diagnostic-error={diagnostic.severity === 'error'}
 				class:diagnostic-card--expanded={expanded}
-				class:diagnostic-card--active={expanded && cardKey(diagnostic) === activeKey}
+				class:diagnostic-card--active={expanded && diagnosticKey(diagnostic) === activeKey}
 				class:diagnostic-card--settling={row.members.some((member) => settling?.has(member))}
 			>
-				<!--
-					The row is still the control: the button stretches over the whole
-					head, so a press anywhere on the card opens the diagnostic. It no
-					longer *contains* the head, because the meta line ends in a link to
-					the cited source, and an `<a>` inside a `<button>` is neither valid
-					nor reliably pressable. The link lifts above the stretched layer
-					instead, and it is the one place on the card that does something else.
-				-->
+				<!-- The button stretches over the whole row; see `.diagnostic-list__navigate`. -->
 				<div class="diagnostic-list__head">
 					<button
 						type="button"
@@ -1122,7 +1111,7 @@
 	}
 
 	/* The depth answers a press, so it arrives at the control tier's rate rather
-	   than snapping. Only the tone, the shadow and the seams ease. The card's own
+	   than snapping. Only the tone and the shadow ease. The card's own
 	   expansion stays instant, because a height between two documents' worth of
 	   content has no honest intermediate frame. */
 	@keyframes rail-grow {
@@ -1137,8 +1126,7 @@
 		.diagnostic-list > li {
 			transition:
 				background-color var(--duration-fast) var(--ease-out-quart),
-				box-shadow var(--duration-fast) var(--ease-out-quart),
-				border-color var(--duration-fast) var(--ease-out-quart);
+				box-shadow var(--duration-fast) var(--ease-out-quart);
 		}
 	}
 

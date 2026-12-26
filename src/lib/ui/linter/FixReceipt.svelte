@@ -163,10 +163,6 @@
 	.fix-receipt__line,
 	.fix-receipt__more {
 		padding-inline: var(--space-1-5);
-	}
-
-	.fix-receipt__line,
-	.fix-receipt__more {
 		font-variant-numeric: tabular-nums;
 		text-decoration: underline;
 		text-underline-offset: var(--space-0-5);

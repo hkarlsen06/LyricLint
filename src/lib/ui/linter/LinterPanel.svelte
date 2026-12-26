@@ -113,8 +113,6 @@
 		controller.unignoredDecisions.length - controller.reviewDecisions.length
 	);
 
-	// Only blame the filters when they are actually what is hiding something;
-	// an otherwise clean draft should read as clean.
 	// Tagged repeats that are not linked yet, where a Genius draft would raise
 	// `section.unlinked-repeat`. A tag is not text, so no rule can see it: the
 	// linking overview finds these. Comparing stanzas is only worth doing while
@@ -281,19 +279,9 @@
 				Review {controller.profile === 'musixmatch' ? 'Musixmatch' : 'Genius'} lyrics
 			</h2>
 		{/if}
-		<!-- The chips are on screen whenever there is something to filter. They used
-	     to be revealed by pressing the Linter tab a second time from inside the
-	     linter, which is a gesture nobody performs and nothing advertises. It is the
-	     same failure the timestamp gutter had when its control only appeared
-	     under a hovering pointer, and it is worse here because there was no
-	     column to hover: the filters read as a feature the workbench does not
-	     have.
-
-	     What paid for the reveal was space, and the row buys it back by drawing
-	     only the kinds that are there. It also earns its place at rest: the card
-	     dropped the severity *word* in favour of a glyph, so this row is now the
-	     one surface in the workbench that pairs the four marks with their names,
-	     and it hangs directly above the column it is the legend for. -->
+		<!-- Shown whenever there is something to filter, never behind a reveal, and
+     only for the kinds present. It is the one surface pairing the severity marks
+     with their names, above the column it is the legend for. -->
 		{#if chips.length > 0}
 			<div class="linter-panel__filters" role="group" aria-label="Filter diagnostics by severity">
 				{#each chips as filter (filter.value)}
@@ -314,19 +302,10 @@
 			</div>
 		{/if}
 
-		<!-- The whole-document command is a strip of chrome under the tab strip, the
-	     same material as the severity chips that hang above it. The material is
-	     the point, and it took three tries to see why: the panel already spends
-	     `--color-canvas` on the *selected* diagnostic, so a row of bare canvas
-	     here, which is what this was, is the same tone as the open card below
-	     it, and the two merge into one region with a button loose inside it.
-	     Chrome is what the panel means by "not the list": tab strip, chips, this,
-	     and the ignored-rules footer.
-
-	     Command at one end, what it will not touch at the other. That is also
-	     what keeps the row from reading as a lone button in half a row of dead
-	     gutter, which is how the first version of this failed. It is absent, not
-	     disabled, when there is nothing it could do. -->
+		<!-- A strip of chrome, because canvas is the selected card's tone and a
+	     canvas row would merge with the open card below. Command at one end, its
+	     reach at the other; absent, not disabled, when there is nothing it could
+	     do. -->
 		{#if bulk.automatic > 0}
 			{@const rows = controller.reviewDecisions.length}
 			<div class="linter-panel__bulk">
@@ -603,9 +582,6 @@
 		font-size: var(--font-size-sm);
 		text-align: start;
 		cursor: pointer;
-	}
-
-	.linter-panel__recent-draft {
 		flex: 1;
 		min-width: 0;
 	}
@@ -663,8 +639,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		padding: var(--space-1) var(--panel-inset) var(--space-2);
-		border-bottom: 0;
-		margin: 0;
 		gap: var(--space-2);
 		align-items: center;
 		justify-content: space-between;
@@ -686,9 +660,8 @@
 		color: var(--color-accent);
 	}
 
-	/* The shared size floors for a phone's `.button` (responsive-shared.css) used to
-	   outrank the compact height above on specificity. Scoped, this rule ties
-	   them, so the floors are restated here rather than left to stylesheet order. */
+	/* The phone size floors for `.button` (responsive-shared.css) tie this scoped
+	   rule on specificity, so they are restated here. */
 	@media (max-width: 46rem) {
 		:global(:root) .linter-panel__bulk-action {
 			min-height: var(--control-height-lg);
@@ -704,9 +677,6 @@
 		}
 	}
 
-	/* Rides the far end of the row, which is the same thing as saying the command
-	   does not fill it: a lone button with an empty half-row beside it was the
-	   shape this strip started as. */
 	.linter-panel__bulk-note {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-xs);
@@ -733,14 +703,9 @@
 		}
 	}
 
-	/* The kinds hang from the heading as one row of tiles, drawn whenever the
-	   document has a finding of any kind: one per kind that is actually there,
-	   so the row costs the panel nothing on a clean draft and never offers to
-	   filter out a severity with nothing in it. */
 	.linter-panel__filters {
 		display: flex;
 		padding: 0 var(--panel-inset) var(--space-2);
-		border-bottom: 0;
 		gap: var(--space-1-5);
 		/* Chrome, like the tab strip it drops out of: the row is an extension of
 		   the tabs, not the first item in the list of diagnostics. */

@@ -151,11 +151,6 @@
 </section>
 
 <style>
-	/* A quiet disclosure lives directly on the panel background. */
-	.ignored-rules {
-		padding: 0;
-	}
-
 	.ignored-rules__toggle {
 		display: flex;
 		width: 100%;
@@ -221,18 +216,12 @@
 	}
 
 	.ignored-rules__rule,
-	.ignored-rules__location {
+	.ignored-rules__location,
+	.ignored-rules__kind {
 		color: var(--color-text-muted);
 	}
 
 	.ignored-rules li > .button {
 		white-space: nowrap;
-	}
-
-	/* Muted, because it qualifies the row rather than naming it: the rule and the
-	   text it was keyed on are what the reader is scanning for. Drawn only where
-	   the footer holds both kinds, so the word never runs down every row. */
-	.ignored-rules__kind {
-		color: var(--color-text-muted);
 	}
 </style>
