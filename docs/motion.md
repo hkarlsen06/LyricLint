@@ -4,8 +4,7 @@ LyricLint uses native Web Animations through a Svelte attachment in
 `src/lib/ui/layout/workspace-entrance.ts`. `Workspace.svelte` keeps it on the workspace root
 and restarts its lifetime when `controller.draftSession` changes. Adopting a guarded-save
 conflict copy keeps that load session, editor history and entrance. The opacity reveal needs no
-animation-library download. The installed Motion package remains available for effects
-that need it.
+animation library, and none is installed.
 
 ## Current behavior
 
@@ -99,8 +98,8 @@ begins, the one exit that animates, because it is leaving a surface the user is 
   cancellation and the mask deadline. Restore each row’s opacity on completion or cancellation; leave transforms untouched.
 - Preserve CodeMirror's text and DOM structure. Do not use text-splitting helpers on the editor,
   add wrapper elements, or materialize the full document for an entrance.
-- Use CSS or Svelte's existing facilities for simple unrelated transitions. Add another Motion
-  entry or paid feature only when the requested effect requires it.
+- Use CSS or Svelte's existing facilities for simple unrelated transitions. Add an animation
+  library only when the requested effect requires it.
 - Verify with a long document at desktop and phone widths, reduced motion, immediate typing,
   and a slow or failed chunk request. Check that focus, copy, row order, and subsequent edits
   remain stable. Compare the production chunk and a browser performance trace when expanding

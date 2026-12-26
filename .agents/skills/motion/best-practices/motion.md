@@ -4,7 +4,7 @@ Rules for using Motion in vanilla JavaScript, TypeScript, and HTML projects.
 
 ## Importing
 
-- Use the installed Motion entry point that supports the requested API, including `motion/mini` for LyricLint's DOM entrance. Change legacy `framer-motion` imports when a migration is part of the task.
+- LyricLint does not install Motion; add it only when the requested effect needs it. Import from the entry point that supports the requested API, such as `motion/mini`. Change legacy `framer-motion` imports when a migration is part of the task.
 
 ## `animate`
 
