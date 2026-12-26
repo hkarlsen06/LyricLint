@@ -28,6 +28,16 @@ interface PendingSave {
 	sideRecords?: DraftSaveSideRecords;
 }
 
+function copySideRecords({
+	ignoredDiagnostics,
+	media
+}: DraftSaveSideRecords): DraftSaveSideRecords {
+	const copy: DraftSaveSideRecords = {};
+	if (ignoredDiagnostics !== undefined) copy.ignoredDiagnostics = [...ignoredDiagnostics];
+	if (media !== undefined) copy.media = media && { ...media };
+	return copy;
+}
+
 function copySnapshot(snapshot: AutosaveSnapshot): DraftRecord {
 	const { draft } = snapshot;
 	const copy: DraftRecord = {
@@ -309,17 +319,7 @@ export function createAutosaveController(
 				save: {
 					...save,
 					draft: copySnapshot(save),
-					sideRecords: save.sideRecords
-						? {
-								...save.sideRecords,
-								ignoredDiagnostics: save.sideRecords.ignoredDiagnostics
-									? [...save.sideRecords.ignoredDiagnostics]
-									: undefined,
-								media: save.sideRecords.media
-									? { ...save.sideRecords.media }
-									: save.sideRecords.media
-							}
-						: undefined
+					sideRecords: save.sideRecords && copySideRecords(save.sideRecords)
 				}
 			});
 		}
@@ -399,15 +399,8 @@ export function createAutosaveController(
 				generation: generationFor(draftId),
 				retainedFailure: false
 			};
-			if (snapshot.sideRecords !== undefined) {
-				const sideRecords: DraftSaveSideRecords = {};
-				if (snapshot.sideRecords.ignoredDiagnostics !== undefined)
-					sideRecords.ignoredDiagnostics = [...snapshot.sideRecords.ignoredDiagnostics];
-				if (snapshot.sideRecords.media !== undefined)
-					sideRecords.media =
-						snapshot.sideRecords.media === null ? null : { ...snapshot.sideRecords.media };
-				next.sideRecords = sideRecords;
-			}
+			if (snapshot.sideRecords !== undefined)
+				next.sideRecords = copySideRecords(snapshot.sideRecords);
 			next.draft.storageWriteId = randomId();
 			const suspension = [...suspensionScopes].find(
 				([, scope]) => scope === undefined || scope === draftId
