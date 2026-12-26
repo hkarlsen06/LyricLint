@@ -35,10 +35,6 @@ export type Json = string | number | boolean | null | Json[] | { [key: string]: 
 /** A JSON object, keyed however its writer keyed it. */
 export type JsonObject = { [key: string]: Json };
 
-export function isJsonObject(value: Json): value is JsonObject {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 const anchorSchema = z
 	.object({
 		// Empty names the sole zero-width range in an empty 'scribe. The

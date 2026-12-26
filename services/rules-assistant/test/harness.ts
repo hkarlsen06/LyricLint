@@ -145,10 +145,6 @@ export function requestBody(overrides: WireRequestBody = {}): WireRequestBody {
 	};
 }
 
-function isRawRequestBody(body: WireRequestBody | RawRequestBody): body is RawRequestBody {
-	return typeof body === 'string';
-}
-
 export function makeRequest(
 	body: WireRequestBody | RawRequestBody,
 	options: { origin?: string | null; cookie?: string; ip?: string; accept?: string } = {}
@@ -162,7 +158,7 @@ export function makeRequest(
 	return new Request('https://api.lyriclint.com/v1/answers', {
 		method: 'POST',
 		headers,
-		body: isRawRequestBody(body) ? body : JSON.stringify(body)
+		body: typeof body === 'string' ? body : JSON.stringify(body)
 	});
 }
 

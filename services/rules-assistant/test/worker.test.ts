@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import worker, { createHandler } from '../src/index';
 import { FINAL_ROUND_INSTRUCTION } from '../src/prompt';
 import { LIMITS, MAX_TOOL_ROUNDS, MODEL, REQUEST_RULES, SESSION_RULES } from '../src/config';
@@ -88,10 +88,6 @@ async function firstSession(
 }
 
 describe('the answers endpoint', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-	});
-
 	it('answers a validated question and reports quota', async () => {
 		const env = makeEnv();
 		const handler = createHandler({

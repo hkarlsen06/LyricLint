@@ -52,13 +52,6 @@ const delayMs = Number(process.env.ASSISTANT_EVAL_DELAY_MS ?? 4100);
 const savePath = process.env.ASSISTANT_EVAL_SAVE;
 const saved = [];
 
-/**
- * Whether an answer named a scope at all. JSON carries no string wrappers, so
- * `String(value) === value` holds for exactly the string values the answer
- * schema can produce and for nothing else a malformed answer could put here.
- */
-const namesAScope = (value) => String(value) === value;
-
 let structural = 0;
 let validCitations = 0;
 let validSources = 0;
@@ -96,7 +89,7 @@ for (const [index, testCase] of evalSet.cases.entries()) {
 	const body = await response.json();
 	const answer = body.assistant;
 	const blocks = Array.isArray(answer?.blocks) ? answer.blocks : undefined;
-	if (!answer || !blocks || !namesAScope(answer.scope)) {
+	if (!answer || !blocks || typeof answer.scope !== 'string') {
 		failures.push(`${testCase.id}: structurally invalid`);
 		continue;
 	}

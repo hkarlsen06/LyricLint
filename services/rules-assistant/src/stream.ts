@@ -56,12 +56,6 @@ function isPartialBlock(value: unknown): value is PartialBlock {
 	return 'kind' in value && typeof value.kind === 'string' && blockKinds.has(value.kind);
 }
 
-/** A block's text exists only once the provider has written the field; until then
- * there is nothing to compare against what has already been emitted. */
-function isWrittenText(text: Json | undefined): text is string {
-	return typeof text === 'string';
-}
-
 function partialJson(buffer: string): Json | undefined {
 	const closers: string[] = [];
 	let inString = false;
@@ -148,7 +142,7 @@ export class IncrementalAnswerStream {
 			}
 			const emitted = this.blocks[index];
 			const text = value.text;
-			if (!emitted || emitted.stopped || !isWrittenText(text)) continue;
+			if (!emitted || emitted.stopped || typeof text !== 'string') continue;
 			if (!text.startsWith(emitted.text)) {
 				emitted.stopped = true;
 				continue;
