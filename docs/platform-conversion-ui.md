@@ -77,13 +77,13 @@ same command through `createCallbackProxy`.
 Recognized Genius headings supply their Musixmatch type automatically, including supported
 localized headings and numbered verses. Their original labels and performer legends stay exact;
 an explicit type override takes precedence. Unknown or unsupported labels keep a type decision.
-Song opens the section at the caret automatically. Its **Sections** chooser remains available
-for navigation to another section. The recognized type appears in the heading, with an optional
-override inside More section options; only an unknown type needs an immediate picker. Activating an editor
+Song lists every section under **Sections** and marks the row holding the caret. A row goes to its
+place in the lyrics; its options button opens that section's editor, where the type is a picker
+already set to the recognized type. Activating an editor
 section control opens Song, chooses that section, and focuses its heading. On phones this goes
-to Tools → Song without opening the keyboard. A return action restores the mapped editor
-passage or the originating Review finding, whichever opened the surface.
-If that finding has been resolved, return focus to the next surviving finding or Review heading.
+to Tools → Song without opening the keyboard. `Back to Song` returns to the section's row in
+Sections; `Back to Review` replaces it when a Review finding opened the surface.
+If that finding has been resolved, return focus to the next surviving finding or the Review tab.
 Navigation-target headings/detail rows use `tabindex="-1"` for programmatic focus. `Show passage`
 returns phone users to Write and focuses its task control; the user's tap decides whether to
 open the editor keyboard.
@@ -98,7 +98,7 @@ falling back to the Review tab after the last decision is resolved.
 | Control | Behavior |
 | --- | --- |
 | Type | Reuse the recognized heading automatically; allow an explicit supported override while preserving the independent Genius label and performer legend exactly |
-| Genius section label | Edit the label in More section options without raw source editing; preserve the performer legend and other metadata |
+| Genius section label | Edit the label in the section's editor without raw source editing; preserve the performer legend and other metadata |
 | Insert section | Choose a type in the editor's tag card (`Mod-Shift-H`) or in the stanza's row of the Sections outline; the boundary lands on the stanza's first line with that type and a matching Genius heading |
 | Split a section | Separate the lyrics with a blank line, then tag the new stanza; the original identity stays on the original part and the new part receives the explicitly chosen type |
 | Move to cursor | Move the chosen boundary to the start of a lyric line; refuse changes that cross retained annotation or voice ownership |
@@ -123,8 +123,8 @@ of lyrics. Matching voice assignments retain their ranges and identities under t
 section; incompatible assignments refuse visibly. Removed link membership is retired without
 inventing shared passages. Undo restores the removed heading and its records. After a successful
 merge, removal or deletion, the surviving section is selected and its heading receives focus;
-with no survivor, focus returns to the section chooser. An unavailable selected ID displays the
-chooser prompt, and changing drafts resets unfinished section controls.
+with no survivor, focus returns to the Sections heading. A selected section that no longer exists
+says so, and changing drafts resets unfinished section controls.
 
 These controls supersede the earlier proposed split button and multi-choice merge planner.
 Boundary moves require an existing line start. A move inside a line refuses without inserting
@@ -142,11 +142,12 @@ silently combine their identities or invent blank lyric lines.
 
 ### Compact section editing
 
-Song has one ordered section chooser and one editor for the current section, selected from the caret unless explicitly chosen. The chooser counts
-musical sections with singular/plural grammar; Document counts lyric stanzas separated by blank
-lines, independently of musical boundaries. Show passage is immediate; recognized types need no confirmation.
-More section options grows below its trigger and exposes an editable Genius section label,
-voice passages, boundary moves, merges and confirmed deletion. Label edits change only the
+Song has one ordered `Sections` list (`SectionOutline.svelte`) and one editor for the section whose
+options button was pressed (`ConversionDetails.svelte`), which takes the panel's place until the
+writer goes back. Musixmatch drafts have a row per stanza, separated by blank lines, and count how
+many are tagged; Genius drafts have a row per header. The editor shows the section type and an
+editable Genius section label. Its `Boundary and voice options` disclosure holds voice passages,
+boundary moves, merges and confirmed deletion. Label edits change only the
 label, keeping performer legend syntax and retained annotations intact. Type changes never
 rewrite independently authored or imported Genius labels, including a literal `[Section]`.
 
@@ -154,7 +155,7 @@ A section is added by tagging its stanza: in the editor's tag card or in the Sec
 in Song (superseding the Add a section form below the editor). The typed insertion creates a
 matching Genius heading (PreChorus uses `Pre-Chorus`) on the stanza's first line and leaves
 the caret where it was. No untyped generated placeholder or durable provenance flag is needed. The label
-can subsequently be changed explicitly through More section options; type and Genius label
+can subsequently be changed explicitly in the section's editor; type and Genius label
 remain independent. This does not infer language-specific equivalents or resolve ambiguous
 policy mappings. Kept annotations and wording stay collapsed under Song's Format differences.
 

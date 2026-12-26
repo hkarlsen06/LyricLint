@@ -219,33 +219,29 @@ conservative `community` default.
 ## How the catalog reaches its surfaces
 
 - `/guidelines/` is a master and a detail, on the rule reference's own shell
-  (`SectionSplit.svelte`): the index column (`GuidanceIndex.svelte`) lists every
-  topic's entries and landmarks, searchable, and the open guideline reads on
-  the right. Rows deep-link `#<slug>` fragments on the prerendered topic
-  pages, which draw straight from `src/lib/guidance/entries.ts`. **The list
-  draws no linter rows.** It used to: one line per rule, and the topic pages
-  closed with a "Checked by the linter" run of the same rows. Both
-  retired when the linking became two-way: every entry names its rules through
+  (`SectionSplit.svelte`): the index column (`ReferenceIndex.svelte`) lists the
+  topics under one search box and its filters, and the open page reads on the
+  right. Results mix guidelines and LyricLint checks from `referenceCorpus`
+  (`corpus.server.ts`), and the filters can show either kind alone.
+  `docs/subsystems/reference.md` owns the finder. Guideline results deep-link
+  `#<slug>` fragments on the prerendered topic pages, which draw straight from
+  `src/lib/guidance/entries.ts`. Every entry names its rules through
   `relatedRuleIds`, its article lists them under "What LyricLint checks", and
   every rule page links its guideline back (`RuleReference.guidelines`, derived
   in `guidanceForRule` from the same field, so the two directions cannot
   disagree, which also means adding a rule id to an entry is what gives that
-  rule's page its guideline link). What the rows were still doing was search,
-  and the finder's corpus covers that: each rule's lookup table is a passage
-  there (`corpus.server.ts`). The spelling topic also draws the
-  standardized-spellings table whole, from the same `ruleLookupTable` the rule
-  page loads (one data source, two surfaces; only the reviewed halves; the
-  linter's fix kinds and curated catches stay on the rule's page). The search
-  haystack is everything a
+  rule's page its guideline link). Checks no entry names close their topic page
+  under "More checks for this topic". Each rule's lookup table is a search
+  passage. The spelling topic also draws the standardized-spellings table
+  whole, from the same `ruleLookupTable` the rule page loads (one data source,
+  two surfaces; only the reviewed halves; the linter's fix kinds and curated
+  catches stay on the rule's page). The search haystack is everything a
   topic page says about an entry, the topic title and the citations' titles
   included, and the topic page marks what matched
   (`RuleSearchHighlight.svelte`), so an entry found by search says which of
-  its words earned it, exactly as a rule page does. Two or more citations on
-  an entry's meta line fold behind the diagnostic card's own `Sources ⌄`
-  (`SiteSourceFold.svelte`), unfolding on a row under the whole line,
-  because promotion by evidence means entries accumulate sources and a second
-  inline citation wraps the line. User-facing copy counts `conventions`, never
-  `lookups`, which is this file's own vocabulary and stays in it.
+  its words earned it, exactly as a rule page does. An entry's meta line links
+  each of its sources separately (`SiteSourceFold.svelte`). User-facing
+  copy counts `conventions`, never `lookups`, which is this file's own vocabulary and stays in it.
 - The assistant corpus carries a `guidance` section (format v5). A guidance
   entry has **no citable id of its own** in the answer schema: the assistant
   cites the entry's `sourceIds`, which the Worker already validates. Giving

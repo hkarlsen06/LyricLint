@@ -1,8 +1,8 @@
 {
 	"formatVersion": 7,
 	"ruleSetVersion": "2026.12.22.7",
-	"generatedAt": "2026-12-22T19:21:13.370Z",
-	"contentHash": "d799d39a83e50c934f401a3734d8079bfe0111e9fe95a6e127807b619061870d",
+	"generatedAt": "2026-12-26T00:43:52.128Z",
+	"contentHash": "e21617baea89318c3bc7c7525c5c1a69e15a59da77203e178569e1b6f337f2b4",
 	"rules": [
 		{
 			"id": "syntax.unbalanced-brackets",
@@ -286,8 +286,8 @@
 			"group": "section",
 			"groupTitle": "Section headers",
 			"severity": "suggestion",
-			"detects": "Two or more copies of a chorus, pre-chorus, or post-chorus already say the same thing, or are still empty, and are not linked",
-			"fixBehavior": "Opens the link picker; never a text fix. A copy sung differently is left out of the set rather than silencing its peers",
+			"detects": "A chorus, pre-chorus, or post-chorus appears two or more times without being linked, and at least two copies share enough of their words, or only one copy has words so far",
+			"fixBehavior": "Opens the link picker; never a text fix. Copies sung differently are offered too: linking ties only the words they share and keeps the differences",
 			"message": "Link these repeats so one correction reaches them all.",
 			"explanation": "This song part appears 2 times, and every copy already matches or is still empty. If you link them, a change in one changes them all.",
 			"fix": "none",

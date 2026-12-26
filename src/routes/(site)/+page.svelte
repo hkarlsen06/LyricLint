@@ -920,8 +920,8 @@ You said we'd drive until the radio gave out (yeah)`;
 		   and a section's ordinary padding is the difference between a page opening
 		   and a page continuing. */
 		padding-block: var(--lp-hero-opening) var(--lp-band);
-		/* The grid and the marks are absolutely placed against this box and are
-		   allowed to run past its edges; nothing may leak sideways and give the page
+		/* The marks are absolutely placed against this box and are allowed to run
+		   past its edges; nothing may leak sideways and give the page
 		   a horizontal scroll. */
 		overflow: hidden;
 		text-align: center;

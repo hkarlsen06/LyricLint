@@ -93,8 +93,8 @@ Touches: `src/routes/(site)/+page.svelte`, `src/routes/(site)/+layout.svelte`,
 - `.site` pins the workbench's own dark scheme value for value, a complete palette, because
   derived tokens inherit substituted values (`--color-control: var(--color-surface)` resolves
   at `:root`). `site-palette.test.ts` walks the derivation graph and strips comments first.
-  `--color-chrome` re-anchors; the bulk strip's bottom border carries the chrome/canvas step.
-  Do not remove it. The noise film is anti-banding, not decoration.
+  `--color-chrome` re-anchors, and the bulk strip's chrome fill is what separates it from the
+  canvas below; it has no border. Do not remove the fill. The noise film is anti-banding, not decoration.
 - The app is named for what a reader does there: `Check lyrics` in the header, `Check your lyrics`
   on every button that opens it. Most readers land on a guide page from a search, and the header is
   all that tells them what LyricLint is. Do not return it to `App` or `Open the workbench`.

@@ -209,11 +209,8 @@
 	 * The e2e test pins that alignment too.
 	 *
 	 * The fill is the site's own chrome grey, translucent, over a `backdrop-filter`.
-	 * Chrome rather than canvas because the band sits over the hero's lit grid,
-	 * and the grid's hairlines lift that region a step above bare canvas. A
-	 * pure-canvas band up there read as a black strip on a grey field, which is
-	 * the two-mismatched-bands failure the phone rule below describes, arrived at
-	 * from the other direction. The blur is what keeps the type legible once a
+	 * Chrome rather than canvas so the band reads as a surface above the page,
+	 * which is bare canvas under the hero. The blur is what keeps the type legible once a
 	 * paragraph or a screenshot scrolls behind it.
 	 */
 	.site-header {
