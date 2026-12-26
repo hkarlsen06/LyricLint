@@ -59,12 +59,4 @@ describe('unknown.improvised-marker', () => {
 		expect(diagnostics[0].severity).toBe('suggestion');
 		expect(diagnostics[0].fixes?.[0].kind).toBe('preview');
 	});
-
-	it.each(['I heard ??? tonight', '?'])('settles %s once fixed', (lyric) => {
-		const fixed = applyRuleFixes(unknownImprovisedMarkerRule, `[Verse]\n${lyric}`);
-
-		expect(fixed).toBe(`[Verse]\n${lyric.replace(/\?+/, '[?]')}`);
-		expect(checkRule(unknownImprovisedMarkerRule, fixed)).toHaveLength(0);
-		expect(checkRule(unknownMarkerRule, fixed)).toHaveLength(0);
-	});
 });

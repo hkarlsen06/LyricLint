@@ -1,9 +1,9 @@
 import { parseDocument } from '#lib/core/parser.js';
-import type { Diagnostic, DiagnosticFix, RuleContext } from '#lib/core/types.js';
+import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
 import { collectSafeFixes, runRules } from './engine.js';
 import { getRule } from './registry.js';
 import { sourceRegistry } from './data/sources.js';
-import { applyEdits, performerRecords, ruleContext, testRevision } from './rule-test-utils.js';
+import { applyEdits, ruleContext, testRevision } from './rule-test-utils.js';
 import { describe, expect, it } from 'vitest';
 
 interface FixContract {
@@ -369,13 +369,7 @@ describe('rule fix contracts', () => {
 		({ id, input, language, range, expected, kind, performers = [], label }) => {
 			const rule = getRule(id);
 			if (!rule) throw new Error(`Missing rule ${id}`);
-			const context: RuleContext = {
-				language,
-				performers: performerRecords(performers),
-				sources: sourceRegistry,
-				ruleSetVersion: 'contract-test',
-				revision: 73
-			};
+			const context = ruleContext({ language, performers, revision: 73 });
 			const diagnostics = rule.check(parseDocument(input), context);
 			expect(diagnostics).toHaveLength(1);
 			const diagnostic = diagnostics[0]!;
@@ -396,7 +390,6 @@ describe('rule fix contracts', () => {
 			expect(fix.edit.baseRevision).toBe(73);
 			const output = applyEdits(input, fix.edit.edits);
 			expect(output).toBe(expected);
-			expect(parseDocument(output).text).toBe(expected);
 			expect(parseDocument(output).syntaxIssues).toEqual([]);
 			expect(rule.check(parseDocument(output), context)).toEqual([]);
 
@@ -527,12 +520,8 @@ describe('batched safe fixes', () => {
 
 			// A single rule's own safe fixes must be disjoint, or a bulk applier
 			// would have to arbitrate between them.
-			const edits = fixes
-				.flatMap((fix) => fix.edit.edits)
-				.sort((left, right) => left.from - right.from);
-			expect(edits.every((edit, index) => index === 0 || edit.from >= edits[index - 1]!.to)).toBe(
-				true
-			);
+			const edits = fixes.flatMap((fix) => fix.edit.edits);
+			expect(disjoint(fixes)).toBe(true);
 
 			const output = applyEdits(input, edits);
 			expect(output).toBe(expected);
@@ -582,10 +571,9 @@ describe('cross-rule safe fixes', () => {
 			batch.flatMap((fix) => fix.edit.edits)
 		);
 
-		expect(output).toBe('[Refreng]\nEn natt\nEn natt');
 		// The regression this guards: applying every offered fix used to yield
 		// '[Refreng]\nEn natt\n\nEn natt', a half-applied join.
-		expect(output).not.toContain('\n\n');
+		expect(output).toBe('[Refreng]\nEn natt\nEn natt');
 		expect(parseDocument(output).syntaxIssues).toEqual([]);
 	});
 

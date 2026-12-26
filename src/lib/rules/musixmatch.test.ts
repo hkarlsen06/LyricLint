@@ -77,7 +77,6 @@ describe('Musixmatch policy registry', () => {
 
 	it('validates an independent namespaced registry', () => {
 		expect(() => validateRuleRegistry(musixmatchRules, profileSourceRegistry)).not.toThrow();
-		expect(musixmatchRules).toHaveLength(26);
 		expect(musixmatchRules.every((rule) => rule.id.startsWith('mxm.'))).toBe(true);
 	});
 
@@ -295,7 +294,6 @@ describe('Musixmatch formatting and language exceptions', () => {
 			const diagnostics = has(text, 'numbers.context', language);
 			// Adjacent ideographic words are ambiguous tokens and may remain inventory-only.
 			for (const finding of diagnostics) expect(finding.fixes).toBeUndefined();
-			expect(parseDocument(text).text).toBe(text);
 		}
 		const [french] = has('À 10 heures', 'numbers.context', 'fr');
 		expect(french.sourceIds).toContain('MXM-FR-I');

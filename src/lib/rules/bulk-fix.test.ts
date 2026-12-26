@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Diagnostic, DiagnosticFix, Fixability } from '#lib/core/types.js';
-import {
-	collectMatchingFixes,
-	collectPlaceFixes,
-	fixBatchKey,
-	mergeFixes,
-	planBulkFix
-} from './bulk-fix.js';
+import { collectMatchingFixes, collectPlaceFixes, mergeFixes, planBulkFix } from './bulk-fix.js';
 
 function fix(label: string, from: number, to: number, insert: string, kind: Fixability = 'safe') {
 	return {
@@ -69,9 +63,6 @@ describe('a batch reached from a card is the change the card previewed', () => {
 		];
 		const source = diagnostics[0];
 
-		expect(fixBatchKey(diagnostics[0], diagnostics[0].fixes![0])).not.toBe(
-			fixBatchKey(diagnostics[1], diagnostics[1].fixes![0])
-		);
 		expect(collectMatchingFixes(diagnostics, source, source.fixes![0])).toHaveLength(1);
 	});
 

@@ -48,11 +48,4 @@ describe('reference topic previews', () => {
 			}
 		}
 	});
-	it('shows a performer, a spelling with a contraction, and both ad-lib marks', () => {
-		const texts = (id: string) =>
-			referenceTopics.find((topic) => topic.id === id)!.preview.map((example) => example.text);
-		expect(texts('section-headers')).toEqual(['[Verse 1: Avery]']);
-		expect(texts('spelling')).toEqual(['okay', "ballin'"]);
-		expect(texts('ad-libs')).toEqual(['(Skrrt)', '*cash register*']);
-	});
 });

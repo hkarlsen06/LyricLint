@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseDocument } from '#lib/core/parser.js';
-import type { RuleContext, RuleDefinition } from '#lib/core/types.js';
-import { sourceRegistry } from '../data/sources.js';
+import type { RuleDefinition } from '#lib/core/types.js';
+import { checkRule } from '../rule-test-utils.js';
 import {
 	replacements as arabicReplacements,
 	spellingArabicCommonRule
@@ -54,14 +53,6 @@ const tables: SpellingTable[] = [
 
 describe.each(tables)('$rule.id spelling table coverage', ({ language, rule, replacements }) => {
 	it.each(Object.keys(replacements))('matches the table key %s', (key) => {
-		const context: RuleContext = {
-			language,
-			performers: [],
-			sources: sourceRegistry,
-			ruleSetVersion: '2026.07.24.4',
-			revision: 1
-		};
-
-		expect(rule.check(parseDocument(`[Verse]\n${key}`), context)).toHaveLength(1);
+		expect(checkRule(rule, `[Verse]\n${key}`, { language })).toHaveLength(1);
 	});
 });

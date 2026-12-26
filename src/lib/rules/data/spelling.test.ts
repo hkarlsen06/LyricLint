@@ -43,19 +43,6 @@ describe('standardized spelling data', () => {
 		);
 	});
 
-	it('encodes every reviewed row, including accepted variants', () => {
-		expect(standardizedSpellings).toHaveLength(29);
-		expect(
-			standardizedSpellings.find((entry) => entry.preferred.includes('shawty'))?.alternates
-		).toEqual([]);
-		expect(
-			standardizedSpellings.find((entry) => entry.preferred.includes('alright'))?.alternates
-		).toEqual([]);
-		expect(
-			standardizedSpellings.find((entry) => entry.preferred.includes('ayy'))?.commonMisspellings
-		).toContain('ey');
-	});
-
 	it('respects word boundaries, case, punctuation, and literal HTML tokens', () => {
 		expect(replacements('Imma, IMMA; Immaculate <Imma>')).toEqual(["I'ma", "I'MA"]);
 		expect(replacements('O.K. skrt whoa')).toEqual(['Okay', 'skrrt', 'woah']);

@@ -13,12 +13,7 @@ const context: RuleContext = {
 	revision: 11
 };
 
-function finding(
-	ruleId: string,
-	severity: Diagnostic['severity'],
-	from: number,
-	fixKind?: 'safe' | 'preview'
-): Diagnostic {
+function finding(ruleId: string, severity: Diagnostic['severity'], from: number): Diagnostic {
 	return {
 		ruleId,
 		severity,
@@ -26,16 +21,7 @@ function finding(
 		to: from + 1,
 		message: ruleId,
 		explanation: ruleId,
-		sourceIds: ['G-SECTIONS'],
-		fixes: fixKind
-			? [
-					{
-						kind: fixKind,
-						label: fixKind,
-						edit: { baseRevision: 0, edits: [{ from, to: from + 1, insert: '' }] }
-					}
-				]
-			: undefined
+		sourceIds: ['G-SECTIONS']
 	};
 }
 

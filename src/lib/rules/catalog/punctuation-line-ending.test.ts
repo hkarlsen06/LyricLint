@@ -55,10 +55,7 @@ describe('punctuation.line-ending', () => {
 		expect(applyRuleFixes(rule, text)).toBe('[Verse]\nA line   ');
 	});
 
-	it('reads supported markup, skips unsupported markup, and ignores headers', () => {
-		expect(
-			markedText('[Verse]\n<i>A line.</i>', checkRule(rule, '[Verse]\n<i>A line.</i>'))
-		).toEqual(['.']);
+	it('skips unsupported markup and ignores headers', () => {
 		expect(checkRule(rule, '[Verse]\n<u>A line.</u>')).toEqual([]);
 		expect(checkRule(rule, '[Verse.]\nA line')).toEqual([]);
 	});

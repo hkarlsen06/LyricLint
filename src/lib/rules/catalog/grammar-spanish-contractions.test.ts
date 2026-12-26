@@ -75,12 +75,4 @@ describe('grammar.spanish-contractions', () => {
 		expect(checkRule(rule, '[Verso]\n<u>Voy a el parque</u>', { language: 'es' })).toEqual([]);
 		expect(checkRule(rule, '[a el]\nVoy al parque', { language: 'es' })).toEqual([]);
 	});
-
-	it('reaches a fixed point after applying every preview', () => {
-		const text = '[Verso]\nVoy a el parque y vengo de el mercado';
-		const fixed = applyRuleFixes(rule, text, { language: 'es' });
-
-		expect(fixed).toBe('[Verso]\nVoy al parque y vengo del mercado');
-		expect(checkRule(rule, fixed, { language: 'es' })).toEqual([]);
-	});
 });

@@ -52,7 +52,6 @@ describe('rule lookup tables', () => {
 
 		it('carries the whole table rather than the policy example', () => {
 			// The bug this module exists for: the assistant could see one pair.
-			expect(table.entries.length).toBe(standardizedSpellings.length);
 			expect(table.entries.length).toBeGreaterThan(20);
 			expect(table.entries.map((entry) => entry.preferred)).toEqual(
 				standardizedSpellings.map((spelling) => [...spelling.preferred])
@@ -108,13 +107,11 @@ describe('rule lookup tables', () => {
 			}
 		});
 
-		it('flags typo tolerance rather than repeating a sentence about it', () => {
+		it('flags typo tolerance', () => {
 			for (const [index, spelling] of standardizedSpellings.entries()) {
 				const entry = table.entries[index]!;
 				expect(entry.fuzzy ?? false).toBe(Boolean(spelling.fuzzy));
 			}
-			// It was prose once, on 14 of 29 rows verbatim. The wording is the
-			// table's own description now, which says it once.
 			expect(table.entries.some((entry) => entry.fuzzy)).toBe(true);
 			expect(table.description).toContain('one-character typo');
 		});

@@ -57,8 +57,7 @@ function confirmQuantity(document: ConversionDocument, from = 0) {
 }
 function interval() {
 	let document = imported('[Verse]\nOne\n\n[Chorus]\nTwo.');
-	for (const [index, type] of ['Verse', 'Chorus'].entries()) {
-		if (type !== 'Verse' && type !== 'Chorus') throw new Error('Unexpected section type');
+	for (const [index, type] of (['Verse', 'Chorus'] as const).entries()) {
 		document = value(
 			resolveDecision(document, view(document), {
 				kind: 'setSectionType',

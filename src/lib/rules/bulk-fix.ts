@@ -15,7 +15,7 @@ import { collectFixes, collectSafeFixes } from './results.js';
  * name the change ("Replace with I'ma", "Remove the tags"), so two fixes share a
  * label exactly when they read as the same command.
  */
-export function fixBatchKey(diagnostic: Diagnostic, fix: DiagnosticFix): string {
+function fixBatchKey(diagnostic: Diagnostic, fix: DiagnosticFix): string {
 	return `${diagnostic.ruleId}\0${fix.label}`;
 }
 
@@ -41,7 +41,6 @@ export function collectMatchingFixes(
 	if (fix.kind !== 'safe') return [];
 	const key = fixBatchKey(diagnostic, fix);
 	const matching = diagnostics
-		.filter((candidate) => candidate.ruleId === diagnostic.ruleId)
 		.map((candidate) => ({ ...candidate, fixes: safeFixesMatching(candidate, key) }))
 		.filter((candidate) => candidate.fixes.length > 0);
 	return collectSafeFixes(matching);

@@ -43,9 +43,11 @@ describe('section.unlinked-repeat', () => {
 	});
 
 	it('offers a link where two choruses are already the same words', () => {
-		expect(
-			findings('[Chorus]\nHold the line\n\n[Verse 1]\nA lyric\n\n[Chorus]\nHold the line')
-		).toEqual(['[Chorus]']);
+		const text = '[Chorus]\nHold the line\n\n[Verse 1]\nA lyric\n\n[Chorus]\nHold the line';
+
+		expect(findings(text)).toEqual(['[Chorus]']);
+		// A link is not an edit the fix pipeline can carry.
+		expect(checkRule(sectionUnlinkedRepeatRule, text)[0]?.fixes).toBeUndefined();
 	});
 
 	it('offers a link where a repeat is still empty', () => {
@@ -193,17 +195,5 @@ describe('section.unlinked-repeat', () => {
 		expect(findings(`[Chorus]\n${long}\n\n[Verse 1]\nA\n\n[Chorus 2]\n${long}`)).toEqual([
 			'[Chorus]'
 		]);
-	});
-
-	it('needs more than one occurrence', () => {
-		expect(findings('[Chorus]\nHold the line\n\n[Verse 1]\nA lyric')).toEqual([]);
-	});
-
-	it('offers no fix, because a link is not an edit the fix pipeline can carry', () => {
-		const [diagnostic] = checkRule(
-			sectionUnlinkedRepeatRule,
-			'[Chorus]\nHold the line\n\n[Verse 1]\nA lyric\n\n[Chorus]\nHold the line'
-		);
-		expect(diagnostic?.fixes).toBeUndefined();
 	});
 });

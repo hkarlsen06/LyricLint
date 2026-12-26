@@ -23,8 +23,7 @@ function lintAt(
 		message?: string;
 	} = {}
 ) {
-	const from = text.indexOf(problem);
-	const start = from;
+	const start = text.indexOf(problem);
 	const replacements =
 		options.replacements ?? (options.replacement === undefined ? [] : [options.replacement]);
 	return {

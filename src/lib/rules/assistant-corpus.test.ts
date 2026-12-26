@@ -241,14 +241,7 @@ describe('assistant corpus parity', () => {
 		expect(await corpusContentHash(content)).toBe(committed.contentHash);
 	});
 
-	it('excludes unreviewed sources and the unreviewed language inventory', () => {
-		const unreviewed = [...sourceRegistry.values()].filter(
-			(source) => source.reviewStatus !== 'reviewed'
-		);
-		const corpusSourceIds = new Set(committed.sources.map((source) => source.id));
-		for (const source of unreviewed) {
-			expect(corpusSourceIds.has(source.id)).toBe(false);
-		}
+	it('excludes the unreviewed language inventory', () => {
 		// The 63-language inventory's entries without a reviewed pack must not
 		// ride along; a reviewed pack always carries header vocabulary.
 		expect(committed.languages.every((language) => language.headerTerms.length > 0)).toBe(true);

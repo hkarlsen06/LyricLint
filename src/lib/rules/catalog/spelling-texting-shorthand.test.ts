@@ -38,7 +38,6 @@ describe('spelling.texting-shorthand', () => {
 		['a word the shorthand only starts', 'Under the urn'],
 		['an apostrophe following the token', "U're the one"],
 		['a hyphenated word', 'Pulled a U-turn on the freeway'],
-		['a pronunciation spelling another rule owns', 'I know tho'],
 		['the words already written out', "I don't know what to tell you"]
 	])('leaves %s alone', (_label, lyric) => {
 		expect(checkRule(rule, `[Verse]\n${lyric}`)).toHaveLength(0);

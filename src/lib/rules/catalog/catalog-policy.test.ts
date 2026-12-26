@@ -1,26 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
-import type { PerformerRecord, RuleContext } from '#lib/core/types.js';
+import type { RuleContext } from '#lib/core/types.js';
 import { loadStatisticalLanguageDetector } from '#lib/languages/detect.js';
 import { enabledRules, getRule } from '../registry.js';
 import { sourceRegistry } from '../data/sources.js';
+import { performerRecords } from '../rule-test-utils.js';
 // The cases live in a module of their own because the public rule reference
 // derives its pages from the same examples this suite verifies. See
 // `policy-cases.ts` for why the two consumers must not have separate copies.
 import { policyCases as cases, type RulePolicyCase } from './policy-cases.js';
 
 beforeAll(() => loadStatisticalLanguageDetector());
-
-function records(names: string[]): PerformerRecord[] {
-	return names.map((displayName, order) => ({
-		id: `p-${order}`,
-		displayName,
-		normalizedKey: displayName.toLocaleLowerCase('en'),
-		aliases: [],
-		colorId: `c-${order}`,
-		order
-	}));
-}
 
 function lint(caseData: RulePolicyCase, text: string, ambiguous = false): number {
 	const rule = getRule(caseData.id);
@@ -33,7 +23,7 @@ function lint(caseData: RulePolicyCase, text: string, ambiguous = false): number
 	}
 	const context: RuleContext = {
 		language: caseData.language ?? 'en',
-		performers: records(performerNames),
+		performers: performerRecords(performerNames),
 		sources: sourceRegistry,
 		ruleSetVersion: '2026.07.24.4',
 		revision: 12
@@ -73,7 +63,7 @@ describe('rule regressions', () => {
 		}
 		const context: RuleContext = {
 			language,
-			performers: records(performers),
+			performers: performerRecords(performers),
 			sources: sourceRegistry,
 			ruleSetVersion: '2026.07.24.4',
 			revision: 12
@@ -230,7 +220,7 @@ describe('rule regressions', () => {
 		expect(diagnostics('section.header-missing', 'Breakdance 1:\nA lyric')).toHaveLength(1);
 	});
 
-	it('does not merge changed lyrics or different performer legends', () => {
+	it('does not merge different performer legends', () => {
 		expect(
 			diagnostics(
 				'section.immediate-repeat-spacing',
