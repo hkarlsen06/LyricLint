@@ -1,6 +1,6 @@
-/* Floating surfaces kept as shared vocabulary: the editor pickers, the toast,
-   the full-window error page (drawn by `+error.svelte` and the workbench's
-   `<noscript>`), and the control tooltip. */
+/* Floating surfaces kept as shared vocabulary: the editor pickers, the
+   workbench's titled dialogs, the toast, the full-window error page (drawn by
+   `+error.svelte` and the workbench's `<noscript>`), and the control tooltip. */
 
 /* The floating card of the editor's performer and section pickers. */
 .picker-surface {
@@ -13,6 +13,35 @@
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight-medium);
 	line-height: var(--line-height-tight);
+}
+
+/* The shortcuts, language and comparison dialogs. Each sets its own size. */
+.tool-dialog {
+	max-width: none;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-overlay);
+	background: var(--color-overlay);
+	color: var(--color-text);
+	box-shadow: var(--shadow-overlay);
+}
+
+.tool-dialog::backdrop {
+	background: var(--color-backdrop);
+}
+
+.tool-dialog__header {
+	display: flex;
+	min-height: 3.25rem;
+	padding: var(--space-4) var(--space-4) var(--space-2) var(--space-5);
+	align-items: center;
+	justify-content: space-between;
+}
+
+.tool-dialog__header :is(h2, strong) {
+	margin: 0;
+	font-size: var(--font-size-lg);
+	font-weight: var(--font-weight-semibold);
 }
 
 .toast {

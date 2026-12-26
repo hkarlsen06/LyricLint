@@ -46,7 +46,7 @@
 
 <dialog
 	bind:this={dialog}
-	class="compare-dialog"
+	class="compare-dialog tool-dialog"
 	aria-labelledby="compare-dialog-title"
 	onclick={(event) => {
 		if (event.target === dialog) close();
@@ -57,7 +57,7 @@
 	}}
 >
 	<div class="compare-dialog__surface">
-		<div class="compare-dialog__header">
+		<div class="tool-dialog__header">
 			<strong id="compare-dialog-title">
 				Compare with {controller.profile === 'musixmatch' ? 'Genius' : 'the page'}
 			</strong>
@@ -91,37 +91,13 @@
 
 	.compare-dialog {
 		width: min(46rem, calc(100vw - var(--space-4)));
-		max-width: none;
 		max-height: calc(100dvh - var(--space-6));
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-	}
-
-	.compare-dialog::backdrop {
-		background: var(--color-backdrop);
 	}
 
 	.compare-dialog__surface {
 		display: grid;
 		max-height: calc(100dvh - var(--space-6));
 		grid-template-rows: auto auto minmax(0, 1fr);
-	}
-
-	.compare-dialog__header {
-		display: flex;
-		min-height: 3.25rem;
-		padding: var(--space-4) var(--space-4) var(--space-2) var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.compare-dialog__header strong {
-		font-size: var(--font-size-lg);
-		font-weight: var(--font-weight-semibold);
 	}
 
 	.compare-dialog__pending {

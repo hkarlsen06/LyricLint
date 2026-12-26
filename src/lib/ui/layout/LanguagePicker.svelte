@@ -205,7 +205,7 @@
 
 <dialog
 	bind:this={dialog}
-	class="language-dialog"
+	class="language-dialog tool-dialog"
 	aria-labelledby={`${id}-title`}
 	onclick={handleBackdropClick}
 	oncancel={(event) => {
@@ -226,7 +226,7 @@
 >
 	{#if isOpen}
 		<div class="language-dialog__surface">
-			<div class="language-dialog__header">
+			<div class="tool-dialog__header">
 				<strong id={`${id}-title`}>{dialogLabel ?? label}</strong>
 				<button type="button" class="icon-button button--quiet" aria-label="Close" onclick={close}>
 					<XIcon aria-hidden="true" size={16} weight="bold" />
@@ -362,38 +362,14 @@
 
 	.language-dialog {
 		width: min(30rem, calc(100vw - var(--space-4)));
-		max-width: none;
 		height: min(38rem, calc(100dvh - var(--space-6)));
 		max-height: none;
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-	}
-
-	.language-dialog::backdrop {
-		background: var(--color-backdrop);
 	}
 
 	.language-dialog__surface {
 		display: grid;
 		height: 100%;
 		grid-template-rows: auto auto minmax(0, 1fr);
-	}
-
-	.language-dialog__header {
-		display: flex;
-		min-height: 3.25rem;
-		padding: var(--space-4) var(--space-4) var(--space-2) var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.language-dialog__header strong {
-		font-size: var(--font-size-lg);
-		font-weight: var(--font-weight-semibold);
 	}
 
 	.language-search {

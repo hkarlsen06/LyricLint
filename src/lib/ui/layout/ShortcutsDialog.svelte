@@ -38,7 +38,7 @@
 
 <dialog
 	bind:this={dialog}
-	class="shortcuts-dialog"
+	class="shortcuts-dialog tool-dialog"
 	aria-labelledby="shortcuts-dialog-title"
 	onclick={(event) => {
 		if (event.target === dialog) dialog.close();
@@ -46,7 +46,7 @@
 	onclose={() => (isOpen = dialog.open)}
 >
 	<div class="shortcuts-dialog__surface">
-		<div class="shortcuts-dialog__header">
+		<div class="tool-dialog__header">
 			<h2 id="shortcuts-dialog-title">Keyboard shortcuts</h2>
 			<button
 				type="button"
@@ -74,38 +74,13 @@
 <style>
 	.shortcuts-dialog {
 		width: min(46rem, calc(100vw - var(--space-4)));
-		max-width: none;
 		max-height: calc(100dvh - var(--space-6));
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-	}
-
-	.shortcuts-dialog::backdrop {
-		background: var(--color-backdrop);
 	}
 
 	.shortcuts-dialog__surface {
 		display: grid;
 		max-height: calc(100dvh - var(--space-6));
 		grid-template-rows: auto minmax(0, 1fr);
-	}
-
-	.shortcuts-dialog__header {
-		display: flex;
-		min-height: 3.25rem;
-		padding: var(--space-4) var(--space-4) var(--space-2) var(--space-5);
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.shortcuts-dialog__header h2 {
-		margin: 0;
-		font-size: var(--font-size-lg);
-		font-weight: var(--font-weight-semibold);
 	}
 
 	.shortcuts-dialog__pending {
