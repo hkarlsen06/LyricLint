@@ -1,18 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { cdp, page } from 'vitest/browser';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
 import { conversionSectionAt } from './extensions/conversion-scope.js';
+import { destroyEditors, editors } from './test-editors.js';
 
-const editors: LyricEditorInstance[] = [];
 afterEach(async () => {
 	await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: false });
 	await page.viewport(800, 600);
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
+	destroyEditors();
 });
 
 const frame = () =>

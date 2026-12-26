@@ -1,23 +1,9 @@
 import { conversionFixture } from '#lib/conversion/test-fixture.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
-import { createWorkbenchController } from '#lib/ui/state/workbench.svelte.js';
-import { createAutosaveController } from '#lib/persistence/autosave.js';
-import {
-	createContractIgnoreStore,
-	createInMemoryDraftRepository,
-	createMemorySessionStorage
-} from '#lib/ui/state/in-memory.js';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { DraftRecord } from '#lib/core/types.js';
+import { destroyEditors, mountWorkbench } from './test-editors.js';
 
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 describe('roster toast and editor history', () => {
 	it.each([
@@ -40,45 +26,7 @@ describe('roster toast and editor history', () => {
 				updatedAt: '2026-11-05T00:00:00.000Z',
 				ruleSetVersion: 'test'
 			};
-			const repository = createInMemoryDraftRepository([initial]);
-			const host = document.createElement('div');
-			document.body.append(host);
-			const editor = createLyricEditor(host, {
-				initialText: text,
-				context: { language: 'en', performers: [], ruleSetVersion: 'test' },
-				callbacks: {
-					onSnapshot: vi.fn(),
-					onAssignRequest: vi.fn(),
-					onSectionHeaderRequest: vi.fn(),
-					onDiagnosticActivate: vi.fn(),
-					onAnnouncement: vi.fn()
-				}
-			});
-			editors.push(editor);
-			const controller = createWorkbenchController({
-				editor: editor.handle,
-				initialSnapshot: editor.handle.getSnapshot(),
-				initialDraft: initial,
-				repository,
-				autosave: createAutosaveController(repository),
-				ignoreStore: createContractIgnoreStore(createMemorySessionStorage())
-			});
-			editor.updateCallbacks({
-				onSnapshot: (value) => controller.onSnapshot(value),
-				onPerformerRecordsChanged: (delta) => controller.adoptPerformerRecords(delta),
-				onPerformerRenamed: ({ performerId, previousName, displayName }) =>
-					controller.adoptHeaderRename(performerId, previousName, displayName),
-				onAssignRequest: vi.fn(),
-				onSectionHeaderRequest: vi.fn(),
-				onDiagnosticActivate: vi.fn(),
-				onAnnouncement: vi.fn()
-			});
-			const refresh = () =>
-				editor.updateContext({
-					language: 'en',
-					performers: controller.performers,
-					ruleSetVersion: 'test'
-				});
+			const { editor, controller, refresh } = mountWorkbench(initial);
 			const noor = controller.performers.find((record) => record.displayName === 'Noor')!;
 			expect(noor).toBeDefined();
 			refresh();
@@ -160,45 +108,7 @@ describe('roster toast and editor history', () => {
 				updatedAt: '2026-11-05T00:00:00.000Z',
 				ruleSetVersion: 'test'
 			};
-			const repository = createInMemoryDraftRepository([initial]);
-			const host = document.createElement('div');
-			document.body.append(host);
-			const editor = createLyricEditor(host, {
-				initialText: initial.text,
-				initialConversion: initial.conversion,
-				context: { language: 'en', performers: [], ruleSetVersion: 'test' },
-				callbacks: {
-					onSnapshot: vi.fn(),
-					onPerformerRecordsChanged: vi.fn(),
-					onAssignRequest: vi.fn(),
-					onSectionHeaderRequest: vi.fn(),
-					onDiagnosticActivate: vi.fn(),
-					onAnnouncement: vi.fn()
-				}
-			});
-			editors.push(editor);
-			const controller = createWorkbenchController({
-				editor: editor.handle,
-				initialSnapshot: editor.handle.getSnapshot(),
-				initialDraft: initial,
-				repository,
-				autosave: createAutosaveController(repository),
-				ignoreStore: createContractIgnoreStore(createMemorySessionStorage())
-			});
-			editor.updateCallbacks({
-				onSnapshot: (value) => controller.onSnapshot(value),
-				onPerformerRecordsChanged: (delta) => controller.adoptPerformerRecords(delta),
-				onAssignRequest: vi.fn(),
-				onSectionHeaderRequest: vi.fn(),
-				onDiagnosticActivate: vi.fn(),
-				onAnnouncement: vi.fn()
-			});
-			const refresh = () =>
-				editor.updateContext({
-					language: 'en',
-					performers: controller.performers,
-					ruleSetVersion: 'test'
-				});
+			const { editor, controller, refresh } = mountWorkbench(initial);
 			controller.addPerformer('Mira');
 			const added = controller.feedback.toasts.at(-1)!.id;
 			refresh();

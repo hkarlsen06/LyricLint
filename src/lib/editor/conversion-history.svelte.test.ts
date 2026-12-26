@@ -3,19 +3,12 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 import type { ProfileId } from '#lib/profiles/types.js';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
+import { destroyEditors, editors } from './test-editors.js';
 
 const source = '[Verse: Mira]\nThe [silver compass](123456) by the door\nStay beside me';
 const plain = 'The silver compass by the door\nStay beside me';
-const editors: LyricEditorInstance[] = [];
-
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 function mount(text: string) {
 	const host = document.createElement('div');

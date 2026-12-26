@@ -3,16 +3,7 @@ import { EditorState, Transaction } from '@codemirror/state';
 import type { TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { describe, expect, it } from 'vitest';
-import {
-	importDocument,
-	renderProfile,
-	resolveDecision,
-	type ConversionAction,
-	type ConversionDocument
-} from '#lib/conversion/index.js';
-import { resolveLinkDecision } from '#lib/conversion/links.js';
-import { createConversionEnvelope } from '#lib/persistence/conversion.js';
-import { profilePolicyVersions } from '#lib/profiles/versions.js';
+import type { ConversionAction } from '#lib/conversion/index.js';
 import type { LyricEditorCallbacks } from './contracts.js';
 import { conversionScopeField } from './extensions/conversion-scope.js';
 import {
@@ -42,51 +33,10 @@ import {
 	sectionPassageField,
 	typeOnlyHereField
 } from './extensions/section-links.js';
+import { linkedDraft } from './test-linked-draft.js';
 
 const CHORUS = 'Hold on tight\nCarry me home';
 const VERSE = 'Radio is playing\nHands are warm';
-
-/**
- * A Musixmatch draft as Song and Linking leave it: every stanza that opens
- * `Hold on tight` tagged Chorus and linked, and (with `verses`) every other
- * stanza tagged Verse.
- */
-function linkedDraft(text: string, verses = false) {
-	const imported = importDocument({ text, profile: 'musixmatch', language: 'en' });
-	if (!imported.ok) throw new Error(imported.refusal.message);
-	let document: ConversionDocument = imported.value;
-	const projected = () => {
-		const projection = renderProfile(document, 'musixmatch');
-		if (!projection.ok) throw new Error(projection.refusal.message);
-		return projection.value;
-	};
-	let at = 0;
-	for (const stanza of text.split('\n\n')) {
-		const chorus = stanza.startsWith('Hold on tight');
-		if (chorus || verses) {
-			const next = resolveDecision(document, projected(), {
-				kind: 'insertSection',
-				at,
-				type: chorus ? 'Chorus' : 'Verse'
-			});
-			if (!next.ok) throw new Error(next.refusal.message);
-			document = next.value.document;
-		}
-		at += stanza.length + 2;
-	}
-	const choruses = document.sections
-		.filter((section) => section.type === 'Chorus')
-		.map((section) => section.id);
-	const linked = resolveLinkDecision(document, projected(), {
-		kind: 'linkSections',
-		sectionIds: choruses
-	});
-	if (!linked.ok) throw new Error(linked.refusal.message);
-	return {
-		envelope: createConversionEnvelope(linked.value.document, 'musixmatch', profilePolicyVersions),
-		choruses
-	};
-}
 
 /**
  * A Musixmatch draft's linking extensions on a bare editor state, with the
@@ -94,7 +44,9 @@ function linkedDraft(text: string, verses = false) {
  * read: a state and a dispatch.
  */
 function draft(text: string, verses = false) {
-	const { envelope, choruses } = linkedDraft(text, verses);
+	const { envelope, choruses } = linkedDraft(text, (stanza) =>
+		stanza.startsWith('Hold on tight') ? 'Chorus' : verses ? 'Verse' : undefined
+	);
 	const callbacks: LyricEditorCallbacks = {
 		onSnapshot: () => {},
 		onAssignRequest: () => {},

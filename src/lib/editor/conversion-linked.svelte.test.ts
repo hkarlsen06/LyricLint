@@ -3,20 +3,12 @@ import { waitFor } from '@testing-library/dom';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import {
-	importDocument,
-	renderProfile,
-	resolveDecision,
-	type ConversionDocument
-} from '#lib/conversion/index.js';
-import { resolveLinkDecision } from '#lib/conversion/links.js';
-import type { SectionType } from '#lib/conversion/section-types.js';
+import type { ConversionDocument } from '#lib/conversion/index.js';
 import type { EditorHandle } from '#lib/core/types.js';
-import { createConversionEnvelope } from '#lib/persistence/conversion.js';
-import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import type { LyricEditorCallbacks } from './contracts.js';
 import EditorPane from './EditorPane.svelte';
 import { setComposingEffect } from './extensions/editor-state.js';
+import { linkedDraft } from './test-linked-draft.js';
 
 const LINE = 'Carry me home through the afterglow';
 
@@ -41,52 +33,15 @@ const KEEP_ONLY_HERE = '{Control>}{Alt>}h{/Alt}{/Control}';
 const UNDO = '{Control>}z{/Control}';
 const REDO = '{Control>}y{/Control}';
 
-/**
- * A Musixmatch draft as Song and Linking leave it: every stanza that opens with
- * `opening` tagged Chorus and linked, and the verse tagged Verse.
- */
-function linkedDraft(text: string, opening: string) {
-	const imported = importDocument({ text, profile: 'musixmatch', language: 'en' });
-	if (!imported.ok) throw new Error(imported.refusal.message);
-	let document: ConversionDocument = imported.value;
-	const projected = () => {
-		const projection = renderProfile(document, 'musixmatch');
-		if (!projection.ok) throw new Error(projection.refusal.message);
-		return projection.value;
-	};
-	const tag = (at: number, type: SectionType) => {
-		const next = resolveDecision(document, projected(), { kind: 'insertSection', at, type });
-		if (!next.ok) throw new Error(next.refusal.message);
-		document = next.value.document;
-	};
-	for (let at = text.indexOf(opening); at >= 0; at = text.indexOf(opening, at + 1))
-		if (at === 0 || text.slice(at - 2, at) === '\n\n') tag(at, 'Chorus');
-	for (let at = text.indexOf(VERSE); at >= 0; at = text.indexOf(VERSE, at + 1)) tag(at, 'Verse');
-	const choruses = document.sections
-		.filter((section) => section.type === 'Chorus')
-		.map((section) => section.id);
-	const linked = resolveLinkDecision(document, projected(), {
-		kind: 'linkSections',
-		sectionIds: choruses
-	});
-	if (!linked.ok) throw new Error(linked.refusal.message);
-	return {
-		conversion: createConversionEnvelope(
-			linked.value.document,
-			'musixmatch',
-			profilePolicyVersions
-		),
-		choruses
-	};
-}
-
 afterEach(async () => {
 	await cleanup();
 	await page.viewport(800, 600);
 });
 
 async function setup(song = SONG, opening = song.split('\n')[0]!) {
-	const { conversion, choruses } = linkedDraft(song, opening);
+	const { envelope: conversion, choruses } = linkedDraft(song, (stanza) =>
+		stanza.startsWith(opening) ? 'Chorus' : stanza.startsWith(VERSE) ? 'Verse' : undefined
+	);
 	let handle: EditorHandle | undefined;
 	const onAnnouncement = vi.fn<(message: string) => void>();
 	const onRefusal = vi.fn<(message: string) => void>();

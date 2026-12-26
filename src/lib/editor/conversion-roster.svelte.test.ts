@@ -1,16 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PerformerRecord } from '#lib/core/types.js';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
 import { applyPerformerRecordDelta } from './extensions/conversion-roster.js';
+import { destroyEditors, editors } from './test-editors.js';
 
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 describe('converted performer history', () => {
 	it('labels and announces a secondary singer without the section singer covering their words', () => {

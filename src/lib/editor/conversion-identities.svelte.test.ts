@@ -1,15 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
 import type { ConversionEnvelope } from '#lib/persistence/conversion.js';
+import { destroyEditors, editors } from './test-editors.js';
 
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 function mount(initialConversion?: ConversionEnvelope, initialText = '[Verse]\nMoon') {
 	const host = document.createElement('div');
 	document.body.append(host);

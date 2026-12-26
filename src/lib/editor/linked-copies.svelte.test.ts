@@ -1,16 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
+import { destroyEditors, editors } from './test-editors.js';
 
 const chorus = '[Chorus]\nWe follow the moon\nStay beside me';
 const genius = `${chorus}\n\n[Verse]\nWe follow the road\n\n${chorus}`;
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 /** Two linked choruses around a verse nothing is linked to. */
 function mount() {

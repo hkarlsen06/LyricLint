@@ -1,26 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
-import { createWorkbenchController } from '#lib/ui/state/workbench.svelte.js';
-import { createAutosaveController } from '#lib/persistence/autosave.js';
-import {
-	createContractIgnoreStore,
-	createInMemoryDraftRepository,
-	createMemorySessionStorage
-} from '#lib/ui/state/in-memory.js';
+import type { createWorkbenchController } from '#lib/ui/state/workbench.svelte.js';
 import { isolateHistory } from '@codemirror/commands';
 import { setComposingEffect } from './extensions/editor-state.js';
 import { parseScribe, serializeScribe } from '#lib/scribe/format.js';
 import type { DraftRecord } from '#lib/core/types.js';
+import { destroyEditors, editors, mountWorkbench } from './test-editors.js';
 
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 const fixture =
 	'[Verse: Mira]\nThe [silver compass](123456) by the door\n<i>Stay beside me</i>\n\n[Chorus: Noor]\nHold the light\n\n[Chorus 2: Noor]\nHold the light';
@@ -35,48 +23,7 @@ function mount() {
 		updatedAt: '2026-11-06',
 		ruleSetVersion: 'test'
 	};
-	const repository = createInMemoryDraftRepository([initial]);
-	const host = document.createElement('div');
-	document.body.append(host);
-	const editor = createLyricEditor(host, {
-		initialText: initial.text,
-		context: { language: 'en', performers: [], ruleSetVersion: 'test' },
-		callbacks: {
-			onSnapshot: vi.fn(),
-			onAssignRequest: vi.fn(),
-			onSectionHeaderRequest: vi.fn(),
-			onDiagnosticActivate: vi.fn(),
-			onAnnouncement: vi.fn()
-		}
-	});
-	editors.push(editor);
-	const controller = createWorkbenchController({
-		editor: editor.handle,
-		initialSnapshot: editor.handle.getSnapshot(),
-		initialDraft: initial,
-		repository,
-		autosave: createAutosaveController(repository),
-		ignoreStore: createContractIgnoreStore(createMemorySessionStorage())
-	});
-	editor.updateCallbacks({
-		onSnapshot: (value) => controller.onSnapshot(value),
-		onPerformerRecordsChanged: (delta) => controller.adoptPerformerRecords(delta),
-		getNextPerformerOrder: () => controller.nextPerformerOrder,
-		onPerformerRenamed: ({ performerId, previousName, displayName }) =>
-			controller.adoptHeaderRename(performerId, previousName, displayName),
-		onAssignRequest: vi.fn(),
-		onSectionHeaderRequest: vi.fn(),
-		onDiagnosticActivate: vi.fn(),
-		onAnnouncement: vi.fn()
-	});
-	const refresh = () =>
-		editor.updateContext({
-			language: 'en',
-			performers: controller.performers,
-			ruleSetVersion: 'test'
-		});
-
-	return { editor, controller, refresh, repository };
+	return mountWorkbench(initial);
 }
 function insert(editor: LyricEditorInstance, text: string) {
 	editor.view.dispatch({

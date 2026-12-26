@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { ChangeSet } from '@codemirror/state';
-import { createLyricEditor, type LyricEditorInstance } from './create-editor.js';
+import { createLyricEditor } from './create-editor.js';
 import type { EditorSnapshot, PerformerRecord } from '#lib/core/types.js';
 import type { ConversionEnvelope } from '#lib/persistence/conversion.js';
 import { parseScribe, serializeScribe } from '#lib/scribe/format.js';
@@ -9,18 +9,12 @@ import { setComposingEffect } from './extensions/editor-state.js';
 import { importDocument } from '#lib/conversion/index.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
+import { destroyEditors, editors } from './test-editors.js';
 
 const genius =
 	'[Chorus: Mira & <i>Noor</i>]\nWe follow the [moon](123456)\n<i>Stay beside me</i>\n\n[Chorus: Mira & <i>Noor</i>]\nWe follow the moon\n<i>Stay beside me</i>';
 const mxm = 'We follow the moon\nStay beside me\n\nWe follow the moon\nStay beside me';
-const editors: LyricEditorInstance[] = [];
-afterEach(() => {
-	for (const editor of editors.splice(0)) {
-		const host = editor.view.dom.parentElement;
-		editor.destroy();
-		host?.remove();
-	}
-});
+afterEach(destroyEditors);
 
 function mount(
 	text = genius,

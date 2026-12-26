@@ -2,18 +2,10 @@ import { fireEvent, waitFor } from '@testing-library/dom';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import {
-	importDocument,
-	renderProfile,
-	resolveDecision,
-	type ConversionDocument
-} from '#lib/conversion/index.js';
-import { resolveLinkDecision } from '#lib/conversion/links.js';
 import type { EditorHandle } from '#lib/core/types.js';
-import { createConversionEnvelope } from '#lib/persistence/conversion.js';
-import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import type { LyricEditorCallbacks } from './contracts.js';
 import EditorPane from './EditorPane.svelte';
+import { linkedDraft } from './test-linked-draft.js';
 
 const LINE = 'Carry me home through the afterglow';
 
@@ -24,41 +16,6 @@ function chorus(adLib = ''): string {
 const VERSE = 'Something else entirely';
 /** Three linked choruses; the third trails one line with an ad-lib of its own. */
 const SONG = [chorus(), VERSE, chorus(), chorus(' (Oh-oh)')].join('\n\n');
-
-/** The song as a Musixmatch draft: its choruses tagged and linked, its verse left untagged. */
-function linkedDraft() {
-	const imported = importDocument({ text: SONG, profile: 'musixmatch', language: 'en' });
-	if (!imported.ok) throw new Error(imported.refusal.message);
-	let document: ConversionDocument = imported.value;
-	const projected = () => {
-		const projection = renderProfile(document, 'musixmatch');
-		if (!projection.ok) throw new Error(projection.refusal.message);
-		return projection.value;
-	};
-	for (let at = SONG.indexOf('Hold on'); at >= 0; at = SONG.indexOf('Hold on', at + 1)) {
-		const next = resolveDecision(document, projected(), {
-			kind: 'insertSection',
-			at,
-			type: 'Chorus'
-		});
-		if (!next.ok) throw new Error(next.refusal.message);
-		document = next.value.document;
-	}
-	const choruses = document.sections.map((section) => section.id);
-	const linked = resolveLinkDecision(document, projected(), {
-		kind: 'linkSections',
-		sectionIds: choruses
-	});
-	if (!linked.ok) throw new Error(linked.refusal.message);
-	return {
-		conversion: createConversionEnvelope(
-			linked.value.document,
-			'musixmatch',
-			profilePolicyVersions
-		),
-		choruses
-	};
-}
 
 beforeEach(async () => {
 	await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -72,7 +29,10 @@ afterEach(async () => {
 });
 
 async function setup() {
-	const { conversion, choruses } = linkedDraft();
+	// The verse stays untagged.
+	const { envelope: conversion, choruses } = linkedDraft(SONG, (stanza) =>
+		stanza.startsWith('Hold on') ? 'Chorus' : undefined
+	);
 	let handle: EditorHandle | undefined;
 	const onAnnouncement = vi.fn<(message: string) => void>();
 	const onSectionLinkRequest = vi.fn<NonNullable<LyricEditorCallbacks['onSectionLinkRequest']>>();
