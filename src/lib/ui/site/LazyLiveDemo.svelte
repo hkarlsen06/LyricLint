@@ -3,11 +3,9 @@
 
 	let {
 		text,
-		language = 'en',
 		performerNames = []
 	}: {
 		text: string;
-		language?: string;
 		performerNames?: readonly string[];
 	} = $props();
 
@@ -39,11 +37,6 @@
 			});
 		};
 
-		if (!('IntersectionObserver' in window)) {
-			load();
-			return () => (cancelled = true);
-		}
-
 		observer = new IntersectionObserver(
 			([entry]) => {
 				if (entry.isIntersecting) load();
@@ -65,7 +58,7 @@
 
 <div class="site-demo-loader" {@attach loadNearViewport}>
 	{#if Demo}
-		<Demo {text} {language} {performerNames} />
+		<Demo {text} {performerNames} />
 	{:else}
 		<!-- This is deliberately the same shape and copy as LiveDemo's initial
 		     frame. Swapping in CodeMirror therefore changes capability without

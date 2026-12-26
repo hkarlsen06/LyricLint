@@ -40,7 +40,7 @@
 		type LyricEditorCallbacks
 	} from '#lib/editor/index.js';
 	import { loadStatisticalLanguageDetector } from '#lib/languages/detect.js';
-	import { getLanguagePack, resolveLanguageTag } from '#lib/languages/registry.js';
+	import { getLanguagePack } from '#lib/languages/registry.js';
 	import { HarperInitializationCanceled } from '#lib/rules/harper-cancellation.js';
 	import {
 		allocatePerformerColor,
@@ -67,16 +67,15 @@
 
 	let {
 		text,
-		language = 'en',
 		performerNames = [],
 		harperProvider = createHarperDiagnosticProvider()
 	}: {
 		text: string;
-		language?: string;
 		performerNames?: readonly string[];
 		/** Injectable so component tests can avoid instantiating the WASM worker. */
 		harperProvider?: HarperDiagnosticProvider;
 	} = $props();
+	const language = 'en';
 
 	/**
 	 * Build the roster the way the roster store does, one name at a time, so the
@@ -153,11 +152,7 @@
 
 	function scheduleHarper(next: EditorSnapshot, nativeDiagnostics: readonly Diagnostic[]): void {
 		const request = invalidateHarper();
-		if (
-			harperUnavailable ||
-			resolveLanguageTag(language) !== 'en' ||
-			next.text.trim().length === 0
-		) {
+		if (harperUnavailable || next.text.trim().length === 0) {
 			return;
 		}
 

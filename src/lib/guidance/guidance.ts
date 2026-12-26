@@ -11,8 +11,8 @@
  *
  * An entry states the convention whether or not the linter checks it: the
  * catalog is the conventions and the rules are the checks, and
- * `relatedRuleIds` is the one mapping tying the two: the entry's meta line
- * draws it as "Checked by", and each named rule's page links back through
+ * `relatedRuleIds` is the one mapping tying the two: the entry's article
+ * lists those rules, and each named rule's page links back through
  * `guidanceForRule`. What must still not exist is two *entries* stating one
  * claim, which is `isProseHeaderLine`'s failure arriving in the catalog.
  */
@@ -178,8 +178,8 @@ export interface GuidanceEntry {
 	sourceIds: readonly string[];
 	/**
 	 * Linter rules that check this convention, in whole or in part. This is
-	 * the one mapping between the two references: the entry's meta line draws
-	 * it as "Checked by", and each named rule's own page links back to this
+	 * the one mapping between the two references: the entry's article lists
+	 * these rules, and each named rule's own page links back to this
 	 * entry through `guidanceForRule`. Adding a rule id here is what gives
 	 * that rule's page its guideline link.
 	 */

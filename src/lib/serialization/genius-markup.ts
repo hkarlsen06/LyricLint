@@ -68,7 +68,7 @@ export function wrapVoiceSpan(text: string, styleSlot: StyleSlot): string {
 }
 
 /** The two markers a style slot puts either side of its content. */
-export interface StyleTags {
+interface StyleTags {
 	opening: string;
 	closing: string;
 }

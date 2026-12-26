@@ -25,37 +25,21 @@ const shift: KeyLabel = { label: '⇧', name: 'Shift' };
 const modifiers = {
 	mac: {
 		Mod: command,
-		Cmd: command,
-		Meta: command,
 		Ctrl: control,
-		Control: control,
 		Alt: option,
-		Option: option,
 		Shift: shift
 	},
 	other: {
 		Mod: { label: 'Ctrl' },
-		Cmd: { label: 'Meta' },
-		Meta: { label: 'Meta' },
 		Ctrl: { label: 'Ctrl' },
-		Control: { label: 'Ctrl' },
 		Alt: { label: 'Alt' },
-		Option: { label: 'Alt' },
 		Shift: { label: 'Shift' }
 	}
 } satisfies Record<KeyPlatform, Record<string, KeyLabel>>;
 
 const namedKeys = {
 	Escape: { label: 'Esc' },
-	Esc: { label: 'Esc' },
-	Space: { label: 'Space' },
 	' ': { label: 'Space' },
-	Enter: { label: 'Enter' },
-	Tab: { label: 'Tab' },
-	Backspace: { label: 'Backspace' },
-	Delete: { label: 'Delete' },
-	Home: { label: 'Home' },
-	End: { label: 'End' },
 	PageUp: { label: 'Page Up' },
 	PageDown: { label: 'Page Down' },
 	ArrowUp: { label: '↑', name: 'Up arrow' },

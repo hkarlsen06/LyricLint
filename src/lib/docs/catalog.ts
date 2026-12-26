@@ -4,7 +4,7 @@
  * this list, so its order is the reading order everywhere.
  */
 
-export type DocsGroup = 'Get started' | 'Editor' | 'Audio' | 'Reference';
+type DocsGroup = 'Get started' | 'Editor' | 'Audio' | 'Reference';
 
 export interface DocsSection {
 	/** The `id` of the `<h2>` the page's content draws for this section. */
@@ -363,7 +363,7 @@ export function docsPagesIn(group: DocsGroup): DocsPage[] {
 }
 
 /** The neighbors in reading order, for the pager at the foot of each page. */
-export interface DocsNeighbors {
+interface DocsNeighbors {
 	previous?: DocsPage;
 	next?: DocsPage;
 }

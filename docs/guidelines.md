@@ -16,8 +16,8 @@ registry every linter rule cites. The catalog is the conventions and the
 rules are the checks: an entry states its convention whether or not the
 linter checks it, and `relatedRuleIds` names the rules that check it, in
 whole or in part. That field is the one rule↔guideline mapping: the entry's
-meta line draws it as "Checked by", and each named rule's own page links back
-to the entry through `guidanceForRule`, so adding a rule id to an entry is
+article lists the named rules under "What LyricLint checks", and each named
+rule's own page links back to the entry through `guidanceForRule`, so adding a rule id to an entry is
 what gives that rule's page its guideline link. What must not exist is two
 *entries* stating one claim.
 
@@ -225,29 +225,24 @@ conservative `community` default.
   pages, which draw straight from `src/lib/guidance/entries.ts`. **The list
   draws no linter rows.** It used to: one line per rule, and the topic pages
   closed with a "Checked by the linter" run of the same rows. Both
-  retired when the linking became two-way: every entry names its rules in its
-  meta line through `relatedRuleIds`, and every rule page links its guideline
-  back (`RuleReference.guidelines`, derived in `guidanceForRule` from the same
-  field, so the two directions cannot disagree, which also means adding a
-  rule id to an entry is what gives that rule's page its guideline link).
-  What the rows were still doing was search, and that folded into the
-  entries: `guidanceRuleTerms` (`lookups.server.ts`) ships each named rule's
-  title and lookup terms on the section layout's server load (the reference
-  is server-only), and the entry and landmark haystacks read them, so `woah`
-  still lands on the standardized-spellings landmark and "question mark" on
-  the unmarked-question entry. **The `Checked by` ids in an entry's meta line
-  are the section's only links into `/rules/`, and they open a tab**: a rule
-  is a lookup beside the topic being read rather than the next thing to read,
-  and taken in place it costs the reader a scroll position nothing on this
-  surface gives back; an `sr-only` `(opens in a new tab)` says so. The
-  spelling topic also draws the
+  retired when the linking became two-way: every entry names its rules through
+  `relatedRuleIds`, its article lists them under "What LyricLint checks", and
+  every rule page links its guideline back (`RuleReference.guidelines`, derived
+  in `guidanceForRule` from the same field, so the two directions cannot
+  disagree, which also means adding a rule id to an entry is what gives that
+  rule's page its guideline link). What the rows were still doing was search,
+  and that folded into the entries: `guidanceRuleTerms` (`lookups.server.ts`)
+  ships each named rule's title and lookup terms on the section layout's server
+  load (the reference is server-only), and the entry and landmark haystacks
+  read them, so `woah` still lands on the standardized-spellings landmark and
+  "question mark" on the unmarked-question entry. The spelling topic also draws the
   standardized-spellings table whole, from the same `ruleLookupTable` the rule
   page loads (one data source, two surfaces; only the reviewed halves; the
   linter's fix kinds and curated catches stay on the rule's page). The search
   haystack is everything a
   topic page says about an entry, the topic title and the citations' titles
   included, and the topic page marks what matched
-  (`GuidanceSearchHighlight.svelte`), so an entry found by search says which of
+  (`RuleSearchHighlight.svelte`), so an entry found by search says which of
   its words earned it, exactly as a rule page does. Two or more citations on
   an entry's meta line fold behind the diagnostic card's own `Sources ⌄`
   (`SiteSourceFold.svelte`), unfolding on a row under the whole line,

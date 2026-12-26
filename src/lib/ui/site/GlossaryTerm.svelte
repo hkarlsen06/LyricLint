@@ -125,7 +125,6 @@
 		text-decoration-style: solid;
 	}
 	.glossary-term__trigger:disabled {
-		color: inherit;
 		background: none;
 		text-decoration: none;
 		cursor: auto;

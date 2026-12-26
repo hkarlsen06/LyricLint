@@ -3,7 +3,7 @@
 
 	type Stem<File> = File extends `${infer Name}.webp` ? Name : never;
 	/** A shot with a `<name>.webp` still. Any other name is a type error. */
-	export type ShotName = Stem<keyof typeof shotDimensions>;
+	type ShotName = Stem<keyof typeof shotDimensions>;
 
 	const dimensions: Partial<Record<string, { width: number; height: number }>> = shotDimensions;
 </script>
