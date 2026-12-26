@@ -11,10 +11,8 @@ import type { SpotifyPlaybackState, SpotifyPlayerLike, SpotifySdk } from './medi
 /**
  * Stores with a catalogue song attached, and nothing reaching a catalogue.
  *
- * Shared because the song's name and its attribution are drawn by two surfaces:
- * the transport strip where there is no cover band, the band's own bar where
- * there is. So both of their test files need the same attached song. A copy per
- * file is how the two would drift into testing different songs.
+ * Shared by the media component tests: a copy per file is how they would drift into
+ * testing different songs.
  */
 
 /**

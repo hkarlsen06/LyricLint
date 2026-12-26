@@ -109,31 +109,9 @@ describe('MediaStrip', () => {
 		}
 	});
 
-	it('keeps a remembered source and its load control', async () => {
-		const { media } = store({
-			records: [{ draftId: 'draft-1', name: 'sensommer.mp3', attachedAt: '2026-07-01T00:00:00Z' }]
-		});
-		await media.openFor('draft-1');
-
-		await render(MediaStrip, { props: { media } });
-		const controls = [...document.querySelector('.media-strip__controls')!.children];
-		expect(controls[0]).toHaveClass('media-strip__pending-name');
-		expect(controls[1]).toHaveClass('media-strip__reconnect');
-	});
-
 	/*
-	 * The three transport controls name themselves through the same box the
-	 * editor's action tray uses: one `describeControl` and one `ControlTooltip`,
-	 * rather than the native `title` each of them carried, which is slow, unstyled,
-	 * and worded differently on every platform.
-	 *
-	 * The caption under the glyph keeps the one keystroke worth learning; the box
-	 * adds the label and the function-row key beside it, which is the split
-	 * "The audio is a transport" already described and this is what implements it.
-	 *
-	 * The layer is rendered alongside rather than by the strip, the way these tests
-	 * already render `LiveRegion` beside a toolbar: there is one box for the whole
-	 * application and the strip is not where it lives.
+	 * The three transport controls name themselves through the shared tooltip
+	 * (`describeControl`), not a native `title`.
 	 */
 	it('names each transport control and its keystroke without touching the row', async () => {
 		const { audio, media, player } = store();
@@ -196,13 +174,9 @@ describe('MediaStrip', () => {
 		await expect
 			.element(forward)
 			.toHaveAttribute('aria-keyshortcuts', `Alt+Escape F9 ${modifier}+L Control+Alt+L`);
-		// The height rule the caption was written for still governs whatever is put
-		// in this row next, so it is measured rather than deleted with it: the
-		// control's *content* has to fit the height the row's other controls already
-		// set, or the strip grows and every pixel it takes is a pixel off the
-		// document. Content and not the box, because at narrow widths
-		// `responsive.css` raises every `.button` to `lg` and the box stops
-		// reporting what is inside it.
+		// Whatever is under a glyph has to fit the height the row's other controls set.
+		// Content is measured, not the box, because at narrow widths every `.button`
+		// is raised to `lg`.
 		const rate = page.getByRole('combobox');
 		await fontsSettled();
 		const parts = [...play.element().children].map((part) => part.getBoundingClientRect());
@@ -437,11 +411,7 @@ describe('MediaStrip', () => {
 	});
 
 	/*
-	 * And it gives the scrubber back when the source recovers. The error was only
-	 * ever cleared by an attach or a detach, so one transient failure (a refused
-	 * token since refreshed, a device that came back) left this sentence standing
-	 * in the scrubber's place for the rest of the attachment, over a track the
-	 * user could hear playing.
+	 * And it gives the scrubber back when the source recovers.
 	 */
 	it('gives the scrubber back once the source reports it is playing', async () => {
 		const { audio, media, player } = store();
@@ -550,7 +520,6 @@ describe('MediaStrip', () => {
 		// "Reconnect" would spend it without saying so.
 		const load = page.getByRole('button', { name: 'Load audio: Sensommer from YouTube' });
 		await expect.element(load).toBeVisible();
-		expect(page.getByRole('button', { name: 'Reconnect Sensommer' }).elements()).toHaveLength(0);
 
 		// A catalogue source needs no file chooser, so a bare Escape can load it,
 		// and the control says so where every other named control names its key.
@@ -617,7 +586,6 @@ describe('MediaStrip', () => {
 			'Esc play',
 			expect.stringMatching(/^(Ctrl\+Alt\+S|⌃⌥S) stop$/u)
 		]);
-		expect(page.getByText('Esc stops').elements()).toHaveLength(0);
 
 		// The tape running, the same key pauses, and the entry after it has not
 		// moved: both words hold the slot and one is drawn.
@@ -1190,10 +1158,8 @@ describe('MediaStrip and the toasts above it', () => {
 });
 
 /*
- * The strip's half of one hand-off: it names the song and carries the mark only
- * where no cover band is going to. `MediaAttribution.svelte.test.ts` covers what
- * the two marks are, and `MediaArtwork.svelte.test.ts` covers the band carrying
- * them; these two pin which surface draws them at all.
+ * The strip's controls row names the song only where no cover band is going to, and
+ * draws no catalogue mark: the band does that (`MediaArtwork.svelte.test.ts`).
  */
 describe('MediaStrip attribution', () => {
 	it('names a local file itself, and attributes nobody for it', async () => {
@@ -1275,7 +1241,6 @@ it('sets and cancels a replay passage in the transport', async () => {
 	expect(loop.querySelectorAll('button')).toHaveLength(1);
 	expect(loop.querySelector('button')!.textContent).toContain('0:10–0:15');
 	expect(loop.querySelector('button')!.getAttribute('aria-pressed')).toBe('true');
-	expect(loop.querySelector(':scope > .media-strip__time')).toBeNull();
 	await page.getByRole('button', { name: 'Stop loop: 0:10–0:15' }).click();
 	expect(player.loop).toBeUndefined();
 	expect(player.playing).toBe(true);

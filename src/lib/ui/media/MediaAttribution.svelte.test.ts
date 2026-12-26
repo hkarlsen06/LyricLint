@@ -5,9 +5,8 @@ import { appleStore, spotifyStore } from '../state/media-test-stores.js';
 import MediaAttribution from './MediaAttribution.svelte';
 
 /*
- * What each mark is, tested once, because there is now one implementation of it
- * for the two surfaces that can show a song. Which surface draws it is the other
- * half, pinned in `MediaStrip.svelte.test.ts` and `MediaArtwork.svelte.test.ts`.
+ * What each mark is. `MediaStrip.svelte.test.ts` and
+ * `MediaArtwork.svelte.test.ts` pin where it draws.
  *
  * Spotify's Design Guidelines require the mark, the track and artist beside it,
  * and a way back to the track, and a missing one of those is the most common
@@ -65,12 +64,8 @@ describe('MediaAttribution', () => {
 	 * integers, so 125 × 28 squeezes the badge by 0.9%: invisible, and still the
 	 * thing the guidelines name.
 	 *
-	 * The data URI is the third rule and a fix in its own right. Apple's lockups
-	 * are ~7.5KB, over Vite's 4096-byte inline threshold, so they shipped as
-	 * separate files and the badge visibly popped in a moment after a song
-	 * attached, because a request only starts when the element mounts, which is
-	 * exactly when the user is looking at that row. Inlining is also byte-for-byte
-	 * their file, where minifying it to fit would not have been.
+	 * The data URI is over Vite's 4096-byte threshold on purpose: no request starts
+	 * on mount, and the badge stays byte-for-byte Apple's file.
 	 */
 	it('uses Apple’s own artwork at its own aspect ratio, with no second request', async () => {
 		const { media } = await appleStore();

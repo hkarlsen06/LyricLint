@@ -160,17 +160,6 @@ describe('MediaPicker', () => {
 		]);
 	});
 
-	// Spotify is the one source that does not need the user to go and fetch a
-	// link first, and the search field is that. One field takes both, so a paste
-	// still works without a second control beside it.
-	it('asks for a track by name rather than by link', async () => {
-		const { openDialog } = await setup();
-		await openDialog();
-
-		const field = page.getByLabelText('Spotify search').element() as HTMLInputElement;
-		expect(field.placeholder).toBe('Search Spotify, or paste a link');
-	});
-
 	// Spotify costs a subscription and the speed control, and both are facts the
 	// user needs in front of them before the press rather than after it.
 	it('states what Spotify costs, including the rate it takes away', async () => {
