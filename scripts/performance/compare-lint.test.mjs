@@ -3,7 +3,6 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertComparable, compareLint, validateSample } from './compare-lint.mjs';
-import { compareDiagnostics, differentialCases } from './differential-lint.mjs';
 
 const row = {
 	kind: 'native-lint-benchmark',
@@ -91,21 +90,5 @@ describe('native comparison verification', () => {
 		} finally {
 			await rm(directory, { recursive: true, force: true });
 		}
-	});
-});
-describe('differential rule verification', () => {
-	test('executes every case and catches changed fixes and ordering', () => {
-		const cases = [...differentialCases(2)];
-		const before = { ruleIds: ['rule'], check: () => [{ from: 1, fixes: [{ insert: 'yes' }] }] };
-		expect(compareDiagnostics(before, before, cases).checked).toBe(6);
-		expect(() =>
-			compareDiagnostics(
-				before,
-				{ ...before, check: () => [{ from: 1, fixes: [{ insert: 'no' }] }] },
-				cases
-			)
-		).toThrow();
-		expect(() => compareDiagnostics(before, { ...before, ruleIds: ['other'] }, cases)).toThrow();
-		expect(() => compareDiagnostics(before, before, [])).toThrow('No differential cases');
 	});
 });

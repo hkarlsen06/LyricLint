@@ -34,24 +34,6 @@ comparisons without concurrent builds, browser suites or other benchmarks.
 24-, 80- and 800-line typing revisions plus cache churn. Its fixture definitions live in
 `lint-workloads.ts`. Direct runs are marked `unstamped`; use the builder for paired comparisons.
 
-## Exact diagnostic comparisons
-
-The differential entry compares the four text rules changed in the November 2026 optimization:
-ad-libs, title case, censored masks and symbols. It is a scoped correctness sweep, not a performance
-measurement or complete catalog audit. Compile the same entry against each source revision:
-
-```bash
-bun scripts/performance/build-lint.ts /tmp/check-before.mjs --differential
-# In the other revision's checkout:
-bun scripts/performance/build-lint.ts /tmp/check-after.mjs --differential
-node scripts/performance/differential-lint.mjs /tmp/check-before.mjs /tmp/check-after.mjs
-```
-
-The driver checks complete ordered diagnostics and fixes across 24,000 deterministic generated
-cases in English, French and Norwegian, including Unicode, markup and literal UTF-16 ranges.
-A mismatch prints its input and exits nonzero. Detector equivalence is covered separately by
-`src/lib/languages/statistical-detector.test.ts` against the original dependency.
-
 ## Verification
 
 `bun run perf:test` exercises the tooling's failure paths in CI and the full local test chain.
