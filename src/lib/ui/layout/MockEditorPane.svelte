@@ -15,7 +15,6 @@
 		initialRevision = 0,
 		context,
 		callbacks,
-		// eslint-disable-next-line no-useless-assignment -- Svelte consumes this bindable contract prop.
 		handle = $bindable()
 	}: EditorPaneProps = $props();
 

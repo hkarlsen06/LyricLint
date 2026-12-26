@@ -258,7 +258,7 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 	});
 
 	it('keeps the copies together through Backspace to the ad-lib and the words typed after', async () => {
-		const { handle, lines, select, localWords, together } = await withLocalAdLib();
+		const { handle, lines, select, together } = await withLocalAdLib();
 		const from = SAME.indexOf(LINE);
 		await select(from, from + LINE.length);
 		for (const key of 'Take me') {
@@ -316,7 +316,7 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 	});
 
 	it('resumes the run in every copy after undo takes back its last words', async () => {
-		const { handle, lines, scope, select, localWords, together } = await withLocalAdLib();
+		const { handle, lines, scope, select, together } = await withLocalAdLib();
 		const from = SAME.indexOf(LINE);
 		await select(from, from + LINE.length);
 		for (const key of 'Take ') await userEvent.keyboard(key);

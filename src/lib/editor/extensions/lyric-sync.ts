@@ -1561,6 +1561,11 @@ function firstUntimed(state: EditorState): Line | undefined {
 	return undefined;
 }
 
+interface LyricSyncRunStart {
+	line: Line | undefined;
+	armed: boolean;
+}
+
 /**
  * Where a run begins, and whether it begins mid-song.
  *
@@ -1578,7 +1583,7 @@ function firstUntimed(state: EditorState): Line | undefined {
  * The line is the first *stampable* one rather than line 1: the top of a lyric is
  * usually a section header, and a tap spent on one is a tap thrown away.
  */
-function runStart(state: EditorState): { line: Line | undefined; armed: boolean } {
+function runStart(state: EditorState): LyricSyncRunStart {
 	const untimed = firstUntimed(state);
 	if (!untimed) return { line: stampableFrom(state, 1), armed: false };
 	const resume = stampableBefore(state, untimed.number - 1);
