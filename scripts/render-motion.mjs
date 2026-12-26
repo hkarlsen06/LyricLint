@@ -85,12 +85,14 @@ const BEATS_PER_SECOND = 20;
 /** The capture is the whole editor column; the crop is worked out afterwards. */
 const SCALE = 2;
 
-const frames = [];
-
 /** Ease so the pointer starts and stops like a hand, not like a tween. */
 const ease = (t) => t * t * t * (10 + t * (-15 + 6 * t));
 
 async function main() {
+	const blur = () =>
+		page.evaluate(() =>
+			document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined
+		);
 	await mkdir(resolve('static'), { recursive: true });
 	const frameDir = await mkdtemp(join(tmpdir(), 'lyriclint-motion-'));
 	const browser = await chromium.launch();
@@ -139,56 +141,25 @@ async function main() {
 		}
 
 		/*
-		 * The caret goes to the top of the document, and both halves of that matter.
-		 *
-		 * CodeMirror's active-line wash follows the caret rather than the focus:
-		 * the highlighter decorates off `state.selection` and never asks whether the
-		 * view is focused, so blurring does not clear it. Left where the paste ends,
-		 * the loop opens on a band across its last line that vanishes on the first
-		 * gesture, which reads as a rendering fault rather than as a caret.
-		 *
-		 * The blur is still worth making, because it takes the caret itself out of
-		 * the frames the loop rests on.
-		 *
-		 * **The grammar scene opens with its fix already previewed as a diff, and
-		 * that is the product rather than a leftover.** `DiagnosticList` expands the
-		 * leading card whenever nothing else has been chosen, "so the panel is
-		 * never a wall of closed rows", and an expanded card previews its fix in
-		 * the document. With exactly one finding there is therefore no state in
-		 * which that card is closed: moving the caret, pressing Escape and switching
-		 * the panel's tab were all tried, and the diff is still there after each,
-		 * because none of them is a *different* diagnostic to lead with. So the loop
-		 * opens the way the workbench opens, and what the hover adds is the half a
-		 * diff cannot carry: the message, the source it comes from, and the button.
+		 * Caret to the top: CodeMirror's active-line wash follows the selection, not the
+		 * focus. The blur only hides the caret itself. The grammar scene's lone card is
+		 * always expanded with its diff previewed, so there is no closed state to open on.
 		 */
 		// The hero opens on a blank document; media scenes prepare their own caret.
 		if (!hero && !mediaScene) {
 			await page.keyboard.press('Control+Home');
-			await page.evaluate(() =>
-				document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined
-			);
+			await blur();
 			await page.waitForTimeout(300);
 		}
 		await page.evaluate(CURSOR_SCRIPT);
 
 		/*
-		 * The capture region is the editor column entire, and the crop is decided
-		 * afterwards from boxes measured as the scene plays. It has to be: the
-		 * finished document is *wider* than the one the loop opens on, because
-		 * assigning the phrase writes `[Verse 2: Blair & <i>Avery</i>]` and that
-		 * legend runs past the longest line the song had before it. A crop taken
-		 * from the opening frame, which is exactly the still's own crop, cuts
-		 * the end off the one line the whole loop exists to produce.
+		 * Performer and grammar scenes capture the editor column and crop to the union
+		 * measured during play: the final legend is wider than the opening frame.
 		 */
 		/*
-		 * **The hero films the whole window, and its crop is the whole window too.**
-		 * Every other loop here is a detail shot of the editor column, so it captures
-		 * that column and works the crop out afterwards from what the scene drew.
-		 * This one's subject is the *panel* (a queue of findings emptying, card by
-		 * card, beside the document each press rewrites), so both columns have to be
-		 * in frame at once, and there is nothing left for a union to decide. It is
-		 * the still's own frame, which is what lets the two share a slot on the page
-		 * without the box changing size when the video's metadata lands.
+		 * The hero keeps the whole window: queue and document must both be in frame, and
+		 * matching the still's frame keeps their shared slot from resizing.
 		 */
 		const region = mediaScene
 			? await playerShotRegion(page, scene)
@@ -384,14 +355,12 @@ async function main() {
 			await page.evaluate(([x, y, p]) => window.__shotCursor(x, y, p), [cursor.x, cursor.y, press]);
 			const path = join(frameDir, `f-${String(frameIndex).padStart(4, '0')}.png`);
 			if (!rehearse) await page.screenshot({ path, type: 'png', clip: region });
-			frames.push(path);
 			frameIndex += 1;
 			// Holds keep their original pacing without photographing an unchanged
 			// cursor three times. Moving frames always request a single sample.
 			for (let i = 1; i < samples; i += 1) {
 				const repeated = join(frameDir, `f-${String(frameIndex).padStart(4, '0')}.png`);
 				if (!rehearse) await link(path, repeated);
-				frames.push(repeated);
 				frameIndex += 1;
 			}
 		};
@@ -489,23 +458,8 @@ async function main() {
 			await observe();
 
 			/*
-			 * ── 5. `Who sings the rest of Verse 2? · 2 of 2`, the section's general
-			 *       voice, and **both** performers are pressed for it.
-			 *
-			 * The obvious cut picks one name here and one there, which reads as a
-			 * radio group: a viewer comes away thinking a passage belongs to exactly
-			 * one voice. Two performers singing the same line together is ordinary
-			 * in the songs this tool is used on, so the loop spends one extra press
-			 * answering the question the shorter version left open. The first step took one name and
-			 * this one takes two, which shows both shapes in the same loop without
-			 * either needing a caption.
-			 *
-			 * The presses are one decision, and the tempo has to say so. "Both of
-			 * them" was decided before the pointer moved (nobody reads the roster
-			 * again between Avery and Blair), so a dwell between the presses reads as
-			 * the hand hesitating over a question it already answered. Each press
-			 * after the first is a flick to the next control with no pause, and the
-			 * pointer continues directly to Apply once both are selected.
+			 * ── 5. `Who sings the rest of Verse 2? · 2 of 2`: press **both** performers,
+			 *       with no dwell between, so the roster does not read as a radio group.
 			 */
 			await glide(await centreOf('.picker-layer .picker [data-picker-chip]', 'Avery'), 9);
 			await clickHere(0, true);
@@ -523,17 +477,11 @@ async function main() {
 			// in the frames the loop rests on (it reads as a control the viewer is
 			// being asked to press) and the loop restarts on a document that looks
 			// like the one it opened on, minus the markup it just wrote.
-			await page.evaluate(() =>
-				document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined
-			);
+			await blur();
 			await observe();
 
-			// The pointer goes home, so the last thing on screen is the result rather
-			// than an arrow parked on the line it just wrote, and so the loop closes
-			// on the frame it opened with. It is `restPosition` rather than an offset
-			// nudged from wherever `Apply` happened to be: nudged, it left the crop
-			// entirely and the longest beat ran with no pointer in it at all, which
-			// reads as the recording having stopped.
+			// The pointer goes to `restPosition`, so the loop closes on its opening frame.
+			// An offset from `Apply` left the crop entirely.
 			await glide(restPosition, 14);
 			await hold(38);
 
@@ -585,9 +533,7 @@ async function main() {
 			await hold(6);
 
 			await clickHere(16);
-			await page.evaluate(() =>
-				document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined
-			);
+			await blur();
 			await observe();
 
 			await glide(restPosition, 14);
@@ -817,7 +763,7 @@ async function main() {
 		const input = ['-framerate', String(FPS), '-i', join(frameDir, 'f-%04d.png')];
 
 		console.log(
-			`captured ${frames.length} frames (${(frames.length / FPS).toFixed(1)}s) ` +
+			`captured ${frameIndex} frames (${(frameIndex / FPS).toFixed(1)}s) ` +
 				`· crop ${crop.width}x${crop.height}`
 		);
 
@@ -829,9 +775,9 @@ async function main() {
 				? [
 						{ start: 0, end: syncStartFrame, lossless: true },
 						{ start: syncStartFrame, end: syncEndFrame, lossless: false },
-						{ start: syncEndFrame, end: frames.length, lossless: true }
+						{ start: syncEndFrame, end: frameIndex, lossless: true }
 					]
-				: [{ start: 0, end: frames.length, lossless: false }];
+				: [{ start: 0, end: frameIndex, lossless: false }];
 		const parts = [];
 		for (const [index, segment] of segments.entries()) {
 			const output = player || hero ? join(frameDir, `part-${index}.webm`) : webmPath;
@@ -897,18 +843,9 @@ async function main() {
 
 		await writeShotDimensions();
 
-		/*
-		 * **The hero writes no GIF, and the arithmetic is why.** A GIF is the
-		 * sharing copy for a detail shot: a few hundred frames of one column, most
-		 * of it unchanging, which `diff_mode=rectangle` compresses to almost
-		 * nothing. This scene is the opposite on every term: the whole window,
-		 * three times the pixels, five times the frames, and both halves of it
-		 * changing at once as the panel empties beside a document being rewritten.
-		 * The result is tens of megabytes, which is not a thing anybody drops into
-		 * a README or a post. What serves that job here is the same song's populated
-		 * still, already generated by `render-workbench-shot.mjs` and
-		 * already what `README.md` points at.
-		 */
+		// The hero writes no GIF: a full window with both halves changing comes to tens of
+		// megabytes. Its sharing copy is the still from render-workbench-shot.mjs, which
+		// README.md already uses.
 		if (hero) {
 			await renderMobileLoop();
 			const { size } = await (await import('node:fs/promises')).stat(webmPath);
