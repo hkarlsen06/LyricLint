@@ -1,8 +1,8 @@
 import type { RuleSetManifest } from '#lib/core/types.js';
 
-const previousRuleSet: RuleSetManifest = {
-	version: '2026.07.27.0',
-	publishedAt: '2026-07-27',
+export const currentRuleSet: RuleSetManifest = {
+	version: '2026.12.22.7',
+	publishedAt: '2026-12-22',
 	sourceIds: [
 		'G-ADD-SONGS',
 		'T-LANGUAGE-DETECT',
@@ -49,67 +49,7 @@ const previousRuleSet: RuleSetManifest = {
 		'G-REPEATS',
 		'G-LINES',
 		'G-SFX',
-		'G-CENSORED'
-	],
-	ruleIds: [
-		'syntax.unbalanced-brackets',
-		'syntax.unsupported-voice-markup',
-		'language.selection-mismatch',
-		'section.header-missing',
-		'section.header-prose',
-		'section.header-spacing',
-		'section.header-language',
-		'section.localized-header-preference',
-		'section.header-unrecognized',
-		'section.deprecated-hook',
-		'section.immediate-repeat-spacing',
-		'section.verse-numbering',
-		'performer.header-required',
-		'performer.style-order',
-		'performer.inline-mismatch',
-		'performer.redundant-markup',
-		'performer.unused-legend-slot',
-		'performer.too-many-groups',
-		'performer.line-label-forbidden',
-		'spelling.standardized',
-		'spelling.language-variant',
-		'quotes.typewriter',
-		'contraction.apostrophe',
-		'grammar.english-pronoun-i',
-		'spelling.english-common',
-		'spelling.norwegian-common',
-		'spelling.german-common',
-		'grammar.spanish-contractions',
-		'spelling.spanish-common',
-		'spelling.french-common',
-		'spelling.arabic-common',
-		'spelling.japanese-common',
-		'spelling.korean-common',
-		'spelling.harper',
-		'grammar.harper',
-		'style.harper',
-		'text.invisible-characters',
-		'unknown.marker',
-		'unknown.unresolved',
-		'repeat.placeholder',
-		'sound-effect.asterisks',
-		'censored.mask',
-		'adlib.parentheses',
-		'capitalization.line-start',
-		'capitalization.title-case',
-		'punctuation.line-ending',
-		'punctuation.question',
-		'punctuation.dropped-word-dash',
-		'line.prose-density',
-		'numbers.spell-out'
-	]
-};
-
-export const currentRuleSet: RuleSetManifest = {
-	version: '2026.12.22.7',
-	publishedAt: '2026-12-22',
-	sourceIds: [
-		...previousRuleSet.sourceIds,
+		'G-CENSORED',
 		'G-SYMBOLS',
 		'G-AS-SPOKEN',
 		'G-NON-ENGLISH',
@@ -122,13 +62,8 @@ export const currentRuleSet: RuleSetManifest = {
 		'G-LANG-DA',
 		'G-DE-QUOTES'
 	],
-	// Spelled out rather than spliced from the previous set. The splice read as a
-	// changelog only while every change was an append; the moment one belonged in
-	// the interior it became two slices around an index, and the rule that was
-	// missing here (`performer.parenthetical-boundary`, enabled since it shipped
-	// and never listed) is exactly the omission that arrangement hid. The order
-	// is `enabledRules`, with the three Harper IDs where they have always sat.
-	// `rule-set.test.ts` is what keeps this list and the registry in agreement.
+	// The order is `enabledRules`, with the three Harper IDs where they have
+	// always sat. `rule-set.test.ts` keeps this list and the registry in step.
 	ruleIds: [
 		'syntax.unbalanced-brackets',
 		'syntax.unbalanced-parentheses',

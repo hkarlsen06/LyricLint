@@ -147,7 +147,7 @@ Touches: `src/lib/build/harper-wasm.ts`, `src/lib/rules/catalog/`, `src/lib/rule
   the marker; `unknown.unresolved`, which asked the reader to listen again, was retired on
   2026-12-21 as noise.
 - Adding a rule is four registrations and two counts: `registry.ts`,
-  `currentRuleSet.ruleIds` in `data/rule-set.ts` (never `previousRuleSet`), a full
+  `currentRuleSet.ruleIds` in `data/rule-set.ts`, a full
   `RulePolicyCase`, the row in `docs/rules.md`, the total in `engine.test.ts`, **and** the
   sitemap total in `e2e/lyriclint.spec.ts`. The full `bun run test` and `bun run test:e2e`
   include that assertion; if neither has covered this change, run the focused
