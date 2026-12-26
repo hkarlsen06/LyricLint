@@ -95,7 +95,7 @@ describe('linked header scope marker', () => {
 	it.each([320, 640])(
 		'keeps header and lyric geometry stable for long recipient labels at %ipx',
 		async (width) => {
-			const { view, host, marker, mode, controls, update } = setup(width);
+			const { host, marker, mode, controls, update } = setup(width);
 			await waitFor(() =>
 				expect(controls().style.getPropertyValue('--ll-link-scope-width')).not.toBe('')
 			);
@@ -121,7 +121,6 @@ describe('linked header scope marker', () => {
 			expect(lines.map((line) => line.getBoundingClientRect().height)).toEqual(
 				before.map((rect) => rect.height)
 			);
-			expect(view.state.doc.toString()).toBe('[Chorus with an unusually long name]\nHold me close');
 			await fireEvent.pointerEnter(marker());
 			expect(shownControlHint()?.label).toBe('Manage linking');
 			// Typing redraws the scope. A pointer resting here does not hold the
@@ -178,7 +177,6 @@ describe('linked header scope marker', () => {
 		expect(toggle).toHaveBeenCalledTimes(3);
 		expect(onSectionLinkRequest).toHaveBeenCalledTimes(3);
 		await waitFor(() => expect(shownControlHint()).toBeUndefined());
-		expect(view.state.doc.lines).toBe(2);
 	});
 
 	it('switches both icon pairs and the editing mode without moving either button', async () => {

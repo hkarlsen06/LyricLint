@@ -69,13 +69,13 @@ it('undoes and redoes text-identical literal instrumental confirmation as one co
 	const handle = mount(undefined, text);
 	handle.switchProfile!('musixmatch');
 	const sections = handle.getSnapshot().conversion!.model.sections;
-	for (const [index, type] of ['Verse', 'Chorus'].entries())
+	for (const [index, type] of (['Verse', 'Chorus'] as const).entries())
 		expect(
 			handle.dispatchConversionAction!(
 				{
 					kind: 'setSectionType',
 					sectionId: sections[index]!.id,
-					type: type === 'Verse' ? 'Verse' : 'Chorus'
+					type
 				},
 				handle.getSnapshot().revision
 			)

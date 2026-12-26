@@ -223,9 +223,6 @@ describe('line anchors and the playhead', () => {
 		const crossed = second.update({ effects: setPlayheadEffect.of(21) }).state;
 
 		expect(second.field(lineAnchorField)).toBe(first.field(lineAnchorField));
-		expect(second.field(lineAnchorField).currentFrom).toBe(
-			first.field(lineAnchorField).currentFrom
-		);
 		expect(crossed.field(lineAnchorField).currentFrom).not.toBe(
 			first.field(lineAnchorField).currentFrom
 		);

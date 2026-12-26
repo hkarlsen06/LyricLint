@@ -128,7 +128,6 @@ async function setup() {
 		);
 	return {
 		view,
-		editor,
 		choruses,
 		text,
 		select,

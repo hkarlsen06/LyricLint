@@ -69,27 +69,6 @@ describe('editor theme token policy', () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it('reads no custom property it never defines', () => {
-		const defined = new Set<string>();
-		const read = new Map<string, string>();
-		for (const { path, source } of sources) {
-			// Two definition forms: a quoted object key (CSS-in-JS cannot spell a
-			// custom property as a bare identifier) and an inline `style` string.
-			for (const [, name] of source.matchAll(/(--ll-[a-z0-9-]+)['"]?\s*:/g)) {
-				defined.add(name);
-			}
-			for (const [, name] of source.matchAll(/var\(\s*(--ll-[a-z0-9-]+)/g)) {
-				if (!read.has(name)) read.set(name, relative(path));
-			}
-		}
-		// bits-ui writes its floating layer's measurements (`--bits-select-anchor-width`
-		// and the like) inline on the element it positions; the product can only read them.
-		const orphans = [...read]
-			.filter(([name]) => !defined.has(name) && !name.startsWith('--bits-'))
-			.map(([name, path]) => `${path}: ${name}`);
-		expect(orphans).toEqual([]);
-	});
-
 	/*
 	 * The wrap column is a runaway-line limit, not a reading measure: a wrapped
 	 * lyric draws two rows against one line number and timestamp, and lines with

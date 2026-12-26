@@ -204,7 +204,6 @@ async function setup(song = SONG, opening = song.split('\n')[0]!) {
 		cm,
 		editor,
 		choruses,
-		conversion,
 		text,
 		model,
 		section,
@@ -225,8 +224,7 @@ async function setup(song = SONG, opening = song.split('\n')[0]!) {
 		laidOut,
 		onAnnouncement,
 		onRefusal,
-		onSectionLinksChanged,
-		onSectionLinkRequest
+		onSectionLinksChanged
 	};
 }
 

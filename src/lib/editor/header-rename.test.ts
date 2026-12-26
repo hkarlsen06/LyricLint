@@ -486,7 +486,6 @@ describe('mirrored edits that change the length of the document', () => {
 
 		// The `o` completes Kito's name: the other headers grow back to
 		// `Mara Lune`, past the end of the document the letter was typed into.
-		expect(() => typeEach(state, '[Verse 1: ', 'o')).not.toThrow();
 		const typed = typeEach(state, '[Verse 1: ', 'o');
 		expect(typed.doc.toString()).toBe(short.replace('Mara Lune', 'Kito'));
 		expect(typed.field(editorContextField)?.performers).toEqual(pair);
@@ -503,7 +502,6 @@ describe('mirrored edits that change the length of the document', () => {
 		const state = createState(headers, roster('Mara'));
 		const at = headers.indexOf(']');
 
-		expect(() => type(state, at, 'h')).not.toThrow();
 		const typed = type(state, at, 'h').state;
 		expect(typed.doc.toString()).toBe(headers.replaceAll('Mara', 'Marah'));
 		const session = typed.field(headerRenameSessionField);

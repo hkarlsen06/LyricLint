@@ -142,7 +142,6 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 	};
 	/** How many marks the field holds, drawn or not. */
 	const marks = (): number => state.field(linkedEditField).marks.size;
-	const lineOf = (needle: string, from = 0) => state.doc.lineAt(doc().indexOf(needle, from)).number;
 	return {
 		view,
 		state: () => state,
@@ -153,7 +152,6 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 		remove,
 		marked,
 		marks,
-		lineOf,
 		announced,
 		refused,
 		summary: () => linkedEditSummary(state),

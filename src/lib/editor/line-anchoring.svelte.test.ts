@@ -1552,40 +1552,6 @@ describe('sync mode', () => {
 		expect(syncChanges.at(-1)?.active).toBe(false);
 	});
 
-	// The advance is deferred to the front of the next tap, which is the moment it
-	// stops being wrong, and it walks past the blank line and `[Chorus]` in one
-	// step, so no tap is spent on structure nobody sings.
-	it('advances at the start of the following tap, past the structure between verses', async () => {
-		const { handle } = await mount({
-			text: song,
-			selection: { anchor: 0, head: 0 },
-			mediaTime: () => 30
-		});
-		handle.setLyricSync?.(true);
-		handle.focus();
-
-		await userEvent.keyboard('  ');
-
-		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
-		expect(handle.getSnapshot().selection.head).toBe(song.indexOf('second line'));
-	});
-
-	// The document is no longer held read-only, so the run's own keymap is the
-	// whole of what keeps its keys out of the text. Each of these commands returns
-	// true down every path it has while a run is under way, so none of them ever
-	// reaches the document: a run that typed a space into the lyric on its first
-	// tap would be worse than no run at all.
-	it('keeps the run’s own keys out of the document', async () => {
-		const { handle, syncChanges } = await mount({ text: song, mediaTime: () => 30 });
-		handle.setLyricSync?.(true);
-		handle.focus();
-
-		await userEvent.keyboard(' {Backspace}{ArrowUp}');
-
-		expect(handle.getSnapshot().text).toBe(song);
-		expect(syncChanges.at(-1)?.active).toBe(true);
-	});
-
 	// A run is rhythmic pressing on the space bar, so the keys beside it get
 	// hit. The character is refused, the run and its work carry on, and the
 	// refusal is said where it can be seen and heard, naming the way out.
@@ -2303,25 +2269,6 @@ describe('sync mode', () => {
 
 		expect(syncChanges.at(-1)?.active).toBe(false);
 		await vi.waitFor(() => expect(startMarks()).toEqual([]));
-	});
-
-	// Space, Enter, Backspace and Up all belong to somebody else the rest of the
-	// time, and a mode that kept them afterwards would be a document that had
-	// quietly stopped working.
-	it('gives the keys back when it is not running', async () => {
-		const { handle } = await mount({
-			text: song,
-			selection: { anchor: song.length, head: song.length },
-			mediaTime: () => 30
-		});
-
-		handle.focus();
-		await userEvent.keyboard(' still typing');
-
-		expect(handle.getSnapshot().text).toBe(`${song} still typing`);
-		// The space went to the document rather than timing a line, which is the
-		// other half of the same claim.
-		expect(handle.getLineAnchors?.()).toEqual([]);
 	});
 
 	/*

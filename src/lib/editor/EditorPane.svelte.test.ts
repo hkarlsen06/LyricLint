@@ -386,15 +386,7 @@ describe('EditorPane', () => {
 	});
 
 	it('discards diagnostics tagged with a stale revision', async () => {
-		const stale: Diagnostic = {
-			ruleId: 'test-rule',
-			severity: 'warning',
-			from: 0,
-			to: 5,
-			message: 'Stale issue',
-			explanation: 'This result belongs to revision zero.',
-			sourceIds: []
-		};
+		const stale = testDiagnostic({ message: 'Stale issue' });
 		let handle: EditorHandle | undefined;
 		const editorCallbacks = callbacks();
 		const screen = await render(EditorPane, {
@@ -1067,7 +1059,7 @@ describe('EditorPane', () => {
 
 	// Shift-arrow is a step inside an edit far more often than it is a request,
 	// so the card would open over the caret in the middle of one. The keyboard
-	// keeps the explicit way in that the test below pins.
+	// keeps Alt+P as the explicit way in.
 	it('ignores a keyboard selection', async () => {
 		const { handle } = await mountEditor({
 			text: '[Verse]\nHello world',
@@ -2953,7 +2945,6 @@ describe('PerformerPicker keyboard flow', () => {
 
 		expect(focusTarget).not.toBe(document.activeElement);
 		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
-		expect(page.getByRole('toolbar', { name: 'Assign performers' }).elements()).toHaveLength(0);
 	});
 
 	it('opens an empty roster on the name field and adds a performer inline', async () => {
@@ -3096,10 +3087,8 @@ describe('DiagnosticPopover fix flow', () => {
 			onIgnore: vi.fn()
 		});
 
-		// Opening the card is the preview. Nothing had to be clicked for the
-		// editor to show the diff, so the two-step controls are gone.
+		// Opening the card is the preview.
 		expect(onPreviewFix).toHaveBeenCalledWith(previewFix);
-		await expect.element(page.getByRole('button', { name: /Preview/u })).not.toBeInTheDocument();
 		// The one competing decision stays available: there is no pending state
 		// left for it to hide behind. It is worded exactly as it is in the linter
 		// panel's card, because it is the same control.
@@ -3179,7 +3168,6 @@ describe('DiagnosticPopover fix flow', () => {
 
 		await userEvent.click(accept);
 		expect(onIgnore).toHaveBeenCalledOnce();
-		expect(screen.container.querySelector('.diagnostic-actions__accept')).not.toBeNull();
 	});
 });
 

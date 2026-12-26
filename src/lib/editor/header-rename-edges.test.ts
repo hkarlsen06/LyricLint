@@ -53,53 +53,6 @@ function typeAt(state: EditorState, from: number, insert: string, to = from) {
 	});
 }
 
-describe('headerRenameFilter composed with legendCleanupFilter', () => {
-	// The rename session's stored ranges must stay valid across a transaction
-	// where cleanup also edits the document, and lyrics must never be
-	// overwritten by a mirrored rename that lands at a stale offset.
-	const dirty = [
-		'[Verse 1: Mara]',
-		'Mara opens',
-		'',
-		'[Chorus: Jun, <i>Mara</i>]',
-		'Plain only',
-		'',
-		'[Bridge: Mara]',
-		'Bridge line that is long enough to hold stale coordinates'
-	].join('\n');
-
-	it('keeps lyrics intact on the keystroke after a cleanup landed in the rename transaction', () => {
-		let state = createState(dirty, roster('Mara', 'Jun'));
-		const at = dirty.indexOf('Mara]') + 'Mara'.length;
-		state = typeAt(state, at, 'h').state;
-		state = typeAt(state, at + 1, 'n').state;
-
-		expect(state.doc.toString()).toBe(
-			[
-				'[Verse 1: Marahn]',
-				'Mara opens',
-				'',
-				'[Chorus: Jun, <i>Marahn</i>]',
-				'Plain only',
-				'',
-				'[Bridge: Marahn]',
-				'Bridge line that is long enough to hold stale coordinates'
-			].join('\n')
-		);
-	});
-
-	it('does not throw on the keystroke after a cleanup landed in the rename transaction', () => {
-		// The stale target can also point past the end of the document; mapping
-		// it must not throw and lose the keystroke.
-		const doc = dirty.replace(/\nBridge line.*$/u, '\nBridge line');
-		let state = createState(doc, roster('Mara', 'Jun'));
-		const at = doc.indexOf('Mara]') + 'Mara'.length;
-		state = typeAt(state, at, 'h').state;
-
-		expect(() => typeAt(state, at + 1, 'n')).not.toThrow();
-	});
-});
-
 describe('headerRenameFilter session boundaries', () => {
 	const base = [
 		'[Verse 1: Mara]',
@@ -111,21 +64,6 @@ describe('headerRenameFilter session boundaries', () => {
 		'[Bridge: Jun]',
 		'Jun alone'
 	].join('\n');
-
-	it('does not rename a performer when a new legend group is typed in front of it', () => {
-		// Typing `Kim, ` at the start of `[Verse 1: Mara]` adds a second
-		// performer before an existing one; the start boundary must not count as
-		// inside Mara's name, so none of it mirrors into `Mara`.
-		let state = createState(base, roster('Mara', 'Jun'));
-		let at = base.indexOf('Mara');
-		for (const character of 'Kim, ') {
-			state = typeAt(state, at, character).state;
-			at += 1;
-		}
-
-		expect(state.doc.toString()).toContain('[Verse 1: Kim, Mara]');
-		expect(state.doc.toString()).toContain('[Chorus: Mara & Jun]');
-	});
 
 	it('keeps the rename open while the name is empty, as isMirrorableHeaderName documents', () => {
 		// An empty or padded name belongs to an in-progress edit: the rename

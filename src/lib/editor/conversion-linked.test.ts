@@ -95,15 +95,12 @@ function linkedDraft(text: string, verses = false) {
  */
 function draft(text: string, verses = false) {
 	const { envelope, choruses } = linkedDraft(text, verses);
-	const announced: string[] = [];
-	const refused: string[] = [];
 	const callbacks: LyricEditorCallbacks = {
 		onSnapshot: () => {},
 		onAssignRequest: () => {},
 		onSectionHeaderRequest: () => {},
 		onDiagnosticActivate: () => {},
-		onAnnouncement: (message) => announced.push(message),
-		onRefusal: (message) => refused.push(message)
+		onAnnouncement: () => {}
 	};
 	let state = EditorState.create({
 		doc: envelope.projectionText,
@@ -181,7 +178,6 @@ function draft(text: string, verses = false) {
 		return lines;
 	};
 	return {
-		view,
 		choruses,
 		state: () => state,
 		doc,
@@ -192,8 +188,6 @@ function draft(text: string, verses = false) {
 		type,
 		backspace,
 		marked,
-		announced,
-		refused,
 		model: () => conversionForState(state)!.envelope.model,
 		recovery: () => conversionForState(state)?.recovery,
 		summary: () => linkedEditSummary(state),

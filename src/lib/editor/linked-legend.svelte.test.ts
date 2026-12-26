@@ -275,9 +275,10 @@ describe('linked legend edges', () => {
 		handle.dispatchLinkedPerformer?.(result.edit, from);
 
 		const after = handle.getSnapshot().text;
-		const [firstHeader, secondHeader] = headers(after);
-		expect(firstHeader).toBeDefined();
-		expect(firstHeader).toBe(secondHeader);
+		expect(headers(after)).toEqual([
+			'[Chorus: Avery & <i>Blair</i>]',
+			'[Chorus: Avery & <i>Blair</i>]'
+		]);
 		const [firstSection, secondSection] = after.split('\n\n');
 		expect(firstSection).toBe(secondSection);
 

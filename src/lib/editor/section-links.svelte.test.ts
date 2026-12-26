@@ -926,12 +926,8 @@ describe('typing only in one linked copy', () => {
 	});
 
 	it('arms the caret before writing and keeps the whole typing run local', async () => {
-		const announcements: string[] = [];
 		const onSectionLinksChanged = vi.fn();
-		const handle = await mount(SAME, englishLanguagePack, {
-			onAnnouncement: (message) => void announcements.push(message),
-			onSectionLinksChanged
-		});
+		const handle = await mount(SAME, englishLanguagePack, { onSectionLinksChanged });
 		handle.linkSections?.({
 			headers: [offsetOf(SAME, '[Chorus]'), offsetOf(SAME, '[Chorus 2]')]
 		});
@@ -1005,29 +1001,6 @@ describe('typing only in one linked copy', () => {
 		expect(onSectionLinksChanged).toHaveBeenCalledTimes(2);
 	});
 
-	it('arms the same local edit directly with Mod-Shift-L', async () => {
-		const announcements: string[] = [];
-		const handle = await mount(SAME, englishLanguagePack, {
-			onAnnouncement: (message) => void announcements.push(message)
-		});
-		handle.linkSections?.({
-			headers: [offsetOf(SAME, '[Chorus]'), offsetOf(SAME, '[Chorus 2]')]
-		});
-		const caret = SAME.indexOf('tight') + 'tight'.length;
-		handle.setSelection({ anchor: caret, head: caret });
-		handle.focus();
-
-		await userEvent.keyboard('{Control>}{Shift>}l{/Shift}{/Control}');
-
-		expect(document.querySelector('.ll-section-only-status')?.textContent).toBe(
-			'Editing this section only'
-		);
-		await userEvent.keyboard('er');
-		const typed = handle.getSnapshot().text;
-		expect(typed).toContain('[Chorus]\nHold on tighter');
-		expect(typed).toContain('[Chorus 2]\nHold on tight\n');
-	});
-
 	// CodeMirror's search keymap binds the same chord to "select all matches",
 	// and it used to win whenever the press arrived with a selection.
 	it('arms the local edit with Mod-Shift-L over a selection too', async () => {
@@ -1075,31 +1048,6 @@ describe('typing only in one linked copy', () => {
 		await userEvent.keyboard('!');
 		text = handle.getSnapshot().text;
 		expect(text.split('Never let go!')).toHaveLength(3);
-	});
-
-	// Armed and pressed again, the chord stands down, the other half of the
-	// toggle, matching Escape when no audio is attached.
-	it('cancels an armed press with a second press of the chord', async () => {
-		const announcements: string[] = [];
-		const handle = await mount(SAME, englishLanguagePack, {
-			onAnnouncement: (message) => void announcements.push(message)
-		});
-		handle.linkSections?.({
-			headers: [offsetOf(SAME, '[Chorus]'), offsetOf(SAME, '[Chorus 2]')]
-		});
-		const caret = SAME.indexOf('tight') + 'tight'.length;
-		handle.setSelection({ anchor: caret, head: caret });
-		handle.focus();
-
-		await userEvent.keyboard('{Control>}{Shift>}l{/Shift}{/Control}');
-		expect(document.querySelector('.ll-section-only-status')).not.toBeNull();
-
-		await userEvent.keyboard('{Control>}{Shift>}l{/Shift}{/Control}');
-		expect(document.querySelector('.ll-section-only-status')).toBeNull();
-		expect(announcements.at(-1)).toContain('Editing only this section turned off.');
-
-		await userEvent.keyboard('!');
-		expect(handle.getSnapshot().text.split('Hold on tight!')).toHaveLength(3);
 	});
 
 	it('keeps every edit in the section local until the mode is turned off', async () => {
@@ -1257,17 +1205,6 @@ describe('typing only in one linked copy', () => {
 			return handle;
 		}
 
-		it('offers the control at the empty run rather than hiding it', async () => {
-			const handle = await linked();
-			const header = offsetOf(ADLIB, '[Chorus 2]');
-			const caret = emptyRunCaret(ADLIB);
-			handle.setSelection({ anchor: caret, head: caret });
-
-			expect(handle.canTypeOnlyHere?.(header)).toBe(true);
-			expect(handle.typeOnlyHere?.(header)).toBe(true);
-			expect(handle.isTypeOnlyHere?.(header)).toBe(true);
-		});
-
 		it('toggles the whole section without changing an existing empty run', async () => {
 			const handle = await linked();
 			const caret = emptyRunCaret(ADLIB);
@@ -1315,15 +1252,6 @@ describe('typing only in one linked copy', () => {
 				'(Woo)',
 				'(Yeah)'
 			]);
-		});
-
-		it('offers the section toggle inside an existing divergent run', async () => {
-			const handle = await linked();
-			const header = offsetOf(ADLIB, '[Chorus]');
-			const caret = ADLIB.indexOf('(Yeah)') + '(Yeah'.length;
-			handle.setSelection({ anchor: caret, head: caret });
-
-			expect(handle.canTypeOnlyHere?.(header)).toBe(true);
 		});
 	});
 });

@@ -61,13 +61,9 @@ function parseOklch(oklch: string): OklchChannels {
 	};
 }
 
-function hueOf(oklch: string): number {
-	return parseOklch(oklch).hue;
-}
-
 function relativeLuminance(oklch: string): number {
-	const { lightness, chroma } = parseOklch(oklch);
-	const hue = (parseOklch(oklch).hue * Math.PI) / 180;
+	const { lightness, chroma, hue: degrees } = parseOklch(oklch);
+	const hue = (degrees * Math.PI) / 180;
 	const a = chroma * Math.cos(hue);
 	const b = chroma * Math.sin(hue);
 	const lRoot = lightness + 0.3963377774 * a + 0.2158037573 * b;
@@ -412,7 +408,7 @@ describe('editor pure helpers', () => {
 				// tint; that pairing is what the roster and the editor share.
 				const solid = new RegExp(`--performer-${id}:\\s*oklch\\([^)]*?([\\d.]+)\\)`).exec(theme);
 				expect(solid, `--performer-${id} missing in the same theme`).not.toBeNull();
-				expect(hueOf(tint)).toBeCloseTo(Number(solid?.[1]), 5);
+				expect(parseOklch(tint).hue).toBeCloseTo(Number(solid?.[1]), 5);
 
 				expect(contrastRatio(tint, text as string)).toBeGreaterThanOrEqual(4.5);
 			}

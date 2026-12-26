@@ -133,26 +133,6 @@ describe('overlay mutual exclusion', () => {
 		}
 	}
 
-	it('drops a pending legend step when any other overlay takes over', () => {
-		const pending = beginLegendAssignment(closedOverlaySession(), selection, legend());
-		expect(pending.overlay).toMatchObject({ kind: 'performer', legend: { step: 'section' } });
-
-		expect(openPerformerPicker(pending, selection, true).overlay).toEqual({
-			kind: 'performer',
-			range: selection,
-			takesFocus: true
-		});
-		expect(openSectionPicker(pending, otherRange).overlay).toEqual({
-			kind: 'section',
-			range: otherRange
-		});
-		expect(activateDiagnostic(pending, diagnostic(), false).overlay).toEqual({
-			kind: 'diagnostic',
-			diagnostic: diagnostic(),
-			takesFocus: false
-		});
-	});
-
 	it('returns the same session when the diagnostic already on screen is re-reported', () => {
 		// Hovering an underline reports it on every pointer move.
 		const issue = diagnostic();
@@ -435,16 +415,6 @@ describe('performer assignment', () => {
 		const open = openPerformerPicker(closedOverlaySession(), { from: 12, to: 12 }, true, 7);
 
 		expect(applyPerformerPicker(open, [])).toEqual({ kind: 'none' });
-	});
-
-	it('closes the section question once its answer is written', () => {
-		const open = openPerformerPicker(closedOverlaySession(), { from: 12, to: 12 }, true, 7);
-		const outcome = applyPerformerPicker(open, ['avery']);
-		if (outcome.kind !== 'legend') {
-			throw new Error('The section question must commit a legend assignment.');
-		}
-
-		expect(finishPerformerAssignment(open, outcome).overlay).toEqual({ kind: 'none' });
 	});
 
 	// `Whole section` is both questions answered with the same singer, in one

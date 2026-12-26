@@ -89,7 +89,6 @@ async function setup() {
 	};
 	return {
 		view,
-		editor,
 		text,
 		select,
 		bar,
