@@ -4,9 +4,7 @@
  *
  * These are read, not operated. A site page is one ordinary document that
  * scrolls the viewport, and it has to survive a phone, because the phone gate
- * deliberately does not apply here. The two reference sections are the
- * exception, and they are the workbench's own arrangement rather than
- * articles. See `data-shell` below.
+ * deliberately does not apply here.
  *
  * The material vocabulary is the app's, unchanged. Chrome bands for the header
  * and footer, prose directly on `--color-canvas`, and exactly two things that
@@ -28,19 +26,12 @@
  * against and the screenshot becomes a rectangle of night stapled to a white
  * page.
  *
- * WHAT IS PINNED IS THE APP'S OWN DARK SCHEME, VALUE FOR VALUE. This block used
- * to be a second palette, deeper surfaces of the site's own, on the reasoning
- * that a landing page wants contrast under a display headline where a workbench
- * wants a document somebody can live in. Read side by side that was two
- * products: a reader pressed `Open the workbench` and watched every surface in
- * the window lift four points, including the header band the site layout goes to
- * some trouble to draw at exactly the document toolbar's height. The site's numbers
- * won, because they are the ones a composition is built on, and `tokens.css`
- * now states them for both. `site-palette.test.ts` asserts the two blocks agree
- * token for token, so neither can be retuned alone.
+ * WHAT IS PINNED IS THE APP'S OWN DARK SCHEME, VALUE FOR VALUE:
+ * `site-palette.test.ts` asserts that this block and the dark block in
+ * `tokens.css` agree token for token, so neither can be retuned alone.
  *
- * It is still a complete palette rather than a handful of overrides, and it
- * still has to be: that is the *pinning*, not the deepening. A visitor in
+ * It is a complete palette rather than a handful of overrides, and it has to
+ * be, or the *pinning* fails. A visitor in
  * light mode gets none of `tokens.css`'s dark block, and the live demo mounts
  * the real editor inside this subtree: severity underlines, performer bars,
  * selection, and every fill the diagnostic card uses resolve here. A partial
@@ -77,11 +68,8 @@
 	 * it redefines them on `:root` as well, where the derivations are declared and
 	 * re-substitute for free.
 	 *
-	 * What that cost, before this block existed: every default-tier button on the
-	 * page drew a near-white light-mode fill (`--color-surface` at 99.3%) under
-	 * near-white dark-mode text, so `Browse the rules` beside the hero's contrast
-	 * action was invisible. `site-palette.test.ts` walks the derivations rather
-	 * than trusting this list to stay complete.
+	 * `site-palette.test.ts` walks the derivations rather than trusting this list
+	 * to stay complete.
 	 */
 	--color-overlay: var(--color-surface);
 	--color-control: var(--color-surface);
@@ -238,17 +226,10 @@
 }
 
 /*
- * The landing page's hero used to live here, and it is now `.lp-hero` in
- * `src/routes/(site)/+page.svelte`. See the note at the top of that page's
- * styles for why the marketing
- * page stopped being an article with a tall first block and became a
- * composition of its own.
- *
- * What survives is the meta line, because three surfaces draw one: the landing
- * page's hero, the rule reference's index, and each rule's own page. A
- * separator and the fact after it are one flex item, so a line that runs out of
- * room never breaks between them and leaves an interpunct dangling off the end
- * with nothing to separate.
+ * The meta line, which three surfaces draw: the landing page's hero, the rule
+ * reference's index, and each rule's own page. A separator and the fact after it
+ * are one flex item, so a line that runs out of room never breaks between them
+ * and leaves an interpunct dangling off the end with nothing to separate.
  */
 .site-meta__fact {
 	display: inline-flex;
@@ -537,14 +518,11 @@
  *   that element is the editor itself: nothing is nested, so nothing can
  *   mismatch.
  * - The height has to be the same before and after CodeMirror exists, or the
- *   page jumps under the reader while it loads. It used to be the same because
- *   the wrapper was a fixed height and both the stand-in and the editor filled
- *   it; that box then had to be tall enough for the worst wrap at every width,
- *   which left a hand of empty surface under the verse at most of them. It is
- *   the same now because the two are the *same shape*: `autoHeight` makes the
- *   pane as tall as its document, the stand-in is set in the editor's own type
- *   at the editor's own insets, and neither one is given a height at all. Type
- *   a fifth line into the demo and the box grows with it.
+ *   page jumps under the reader while it loads. So the two are the *same
+ *   shape*: `autoHeight` makes the pane as tall as its document, the stand-in is
+ *   set in the editor's own type at the editor's own insets, and neither one is
+ *   given a height at all. Type a fifth line into the demo and the box grows
+ *   with it.
  */
 .site-demo {
 	margin: 0 0 var(--space-5);
@@ -615,13 +593,6 @@
 	color: var(--color-text-muted);
 	font-size: var(--font-size-sm);
 }
-
-/* There is no width band for the demo box any more, and that is the point of
-   sizing it to its document: the reservation had to be tall enough for the
-   worst wrap at every width it covered, so it was too tall at all the others:
-   three breakpoints, each one re-measured every time the gutter or the sample
-   moved. A box that is exactly as tall as the verse is correct at 320px and at
-   1280px without being told. */
 
 /* The guide layout (the sidebar and narrow-screen navigation) is `SectionSplit.svelte`'s own styles. */
 
@@ -707,16 +678,8 @@
 }
 
 /* The action row is the foot of every page in the split shell, and it hangs
-   *under* the hairline that closes the content, never over it: borderless,
-   above the suggest line's own rule, the button read as the last item inside
-   the entry run while the line beneath it fenced only the colophon. The
-   closing line keeps the run's own rhythm (the same `--space-6` above and
-   below that every section boundary draws), and the margin collapses with
-   whatever the content above still carries, so a guidance entry (whose last
-   margins are zeroed) and ordinary prose land the line at the same breath. A
-   washed last entry needs no compensation any more either: its `--space-4`
-   spill sits inside this margin exactly as it does above any other section
-   boundary. */
+   *under* the hairline that closes the content, so the button does not read as
+   the last item inside the entry run. */
 .site-split__detail .site-actions {
 	border-top: var(--border-width) solid var(--color-border);
 	margin-top: var(--space-6);
@@ -728,9 +691,4 @@
 	.site-main {
 		padding: var(--space-5) var(--space-5) var(--space-7);
 	}
-
-	/* The split sections are laid out by `.site-split` rather than by
-	   `.site-main`, so they take the gutter separately or the brand ends up inset
-	   further than the list it sits over. One edge down the page, whichever page
-	   it is. */
 }

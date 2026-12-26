@@ -1,17 +1,7 @@
-/*
- * A list whose entries are one line each: a name, and the commands that act on
- * it. The drafts menu and the performer roster are both this, and both were two
- * rows per entry before: a name, then `Rename Duplicate Export Delete` (or
- * `Rename Remove`) spelled out underneath, the same words repeated down the page
- * until they were the loudest thing in the list.
- *
- * The draft menu now reveals named commands for one chosen row in its own
- * component. Other compact lists keep glyphs at the end of the name's line, and
- * they stay quiet until the row is hovered or holds focus: four marks at full
- * strength on every row read as the list's content rather than as what can be
- * done to one entry of it. The hairline between rows went with the second line,
- * because a compact row that lights up already says where one entry ends.
- */
+/* One-line lists: a name and its commands on the same line. Glyph commands stay
+   quiet until the row is hovered or focused, so they don't read as the list's
+   content. No hairline between rows: the lit row already marks where an entry
+   ends. */
 
 .list-row {
 	display: flex;

@@ -97,8 +97,8 @@
 	}
 }
 @media (pointer: coarse) {
-	/* Class font shorthands otherwise outrank the generic input floor above.
-	   Scope the stronger rule to the workbench, including its dialog descendants. */
+	/* Same specificity as the floor in responsive-shared.css; repeated here so it
+	   loads after the workbench's class font shorthands. */
 	.workspace input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='file'])),
 	.workspace select,
 	.workspace textarea {

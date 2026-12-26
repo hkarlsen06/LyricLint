@@ -13,13 +13,7 @@
  * reuses the action row.
  */
 
-/*
- * One line for everything the surface knows about the finding besides its
- * message and its reasoning: what kind of problem it is, where it is, and what
- * says so. The severity used to be a badge on a line of its own and the
- * citations a footer at the foot of the card, which spent two blocks of height
- * on facts that read as a single sentence.
- */
+/* One line for the finding's kind, location and sources. */
 .diagnostic-meta {
 	display: grid;
 	gap: var(--space-1);

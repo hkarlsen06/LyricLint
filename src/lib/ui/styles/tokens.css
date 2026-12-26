@@ -100,11 +100,7 @@
 	   prerendered stand-in, which is sized to be the shape the editor will be. */
 	--font-size-editor: var(--font-size-lg);
 	--font-weight-regular: 400;
-	/* Medium and semibold are Plex's own 500 and 600 masters. They were 550 and
-	   650, which set every control label near semibold and every heading near
-	   bold, so a toolbar, a dock and a finding title all read at one weight. The
-	   tools this is measured against set controls at 400 to 510 and headings at
-	   510 to 600. */
+	/* Medium and semibold are Plex's own 500 and 600 masters. */
 	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
 	--font-weight-bold: 700;
@@ -205,13 +201,9 @@
 	--measure-editor: 96ch;
 	--measure-prose: 66ch;
 
-	/* The rule reference's pages. Wider than prose because a run of rows is
-	   scanned down its left edge rather than read in wrapping lines, narrower
-	   than the editor because these are pages of prose rather than a column of
-	   lyric. It tracked --measure-editor until that grew to clear long lyric
-	   lines, which is a fact about a lyric line and not a reason for a page of
-	   explanatory copy to widen; the reviewed examples on those pages are short
-	   enough that neither column ever wraps one. */
+	/* The rule reference's pages: wider than prose because a run of rows is
+	   scanned down its left edge, and independent of --measure-editor, which is
+	   sized to long lyric lines. */
 	--measure-reference: 76ch;
 
 	/* The one measure that caps a page rather than a column of text, so it is
@@ -271,23 +263,9 @@
 	 * fill step deeper than `--color-fill-subtle`, so no card can cross its own
 	 * canvas. Deeper steps belong to controls, chips, and badges.
 	 *
-	 * BOTH SCHEMES HAVE TO SPEND COMPARABLE TONAL RANGE, and for a long time the
-	 * light one did not. Its entire ladder (page, chrome, paper) fitted inside
-	 * 6.3 points of lightness where dark spent 8.5, and the step carrying the most
-	 * area on screen, a chrome band against the document beside it, was 2.8 points
-	 * of it. Nothing was wrong with the *model* (chrome is one step from the
-	 * paper toward the ink in both schemes, which is why it is lighter than the
-	 * document in dark and darker than it in light), but at that size the step
-	 * did not arrive, so every boundary in the window was carried by its hairline
-	 * instead. The same layout that read in dark as a document sunk into a lit
-	 * frame read in light as one white sheet ruled into boxes.
-	 *
-	 * The paper stayed where it was and the levels under it moved down, because
-	 * there is no room above it, and the headroom note above is the whole reason the
-	 * repair only has one direction to go. And the light steps are deliberately
-	 * the wider of the two: the eye adapts to the brightest thing in view, so a
-	 * near-white grey separates less than the same delta does among the
-	 * charcoals, and this is the scheme meant for a lit room.
+	 * Light mode has no headroom above the paper, so the levels under it take the
+	 * range, in steps wider than dark's: near-white greys separate less than the
+	 * same delta does among charcoals.
 	 */
 	--color-canvas: oklch(90.5% 0.006 285);
 	--color-surface: oklch(99.3% 0.002 285);
@@ -332,13 +310,10 @@
 	--color-control-border: var(--color-border-input);
 
 	/* Accent and selection */
-	/* The accent is violet, and the hue is chosen by elimination. It used to be
-	   the suggestion blue at the same hue (255), so a current tool, a selected
-	   row or a link read as one more suggestion. The severities hold coral 28,
-	   amber 78, green 155 and blue 255; violet 292 is the widest gap left, and it
-	   sits opposite the wordmark's amber, so the brand and the interface read as
-	   one pair. It is spent only where the window answers "what is current":
-	   the open tool, the open finding, the chosen format, the caret's line. */
+	/* The accent is violet (292) to stay clear of the severity hues (coral 28,
+	   amber 78, green 155, blue 255). It is spent only where the window answers
+	   "what is current": the open tool, the open finding, the chosen format, the
+	   caret's line. */
 	--color-accent: oklch(51% 0.2 292);
 	--color-accent-hover: oklch(45% 0.2 292);
 	--color-accent-text: oklch(98.5% 0.002 285);
@@ -391,25 +366,9 @@
 
 	/* Elevation.
 
-	   These are the light values, and they used to be the weakest thing in the
-	   system by some distance: 8% to 18% where the dark set below runs 35% to
-	   55%. That is exactly backwards. Dark carries depth in lightness and gets a
-	   shadow as well; light is the scheme the note above says has no headroom
-	   left, so a shadow is not its second cue but its only one for anything
-	   sitting *over* the paper. An 8% shadow under a white popover on a white
-	   card is a promise the design rule makes and the token declines to keep. The
-	   popover gains a tight second layer for the same reason: one diffuse blur
-	   reads as a smudge on white, where a contact shadow under it reads as an
-	   edge. Geometry is otherwise untouched. Only the ink got darker.
-
-	   `--shadow-raised` is the exception, and it is the one that now has a job.
-	   It was declared and consumed by nothing, at a geometry that only casts
-	   downward, which is right for a small control lifted off a page and wrong
-	   for the thing that finally wanted it: a full-width row lifted out of a run
-	   of touching rows. Such a row is clipped left and right by its own column,
-	   so the only edges it can lift at are its top and bottom, and a shadow
-	   below it alone reads as the row *below* being lower rather than as this
-	   one being higher. The second layer is the light above it being occluded. */
+	   Light has no headroom above the paper, so a shadow is its only cue for
+	   anything sitting over it. `--shadow-raised` casts up and down because a
+	   full-width row lifted out of a run is clipped left and right. */
 	/* `--shadow-control` is the bordered tier's edge now that the tier draws no
 	   border: a one-pixel ambient ring carrying the boundary the border used to,
 	   plus a contact shadow so the control reads as sitting on the surface
@@ -505,56 +464,20 @@
 		 * Same two families, same directions: elevation lightens away from the
 		 * canvas, fill steps toward the text. Only the anchors move.
 		 *
-		 * THIS IS THE SITE'S PALETTE, AND THERE IS NOW ONLY ONE DARK SCHEME.
-		 *
-		 * For a while there were two. The marketing pages pinned a deeper set of
-		 * their own (the reasoning being that a landing page wants contrast under
-		 * a display headline where a workbench wants a document somebody can sit
-		 * in front of for an hour), and the two were near enough to look like the
-		 * same product in a screenshot and plainly not the same product when a
-		 * reader pressed `Open the workbench` and watched every surface in the
-		 * window lift four points. The header band that the site layout goes to some
-		 * trouble to make the same height as the document toolbar arrived a
-		 * different colour than the toolbar it was matched to. A tool and its
-		 * marketing site are one thing, so they are one palette, and `.site` is
-		 * now this block restated rather than a second scheme.
-		 * `site-palette.test.ts` is what says so and what stops the two drifting
-		 * again.
-		 *
-		 * Which of the two won is the site's, because it is the one with a
-		 * composition built on it: the lit grid, the marks floating over it, and a
-		 * product shot that has to read as a lit screen rather than as a picture
-		 * pasted onto paper. Nothing in the workbench was built on the four points
-		 * this gives up, and the ramp is the same shape either way: canvas to
-		 * paper is 5.5 points here, one more than there, so a diagnostic card still
-		 * sits the same distance above the column behind it.
+		 * `.site` in site.css restates this block, and `site-palette.test.ts`
+		 * enforces it.
 		 */
 		--color-canvas: oklch(15% 0.004 285);
-		/* One point above the site's paper so the document sheet stands four
-		   points off the window chrome instead of two: at two points the editor
+		/* The sheet stands four points off the window chrome: at two, the editor
 		   and the frame around it read as one dark field. */
 		--color-surface: oklch(20.5% 0.004 285);
 		--color-fill-subtle: oklch(23% 0.005 285);
 		--color-fill: oklch(27% 0.006 285);
 		--color-fill-strong: oklch(32% 0.007 285);
 		/*
-		 * Chrome is the one token that stops being `--color-fill-subtle` here, and
-		 * it is a re-anchoring rather than a tweak.
-		 *
-		 * The alias says chrome is one step from the paper toward the ink, which
-		 * puts a toolbar *above* the document in dark. That is one reading of a
-		 * band, and the site takes the other: chrome sits between the canvas and
-		 * the paper, so the bands read as the window the page is mounted in and
-		 * the cards read as the things on it. Both are defensible; what is not is
-		 * two answers in one product, and the site's is the one the marketing
-		 * composition depends on.
-		 *
-		 * What it costs is the step between a chrome band and the canvas, which
-		 * falls from 8.5 points of lightness to 1.5. Nothing in the workbench
-		 * reads that step any more: resting findings are transparent on chrome,
-		 * the open one rises to `--color-surface` with `--shadow-raised`, and the
-		 * Review filter and bulk-fix rows above them draw no bottom hairline
-		 * (`LinterPanel.svelte`).
+		 * Dark chrome is not `--color-fill-subtle`: it sits between the canvas and
+		 * the paper, so the bands read as the window the page is mounted in.
+		 * Nothing may rely on the 1.5-point step left between chrome and canvas.
 		 */
 		--color-chrome: oklch(16.5% 0.004 285);
 		--color-text: oklch(97% 0.002 285);

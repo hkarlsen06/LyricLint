@@ -13,8 +13,6 @@
    section being removed behind an {#if} and any non-section content appearing
    before or after. */
 .panel-sections section + section {
-	/* The old rule's margin plus its padding, so the sections sit exactly as
-	   far apart as they did with the line between them. */
 	margin-top: var(--space-7);
 }
 
@@ -146,22 +144,9 @@
 	margin-inline-start: calc(-1 * var(--control-padding-inline));
 }
 
-/* Two columns for the whole list, not two ends of each row.
- *
- * It was a `space-between` flex row per pair with a hairline under it, which
- * works only while every value is a version number. Given a real one (three
- * songwriters, a label, a title), the value wrapped and the second line came
- * back flush against its own term, so `Writers` and the first name it belonged
- * to ran together into one word. There was no gap to run out of: pushing the
- * two ends apart is not the same as putting space between them.
- *
- * So the grid is on the list and the row wrappers are `display: contents`,
- * which is what lets every value start at one left edge instead of each row
- * measuring itself. A value that wraps now wraps inside its own column.
- *
- * The hairlines went with the alignment. A rule between two facts of the same
- * kind separates nothing (five of them turned a short list into a receipt),
- * and the column of muted terms already says where each row begins. */
+/* The grid is on the list and the row wrappers are `display: contents`, so every
+   value starts at one left edge and a long one wraps inside its own column. No
+   rules between rows, on purpose. */
 .metadata-list {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);

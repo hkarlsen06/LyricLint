@@ -20,11 +20,8 @@
 	margin-top: 0;
 }
 
-/* `h2`, not `h3`: the workspace's own heading is the `sr-only` `h1` in
-   `Workspace.svelte`, and every panel section sat directly under it a level
-   down. A hierarchy that skips a level reads to anything walking headings as a
-   missing section rather than as a flat list. The size is unchanged; only the
-   level moved. */
+/* `h2`, not `h3`: the only heading above is `Workspace.svelte`'s `sr-only` `h1`,
+   and skipping a level reads as a missing section. */
 .panel-content h2 {
 	margin: 0 0 var(--space-3);
 	font-size: var(--font-size-lg);
@@ -45,12 +42,6 @@
    box with max-width caps the text and nothing else. (DiagnosticList.svelte also relies on
    being able to restyle .empty-state's padding, so its cap must stay a
    max-width, not padding.)
-
-   `.offline-note` used to be the other one. It was the tools panel's trailing
-   sentence, sitting outside every section with no heading over it, and it went
-   when that panel's three separate privacy claims were folded into one under
-   `Local data`. The hook went with it: a selector for markup nothing renders is
-   the same drift as a fallback color for a token nothing defines.
 
    A section's own paragraphs, however, can carry structure as well as prose:
    .roster-hint (PerformerRoster.svelte) draws the roster's top divider with a

@@ -11,17 +11,12 @@
  *
  * `.button--danger` is a color modifier on the contrast tier, not a fourth
  * tier; `.danger-text` is the same for the quiet tier. There is no
- * `.button--primary`: an accent-filled button duplicated the contrast tier's
- * role, which is how "copy the canonical markup" ended up rendered as a black
- * contrast button in the toolbar and a blue accent button in the tools panel at
- * the same time. And there is no `.button--pill`: pill radii belong to
- * categorical chips and badges only.
+ * `.button--primary` (the contrast tier has that role) and no `.button--pill`
+ * (pill radii belong to categorical chips and badges only).
  */
 
-/* The default tier is borderless: `--shadow-control` carries the edge (an
-   ambient ring plus a contact shadow), so the control reads as a low object on
-   the surface rather than a ruled rectangle. The border box is kept at its old
-   width, transparent, so nothing a test measures moves. */
+/* The default tier is borderless: `--shadow-control` carries the edge, and the
+   transparent border keeps the box size. */
 .button,
 .icon-button {
 	min-height: var(--control-height-md);
@@ -332,12 +327,9 @@ textarea:disabled {
 }
 
 /*
- * An unpressed chip reads as excluded through two cues that survive a greyscale
- * print: the label is struck through, and the outline goes dashed at full
- * strength. This used to be `opacity: 0.55`, which put the label at 3.1:1 and
- * faded the dashed border to 1.0:1 against the panel, so the only real signal
- * for "this kind is hidden" was a dimming effect, which is both an AA failure
- * and state carried by nothing but color.
+ * Unpressed reads through two cues that survive a greyscale print, a struck
+ * label and a dashed full-strength outline. Never opacity, which fails AA and
+ * carries state by color alone.
  */
 .filter-chip[aria-pressed='false'] {
 	/* The muted text color rather than a border token: the dashed outline is a
