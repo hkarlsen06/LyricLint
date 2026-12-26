@@ -31,16 +31,9 @@
 	>
 		<div class="assistant-dialog__surface">
 			<header class="assistant-dialog__header">
-				<!--
-					One name, true from all three ways in. This modal opens from the
-					linter rules, from the guidance catalog (whose own spark says
-					"Ask about the transcription guidelines") and from the workbench,
-					so a title naming the rules alone was false from two of them, and
-					it contradicted the subtitle sitting directly under it. The pair
-					names the assistant and then says what it covers, rather than
-					plumbing a different title through per section: what the reader
-					can ask does not change with the door they came in by.
-				-->
+				<!-- Opens from the linter rules, the guidance catalog and the
+				     workbench, so one title names the assistant and the subtitle
+				     names its coverage. -->
 				<div class="assistant-dialog__title">
 					<Dialog.Title class="assistant-dialog__heading">Ask LyricLint</Dialog.Title>
 					<p>About the rules and transcription guidelines</p>

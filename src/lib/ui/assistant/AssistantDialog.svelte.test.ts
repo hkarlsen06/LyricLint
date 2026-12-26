@@ -56,15 +56,12 @@ function makeAssistant(overrides: Partial<AssistantDeps> = {}) {
 afterEach(cleanup);
 
 describe('the assistant dialog', () => {
-	test('the header names the assistant, not one of the three doors into it', async () => {
+	test('the header names the assistant and what it covers', async () => {
 		const assistant = makeAssistant();
 		const { container } = await render(AssistantDialog, { assistant });
 		await assistant.open();
 
-		// One modal, three entry points: the rule reference, the guidance
-		// catalog and the workbench. So a title naming the rules alone was
-		// false from two of them and argued with its own subtitle. The name
-		// says who is being asked; the line under it says what they cover.
+		// The title names the assistant; the subtitle says what it covers.
 		const heading = container.querySelector('.assistant-dialog__heading')!;
 		expect(heading.textContent?.trim()).toBe('Ask LyricLint');
 		expect(container.querySelector('.assistant-dialog__title p')!.textContent?.trim()).toBe(
@@ -86,11 +83,10 @@ describe('the assistant dialog', () => {
 			expect(container.querySelector('.assistant-citation')).not.toBeNull();
 		});
 
-		// A row is the rule's title and the reviewed sources it stands on, all
-		// resolved from the local corpus, never from model output. The raw rule
-		// id and the corpus explanation are the linter's voice, not an answer.
-		// Severity and fix behavior are absent too: they described the rule's one
-		// worked example (`Replace with I'ma` under a question about `'cause`).
+		// A row is the rule's title and its reviewed sources, resolved from the
+		// local corpus, never from model output. The raw rule id and the corpus
+		// explanation are the linter's voice, not an answer. Severity and fix
+		// behavior are left off on purpose (`docs/subsystems/shell.md`).
 		const row = container.querySelector('.assistant-citation')!;
 		const rulePage = row.querySelector('a.assistant-citation__rule')!;
 		expect(rulePage.childNodes[0]!.textContent?.trim()).toBe(RULE.title);

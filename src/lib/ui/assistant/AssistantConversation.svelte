@@ -60,12 +60,8 @@
 				]
 	);
 	const quotaLow = $derived(assistant.quota !== undefined && assistant.quota.browserRemaining <= 3);
-	// The whole of what `send()` refuses on, read in one place. Both submit paths
-	// clear the composer before asking, so a state the store silently declines is
-	// a question destroyed on its way to nowhere, and a tool turn parked on a
-	// decision is exactly that state, live for as long as the user takes to answer
-	// it. The send button knew about two of the three and the Enter key knew about
-	// none, which is why the key is what people lost their question to.
+	// Mirrors everything `send()` refuses, a parked tool decision included: both
+	// submit paths clear the composer first, so a silent refusal loses the text.
 	const canSend = $derived(
 		!submitting &&
 			!assistant.busy &&
@@ -141,7 +137,6 @@
 
 	$effect(() => {
 		let cancelled = false;
-		referencesFailedToLoad = false;
 		void loadRulePreviews()
 			.then((loaded) => {
 				if (!cancelled) {
@@ -280,11 +275,8 @@
 		);
 	}
 
-	// Every decision control in a tool card runs against the live session, so a
-	// card belonging to a turn that no longer holds one draws a question nobody
-	// can answer, which is what a transcript restored from before this session
-	// used to do, Allow and Deny included. The store's own guards read exactly
-	// this, so the card and the press cannot disagree about it.
+	// A card without the live session must not offer decisions; the store guards
+	// on the same check.
 	function decidable(messageId: string): boolean {
 		return assistant.toolSession?.assistantMessageId === messageId;
 	}
@@ -748,9 +740,8 @@
 		overflow-y: hidden;
 	}
 
-	/* Desktop keeps the shared field hover (`controls.css`). It outranked the
-	 * transparent fill above while this rule was global; scoping lifts this rule
-	 * to a tie, so the hover is stated here rather than left to load order. */
+	/* The transparent fill above ties with the shared hover in `controls.css`, so
+	 * restate the hover rather than leave it to load order. */
 	.assistant-composer textarea:hover:not(:disabled) {
 		background: var(--color-control-hover);
 	}
@@ -760,9 +751,7 @@
 		box-shadow: 0 0 0 var(--border-width) var(--color-border-input);
 	}
 
-	/* Sizing only. Everything the control *is* (the silhouette, the contrast
-	   tier's inversion, and the muted-surface disabled state) comes from
-	   `controls.css`, so this cannot drift into a fourth tier again. */
+	/* Sizing only; the rest comes from `controls.css`. */
 	.assistant-composer__send {
 		flex: none;
 		width: var(--control-height-lg);
@@ -793,9 +782,7 @@
 		}
 	}
 
-	/* The workbench's coarse-pointer field floor (`.workspace textarea` in
-	 * `responsive.css`) outranked this composer's own sizing while these rules
-	 * were global. Scoping reverses that, so the floor is restated here. */
+	/* Restate the coarse-pointer floor over `.workspace textarea` (`responsive.css`). */
 	@media (pointer: coarse) {
 		:global(.workspace) .assistant-composer textarea {
 			font-size: var(--font-size-lg);
@@ -822,10 +809,7 @@
 		font-size: var(--font-size-xs);
 	}
 
-	/* The shared touch and narrow-width control floors (`:root .button` in
-	 * `responsive-shared.css`, `.workspace .button` in `responsive.css`)
-	 * outranked the compact height above while it was global. Scoping reverses
-	 * that, so the floors are restated here in their original order. */
+	/* Restate the button floors over `responsive-shared.css` and `responsive.css`. */
 	@media (max-width: 46rem) {
 		.assistant-disclosure .button {
 			min-height: var(--control-height-lg);

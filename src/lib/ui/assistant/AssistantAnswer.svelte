@@ -5,17 +5,10 @@
 	 * deduplicated, under one label. Each passage carries superscript citation
 	 * numbers, and the foot's rows answer to them.
 	 *
-	 * The foot is one quiet line per citation, the provenance idiom the
-	 * diagnostic card already uses (`DESIGN.md`: provenance is a link on a line,
-	 * not a footer of block citations). It was a run of cards, each a bold title
-	 * over a meta line of severity and fix behavior, and a one-sentence answer
-	 * carried a foot more than twice its own height. The severity and the fix
-	 * label were also the linter's facts about the rule's one worked example
-	 * (`Replace with I'ma` under a question about `'cause`), so they answered a
-	 * question nobody had asked. A row is now the rule's title, which opens its
-	 * reference page, and the reviewed sources it stands on, drawn by
-	 * `SourceCitation` so the section cited and the verified date are the
-	 * link's tooltip here as everywhere else.
+	 * The foot is one quiet line per citation (`DESIGN.md`: provenance is a link
+	 * on a line): the rule's title, linking its reference page, plus its sources
+	 * via `SourceCitation`. No severity or fix label: those describe the rule's
+	 * worked example, not the question.
 	 *
 	 * A rule id the local corpus cannot resolve renders nothing: canonical facts
 	 * come from the corpus or not at all.
