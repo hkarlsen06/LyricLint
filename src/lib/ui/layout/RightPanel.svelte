@@ -104,12 +104,9 @@
 		}
 	});
 
-	// The badge shows a bare numeral, so its accessible name is the only place
-	// the noun appears, and "1 decisions" is exactly the kind of thing a screen
-	// reader user hears in full. It counts Review's rows, one per decision, not
-	// the places they cover. Local for the same reason as the status bar's helper
-	// in Workspace.svelte: tab chrome is always English, so the lyric-language
-	// packs under #lib/languages do not apply.
+	// The badge is a bare numeral, so its accessible name carries the noun
+	// (singular or plural). It counts Review's rows, one per decision. Tab chrome
+	// is always English, so the `#lib/languages` packs do not apply.
 	const decisionCount = $derived(controller.reviewDecisions.length);
 	const diagnosticBadgeLabel = $derived(
 		`${decisionCount} ${decisionCount === 1 ? 'decision' : 'decisions'} to review`
@@ -127,16 +124,6 @@
 			controller.setActiveTab(value);
 		}
 	}
-
-	/*
-	 * The Linter tab is a tab and nothing else. It used to carry the severity
-	 * filters as well: pressed a second time from inside the linter, it showed
-	 * or hid the chips. That took three handlers to get right (pointerdown
-	 * ahead of Bits UI's focus activation, a separate keydown path because Bits
-	 * UI prevents the click that would otherwise follow Enter) and was found by
-	 * nobody, because a tab advertises switching panels and nothing else. The
-	 * chips draw themselves now, for the kinds the document actually has.
-	 */
 </script>
 
 <aside

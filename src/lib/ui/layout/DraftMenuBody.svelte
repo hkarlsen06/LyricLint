@@ -265,13 +265,8 @@
 	</ul>
 {/if}
 
-<!-- No `Delete all local data…` here. It was a footer under this list, and on
-		     a fresh install it was the whole menu: a sentence saying there are no
-		     'scribes yet, and a red button offering to delete them. The one thing a
-		     first-timer opening this out of curiosity met was the most destructive
-		     command in the application, pointed at nothing. It lives under `Local
-		     data` in the tools panel, where the paragraph above it says what local
-		     data is: a claim is made once, where the reader is deciding. -->
+<!-- No delete-all here, on purpose: it lives under `Local data` in the tools
+		     panel, beside the text that says what local data is. -->
 <style>
 	.draft-menu__row {
 		display: block;

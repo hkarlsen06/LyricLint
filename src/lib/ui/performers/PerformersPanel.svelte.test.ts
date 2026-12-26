@@ -130,11 +130,7 @@ describe('PerformersPanel', () => {
 		expect(controller.performers).toHaveLength(2);
 	});
 
-	// The field was seeded once, at mount, and the row survives a rename made in
-	// a header, which is what `adoptHeaderRename` is, and it is the commonest way
-	// a performer's spelling changes. So the row said the new name, the field
-	// opened on the old one, and one Enter ran the rename backwards over every
-	// header in the document.
+	// The rename field reseeds after a header rename (`adoptHeaderRename`).
 	test('the rename field opens on the name the row is currently showing', async () => {
 		const { controller } = createTestWorkbench({
 			performers: [performer('krissy', 'KrissyB', 0)]
@@ -222,9 +218,8 @@ describe('PerformersPanel', () => {
 		expect(guidance.textContent).not.toMatch(/Assign voices/);
 	});
 
-	// A styled slot the header does not name is an unknown voice, reported once
-	// by `performer.inline-mismatch` and offered in the picker, never a roster
-	// identity: the document and roster stay exactly as they were.
+	// An unmatched styled voice creates no roster identity; it is reported by
+	// `performer.inline-mismatch` and offered in the picker.
 	test('gives an unmatched styled voice no roster row', async () => {
 		const text = '[Chorus: Avery]\nA long plain lyric with <i>an unmatched styled voice</i>';
 		const { controller } = createTestWorkbench({ text, performers: [] });

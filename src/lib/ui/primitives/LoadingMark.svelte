@@ -44,16 +44,8 @@
 
 <style>
 	/*
-	 * A wait with no measurable end: the brand mark, closed, with its own waveform
-	 * running through it.
-	 *
-	 * It takes `1em`, so it fits wherever it is used: a quiet button in a chrome row,
-	 * a bordered button in a dialog, or a whole loading region whose own font size
-	 * makes the mark larger.
-	 *
-	 * Nothing here is animated by CSS. Everything that moves is the wave, and that is
-	 * a curve with a phase in it, which is not something a keyframe can state.
-	 * `wave-loop.ts` redraws the path instead.
+	 * Takes `1em` so it fits any context. No CSS animation: `wave-loop.ts`
+	 * redraws the wave's path.
 	 */
 	.loading-mark {
 		display: inline-flex;

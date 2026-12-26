@@ -31,20 +31,9 @@ function arrived(element: HTMLElement): number {
 }
 
 /**
- * Fonts settled, before a width is read off the lockup.
- *
- * `global.css` declares the Plex faces `font-display: swap`, so a lockup drawn
- * here is laid out in the fallback face and laid out again when Plex decodes.
- * Measured at the moment these tests take their baseline, `document.fonts` is
- * still `loading` with fourteen faces outstanding. Every width assertion below
- * compares a baseline against a later measurement, so a swap landing between
- * the two is a ratio taken across two different typefaces. It holds on a quiet
- * machine, where the swap falls outside the pair, and fails under load, where
- * it falls inside, which is the whole of why this file was intermittent.
- *
- * It is awaited after the render rather than in a `beforeAll`: a face is only
- * fetched once something needs its glyphs, so asked for before anything is on
- * screen this resolves immediately and buys nothing.
+ * `global.css` uses `font-display: swap`, so await `fonts.ready` before taking a
+ * width baseline, or a swap between two measurements compares two typefaces.
+ * Await it after render: faces are fetched only once glyphs are needed.
  */
 async function fontsSettled(): Promise<void> {
 	await document.fonts.ready;

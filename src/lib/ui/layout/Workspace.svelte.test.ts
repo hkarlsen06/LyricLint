@@ -155,8 +155,8 @@ describe('Workspace and toolbar', () => {
 			// The name is a control now (the field and its drafts disclosure) so
 			// the middle of the strip is the switcher rather than a bare input.
 			screen.getByLabelText("'Scribe title").closest('.draft-switcher'),
-			// Creation sits with the draft it creates, in the slot the save glyph
-			// used to hold; the save readout trails it, silent unless it fails.
+			// Creation sits with the draft it creates; the save readout trails it,
+			// silent unless it fails.
 			screen.getByRole('button', { name: "New 'scribe" }),
 			// The fixed format is what this draft is, so it reads with its name.
 			document.querySelector('.profile-picker--fixed'),
@@ -390,13 +390,9 @@ describe('Workspace and toolbar', () => {
 	});
 
 	/*
-	 * A link changes no text, so the editor emits no snapshot when the draft's
-	 * links are re-seated onto it at boot, and the suppression that hides an
-	 * answered `section.unlinked-repeat` runs on snapshots. It worked by accident
-	 * while the only way to make a link was the card, which collapses the
-	 * selection on the way out and emits one; a reload came back with the
-	 * suggestion still on every linked section, and it went away on the first
-	 * press in the document.
+	 * A link changes no text, so re-seating links at boot emits no snapshot and
+	 * must re-run the suppression itself, or `section.unlinked-repeat` shows until
+	 * the first press.
 	 */
 	test('hides a suggestion the draft has already answered, without waiting for a press', async () => {
 		// Under 40 characters on purpose: past that the language detector schedules

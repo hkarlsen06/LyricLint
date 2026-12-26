@@ -112,11 +112,9 @@
 	 * the press is. So the glyph earns its color under the pointer, and the fill is
 	 * spent on the confirm that follows it.
 	 *
-	 * Every selector is element-qualified inside `:where()`, which lands it one
-	 * element above the specificity it had as a global rule: it still outranks the
-	 * shared `.button` and `.icon-button` tiers, and still yields to the
-	 * root-qualified touch floors in `responsive-shared.css` and to the row's own
-	 * focus quieting in `rows.css`, exactly as before.
+	 * Every selector is element-qualified inside `:where()`, so it outranks the
+	 * shared `.button` and `.icon-button` tiers and still yields to the touch
+	 * floors in `responsive-shared.css` and the focus quieting in `rows.css`.
 	 */
 	button:where(.remove-button, .remove-button__confirm, .remove-button__cancel) {
 		min-height: var(--control-height-sm);

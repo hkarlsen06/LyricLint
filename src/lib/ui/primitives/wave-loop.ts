@@ -8,14 +8,7 @@
  * units at its worst, about a third of a pixel at the size a boot screen draws
  * it. So nothing has to transition into the animation or out of it.
  *
- * The alternative, and the reason this is worth a module of its own, was to
- * animate the phase by translating a longer path. That needs the path swapped for
- * one several periods wide, which fills the viewBox instead of stopping short of
- * it, which cuts the wave's round caps off at the clip edge, which needs a mask,
- * which needs an `@property` to animate the mask, which needs a beat to fade it
- * in before the swap lands underneath. Six mechanisms, each one holding up the
- * one before it. The span is fixed here, so the ends never move and there is
- * nothing to hide.
+ * The span is fixed, so the ends never move and no clipping or mask is needed.
  */
 
 /** The horizontal span of the mark's wave, and the line it oscillates about. */
@@ -58,14 +51,8 @@ interface WaveLoopOptions {
  * As an attribute it is as old as SVG. A curve with a phase in it is not
  * something a keyframe could state anyway.
  *
- * It runs until it is stopped, and does not stop itself. There was a run-out
- * here once: on the answer arriving it would carry on to the next whole
- * wavelength, where the curve is the mark again, so that the wave was never left
- * frozen mid-stride. That is worth nothing to a caller whose exit takes the wave
- * away rather than leaving it standing: the boot screen closes the brackets over
- * it and squeezes it out from both edges, so where the phase happened to be is
- * not on screen long enough to be anywhere. It cost up to a whole wavelength of
- * held-back workspace to buy a frame nobody sees.
+ * It runs until stopped, with no run-out to a whole wavelength, because callers
+ * remove or cover the wave on exit.
  *
  * @returns a function that stops the loop and restores the path.
  */

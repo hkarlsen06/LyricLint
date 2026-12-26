@@ -207,29 +207,11 @@
 <style>
 	/*
 	 * The editor column's commands, as a tray over the top-right corner of the
-	 * document.
-	 *
-	 * **It costs the document no height, and that is the third shape this took.**
-	 * Drawn full width across the column it made the row the object: a strip of
-	 * chrome as wide as the document with two words at one end and a hand of empty
-	 * gutter after them. Hugged to its contents it was the right size and, at the
-	 * left of the column, belonged to nothing. Given a grid row of its own at the
-	 * right it belonged to the tab strip, and charged 44px of the document for the
-	 * privilege, every pixel of it beside the text rather than above it, because
-	 * the lyric column is capped at `--measure-editor` and left-aligned. So the row
-	 * went and the tray is `position: absolute` over the space that was already
-	 * empty.
-	 *
-	 * It floats as a small toolbar, inset from the sheet's corner and drawn with
-	 * the control ring, the way Notion and Figma float formatting tools over a
-	 * canvas: a tab-shaped notch cut into the corner read as part of the sheet
-	 * missing rather than as a tool resting on it.
-	 *
-	 * `--color-chrome`, like the toolbar above it. The bulk-fix strip learned the
-	 * alternative the long way: drawn as bare canvas it took the tone of whatever it
-	 * touched and its controls read as loose inside the surface below, which is a
-	 * live hazard here rather than a remembered one, since this tray floats directly
-	 * over the document.
+	 * document. It is absolute so it costs the document no height, in space the
+	 * lyric column leaves (capped at `--measure-editor`, left-aligned). It floats
+	 * inset, with the control ring: a notch cut into the corner read as part of
+	 * the sheet missing. `--color-chrome`, because bare canvas makes controls read
+	 * as loose over the surface below.
 	 */
 	.editor-actions {
 		position: absolute;
@@ -264,25 +246,15 @@
 		white-space: nowrap;
 	}
 
-	/* The one glyph that is not a mark. A magnifier at `1em` is optically smaller
-	   than three mono characters beside it, so it is stepped up to the slot's own
-	   size rather than left to look like a shrunken third sibling. */
+	/* A glyph at `1em` looks smaller than three mono characters beside it, so the
+	   icons are stepped up to the slot's size. */
 	.editor-actions :global(.editor-actions__glyph) {
 		flex: none;
 		font-size: var(--font-size-md);
 	}
 
-	/*
-	 * Find and replace is showing.
-	 *
-	 * The accent is on the glyph and not on the button, because a filled or ringed
-	 * control here would be a second box inside a tray that is already one, and
-	 * because what is being reported is the state of a panel, not a control being
-	 * hovered. `aria-pressed` is what carries it to anything that cannot see a
-	 * color, which is why the state is a toggle button rather than a class.
-	 */
-	/* Pressed is a fill as well as the accent, so the state survives without
-	   its color. */
+	/* Find and replace is showing. Pressed is a fill as well as the accent, so the
+	   state survives without color; `aria-pressed` carries it to assistive tech. */
 	.editor-actions__button[aria-pressed='true'] {
 		background: var(--color-fill-strong);
 		color: var(--color-accent);

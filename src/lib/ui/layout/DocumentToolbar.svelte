@@ -253,9 +253,6 @@
 					New 'scribe
 				</button>
 			{/if}
-			<!-- A hairline divider parts the strip into what the commands act on: the
-			     document's history and language, then its outputs. The format is the
-			     draft's identity, so on desktop it sits by the title instead. -->
 			<!-- The keystrokes already exist in the editor; these are the same two
 		     commands for the pointer, and they act on the document, so they belong
 		     in this strip rather than beside the draft's name. Quiet tier: they are
@@ -328,11 +325,6 @@
 		<!-- The title and its Open disclosure share a group. Typing renames this
 		     draft; Open chooses another without competing with document commands. -->
 		<div class="draft-switcher">
-			<!-- The `<label for>` is the whole of the name. It carried an identical
-			     `aria-label` beside it, which outranks the element and made the label
-			     markup that nothing ever read. Two mechanisms for one name is one of
-			     them free to drift. The label is the one kept, because it is what
-			     every other field in the workbench uses. -->
 			<label class="sr-only" for="draft-title">'Scribe title</label>
 			<input
 				id="draft-title"
@@ -346,9 +338,8 @@
 			/>
 			<DraftMenu bind:this={draftMenu} {controller} />
 		</div>
-		<!-- Starting a draft is the one command that acts on no document, so it sits
-		     with the draft's own name rather than in the strip of commands that act
-		     on this one, in the slot the save glyph used to hold. -->
+		<!-- Starting a draft acts on no document, so it sits with the draft's name
+		     rather than among the commands that act on this one. -->
 		{#if !phone.current}
 			<button
 				type="button"
@@ -368,12 +359,10 @@
 		     its name. Phones keep it on the command row beside the copy it names. -->
 		{#if !phone.current}<ProfilePicker {controller} />{/if}
 		{#if phone.current}{@render secondaryCommands()}{/if}
-		<!-- Nothing is drawn while saving is going well: a disk glyph that is always
-		     there reports a state that never changes, and the slot went to the plus.
-		     The readout stays in the accessible tree throughout, and a failed save
-		     is the one state that draws, with its words and an alert glyph, so the
-		     state the user must act on is carried neither by red alone nor by the
-		     silence that means everything is fine. -->
+		<!-- Nothing is drawn while saving goes well. The readout stays in the
+		     accessible tree throughout; a failed save is the one state that draws,
+		     with words and an alert glyph, so the state the user must act on is
+		     carried neither by red alone nor by silence. -->
 		<span
 			class:failed={controller.saveStatus === 'failed'}
 			class:sr-only={controller.saveStatus !== 'failed'}
@@ -389,11 +378,7 @@
 		</span>
 	</div>
 
-	<!-- The command strip holds only what acts on this document: its language,
-	     then the contrast tier anchoring the right edge. Navigation left it for
-	     the draft's own name, and creation left it for the same neighbourhood.
-	     What remains here is the one action that bounds the session's work, last
-	     in reading order and last in the tab order.
+	<!-- The command strip holds only what acts on this document.
 
 	     An empty document has no work to take out, so the slot is empty with it:
 	     the way in (`Paste lyrics`) is in the document sheet's start tray
@@ -541,9 +526,8 @@
 		font-weight: var(--font-weight-medium);
 	}
 
-	/* The workbench's coarse-pointer field floor (`.workspace input` in
-	   `responsive.css`) outranked the title's own size while both were global;
-	   scoped, the title would win, so the floor is restated for it. */
+	/* Scoped, the title's own size would beat the coarse-pointer field floor
+	   (`.workspace input` in `responsive.css`), so the floor is restated. */
 	@media (pointer: coarse) {
 		:global(.workspace) .draft-title {
 			font-size: var(--font-size-lg);

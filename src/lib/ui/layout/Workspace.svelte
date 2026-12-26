@@ -1209,10 +1209,6 @@
 		onMediaSourcePasted: (source) => {
 			void controller.media?.adoptPastedSource(source);
 		},
-		// The marker says "Play from 1:23", so it plays: seeking without starting
-		// would leave the user to press a second control to get what the first one
-		// promised. The seek cancels the resume rewind on its way through, so
-		// playback begins at the anchored moment and not two seconds before it.
 		// A whole synced song changes no text, so nothing else would ever write it
 		// down. See `onLineAnchorsChanged` on the controller.
 		onLineAnchorsChanged: () => {
@@ -1255,6 +1251,8 @@
 				workspaceElement?.querySelector<HTMLElement>('[data-linking-heading]')?.focus();
 			});
 		},
+		// The marker says "Play from 1:23", so seek and play. The seek cancels the
+		// resume rewind, so playback starts at the anchored moment.
 		onSeekMedia: (time) => {
 			const player = controller.media?.player;
 			if (!player?.attached) return;
@@ -1279,18 +1277,10 @@
 				// 0 included, would destroy the one position somebody chose.
 				if (startAt !== undefined) player?.seek(startAt);
 				player?.play();
-				// On phones, focus the tap control so syncing never opens the keyboard.
-				// On desktop the tap is a keystroke, so the run cannot start with focus in the
-				// button that started it. This is a deliberate focus move into a mode
-				// the user just asked for, not the editor grabbing the caret, and it
-				// is deferred a frame, because this hook fires synchronously inside
-				// the press that turned the mode on: the click's own default
-				// processing and the re-render the state flip schedules both run
-				// after a synchronous call, and either can take the focus straight
-				// back. Left synchronous, a run started with focus on the scrubber,
-				// which is where a scoped run's own design just had the user parking
-				// the tape, came up with the space bar answering nothing. One frame
-				// later the press has fully played out and nothing contests it.
+				// On phones, focus the tap control so no keyboard opens. On desktop
+				// the tap is a keystroke, so the editor needs the focus. It waits a
+				// frame: the click's default processing and the re-render can take
+				// focus back.
 				requestAnimationFrame(() => {
 					if (!syncing) return;
 					if (phone.current) {
@@ -1457,14 +1447,8 @@
 	$effect(() => {
 		const handle = editorHandle;
 		untrack(() => {
-			// Sync mode belongs to one editor instance. A draft switch replaces that
-			// editor, but the shell survives the keyed remount; carrying its `syncing`
-			// mirror across made the fresh editor draw `Stop syncing` while its own mode
-			// was already off. Pressing the control then asked that editor to turn off
-			// again, produced no change callback, and left the shell stuck forever.
-			//
-			// Treat an editor hand-off as the end of the old run. This also covers an
-			// HMR/remount without coupling the rule to draft navigation specifically.
+			// Sync mode belongs to one editor instance while the shell survives the
+			// keyed remount, so a new handle ends the old run.
 			if (handle !== syncOwner) {
 				syncOwner = handle;
 				if (syncing) controller.media?.player.pause();
@@ -1912,20 +1896,10 @@
 	}
 
 	/*
-	 * The editor column, and the second row is the audio transport.
-	 *
-	 * The strip belongs to this region rather than to the workspace grid, and that
-	 * is the whole reason it can exist without disturbing anything: a workspace row
-	 * would run under both columns and shorten the right panel, whose linter pane is
-	 * a full-height column with its recent drafts pinned to the foot. Here it hangs
-	 * under the document only, which is also the honest reading: it controls what
-	 * the document is transcribed from, not the window.
-	 *
-	 * The row is `auto`, so it costs exactly nothing while no audio is attached.
-	 *
-	 * The action tray takes no row at all. It is positioned over the document, which
-	 * is what `position: relative` here is for. See `.editor-actions` in
-	 * `EditorActions.svelte`.
+	 * The editor column holds the document and the fix receipt. The audio
+	 * transport is a workspace row under column 1, so the right panel keeps its
+	 * full height. The action tray floats over the document, hence
+	 * `position: relative`.
 	 */
 	.editor-region {
 		--find-padding-inline-end: calc(var(--editor-actions-width) + 2 * var(--editor-actions-inset));
@@ -1962,10 +1936,7 @@
 		margin-bottom: var(--space-4);
 	}
 
-	/* The first row of `.editor-region`, with the transport below it and the action
-	   tray floating over its top-right corner rather than taking a row of its own.
-	   Stated rather than auto-placed, because the strip states its own row and a
-	   document that fell back to auto-placement would land wherever that left it. */
+	/* The first row of `.editor-region`, with the receipt's row under it. */
 	.editor-host {
 		min-width: 0;
 		min-height: 0;

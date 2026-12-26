@@ -113,7 +113,6 @@
 	     Svelte considers the role redundant, but real browsers expose the styled
 	     summary as generic without it. -->
 	<!-- svelte-ignore a11y_no_redundant_roles -->
-	<!-- Keep the list beside the title, with a visible action instead of an unnamed arrow. -->
 	<summary
 		class="button button--quiet draft-menu__trigger"
 		role="button"

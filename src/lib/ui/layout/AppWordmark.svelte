@@ -8,12 +8,7 @@
 	// into a baseline, `Lint` has grown out of it, and `Lyric` has been uncovered
 	// by the left bracket sweeping right.
 	//
-	// Every part of that is driven by one registered custom property,
-	// `--wm-open`, which is the only thing that transitions: the widths, the
-	// letter fan-out, the flatten, and the bracket tint are all `calc()` off it.
-	// One slider, the way an After Effects control null drives a rig: the states
-	// cannot drift apart or race, and reversing mid-flight reverses everything
-	// together. The `<style>` block below holds the arithmetic.
+	// One registered property, `--wm-open`, drives the whole rig; see the style block.
 	//
 	// Both halves are decoration, so the group carries the single accessible name
 	// and the letters stay out of the accessibility tree, since a screen reader should
@@ -313,22 +308,12 @@
 		transition: none;
 	}
 
-	/* The boot screen leaves the same lockup behind in the toolbar, drawn from left
-	   to right after the travel beat so the second drawing reads as a handoff rather
-	   than waiting chrome.
+	/* A handoff from the boot screen: drawn left to right after the travel beat.
 	 *
-	 * It reserves no space while it is away, and the draft's name is pushed right at
-	 * exactly the rate the word arrives. A lockup that held its final width from the
-	 * first frame put a hand of empty chrome at the head of the toolbar and then
-	 * filled it in place, which reads as the toolbar waiting for something rather
-	 * than as the brand landing in it.
-	 *
-	 * `--wm-in` is that arrival, 0 to 1, and it is a width rather than a clip: the
-	 * element takes its own fraction of `--wm-width` and hides the overflow, so the
-	 * edge the word is uncovered at and the edge that pushes the name along are the
-	 * same edge by construction. Nothing has to agree about the rate. It is one
-	 * driver for one gesture, as `--wm-open` is for the rig it rides on, and the
-	 * two compose, since the width it takes a fraction of is the live one. */
+	 * It reserves no space while away, since held empty chrome reads as waiting.
+	 * `--wm-in` is the arrival, 0 to 1, and a width rather than a clip: a fraction
+	 * of the live `--wm-width`, so the edge uncovering the word is the edge that
+	 * pushes the draft's name, and it composes with `--wm-open`. */
 	@property --wm-in {
 		syntax: '<number>';
 		inherits: false;

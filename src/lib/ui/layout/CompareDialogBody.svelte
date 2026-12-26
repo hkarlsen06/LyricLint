@@ -226,12 +226,8 @@
 						     removed rows near the document's end legitimately collapse to
 						     the same offset and line label, and a key built from those
 						     crashed the render as a duplicate. -->
-			<!-- No "Line N" heading over a hunk: the card starts at the section
-						     header, several lines above the change the heading would name,
-						     so any one number over the card is wrong for most of its rows.
-						     The number rides each row instead, in the editor's own gutter
-						     idiom, and a removed line, which has no line in the document
-						     any more, honestly draws none. -->
+			<!-- The line number rides each row, not a hunk heading (a hunk starts
+			     above its change); a removed line has none. -->
 			{#each diff.hunks as hunk, hunkIndex (hunkIndex)}
 				<li class="compare-diff__hunk">
 					{#each hunk.rows as row, rowIndex (rowIndex)}

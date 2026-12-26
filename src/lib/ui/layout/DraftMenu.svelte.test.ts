@@ -359,9 +359,7 @@ describe('DraftMenu', () => {
 		expect(within(reopened).getByRole('button', { name: 'Delete Second song' })).toBeTruthy();
 	});
 
-	// A `<details>` closes on its summary and on an outside press and on nothing
-	// else, so this menu had two of the three exits every transient surface here
-	// owes, and an armed delete could not be abandoned from the keyboard at all.
+	// `<details>` has no native Escape, so the menu adds it.
 	test('closes on Escape, abandoning any pending confirm and returning focus', async () => {
 		const base = createTestWorkbench();
 		const { controller } = createTestWorkbench({ drafts: [base.initialDraft, secondDraft()] });
@@ -393,10 +391,8 @@ describe('DraftMenu', () => {
 		expect(within(reopened).getByRole('button', { name: 'Delete Second song' })).toBeTruthy();
 	});
 
-	// The armed row used to be a template branch of its own, mounting a *new*
-	// `RemoveButton` with `pending` already true, so its live region was born
-	// holding the question, which is not an update and is therefore not
-	// announced, and focus landed on a confirm named a bare "Delete".
+	// The live region must exist before the question is written into it, or the
+	// question is not announced.
 	test('arms the confirm in place, so its live region and its name both land', async () => {
 		const base = createTestWorkbench();
 		const { controller } = createTestWorkbench({ drafts: [base.initialDraft, secondDraft()] });

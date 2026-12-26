@@ -2,18 +2,9 @@
 	// What a second tab is told instead of a workbench, while the first one still
 	// has it. `tab-guard.ts` decides when, this says what.
 	//
-	// Nothing here is interactive, and that is the message rather than an
-	// omission: the way out is closing the other tab, and this page takes the
-	// workbench over on its own the moment that happens. A "use this tab instead"
-	// button would be a control for a decision the user has already made by
-	// walking over here, and it would have to steal a lock from a tab that may be
-	// mid-save, which is the loss this guard exists to prevent, offered as a
-	// press.
-	//
-	// Prose on the canvas: no border, no fill, no card. The message is the whole
-	// page, so it has nothing to be separated from. See "A card has to earn its
-	// border" in the `lyriclint-ui` skill, and `.error-page` in `overlays.css`, which is the same
-	// shape for the same reason.
+	// No takeover button: it would have to steal a lock from a tab that may be
+	// mid-save. This page takes over by itself when the other tab closes. It is
+	// plain prose on the canvas, the same shape as `.error-page`.
 	import AppWordmark from './AppWordmark.svelte';
 </script>
 
