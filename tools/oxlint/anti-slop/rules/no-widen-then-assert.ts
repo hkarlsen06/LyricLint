@@ -1,4 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
+import { typeReferenceName } from "../shared/dictionary-types.ts";
+
 import type { ESTree, Variable } from "@oxlint/plugins";
 
 type BroadTypeKind = "top" | "object" | "record";
@@ -25,10 +27,6 @@ function unwrapTypeParentheses(type: ESTree.TSType): ESTree.TSType {
   let current = type;
   while (current.type === "TSParenthesizedType") current = current.typeAnnotation;
   return current;
-}
-
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-  return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 
 function isUnknownOrAnyType(type: ESTree.TSType): boolean {
@@ -86,12 +84,6 @@ function broadTypeKind(type: ESTree.TSType): BroadTypeKind | null {
   if (unwrapped.type === "TSUnknownKeyword" || unwrapped.type === "TSAnyKeyword") return "top";
   if (unwrapped.type === "TSObjectKeyword") return "object";
   return isBroadRecordType(unwrapped) ? "record" : null;
-}
-
-function assertedExpression(
-  node: ESTree.TSAsExpression | ESTree.TSTypeAssertion,
-): ESTree.Expression {
-  return unwrapExpressionParentheses(node.expression);
 }
 
 function assertionFromExpression(
@@ -292,7 +284,7 @@ function widenedBinding(
 
   const originalExpression =
     initializerAssertion !== null && initializerBroadKind !== null
-      ? assertedExpression(initializerAssertion)
+      ? unwrapExpressionParentheses(initializerAssertion.expression)
       : declarator.init;
   const evidence = knownValueEvidence(originalExpression, scopes, boundary, new Set([variable]));
   return evidence === null ? null : { broadKind, evidence, declaredAt: declarator.end, boundary };
@@ -328,7 +320,7 @@ export const noWidenThenAssertRule = defineRule({
     let scopes: Parameters<typeof resolvedVariableForIdentifier>[0] = [];
 
     const checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
-      const expression = assertedExpression(node);
+      const expression = unwrapExpressionParentheses(node.expression);
       if (expression.type !== "Identifier") return;
 
       const variable = resolvedVariableForIdentifier(scopes, expression);

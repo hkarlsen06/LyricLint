@@ -4,6 +4,7 @@ import {
 	classifyUnsafeDictionary,
 	classifyUnsafeDictionaryValue,
 	createTypeEnvironment,
+	typeReferenceName,
 	type TypeEnvironment,
 } from "../shared/dictionary-types.ts";
 
@@ -51,10 +52,6 @@ const typeNodeKinds: ReadonlySet<string> = new Set([
 
 function isTypeNode(node: ESTree.Node): node is ESTree.TSType {
 	return typeNodeKinds.has(node.type);
-}
-
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-	return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 
 function isInsideTypeAliasDeclaration(node: ESTree.Node): boolean {
@@ -106,7 +103,7 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 			if (environment === null || !shouldReportType(node, environment)) return;
 			const unsafe = classifyUnsafeDictionary(node, environment);
 			if (unsafe === null) return;
-			report(node, unsafe.unsafeValue);
+			report(node, unsafe);
 		};
 
 		return {
@@ -127,7 +124,7 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 					node.typeAnnotation.typeAnnotation,
 					environment,
 				);
-				if (unsafe !== null) report(node, unsafe.unsafeValue);
+				if (unsafe !== null) report(node, unsafe);
 			},
 		};
 	},

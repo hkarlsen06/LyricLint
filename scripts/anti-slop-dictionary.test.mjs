@@ -15,7 +15,7 @@ describe('generic alias arguments', () => {
 	const aliases = 'type Pair<K, V> = Record<K, V>; type Swap<K, V> = Pair<V, K>;';
 
 	test('are read in the scope of the caller when swapped', () => {
-		expect(classify(`${aliases} type X = Swap<unknown, string>;`)?.unsafeValue).toBe('unknown');
+		expect(classify(`${aliases} type X = Swap<unknown, string>;`)).toBe('unknown');
 		expect(classify(`${aliases} type X = Swap<string, unknown>;`)).toBeNull();
 	});
 
