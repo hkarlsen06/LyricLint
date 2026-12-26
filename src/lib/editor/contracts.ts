@@ -55,13 +55,7 @@ export interface VoiceGroupRange extends TextRange {
 	legend?: boolean;
 }
 
-/**
- * Optional derived display data supplied by the shell.
- *
- * The committed foundation's `EditorContext` remains the stable minimum
- * contract. These additions are optional so the editor can integrate before
- * the rule, language, and performer workers are connected.
- */
+/** Optional derived display data supplied by the shell. */
 export interface EditorDisplayContext extends EditorContext {
 	parsed?: ParsedDocument;
 	diagnostics?: RevisionedDiagnostics;
@@ -117,10 +111,8 @@ interface MediaPlaybackReading {
 }
 
 /**
- * Optional overlay hooks missing from the frozen foundation callbacks.
- *
- * Returning an edit lets the editor dispatch the domain-produced transform as
- * one transaction. Returning nothing leaves source text unchanged.
+ * Optional overlay hooks. A returned edit is dispatched as one transaction;
+ * returning nothing leaves the text unchanged.
  */
 interface EditorOverlayCallbacks {
 	createPerformerEdit?(

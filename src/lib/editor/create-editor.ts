@@ -299,16 +299,9 @@ function assertRange(range: TextRange, documentLength: number): void {
 }
 
 /*
- * Every value here resolves through a design token, with no literal fallback.
- * A fallback looks like insurance but behaves like a second palette: the ones
- * this file used to carry were left over from an abandoned warm scheme (a hue-48
- * orange caret, hue-78 surfaces), so any token rename would have silently
- * repainted the editor in colors nobody had chosen. If a token is missing the
- * right outcome is a visible break, not a plausible wrong answer.
- *
- * The type in particular has to come from the tokens: hardcoding a monospace
- * stack here is what put the lyric text (the one surface the user reads for
- * hours) in a different typeface from every other mono glyph in the app.
+ * Every value here, type included, resolves through a design token with no
+ * literal fallback: a missing token should break visibly, not paint a color or
+ * typeface nobody chose.
  */
 const editorTheme = EditorView.theme({
 	'&': {
@@ -334,17 +327,8 @@ const editorTheme = EditorView.theme({
 	'&.cm-focused': {
 		outline: 'none'
 	},
-	// The one time this editor draws a ring around itself. The focus ring was
-	// dropped because a full-height outline dominates the workspace, which is
-	// the property wanted here and nowhere else: what will take the file is the
-	// whole document, not a well inside it, and a drag lasts a second. So the
-	// affordance is the surface's own edge answering, rather than a tinted sheet
-	// over the lyrics or a "Drop here" box drawn on top of them. It is the ring
-	// width the system already uses to say "this is what your next act lands on",
-	// inset so the scroll host cannot clip it.
-	//
-	// `&.cm-editor` and not the bare `&`, because `&.cm-focused` above is the
-	// same specificity and would otherwise decide this by source order.
+	// The drop target's ring, inset so the scroll host cannot clip it.
+	// `&.cm-editor` and not the bare `&`, to outrank `&.cm-focused` above.
 	'&.cm-editor.ll-audio-drop': {
 		outline: 'var(--focus-ring-width) solid var(--color-accent)',
 		outlineOffset: 'calc(-1 * var(--focus-ring-width))'
@@ -429,22 +413,11 @@ const editorTheme = EditorView.theme({
 });
 
 /*
- * A pane that is as tall as its document instead of a window onto it. Mounted
- * after `editorTheme` so these three win on equal specificity, and only when a
- * caller asks (`autoHeight`).
+ * A pane as tall as its document (`autoHeight`), for the landing page's demo,
+ * which grows with the verse rather than scrolling inside the article.
  *
- * The workbench is the other kind and has to be: its editor is one half of a
- * two-column window, so it fills the column it was given and the document
- * scrolls inside it. The landing page's demo has no column to fill. It sits in
- * an article, at whatever height the verse needs, and typing a fifth line should
- * lengthen it rather than start a scroller inside a box in the middle of a page
- * the reader is already scrolling.
- *
- * The bottom padding comes down with the height, and for the same reason. Forty
- * eight pixels under the last line is room to scroll it clear of the bottom
- * edge; with nothing scrolling it is just the largest empty space on the page.
- * Twenty four matches the space over the first line, so the verse sits in its
- * box rather than at the top of one.
+ * The bottom padding comes down with the height: the workbench's 48px is room to
+ * scroll the last line clear of the edge, and 24px matches the space above.
  */
 const autoHeightTheme = EditorView.theme({
 	// `&.cm-editor` and not the bare `&` that `editorTheme` uses, because a theme
@@ -661,14 +634,8 @@ export function createCallbackProxy(
 		onAudioFileDropped: (file) => read().onAudioFileDropped?.(file) ?? false,
 		onTimedLyricsFileDropped: (file, audio) =>
 			read().onTimedLyricsFileDropped?.(file, audio) ?? false,
-		// Same allow-list, same trap. The anchor pair is read on every typed
-		// transaction and on every press of a gutter marker, so a callback missing
-		// from here would look exactly like a feature that silently does nothing.
 		onRequestMediaTime: () => read().onRequestMediaTime?.(),
 		onRequestMediaPlayback: () => read().onRequestMediaPlayback?.(),
-		// Same allow-list, same trap, for the clipboard pair: left out of here, a
-		// copy would simply never carry its source and a pasted one would land on
-		// the floor, both without a visible failure anywhere.
 		onRequestMediaSource: () => read().onRequestMediaSource?.(),
 		onMediaSourcePasted: (source) => read().onMediaSourcePasted?.(source),
 		onPerformersPasted: (performers) => read().onPerformersPasted?.(performers),
@@ -686,15 +653,12 @@ export function createCallbackProxy(
 			const callbacks = read();
 			(callbacks.onDiagnosticHover ?? callbacks.onDiagnosticActivate)(diagnostic, range);
 		},
-		// Same allow-list, same trap: a hook left out of here is never called, with
-		// nothing to see at either end. The link request is what the `Ctrl-Alt-L`
-		// binding fires, and the change hook is the only thing that saves an unlink,
-		// which moves no text at all.
+		// The change hook is the only thing that saves an unlink, which moves no
+		// text at all.
 		onSectionLinkRequest: (request, origin) => read().onSectionLinkRequest?.(request, origin),
 		onSectionLinksChanged: () => read().onSectionLinksChanged?.(),
-		// Same allow-list again. `?? false` rather than `?? true`: a shell that
-		// offers no handler has not bound the key, so the press has to reach
-		// whatever else wants it.
+		// `?? false`, not `?? true`: with no handler the key is not bound, so the
+		// press has to reach whatever else wants it.
 		onUnknownMarkerRequest: () => read().onUnknownMarkerRequest?.() ?? false,
 		onSearchOpenChange: (open) => read().onSearchOpenChange?.(open)
 	};
@@ -853,13 +817,10 @@ export function createLyricEditor(
 		// handling, plus the invisible characters `text.invisible-characters`
 		// reports, so that rule's underlines have something to sit under.
 		invisibleMarks,
-		// No `drawSelection()`: it hides the native selection and repaints it in a
-		// layer pinned behind the content, where performer tints and other
-		// color-coded line backgrounds cover it completely. The browser's own
-		// highlight paints between a line's background and its glyphs, which is
-		// exactly where a selection has to sit to survive a tint. The cost is the
-		// drawn cursor and secondary selection ranges, neither of which this
-		// single-selection editor uses.
+		// No `drawSelection()`: its layer sits behind the content, where performer
+		// tints and line backgrounds cover the selection completely. The native
+		// highlight paints between a line's background and its glyphs. The cost is
+		// the drawn cursor and secondary ranges, which this editor does not use.
 		dropCursor(),
 		EditorView.lineWrapping,
 		EditorView.contentAttributes.of({
@@ -1045,17 +1006,9 @@ export function createLyricEditor(
 		if (event.key.toLowerCase() !== 'f' || !modifier || event.altKey || event.shiftKey) {
 			return;
 		}
-		// A modal owns every key that lands in it, and this listener is bound to
-		// the window in the capture phase, so over the audio picker it took the
-		// press, opened a find bar behind the dialog, and left the field the user
-		// was typing a search into with no Find of its own. Read off the target,
-		// which is trapped inside the open dialog, for the transport's own reason:
-		// a native `<dialog>` handles Escape without marking the press, and the
-		// same is true of the key it never sees.
-		//
-		// Modal, and only modal. The editor's own anchored cards are dialogs too,
-		// and none of them owns anything the document behind it is not still
-		// there to answer.
+		// A modal owns every key that lands in it. Read off the target, because a
+		// native `<dialog>` handles Escape without marking the press. Modal only:
+		// the editor's own anchored cards are dialogs too, and own no keys.
 		const target = event.target;
 		if (target instanceof Element && target.closest('dialog, [aria-modal="true"]') !== null) {
 			return;
@@ -1065,14 +1018,9 @@ export function createLyricEditor(
 		openFindBar(view);
 	};
 	if (windowFind) window.addEventListener('keydown', openFind, true);
-	// `Mod-.` reaches this editor from the whole window for `openFind`'s reason,
-	// sharpened: the keystroke is *taught* on the diagnostic row, and the row
-	// lives in the panel, the one place the caret never is. Bound only in the
-	// editor's keymap it answered exactly where the tooltip was not being read.
-	// Capture plus stopPropagation keeps it one implementation: with the caret in
-	// the document, this listener runs the same command the keymap binds, before
-	// the keymap can, the transport's rule about two implementations of one
-	// keystroke, honoured from the other side.
+	// `Mod-.` answers from the whole window because it is taught on the panel row,
+	// where the caret is not. Capture plus stopPropagation keeps one
+	// implementation: this runs the keymap's command before the keymap can.
 	const openFix = (event: KeyboardEvent): void => {
 		const modifier = mac ? event.metaKey : event.ctrlKey;
 		// `event.code`, because the shifted chord never reports `.` as its key.

@@ -122,13 +122,8 @@ export function assignPerformers(callbacks: EditorCallbacks): (view: EditorView)
 }
 
 /**
- * Open the link picker on the repeated section the caret is in.
- *
- * The pointer opens this card by selecting a header whole, which a keyboard
- * user has no equivalent of: every anchored surface here is `aria-hidden`
- * inside CodeMirror's gutters or reached by a drag. So the shortcut asks the
- * same question of the same predicate, and answers a refusal out loud: an aimed
- * press that silently does nothing reads as a broken shortcut.
+ * Open the link picker on the repeated section the caret is in, for the shell's
+ * handle. A refusal is said out loud.
  */
 export function requestSectionLink(view: EditorView, callbacks: LyricEditorCallbacks): boolean {
 	if (composing(view)) {
@@ -397,11 +392,8 @@ function goToUnclearLyric(
  * Play from the caret's line, or from the nearest timed line above it. An
  * untimed line with a `[?]` plays from where that marker was written.
  *
- * Nothing about the document moves, not the caret, not the scroll position.
- * The only thing that happens is that the audio goes somewhere. It used to
- * answer only for the caret's own line, which made the chord a refusal on most
- * of a part-timed song: the caret is usually a line or two past the last timed
- * line, and "play the passage I am in" is what the press means.
+ * Nothing about the document moves, caret and scroll included: only the audio
+ * goes somewhere.
  */
 function playFromCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView) => boolean {
 	return (view) => {
@@ -434,23 +426,15 @@ export function lyricLintKeymap(callbacks: LyricEditorCallbacks): KeyBinding[] {
 			run: (view) => requestSectionHeader(view, callbacks),
 			preventDefault: true
 		},
-		// `Mod-Shift-L` arms the local exception, the same press as the link
-		// card's `Edit this section only` button. It used to open the link picker, and a
-		// whole card arriving under a keystroke read as the workbench doing
-		// something nobody asked; the picker's ways in are its own surfaces now,
-		// the `⇄` marker and the diagnostic's guided action. `Mod-Shift` and
-		// deliberately not the `Ctrl-Alt` family the rest of these live in:
-		// `Ctrl-Alt-L` is the transport's forward key, bound to the window, and
-		// two implementations of one keystroke is how every nudge came to fire
-		// twice. The old `Ctrl-Alt-H` went with the swap rather than staying as an
-		// alias: two chords for one command is a legend, and this one is taught
-		// where it is pressed.
+		// `Mod-Shift-L` arms the local exception, as the link card's `Edit this
+		// section only` does. No key opens the link picker: a whole card arriving
+		// under a keystroke read as something nobody asked for. Not in the
+		// `Ctrl-Alt` family: `Ctrl-Alt-L` is the transport's forward key, bound to
+		// the window.
 		{ key: 'Mod-Shift-l', run: typeOnlyInLinkedSection(callbacks), preventDefault: true },
-		// The receipt's `Keep only here`, pressed without leaving the lyrics. Its
-		// own chord and not `Mod-Shift-L`: that one arms a mode for the keys to
-		// come, and a key that sometimes also took the last edit out of two other
-		// sections would be the hidden consequence the receipt exists to end.
-		// `Ctrl-Alt-H` is free again since the mode moved off it, and `H` is "here".
+		// The receipt's `Keep only here`, without leaving the lyrics. Its own chord
+		// and not `Mod-Shift-L`: arming a mode must not also revert the last edit in
+		// other sections. `H` is "here".
 		{
 			key: 'Ctrl-Alt-h',
 			run: (view) => (composing(view) ? true : keepLinkedEditHere(view)),

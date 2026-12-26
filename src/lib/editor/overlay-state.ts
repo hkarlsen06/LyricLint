@@ -454,10 +454,7 @@ export function reportSelectionAnchor(
 	if (key === session.dismissedSelection || alreadyOpen) {
 		return { session: settled, assignRequested: false };
 	}
-	// `false`: this is the one path nobody pressed. The selection under it is
-	// live text the user is in the middle of working on (most often a
-	// double-clicked word they are about to type over), so the card draws itself
-	// beside the caret and leaves it exactly where it was.
+	// `false`: the one path nobody pressed, so the caret stays put (see `takesFocus`).
 	if (anchor.offersAssignment) {
 		return { session: openPerformerPicker(settled, anchor.range, false), assignRequested: true };
 	}
@@ -504,11 +501,9 @@ export function anchorPlacement(
 	anchor: SelectionAnchor | undefined,
 	range: TextRange,
 	/**
-	 * Which side to take when no reported anchor describes this range, a card
-	 * opened by a command rather than by a selection. It used to be `above`
-	 * unconditionally, which put a keyboard-opened card off the top of the screen
-	 * whenever the line it named was near the top of the viewport. The caller
-	 * measures; the rule it applies is `selectionAnchorForView`'s own.
+	 * Side to take when no reported anchor describes this range (a command-opened
+	 * card). The caller measures by `selectionAnchorForView`'s rule: always
+	 * `above` puts the card off screen near the top.
 	 */
 	fallback: 'above' | 'below' = 'above'
 ): 'above' | 'below' {
