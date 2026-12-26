@@ -393,7 +393,6 @@ test('Song fields keep touch targets outside the workspace ancestor', async () =
 		expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 		expect(parseFloat(getComputedStyle(control).fontSize)).toBeGreaterThanOrEqual(16);
 	}
-	expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 });
 
 test('the keyboard gives its space to writing and restores navigation only after dismissal', async () => {

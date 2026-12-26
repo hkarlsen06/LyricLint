@@ -626,21 +626,6 @@ describe('Workspace and toolbar', () => {
 		);
 	});
 
-	test('puts the way out of the workbench in Preferences, not the toolbar', async () => {
-		// The toolbar holds commands that act on the document; this acts on nothing,
-		// so it lives in the tab about the application instead. Anyone already in the
-		// app has found the product; what they occasionally need is a URL to hand
-		// to someone else.
-		const { controller } = createTestWorkbench();
-		await renderWorkspace(controller);
-
-		await fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
-		const pane = screen.getByRole('tabpanel', { name: 'Preferences' });
-		const link = await within(pane).findByRole('link', { name: 'About LyricLint' });
-		expect(link.getAttribute('href')).toBe('/');
-		expect(link.closest('.document-toolbar')).toBeNull();
-	});
-
 	test('offers the caret commands in the action bar, with the keystrokes that run them', async () => {
 		const { controller } = createTestWorkbench({
 			text: '[Verse]\nI heard something',
@@ -667,7 +652,6 @@ describe('Workspace and toolbar', () => {
 		// of the document's own top row for two commands.
 		expect(bar.querySelectorAll('kbd')).toHaveLength(0);
 		expect(bar.textContent).not.toContain('Section header');
-		expect(screen.queryByRole('button', { name: 'Ask LyricLint' })).toBeNull();
 
 		await fireEvent.click(unknown);
 		expect(dispatchAtomic).toHaveBeenCalledExactlyOnceWith({

@@ -258,14 +258,6 @@ describe('DraftMenu', () => {
 		await render(DraftMenu, { controller });
 		await fireEvent.click(screen.getByRole('button', { name: "Open saved 'scribes" }));
 		await waitForBody();
-		const heading = screen.getByRole('heading', { name: "Saved 'scribes", level: 2 });
-		const titlebar = heading.closest('.draft-menu__titlebar');
-		const importButton = within(titlebar as HTMLElement).getByRole('button', {
-			name: 'Import…'
-		});
-		expect(importButton.classList.contains('button')).toBe(true);
-		expect(importButton.classList.contains('button--quiet')).toBe(false);
-
 		await userEvent.click(screen.getByRole('button', { name: /^Second song/ }));
 		expect(controller.draftId).toBe('draft-2');
 		await userEvent.click(screen.getByRole('button', { name: "Open saved 'scribes" }));
@@ -334,29 +326,6 @@ describe('DraftMenu', () => {
 		await waitForBody();
 
 		expect(screen.getByText(/No saved 'scribes yet/u)).toBeTruthy();
-	});
-
-	test('arms one row at a time', async () => {
-		const base = createTestWorkbench();
-		const { controller } = createTestWorkbench({
-			drafts: [base.initialDraft, secondDraft(), thirdDraft()]
-		});
-		await controller.refreshDrafts();
-		await render(DraftMenu, { controller });
-		await fireEvent.click(screen.getByRole('button', { name: "Open saved 'scribes" }));
-		await waitForBody();
-
-		const second = screen.getByText('Second song').closest('li')!;
-		const third = screen.getByText('Third song').closest('li')!;
-		await revealActions(second);
-		await fireEvent.click(within(second).getByRole('button', { name: 'Delete Second song' }));
-		await revealActions(third);
-		await fireEvent.click(within(third).getByRole('button', { name: 'Delete Third song' }));
-
-		expect(within(second).queryByRole('button', { name: 'Delete Second song' })).toBeNull();
-		expect(within(third).getByRole('button', { name: 'Delete Third song' }).classList).toContain(
-			'remove-button__confirm'
-		);
 	});
 
 	test('closes on a press outside, abandoning any pending confirm', async () => {

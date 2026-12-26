@@ -104,14 +104,6 @@ describe('the marketing site pins a complete dark palette', () => {
 		expect(siteDeclarations.size).toBeGreaterThan(30);
 	});
 
-	it('restates every token the dark scheme moves', () => {
-		const missing = [...darkDeclarations.keys()].filter(
-			(property) => !siteDeclarations.has(property)
-		);
-
-		expect(missing, 'declare these on `.site` in site.css').toEqual([]);
-	});
-
 	it('restates every token derived from one the dark scheme moves', () => {
 		// A derivation is scheme-varying if it reaches a scheme-varying base
 		// through any chain of `var()` references, so this closes over the graph
@@ -128,9 +120,7 @@ describe('the marketing site pins a complete dark palette', () => {
 			}
 		}
 
-		const missing = [...varying].filter(
-			(property) => rootDeclarations.has(property) && !siteDeclarations.has(property)
-		);
+		const missing = [...varying].filter((property) => !siteDeclarations.has(property));
 
 		expect(missing, 'declare these on `.site` in site.css').toEqual([]);
 	});
@@ -150,7 +140,7 @@ describe('the marketing site pins a complete dark palette', () => {
 	 * should not be: `.site` also restates the derivations `:root` declares
 	 * (`--color-control: var(--color-surface)` and its kind), which the dark
 	 * block never has to touch because a derivation declared on `:root`
-	 * re-substitutes there for free. Those are covered by the two assertions
+	 * re-substitutes there for free. Those are covered by the assertion
 	 * above.
 	 */
 	it('states the same value as the dark scheme for every token both declare', () => {

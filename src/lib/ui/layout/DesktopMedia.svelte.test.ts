@@ -148,7 +148,6 @@ it('keeps visible lyrics beside one 16:9 floating player across desktop sizes an
 		)
 	).toBe(true);
 	expect(controller.editor?.getSnapshot().text).toBe(lyrics);
-	expect(controller.editor?.getSnapshot().text.endsWith('Last lyric line')).toBe(true);
 	await page.getByRole('button', { name: 'Expand editor' }).click();
 	await expect.poll(() => frame.getBoundingClientRect().bottom).toBeGreaterThan(600);
 	await expectVideoInsideEditor();

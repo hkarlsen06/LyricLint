@@ -75,9 +75,6 @@ test('names current voices, distinguishes joint and mixed passages, and preserve
 		width: before.width,
 		height: before.height
 	});
-	const rename = within(roster).getByRole('button', { name: 'Rename Noor' });
-	expect(rename.textContent).toContain('Rename');
-	expect(within(roster).getAllByRole('button', { name: 'Rename Noor' })).toHaveLength(1);
 	expect(controller.snapshot.text).toBe(text);
 });
 

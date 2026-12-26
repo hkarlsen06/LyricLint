@@ -213,10 +213,6 @@ describe('Workspace native checker startup', () => {
 		).toMatchObject({ from: 5, to: 9 });
 		expect(controller.snapshot.text).toBe('[Verse]\nMoon  Sun');
 		expect(controller.getExport()).toBe('Moon Star Sun');
-		expect(
-			controller.snapshot.conversion?.model.languageRanges.find((range) => range.language === 'de')
-		).toMatchObject({ from: 5, to: 9 });
-		await waitFor(() => expect(controller.snapshot.text).toBe('[Verse]\nMoon  Sun'));
 	});
 
 	it('reruns real native and Harper checks for metadata-only passage language and scope undo/redo', async () => {

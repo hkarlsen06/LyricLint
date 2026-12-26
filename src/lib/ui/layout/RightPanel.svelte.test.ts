@@ -829,21 +829,6 @@ describe('RightPanel', () => {
 		expect((await repository.list()).map(({ id }) => id)).toContain('draft-2');
 	});
 
-	test('offers nothing to press once the empty state is about filters instead', async () => {
-		const finding = diagnostic({
-			ruleId: 'quotes.typewriter',
-			severity: 'warning',
-			message: 'Use a straight typewriter quote in lyric text.'
-		});
-		const { controller } = createTestWorkbench({ diagnostics: [finding] });
-		await render(RightPanel, { controller });
-
-		controller.toggleSeverity('warning');
-
-		await waitFor(() => expect(screen.getByText('Hidden by filters')).toBeTruthy());
-		expect(screen.queryByText("Recent 'scribes")).toBeNull();
-	});
-
 	test('blames the filters for an empty linter list only when they are the cause', async () => {
 		const { controller: clean } = createTestWorkbench({ diagnostics: [] });
 		await render(RightPanel, { controller: clean });

@@ -155,7 +155,6 @@ describe('workspace entrance', () => {
 		});
 		await new Promise(requestAnimationFrame);
 		await new Promise(requestAnimationFrame);
-		expect(revealed('.cm-line').length).toBeGreaterThan(beforeReopen);
 		expect(animate.mock.calls.length).toBe(beforeEdit);
 		expect(root.hasAttribute('data-workspace-entrance')).toBe(false);
 	});

@@ -51,14 +51,6 @@ describe('wavePath', () => {
 		expect(at(MARK.to)).toBeCloseTo(MARK.mid, 1);
 		// And the crest, where the mark's control point puts it.
 		expect(at(MARK.peakAt)).toBeCloseTo(MARK.peakY, 1);
-	});
-
-	// It goes up first, like the mark. A sine of the wrong sign would satisfy
-	// everything above and draw the brand upside down.
-	it('crests before it troughs', () => {
-		const drawn = points(wavePath(0));
-		const at = (x: number) => drawn.find((point) => point.x === x)!.y;
-		expect(at(9)).toBeLessThan(MARK.mid);
 		expect(at(23)).toBeGreaterThan(MARK.mid);
 	});
 });

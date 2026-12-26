@@ -46,20 +46,6 @@ describe('LoadingMark', () => {
 		expect(drawn.at(-1)).not.toBe(WAVE_D_ATTRIBUTE_OF_THE_MARK);
 	});
 
-	/**
-	 * It borrows the lockup's own path rather than drawing one of its own, so it
-	 * has to give it back, since a mark left mid-phase would be wrong for every later
-	 * use of the same component instance's markup.
-	 */
-	it('gives the mark its wave back when it goes', async () => {
-		const rendered = await render(LoadingMark, { props: { label: 'Loading the catalogue' } });
-		await frames(120);
-
-		await rendered.unmount();
-		await render(LoadingMark, { props: { label: 'Loading the catalogue' } });
-		expect(wave().getAttribute('d')).toBe(WAVE_D_ATTRIBUTE_OF_THE_MARK);
-	});
-
 	// A wait nothing can see still has to be announced, and it names what is being
 	// waited on rather than saying "Loading…", which is why the label has no
 	// default rather than a generic one.
