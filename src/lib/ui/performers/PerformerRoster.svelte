@@ -128,9 +128,6 @@
 		gap: var(--space-3);
 		list-style: none;
 		cursor: pointer;
-	}
-
-	.performer-help > summary {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
 	}

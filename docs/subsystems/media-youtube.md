@@ -25,8 +25,7 @@ Touches: `src/lib/ui/state/media-youtube.ts`, `src/lib/ui/media/MediaVideo.svelt
   floating in 16:9 at the editor’s bottom-right on every desktop width, including expanded writing, above audio/navigation on portrait phones, and beside the
   task region on landscape phones. Switching
   Write, Review, or Tools cannot hide or rebuild it (`MobileMedia.svelte.test.ts` pins
-  visibility, element identity, and dimensions). Independent `RightPanel` usage retains
-  its own video mount (`RightPanel.svelte.test.ts`).
+  visibility, element identity, and dimensions).
 - `media-test-youtube.ts`'s load count is what makes "nothing has contacted Google" an
   assertion rather than a hope.
 - After a pointer focuses the video iframe, `keepVideoShortcuts` returns focus to the

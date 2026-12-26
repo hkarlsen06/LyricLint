@@ -33,14 +33,7 @@
 
 	type RulesEngine = Pick<typeof import('#lib/rules/engine.js'), 'runRules' | 'collectSafeFixes'>;
 
-	let {
-		controller,
-		loadRules = () => import('#lib/rules/engine.js')
-	}: {
-		controller: WorkbenchController;
-		/** Injectable so a component test can stand in for the lazy rules chunk. */
-		loadRules?: () => Promise<RulesEngine>;
-	} = $props();
+	let { controller }: { controller: WorkbenchController } = $props();
 	const titleId = $props.id();
 	const noticeId = `${titleId}-update`;
 	const keptId = `${titleId}-kept`;
@@ -244,7 +237,7 @@
 
 	function requestRules(): void {
 		checkStatus = 'checking';
-		void loadRules().then(
+		void import('#lib/rules/engine.js').then(
 			(loaded) => {
 				engine = loaded;
 				check();
@@ -303,7 +296,7 @@
 			field.scrollTop = Math.max(0, top - field.clientHeight / 3);
 	}
 	function replaceOutput(text: string): void {
-		save(text);
+		persist(text);
 		check();
 	}
 
@@ -390,9 +383,6 @@
 			controller.setExport(output, session, base ?? accounted)
 				? ''
 				: 'This output could not be saved. Shorten it to save, or copy or download it here.';
-	}
-	function save(text: string) {
-		persist(text);
 	}
 	async function settleNotice(next: UpdateNotice): Promise<void> {
 		notice = next;
@@ -536,7 +526,7 @@
 						aria-label={`${profileLabels[target]} output`}
 						bind:value={output}
 						oninput={(event) => {
-							save(event.currentTarget.value);
+							persist(event.currentTarget.value);
 							checkSoon();
 						}}
 						onscroll={(event) => {

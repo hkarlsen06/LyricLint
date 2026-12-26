@@ -422,7 +422,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 - Desktop tools have an icon and visible name: Review, Linking, Assistant (when available), Performers,
   Song, Preferences. The open tool is a raised key: surface plus the control ring, its glyph in the accent. At `78rem` the dock runs vertically along the outside edge; below
   it runs horizontally. Bits UI orientation follows the same query so arrow keys follow
-  the visible order. `.right-panel__content` owns the body, media, and footer independently
+  the visible order. `.right-panel__content` owns the body and footer independently
   of the dock. `RightPanel.svelte.test.ts` pins orientation and pane visibility.
 - The window ends on its columns: the toolbar spans above them and each column
   ends on its own controls, with no status bar under them. The composer's field

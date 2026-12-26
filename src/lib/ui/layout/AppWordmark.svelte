@@ -35,9 +35,8 @@
 
 	/**
 	 * Which way an animated lockup arrives. `hold` leads with the word and then
-	 * contracts; `handoff` adds the boot-to-header entrance before doing the same;
-	 * `reveal` grows from the mark and stays open. `animated={false}` bypasses
-	 * every entrance and parks the rig open.
+	 * contracts; `handoff` adds the boot-to-header entrance before doing the same.
+	 * `animated={false}` bypasses every entrance and parks the rig open.
 	 *
 	 * Not called `intro`, which is what it is: `intro` is one of Svelte's own
 	 * `mount` options, and a prop by that name is silently taken as the option and
@@ -50,7 +49,7 @@
 		visible = true,
 		markOnly = false
 	}: {
-		entrance?: 'hold' | 'handoff' | 'reveal';
+		entrance?: 'hold' | 'handoff';
 		animated?: boolean;
 		visible?: boolean;
 		markOnly?: boolean;
@@ -63,44 +62,22 @@
 	 */
 	const READING_MS = 7_000;
 
-	/**
-	 * The beat a `reveal` waits before it opens, and it is short for the missing
-	 * half of the same reason: the mark still has to be landed on and registered
-	 * before it moves, but it is one glyph rather than a nine-letter compound, so
-	 * none of the reading time is owed. Opening on the frame the page paints reads
-	 * as the page still assembling itself; opening a beat later reads as the brand
-	 * doing something on purpose.
-	 */
-	const REVEAL_MS = 420;
-
 	const LEAD = ['L', 'y', 'r', 'i', 'c'];
 	const WORD = ['L', 'i', 'n', 't'];
 
 	const reducedMotion = prefersReducedMotion();
 
-	// The intro's own opinion on whether the lockup is open, the one hover and the
-	// press latch both outrank. It starts at whichever end its mode begins from,
-	// so the prerendered HTML is already that state and the intro is a single flip
-	// out of it rather than an animation that has to play to be correct: `hold`
-	// loads as the word and closes, `reveal` loads as the mark and opens.
-	//
-	// Reading the prop here does capture only its initial value, which is what is
-	// wanted: this is the end the entrance starts from, and the effect below is
-	// what carries a later change through. Recomputing it reactively would snap a
-	// navigating lockup back to a starting position it should be leaving.
-	// svelte-ignore state_referenced_locally
-	let introOpen = $state(entrance !== 'reveal');
+	// Whether the intro is holding the lockup open, which hover and the press
+	// latch both outrank. It starts true, so the prerendered HTML is already the
+	// open state and the intro is a single flip out of it.
+	let introOpen = $state(true);
 
 	$effect(() => {
-		const reveal = entrance === 'reveal';
 		if (markOnly || !visible || !animated || reducedMotion) return;
-		// Reading `entrance` in here is deliberate: a client-side navigation between
-		// the site pages swaps the mode without remounting the header's lockup, and
-		// re-running the timer is what plays the arriving page's entrance. Resetting
-		// to that entrance's first frame also lets a static page hand the rig back to
-		// an animated one without carrying the parked-open state across.
-		introOpen = !reveal;
-		const timer = setTimeout(() => (introOpen = reveal), reveal ? REVEAL_MS : READING_MS);
+		// Toggling `animated` on client navigation does not remount the lockup, so
+		// open it again before the timer closes it.
+		introOpen = true;
+		const timer = setTimeout(() => (introOpen = false), READING_MS);
 		return () => clearTimeout(timer);
 	});
 
@@ -127,12 +104,8 @@
 	// Not named `state`: that shadows the `$state` rune for the compiler's own
 	// type mapping, and the errors it produces point at the rune, not at here.
 	//
-	// `intro` means the intro is holding the lockup open, which for a `reveal` is
-	// a state it enters rather than leaves and then never gives up: its ending
-	// position is open, and nothing but a press takes it back. `static` is the
-	// reduced-motion parking spot and is open too, which is the same ending both
-	// modes would have reached; the wordmark carries the most brand for the least
-	// movement, so it is the right thing to sit still as.
+	// `static` is also where reduced motion parks: open, since the wordmark carries
+	// the most brand for the least movement.
 	const openState = $derived(
 		markOnly
 			? 'mark'
@@ -247,6 +220,8 @@
 	}
 
 	.app-wordmark {
+		/* It answers a press, so it says so. */
+		cursor: pointer;
 		--wm-open: 0;
 
 		/* Bracket height, and the two widths of the space between the brackets. The
@@ -390,10 +365,6 @@
 	}
 
 	/* It answers a press, so it says so. */
-	.app-wordmark {
-		cursor: pointer;
-	}
-
 	/* Two boxes whose widths are the animation: the lead grows from nothing and
 	   pushes the brackets right, and the slot between the brackets grows from the
 	   waveform's width to the width of the word. */

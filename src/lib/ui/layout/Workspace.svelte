@@ -105,7 +105,6 @@
 		root.style.setProperty('--mobile-navigation-height', `${navigationHeight}px`);
 		return () => root.style.removeProperty('--mobile-navigation-height');
 	});
-	const floatingVideo = $derived(!phone.current);
 	type MobileView = 'write' | 'review' | 'tools';
 	let mobileView = $state<MobileView>('write');
 	let reviewFocused = $state(false);
@@ -260,16 +259,6 @@
 		open(source?: HTMLButtonElement, fallbackFocus?: () => void): Promise<void>;
 	}>();
 	const EditorComponent = $derived(editorComponent);
-	// The lazy surface and focus handoff must await the same promise, so the
-	// following tick includes the strip's render, even on its first import.
-	let mediaStripModule: Promise<typeof import('../media/MediaStrip.svelte')> | undefined;
-	function loadMediaStrip() {
-		return (mediaStripModule ??= import('../media/MediaStrip.svelte').catch((error) => {
-			mediaStripModule = undefined;
-			throw error;
-		}));
-	}
-
 	function focusMediaOpener(workspace: Element | null): void {
 		workspace
 			?.querySelector<HTMLButtonElement>(
@@ -681,9 +670,8 @@
 			if (destroyed) return;
 			documentSettled = true;
 			// Nothing else emits a snapshot when typing merely stops, so the pause
-			// has to re-publish the one in hand. Free, for the reason
-			// `republishForSectionLinks` gives: the lint is memoized on the document,
-			// so this only re-filters findings already computed.
+			// has to re-publish the one in hand. Free: the lint is memoized on the
+			// document, so this only re-filters findings already computed.
 			publishSnapshot(controller.snapshot);
 		}, settleDelay);
 	}
@@ -956,26 +944,6 @@
 	function publishSnapshot(snapshot: EditorSnapshot): void {
 		const enriched = enrichSnapshot(snapshot);
 		controller.onSnapshot(enriched);
-	}
-
-	/**
-	 * Re-run the suppression over the snapshot already in hand.
-	 *
-	 * A link made, taken off, or read back out of the draft changes no text, and
-	 * an effects-only transaction deliberately emits no snapshot, so nothing
-	 * would re-run `filterForEditorState`, which is where an answered
-	 * `section.unlinked-repeat` is hidden. It worked by accident until now:
-	 * applying the card collapses the selection, and that is a snapshot. Restoring
-	 * a draft's links at boot collapses nothing, so a reload came back with the
-	 * suggestion still on every linked section and it went away on the first press
-	 * in the document, on the first selection change that emitted one.
-	 *
-	 * Costs nothing it did not already cost: the lint is memoized on the document,
-	 * so this re-filters the diagnostics that were already computed, and the
-	 * snapshot re-adopted is byte for byte the one in hand, so no save is dirtied.
-	 */
-	function republishForSectionLinks(): void {
-		publishSnapshot(controller.snapshot);
 	}
 
 	onDestroy(() => {
@@ -1256,7 +1224,10 @@
 		// still worth showing.
 		onSectionLinksChanged: () => {
 			controller.onSectionLinksChanged();
-			republishForSectionLinks();
+			// A link change is an effects-only transaction, which emits no snapshot,
+			// so republish or `filterForEditorState`, which hides
+			// `section.unlinked-repeat`, never re-runs. Memoized, so no save is dirtied.
+			publishSnapshot(controller.snapshot);
 		},
 		onSectionLinkRequest: (request, origin) => {
 			// Only an explicit request navigates. Reading or selecting lyrics keeps
@@ -1365,7 +1336,6 @@
 	let following = $state(true);
 	let anchors = $state<readonly LineAnchor[]>([]);
 	let syncOwner: EditorHandle | undefined;
-	const anchorCount = $derived(anchors.length);
 
 	// Two anchor lists that say the same thing about the same lines. An anchor is
 	// a line and a time and nothing else, so this is the whole of the comparison.
@@ -1416,7 +1386,7 @@
 	// document never moves and the control would promise something it cannot do.
 	const followControl = {
 		get available() {
-			return anchorCount >= 2;
+			return anchors.length >= 2;
 		},
 		get active() {
 			return following;
@@ -1516,13 +1486,13 @@
 			anchors = handle?.getLineAnchors?.() ?? [];
 			// The same call re-seats the draft's links, and unlike the anchors those
 			// decide what the linter shows.
-			republishForSectionLinks();
+			publishSnapshot(controller.snapshot);
 		});
 	});
 
 	// Re-lint when grammar checking is switched on or off. Toggling the preference
-	// changes no text, so nothing else republishes. This is the same explicit
-	// re-adoption `republishForSectionLinks` exists for. Clearing `lastLintKey`
+	// changes no text, so nothing else republishes: this re-adopts the snapshot
+	// explicitly, as a section-link change does. Clearing `lastLintKey`
 	// makes the native pass recompute and `scheduleHarper` run again; when the
 	// preference is off that call early-returns, so the merged Harper findings drop
 	// on the way past. The first run only records the value the controller booted
@@ -1691,7 +1661,7 @@
 	class="workspace"
 	class:workspace--expanded={!phone.current && editorExpanded}
 	data-mobile-view={mobileView}
-	data-video-floating={floatingVideo}
+	data-video-floating={!phone.current}
 	data-review-focused={reviewEditorVisible}
 	data-testid="workspace"
 	data-entrance-pending={entranceReadySession !== controller.draftSession}
@@ -1778,8 +1748,7 @@
 				onRevealIgnored: revealIgnoredFinding,
 				onShowEditor: showEditorFromLinking,
 				onShowFixedLine: showFixedLine,
-				onShowShortcuts: () => shortcutsDialog?.show(),
-				renderVideo: false
+				onShowShortcuts: () => shortcutsDialog?.show()
 			}}
 		>
 			{#snippet pendingSurface(content)}
@@ -1807,7 +1776,7 @@
 		{#if controller.media && (controller.media.player.attached || controller.media.pendingName)}
 			<LazyContent
 				name="audio controls"
-				load={loadMediaStrip}
+				load={() => import('../media/MediaStrip.svelte')}
 				panelProps={{
 					media: controller.media,
 					sync: lyricSync,
@@ -1929,7 +1898,6 @@
 		/* Resolve the dock's available width before interpolation so contraction
 		   cannot hit the editor minimum early and then overshoot its final inset. */
 		grid-template-columns: minmax(44rem, 1fr) minmax(21rem, min(26rem, calc(100% - 44rem)));
-		grid-template-rows: auto minmax(0, 1fr);
 		width: 100%;
 		height: 100vh;
 		height: 100dvh;
@@ -1967,7 +1935,6 @@
 		min-width: 0;
 		min-height: 0;
 		grid-row: 2;
-		grid-template-rows: minmax(0, 1fr) auto;
 		margin-left: var(--space-4);
 		border-radius: var(--radius-panel);
 		background: transparent;
@@ -2026,11 +1993,9 @@
 	@media (max-width: 68rem) {
 		.workspace {
 			grid-template-columns: 100%;
-			grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr);
 		}
 
 		.editor-region {
-			grid-row: 2;
 			margin-inline: var(--space-2);
 		}
 
@@ -2085,7 +2050,6 @@
 	@media (max-width: 68rem) {
 		.workspace.workspace--expanded {
 			grid-template-columns: 100%;
-			grid-template-rows: auto minmax(0, 3fr) minmax(0, 0fr);
 		}
 	}
 
@@ -2139,7 +2103,6 @@
 			grid-template-rows: auto minmax(0, 3fr) auto minmax(0, 2fr);
 		}
 		.workspace-media {
-			grid-row: 3;
 			margin-inline: var(--space-2);
 		}
 		.workspace-video {

@@ -5,15 +5,12 @@
 	let {
 		ref = $bindable(null),
 		class: className,
-		level = 3,
 		children,
 		...restProps
-	}: WithoutChild<AccordionPrimitive.TriggerProps> & {
-		level?: AccordionPrimitive.HeaderProps['level'];
-	} = $props();
+	}: WithoutChild<AccordionPrimitive.TriggerProps> = $props();
 </script>
 
-<AccordionPrimitive.Header {level} class="ui-accordion__header">
+<AccordionPrimitive.Header level={3} class="ui-accordion__header">
 	<AccordionPrimitive.Trigger
 		bind:ref
 		data-slot="accordion-trigger"

@@ -211,7 +211,6 @@
 	.boot-screen[data-leaving] {
 		animation: boot-shockwave var(--boot-blast) cubic-bezier(0.2, 0.7, 0.4, 1) var(--boot-blast-at)
 			both;
-		pointer-events: none;
 	}
 	.boot-screen[data-leaving] :global(.app-wordmark) {
 		--wm-slot-closed: 1ch;

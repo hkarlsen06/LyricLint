@@ -15,8 +15,7 @@
 	import LinterPanel from '../linter/LinterPanel.svelte';
 	import IgnoredRules from '../linter/IgnoredRules.svelte';
 	import FixReceipt from '../linter/FixReceipt.svelte';
-	import { fixReceiptHome, lineRange } from '#lib/diagnostics/fix-receipt.js';
-	import MediaVideo from '../media/MediaVideo.svelte';
+	import { fixReceiptHome } from '#lib/diagnostics/fix-receipt.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 
 	let {
@@ -33,8 +32,7 @@
 		onRevealIgnored,
 		onShowEditor,
 		onShowFixedLine,
-		onShowShortcuts,
-		renderVideo = true
+		onShowShortcuts
 	}: {
 		controller: WorkbenchController;
 		nativeRulesStatus?: 'pending' | 'failed' | 'ready';
@@ -51,7 +49,6 @@
 		/** Jump to a line the last fix changed. A phone opens Write on it. */
 		onShowFixedLine?: (line: number) => void;
 		onShowShortcuts?: () => void;
-		renderVideo?: boolean;
 	} = $props();
 
 	// The last fix's receipt, while Review is the surface that holds it: a fix
@@ -67,14 +64,6 @@
 		});
 		return home === 'review' ? receipt : undefined;
 	});
-
-	function showFixedLine(line: number): void {
-		if (onShowFixedLine) return onShowFixedLine(line);
-		const range = lineRange(controller.snapshot.text, line);
-		if (!range) return;
-		controller.editor.setSelection({ anchor: range.from, head: range.to });
-		controller.editor.revealRange(range);
-	}
 
 	let content = $state<HTMLElement>();
 	// Undo took the receipt away with its own button: the open row is where the
@@ -296,7 +285,7 @@
 					<FixReceipt
 						receipt={fixReceipt}
 						compact={mobile}
-						onShowLine={showFixedLine}
+						onShowLine={(line) => onShowFixedLine?.(line)}
 						onUndo={() => controller.undoFixReceipt()}
 						onLeave={focusReview}
 					/>
@@ -316,22 +305,6 @@
 					/>
 				</footer>
 			{/if}
-
-			<!-- The video is the last band in the column, under the ignored-rules footer
-		     rather than over it, and the order is by scope: the pane, then the
-		     chrome belonging to that one pane, then the chrome belonging to the
-		     window. A picture that survives every tab switch cannot sit above a bar
-		     that only exists inside the linter, or switching tabs would move it.
-
-		     It is here and not in the editor column because it is the one part of
-		     the media feature that is looked at rather than operated: two hundred
-		     pixels taken off a scrolling list of findings costs a scroll, and the
-		     same two hundred taken off the document costs the thing being typed
-		     into. The transport stays under the editor, which is the honest reading
-		     of what it controls. -->
-			{#if renderVideo && controller.media?.player.sourceKind === 'youtube'}
-				<MediaVideo media={controller.media} />
-			{/if}
 		</div>
 	</Tabs.Root>
 </aside>
@@ -343,7 +316,7 @@
 	   `:global()` from an element this template owns. */
 
 	/* The dock and the content have independent jobs. The content column keeps
-	   its scroll port, set-aside findings, and media alive across tab switches. */
+	   its scroll port, and set-aside findings alive across tab switches. */
 	.right-panel :global(.right-panel__tabs-root) {
 		display: flex;
 		height: 100%;
@@ -547,10 +520,7 @@
 		.right-panel__header :global(.panel-tabs button) {
 			flex: none;
 			min-height: calc(var(--space-7) * 2);
-			flex-direction: column;
-			padding: var(--space-2) var(--space-1);
 			gap: var(--space-2);
-			font-size: var(--font-size-xs);
 		}
 
 		.right-panel__header :global(.panel-tabs .panel-tabs__preferences) {
@@ -563,9 +533,9 @@
 	/* Stacked under the editor, what changes for the panel is where its scroll port
 	   is: in the column layout the list scrolls between two pinned bands, which is
 	   right for a full-height column and wrong for a row two fifths of a short
-	   viewport, where the video is most of what the pinning leaves. So the whole
+	   viewport. So the whole
 	   panel scrolls instead: tab strip pinned because it is how the user changes
-	   what is under it, and everything else, the findings, the player, and the
+	   what is under it, and everything else, the findings and the
 	   ignored-rules footer, reached by scrolling to the bottom of it. */
 	@media (max-width: 68rem) {
 		.right-panel :global(.right-panel__tabs-root) {
@@ -588,8 +558,7 @@
 		}
 
 		/* The body gives up its own scroll port to the column above it, and grows
-		   instead: `1 0 auto` is what puts the trailing bands (the footer, the
-		   player, the status bar) on the floor of the panel when the findings are
+		   instead: `1 0 auto` is what puts the trailing footer on the floor of the panel when the findings are
 		   short of filling it, and leaves them exactly where the content ends when
 		   they are not. It never shrinks, or a long list would be squeezed to fit
 		   rather than scrolled through. */
@@ -605,7 +574,7 @@
 		   the one thing a reader wants at the moment they have finished reading. The
 		   column keeps its own overflow while such a pane is active and the body takes
 		   what is left rather than growing past it, so the transcript is the scroll
-		   port and everything under it (the player, the status bar) stays on the
+		   port and everything under it stays on the
 		   floor of the panel where a fitted column puts it. */
 		.right-panel :global(.right-panel__tabs-root:has(.right-panel__pane--fit:not([hidden]))) {
 			overflow: hidden;
@@ -625,9 +594,6 @@
 		:global(.workspace) .right-panel__content {
 			flex: 1;
 			overflow: auto;
-		}
-		:global(.workspace) .right-panel__body {
-			flex: 1 0 auto;
 		}
 		:global(.workspace) .right-panel__content:has(:global(.right-panel__pane--fit:not([hidden]))) {
 			overflow: hidden;

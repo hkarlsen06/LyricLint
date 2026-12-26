@@ -3,7 +3,6 @@
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import { dismissOnOutside, openListOwnsEscape } from '#lib/interaction/dismiss.js';
 	import LazyContent from '#lib/interaction/LazyContent.svelte';
-	import { untrack } from 'svelte';
 	import type { ProfileId } from '#lib/profiles/types.js';
 	import { describeControl } from '../state/control-tooltip.svelte.js';
 	import { Select } from '../primitives/select/index.js';
@@ -13,12 +12,9 @@
 		{ value: 'musixmatch', label: 'Musixmatch' }
 	] as const satisfies readonly { value: ProfileId; label: string }[];
 
-	let { controller, open = $bindable(false) }: { controller: WorkbenchController; open?: boolean } =
-		$props();
-	let initialized = $state(untrack(() => open));
-	$effect.pre(() => {
-		if (open) initialized = true;
-	});
+	let { controller }: { controller: WorkbenchController } = $props();
+	let open = $state(false);
+	let initialized = $state(false);
 	let menuTrigger = $state<HTMLElement>();
 	let menu = $state<HTMLDetailsElement>();
 	let importInput = $state<HTMLInputElement>();
@@ -218,19 +214,6 @@
 		list-style: none;
 	}
 
-	/* `.icon-button` centres with `place-items`, which a flex box ignores, and the
-	   flex display is what strips the summary's default disclosure triangle layout,
-	   so restate the centring here rather than dropping back to grid.
-
-	   Element-qualified inside `:where()` so the trigger's rules sit between the
-	   shared tiers: above `.icon-button`, below the root-qualified touch floors in
-	   `responsive-shared.css`, exactly where they sat as global rules. */
-	summary:where(.draft-menu__trigger) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-	}
-
 	.draft-menu > summary::-webkit-details-marker {
 		display: none;
 	}
@@ -276,8 +259,9 @@
 		position: static;
 	}
 
+	/* `:where()` keeps this below the `:root .button` floors in
+	   `responsive-shared.css` while still beating `.button`. */
 	summary:where(.draft-menu__trigger) {
-		width: auto;
 		min-height: var(--control-height-sm);
 		gap: var(--space-1);
 		padding-inline: var(--space-2);
