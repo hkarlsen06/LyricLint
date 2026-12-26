@@ -103,7 +103,6 @@ export function createAutosaveController(
 	const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
 	let nextOrder = 0;
 	const pending = new Map<string, PendingSave>();
-	const suspensions = new Set<Map<string, { save: PendingSave; resumeGeneration: number }>>();
 	const suspensionScopes = new Map<
 		Map<string, { save: PendingSave; resumeGeneration: number }>,
 		string | undefined
@@ -260,7 +259,7 @@ export function createAutosaveController(
 							pending.set(result.draft.id, next);
 							void enqueueDrain(result.draft.id);
 						}
-						for (const suspended of suspensions) {
+						for (const suspended of suspensionScopes.keys()) {
 							const recovery = suspended.get(saveDraftId);
 							// A later cancellation owns the decision to discard this work.
 							if (!recovery || generationFor(saveDraftId) !== recovery.resumeGeneration) continue;
@@ -329,11 +328,9 @@ export function createAutosaveController(
 			});
 		}
 		if (tracked) {
-			suspensions.add(canceled);
 			suspensionScopes.set(canceled, draftId);
 		}
 		const discard = () => {
-			suspensions.delete(canceled);
 			suspensionScopes.delete(canceled);
 			canceled.clear();
 		};
@@ -421,7 +418,7 @@ export function createAutosaveController(
 			)?.[0];
 			// An accepted edit of a surviving fork owns its state even if a new
 			// editor session restarted its revision counter, or the save already landed.
-			for (const held of suspensions) {
+			for (const held of suspensionScopes.keys()) {
 				if (held !== suspension) held.delete(draftId);
 			}
 			if (suspension) {
@@ -455,7 +452,7 @@ export function createAutosaveController(
 				...pending.keys(),
 				...latestRevision.keys(),
 				...generations.keys(),
-				...[...suspensions].flatMap((suspended) => [...suspended.keys()])
+				...[...suspensionScopes.keys()].flatMap((suspended) => [...suspended.keys()])
 			]);
 			pending.clear();
 			latestRevision.clear();

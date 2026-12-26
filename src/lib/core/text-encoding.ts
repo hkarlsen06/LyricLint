@@ -1,5 +1,5 @@
 /** Text read out of a file, and the encoding when it had to be guessed. */
-export interface DecodedText {
+interface DecodedText {
 	text: string;
 	/** Absent when the bytes said it themselves: UTF-8, or a byte order mark. */
 	guessed?: string;

@@ -1,4 +1,5 @@
 import type {
+	AssignmentBlockReason,
 	AtomicDocumentEdit,
 	ImportSuggestion as CoreImportSuggestion,
 	PerformerColorId,
@@ -45,14 +46,6 @@ export interface ImportExtraction {
 	suggestions: ImportSuggestion[];
 	voiceGroups: ImportedVoiceGroup[];
 }
-
-export type AssignmentBlockReason =
-	| 'empty-selection'
-	| 'whitespace-selection'
-	| 'cross-section'
-	| 'invalid-range'
-	| 'grapheme-boundary'
-	| 'too-many-groups';
 
 interface AppliedAssignmentResult {
 	status: 'applied';

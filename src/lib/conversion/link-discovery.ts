@@ -125,7 +125,7 @@ export interface LinkDiscoveryRequest {
 }
 
 /** One stanza a link asked from another could include. */
-export interface DiscoveredStanza {
+interface DiscoveredStanza {
 	stanza: LinkStanza;
 	/** Included unless the writer says otherwise. */
 	ticked: boolean;
@@ -136,7 +136,7 @@ export interface DiscoveredStanza {
 	requested: boolean;
 }
 
-export interface LinkDiscovery {
+interface LinkDiscovery {
 	found: DiscoveredStanza[];
 	/** Members of the opened stanza's own link, in document order. */
 	home: number[];
@@ -237,7 +237,7 @@ export interface UntaggedRepeat {
 	identical: boolean;
 }
 
-export interface UntaggedRepeats {
+interface UntaggedRepeats {
 	repeats: UntaggedRepeat[];
 	/** First lines of untagged stanzas that repeat each other and nothing tagged. */
 	clusters: number[][];

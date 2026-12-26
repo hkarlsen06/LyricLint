@@ -822,7 +822,7 @@ export type StyleSlotAllocation =
 
 /** Serializable storage boundary for draft creation and lifecycle operations. */
 export interface DraftRepository {
-	deleteIfUnchanged?(id: string, expectedGeneration: number): Promise<boolean>;
+	deleteIfUnchanged(id: string, expectedGeneration: number): Promise<boolean>;
 	compareAndSave?(
 		draft: DraftRecord,
 		expectedGeneration: number,

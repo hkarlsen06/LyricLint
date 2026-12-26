@@ -53,7 +53,7 @@ export function describeFixBatch(
 }
 
 /** Where a fix would be written again by the document's section links. */
-export type LinkedCopies = (edit: AtomicDocumentEdit) => readonly TextEdit[];
+type LinkedCopies = (edit: AtomicDocumentEdit) => readonly TextEdit[];
 
 /**
  * How section links tie a row's places, for one fix. A linked copy is written

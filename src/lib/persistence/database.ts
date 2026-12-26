@@ -11,23 +11,10 @@ import type {
 } from './types.js';
 
 export const DEFAULT_DATABASE_NAME = 'lyriclint';
-export type DatabaseStorageState = 'opening' | 'ready' | 'blocked' | 'version-changed';
+type DatabaseStorageState = 'opening' | 'ready' | 'blocked' | 'version-changed';
 
 /** Dexie schema for durable, browser-local LyricLint state. */
 export class LyricLintDatabase extends Dexie {
-	storageState: DatabaseStorageState = 'opening';
-	private storageListeners = new Set<(state: DatabaseStorageState) => void>();
-
-	subscribeStorageState(listener: (state: DatabaseStorageState) => void): () => void {
-		this.storageListeners.add(listener);
-		listener(this.storageState);
-		return () => this.storageListeners.delete(listener);
-	}
-
-	private publishStorageState(state: DatabaseStorageState): void {
-		this.storageState = state;
-		for (const listener of this.storageListeners) listener(state);
-	}
 	drafts!: EntityTable<DraftRecord, 'id'>;
 	appMetadata!: EntityTable<AppMetadataRecord, 'key'>;
 	/**
@@ -59,7 +46,10 @@ export class LyricLintDatabase extends Dexie {
 	 */
 	draftIgnores!: EntityTable<DraftIgnoreRecord, 'draftId'>;
 
-	constructor(name = DEFAULT_DATABASE_NAME) {
+	constructor(
+		name = DEFAULT_DATABASE_NAME,
+		onStorageState?: (state: DatabaseStorageState) => void
+	) {
 		super(name);
 
 		this.version(1).stores({
@@ -141,10 +131,10 @@ export class LyricLintDatabase extends Dexie {
 		this.appMetadata = this.table('appMetadataV7');
 		this.mediaHandles = this.table('mediaHandlesV7');
 		this.draftIgnores = this.table('draftIgnoresV7');
-		this.on('blocked', () => this.publishStorageState('blocked'));
-		this.on('ready', () => this.publishStorageState('ready'));
+		this.on('blocked', () => onStorageState?.('blocked'));
+		this.on('ready', () => onStorageState?.('ready'));
 		this.on('versionchange', () => {
-			this.publishStorageState('version-changed');
+			onStorageState?.('version-changed');
 			// Explicit close disables automatic reopening. Pending editor snapshots
 			// remain in the autosave queue and fail visibly; they never reach a newer schema.
 			this.close();
@@ -160,8 +150,7 @@ export async function openDatabase(
 	name = DEFAULT_DATABASE_NAME,
 	onStorageState?: (state: DatabaseStorageState) => void
 ): Promise<LyricLintDatabase> {
-	const database = new LyricLintDatabase(name);
-	if (onStorageState) database.subscribeStorageState(onStorageState);
+	const database = new LyricLintDatabase(name, onStorageState);
 	await database.open();
 	return database;
 }

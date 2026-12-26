@@ -24,13 +24,13 @@ export type DraftWriting =
  * moved forward as the draft's later changes are brought in or declined. A
  * copy saved before the base was kept has none.
  */
-export interface ExportCopy<Profile extends ProfileId = ProfileId> {
+interface ExportCopy<Profile extends ProfileId = ProfileId> {
 	profile: Profile;
 	text: string;
 	base?: string;
 }
 
-export type AuthoredWriting = Extract<DraftWriting, { phase: 'writing' }>;
+type AuthoredWriting = Extract<DraftWriting, { phase: 'writing' }>;
 export const CREATION_PROFILE_PREFERENCE = 'newDraftProfile';
 
 export function otherProfile(profile: ProfileId): ProfileId {

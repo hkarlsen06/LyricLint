@@ -30,13 +30,8 @@ interface Extraction {
 	annotationId?: string;
 	styleSlot?: WrapperRecord['styleSlot'];
 }
-interface Omission {
-	from: number;
-	to: number;
-	order: number;
-}
 
-export function emptyDocument(nextId = 1): ConversionDocument {
+function emptyDocument(nextId = 1): ConversionDocument {
 	return {
 		schema: CONVERSION_SCHEMA,
 		converterVersion: CONVERTER_VERSION,
@@ -142,13 +137,13 @@ export function importDocument(input: ImportInput): EngineResult<ConversionDocum
 	candidates.sort((a, b) => a.from - b.from || b.to - a.to);
 	if (candidates.length > CONVERSION_LIMITS.records / 2)
 		return refuse('operation-limit', 'The document has too many syntax records.');
-	const omissions: Omission[] = candidates
+	const omissions = candidates
 		.flatMap((entry) =>
 			entry.kind === 'header'
-				? [{ from: entry.from, to: entry.to, order: 0 }]
+				? [{ from: entry.from, to: entry.to }]
 				: [
-						{ from: entry.from, to: entry.contentFrom!, order: 0 },
-						{ from: entry.contentTo!, to: entry.to, order: 0 }
+						{ from: entry.from, to: entry.contentFrom! },
+						{ from: entry.contentTo!, to: entry.to }
 					]
 		)
 		.sort((a, b) => a.from - b.from);
@@ -158,7 +153,6 @@ export function importDocument(input: ImportInput): EngineResult<ConversionDocum
 	const offsets: { from: number; to: number; removed: number }[] = [];
 	for (let index = 0; index < omissions.length; index++) {
 		const omission = omissions[index]!;
-		omission.order = index;
 		if (omission.from < rawAt) return refuse('invariant-failure', 'Recognized syntax overlaps.');
 		chunks.push(input.text.slice(rawAt, omission.from));
 		rawAt = omission.to;
@@ -180,7 +174,7 @@ export function importDocument(input: ImportInput): EngineResult<ConversionDocum
 		const previous = offsets[lower - 1];
 		return at - (previous ? previous.removed + previous.to - previous.from : 0);
 	};
-	const orders = new Map(omissions.map((omission) => [omission.from, omission.order]));
+	const orders = new Map(omissions.map((omission, index) => [omission.from, index]));
 	for (const entry of candidates) {
 		if (entry.kind === 'header')
 			document.sections.push({

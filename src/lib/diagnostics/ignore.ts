@@ -64,10 +64,6 @@ export function acceptsDiagnosticAsCorrect(diagnostic: Diagnostic): boolean {
 	);
 }
 
-function isString(part: unknown): part is string {
-	return typeof part === 'string';
-}
-
 function isIgnoreIdentity(value: unknown): value is IgnoreIdentity {
 	return (
 		Array.isArray(value) &&
@@ -75,7 +71,7 @@ function isIgnoreIdentity(value: unknown): value is IgnoreIdentity {
 		// reads as an ordinary ignore. A seventh part this function does not
 		// recognize is not a key it can vouch for.
 		(value.length === 6 || (value.length === 7 && value[6] === ACCEPTED_MARKER)) &&
-		value.slice(0, 5).every(isString) &&
+		value.slice(0, 5).every((part) => typeof part === 'string') &&
 		typeof value[5] === 'number'
 	);
 }

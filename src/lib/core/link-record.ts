@@ -82,14 +82,14 @@ export function validateLinkPassages(
 	for (const raw of value.passages) {
 		if (!object(raw) || !Array.isArray(raw.members) || raw.members.length < 2) return suspended;
 		const members = raw.members.map((member) => (object(member) ? read(member) : undefined));
-		if (members.some((member) => !member)) return suspended;
-		const kept = members.filter((member): member is LinkPassageOccurrence => member !== undefined);
+		if (!members.every((member): member is LinkPassageOccurrence => member !== undefined))
+			return suspended;
 		if (
-			new Set(kept.map((member) => member.headerLine)).size !== kept.length ||
-			kept.some((member) => text(member) !== text(kept[0]!))
+			new Set(members.map((member) => member.headerLine)).size !== members.length ||
+			members.some((member) => text(member) !== text(members[0]!))
 		)
 			return suspended;
-		passages.push({ members: kept });
+		passages.push({ members });
 	}
 	const detached: LinkPassageOccurrence[] = [];
 	for (const raw of value.detached ?? []) {

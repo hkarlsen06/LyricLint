@@ -1,10 +1,6 @@
 import type { LyricLintDatabase } from './database.js';
 import type { MediaHandleRecord } from './types.js';
 
-function now(): string {
-	return new Date().toISOString();
-}
-
 /** What a caller supplies when attaching audio; the timestamp is stamped here. */
 interface MediaAttachInput {
 	draftId: string;
@@ -99,7 +95,7 @@ export function createMediaRepository(database: LyricLintDatabase): MediaReposit
 			const record: MediaHandleRecord = {
 				draftId,
 				name,
-				attachedAt: now()
+				attachedAt: new Date().toISOString()
 			};
 			if (recordingId !== undefined) record.recordingId = recordingId;
 			if (size !== undefined) record.size = size;

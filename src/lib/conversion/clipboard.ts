@@ -197,7 +197,7 @@ export function sliceDocument(
 	return { ok: true, value: fragment };
 }
 
-export interface PastedDocument extends ReconciledDocument {
+interface PastedDocument extends ReconciledDocument {
 	performers: PerformerRecord[];
 }
 

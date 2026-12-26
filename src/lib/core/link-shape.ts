@@ -468,7 +468,7 @@ export function bodiesAreSimilarEnoughToLink(
  * A span in one member's body together with the divergent runs it covers, as a
  * half-open `[firstHole, lastHole)` range into that member's own run list.
  */
-export interface HoleSpan extends TextRange {
+interface HoleSpan extends TextRange {
 	firstHole: number;
 	lastHole: number;
 }

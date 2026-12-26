@@ -195,7 +195,7 @@ export type DraftRepository = Omit<CoreDraftRepository, 'create' | 'duplicate'> 
 	/** Preserve unreadable rich state and create a separate, explicitly blocked text recovery. */
 	recoverUnreadable?(id: string): Promise<DraftRecord | undefined>;
 	/** Historical blank cleanup only; false preserves a row changed since it was read. */
-	deleteIfUnchanged?(id: string, expectedGeneration: number): Promise<boolean>;
+	deleteIfUnchanged(id: string, expectedGeneration: number): Promise<boolean>;
 	compareAndSave?(
 		draft: DraftRecord,
 		expectedGeneration: number,

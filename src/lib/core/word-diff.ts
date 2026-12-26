@@ -10,17 +10,12 @@ import type { TextEdit } from './types.js';
  * correct, only value-equal after applying.
  */
 
-function divergentRuns(oldText: string, newText: string) {
-	const [oldRuns = [], newRuns = []] = alignBodies([oldText, newText]);
-	return { oldRuns, newRuns };
-}
-
 /**
  * Compare two strings using the chorus-link aligner's word-and-newline LCS.
  * Divergent runs become replacement edits at offsets in `oldText`.
  */
 export function diffWords(oldText: string, newText: string): TextEdit[] {
-	const { oldRuns, newRuns } = divergentRuns(oldText, newText);
+	const [oldRuns = [], newRuns = []] = alignBodies([oldText, newText]);
 	return oldRuns.map((range, index) => {
 		const replacement = newRuns[index];
 		return {

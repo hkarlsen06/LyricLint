@@ -850,13 +850,6 @@ function fitAnnotations(document: ParsedDocument, range: TextRange): TextRange {
 /** Why a selection names no assignable range, in the words the result reports. */
 type SelectionRefusal = 'empty-selection' | 'whitespace-selection';
 
-/** Whether normalizing a selection refused it rather than answering with a range. */
-function isSelectionRefusal(
-	normalized: TextRange | SelectionRefusal
-): normalized is SelectionRefusal {
-	return typeof normalized === 'string';
-}
-
 /**
  * The range an assignment actually acts on: a collapsed caret grows to its whole
  * line, surrounding whitespace comes off, and the ends land on grapheme
@@ -948,7 +941,7 @@ export function assignmentSelectionRange(
 		return from < to ? { from, to } : undefined;
 	}
 	const range = normalizeSelection(document, selection);
-	return isSelectionRefusal(range) ? undefined : range;
+	return typeof range === 'string' ? undefined : range;
 }
 
 /**
@@ -966,7 +959,7 @@ export function assignmentNeedsSectionVoice(
 	selection: SerializedSelection
 ): boolean {
 	const range = normalizeSelection(document, selection);
-	if (isSelectionRefusal(range)) {
+	if (typeof range === 'string') {
 		return false;
 	}
 	const section = sectionForRange(document.sections, range);
@@ -1369,7 +1362,7 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 	}
 
 	const normalized = normalizeSelection(request.document, request.selection);
-	if (isSelectionRefusal(normalized)) {
+	if (typeof normalized === 'string') {
 		return { status: 'blocked', reason: normalized };
 	}
 	const selection = normalized;
@@ -1669,7 +1662,7 @@ function analyzeUnknownSlots(
 	selection: SerializedSelection
 ): UnknownSlotAnalysis {
 	const normalized = normalizeSelection(document, selection);
-	if (isSelectionRefusal(normalized)) {
+	if (typeof normalized === 'string') {
 		return { status: 'blocked', reason: normalized };
 	}
 	const section = sectionForRange(document.sections, normalized);

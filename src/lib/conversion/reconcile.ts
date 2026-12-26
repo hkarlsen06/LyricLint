@@ -43,11 +43,7 @@ export function applyTextEdits(text: string, edits: readonly TextEdit[]): string
 }
 
 /** Same UTF-16 boundary affinities as editor changes, without an editor dependency. */
-export function mapEditPosition(
-	at: number,
-	edits: readonly TextEdit[],
-	affinity: -1 | 1 = 1
-): number {
+function mapEditPosition(at: number, edits: readonly TextEdit[], affinity: -1 | 1 = 1): number {
 	let delta = 0;
 	for (const edit of edits) {
 		if (at < edit.from) break;

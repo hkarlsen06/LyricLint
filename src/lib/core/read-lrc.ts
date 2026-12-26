@@ -3,7 +3,7 @@ import { isSectionHeaderLine } from './parser.js';
 import type { LineAnchor } from './types.js';
 
 /** What a file held beyond words and line times, counted so it can be said. */
-export interface LrcReport {
+interface LrcReport {
 	/** Lyric lines that came with a time, out of all the lyric lines. */
 	timed: number;
 	lyricLines: number;

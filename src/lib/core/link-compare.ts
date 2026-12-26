@@ -27,7 +27,7 @@ export interface ComparePart {
 }
 
 /** One way a line is sung, and the members that sing it exactly so. */
-export interface CompareWording {
+interface CompareWording {
 	text: string;
 	/** In the order the members were given, which is document order. */
 	headers: number[];
@@ -52,13 +52,13 @@ export interface SectionComparison {
 }
 
 /** A step of one wording becoming another, in the order it is read. */
-export interface CompareChange {
+interface CompareChange {
 	text: string;
 	kind: 'same' | 'del' | 'ins';
 }
 
 /** What makes every copy of a row read like the chosen wording. */
-export interface RowUnification {
+interface RowUnification {
 	/** The words every listed range ends up holding. */
 	text: string;
 	/** One range per member that has the line, before the edit. */

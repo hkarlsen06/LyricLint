@@ -75,13 +75,7 @@ interface BoundaryRecord {
 	value?: unknown;
 	spokenForm?: unknown;
 	digitForm?: unknown;
-	pronunciation?: unknown;
-	usage?: unknown;
 	currentRecordingId?: unknown;
-	startMs?: unknown;
-	endMs?: unknown;
-	recordingDurationMs?: unknown;
-	lyricalContent?: unknown;
 	placement?: unknown;
 	beforeSectionId?: unknown;
 	afterSectionId?: unknown;

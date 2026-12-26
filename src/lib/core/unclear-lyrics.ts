@@ -11,7 +11,7 @@ export const unclearMarker = '[?]';
  * and its run-in. A gap on a timed line needs none, because the line's own
  * time is where the line starts.
  */
-export const unclearRunInSeconds = 6;
+const unclearRunInSeconds = 6;
 
 /** One `[?]` in the lyrics, with the line it stands on. */
 export interface UnclearLyric {

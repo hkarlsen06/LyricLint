@@ -8,7 +8,7 @@ export interface ExcerptPart {
 }
 
 /** What stands for a line break a fix removes or adds, as the document's diff draws it. */
-export const LINE_BREAK_MARK = '↵';
+const LINE_BREAK_MARK = '↵';
 
 const showBreaks = (text: string) => text.replace(/\r\n|\r|\n/g, LINE_BREAK_MARK);
 

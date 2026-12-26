@@ -8,13 +8,6 @@ import type {
 } from '#lib/core/types.js';
 import { joinLegendGroups } from '#lib/serialization/genius-markup.js';
 
-function supportedSpans(section: Section): { line: number; spans: SupportedStyleSpan[] }[] {
-	return section.lines.map((line, index) => ({
-		line: index,
-		spans: line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span))
-	}));
-}
-
 /**
  * A section is only eligible for legend pruning when every part of it parses
  * cleanly: a closed header with a legend, no malformed or unsupported markup
@@ -43,13 +36,10 @@ function sectionIsSafeToPrune(section: Section): boolean {
  */
 export function usedStyleSlots(section: Section): Set<StyleSlot> {
 	const used = new Set<StyleSlot>();
-	for (const { line, spans } of supportedSpans(section)) {
-		const lyricLine = section.lines[line];
-		if (!lyricLine) {
-			continue;
-		}
+	for (const lyricLine of section.lines) {
 		let masked = lyricLine.text;
-		for (const span of spans) {
+		for (const span of lyricLine.styleSpans) {
+			if ('unsupported' in span) continue;
 			used.add(span.slot);
 			const localFrom = span.from - lyricLine.from;
 			const localTo = span.to - lyricLine.from;

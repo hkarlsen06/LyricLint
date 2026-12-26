@@ -22,7 +22,7 @@ import { profilePolicyVersions } from '../profiles/versions.js';
 
 export { DEFAULT_DRAFT_TITLE } from './draft-defaults.js';
 
-export class DraftSaveConflictError extends Error {
+class DraftSaveConflictError extends Error {
 	constructor() {
 		super('This draft changed in another tab. Its newer saved version was preserved.');
 		this.name = 'DraftSaveConflictError';
@@ -43,16 +43,6 @@ function preferenceKey(key: string): string {
 	return `preference:${key}`;
 }
 
-/**
- * What a draft is called before anything has named it.
- *
- * Exported because it is a value three other modules compare against rather than
- * merely write: the startup sweep, the draft store's own fallback, and the
- * workbench's rule about letting an attached song name an untouched draft. It
- * had been spelled out by hand in each of them, which is one edit away from a
- * rule that silently stops matching.
- */
-const DEFAULT_TITLE = DEFAULT_DRAFT_TITLE;
 const DEFAULT_LANGUAGE = 'en';
 
 function now(): string {
@@ -139,7 +129,7 @@ function createRecord(input: DraftCreateInput): DraftRecord {
 	const timestamp = now();
 	const record: DraftRecord = {
 		id: input.id ?? randomId(),
-		title: input.title ?? DEFAULT_TITLE,
+		title: input.title ?? DEFAULT_DRAFT_TITLE,
 		text: input.text ?? '',
 		language: input.conversion?.model.defaultLanguage ?? input.language ?? DEFAULT_LANGUAGE,
 		performers: input.performers ?? [],
@@ -280,7 +270,9 @@ export function createDraftRepository(database: LyricLintDatabase): DraftReposit
 					'The saved conversion data could not be read. The original draft is preserved unchanged; this copy contains its exact visible lyrics.';
 				const record = createRecord({
 					id: randomId(),
-					title: textRecoveryTitle(typeof source.title === 'string' ? source.title : DEFAULT_TITLE),
+					title: textRecoveryTitle(
+						typeof source.title === 'string' ? source.title : DEFAULT_DRAFT_TITLE
+					),
 					text: source.text,
 					language: typeof source.language === 'string' ? source.language : DEFAULT_LANGUAGE,
 					originalText: typeof source.originalText === 'string' ? source.originalText : source.text,

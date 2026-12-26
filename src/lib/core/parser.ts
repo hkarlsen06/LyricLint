@@ -110,7 +110,7 @@ const unknownLyricLine = /^\[\s*\?+\s*\]$/u;
  * document pass this; a caller that truly has one bare line falls back to the
  * line-local answer, which cannot see multi-line annotations.
  */
-export interface LineDocumentContext {
+interface LineDocumentContext {
 	profile?: 'genius' | 'musixmatch';
 	annotations: readonly AnnotationSpan[];
 	lineFrom: number;
@@ -189,10 +189,6 @@ export function isLyricLine(text: string, context?: LineDocumentContext): boolea
  */
 export function headerNameIsEmpty(header: SectionHeader): boolean {
 	return header.rawNamePart.trim().length === 0;
-}
-
-function isHeaderCandidate(line: PhysicalLine, annotations: readonly AnnotationSpan[]): boolean {
-	return isSectionHeaderLine(line.text, { annotations, lineFrom: line.from });
 }
 
 function isAsciiDigit(code: number): boolean {
@@ -397,7 +393,7 @@ export function parseDocument(
 			continue;
 		}
 
-		if (!literal && isHeaderCandidate(line, annotations)) {
+		if (!literal && isSectionHeaderLine(line.text, { annotations, lineFrom: line.from })) {
 			finishSection(current, sections, language);
 			const { header, issues } = parseSectionHeader(text, line);
 			syntaxIssues.push(...issues);

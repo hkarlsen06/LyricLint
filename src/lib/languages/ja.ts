@@ -8,8 +8,5 @@ export const japaneseLanguagePack: LanguagePack = {
 	policy: 'english-preferred',
 	reviewed: true,
 	sourceIds: ['G-LANG-JA', 'G-LANG-EN'],
-	headers: englishLanguagePack.headers.map((header) => ({
-		semanticPart: header.semanticPart,
-		terms: [...header.terms]
-	}))
+	headers: englishLanguagePack.headers
 };

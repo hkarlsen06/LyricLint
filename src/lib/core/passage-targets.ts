@@ -27,7 +27,7 @@ const wordAfter = /^[\p{L}\p{M}\p{N}]/u;
  * One insertion boundary has one owner, including the end of a shared word. `run` is the
  * caret a typing run stands at (`PassageState.run`); there the owner is the previous key's.
  */
-export function insertionPassage(
+function insertionPassage(
 	passages: readonly SharedPassage[],
 	text: string,
 	header: number,

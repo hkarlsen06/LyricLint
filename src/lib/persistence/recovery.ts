@@ -6,7 +6,6 @@ import { DEFAULT_DRAFT_TITLE, textRecoveryTitle } from './draft-repository.js';
 import { isReadableDraft } from './readable-draft.js';
 import { hasConversionMetadata } from './conversion.js';
 
-const DEFAULT_TITLE = DEFAULT_DRAFT_TITLE;
 const DEFAULT_LANGUAGE = 'en';
 
 /**
@@ -24,7 +23,7 @@ function blankDraft(
 	return {
 		writing: newWriting(profile),
 		id,
-		title: DEFAULT_TITLE,
+		title: DEFAULT_DRAFT_TITLE,
 		text: '',
 		language,
 		performers: [],
@@ -95,12 +94,10 @@ export async function recoverStartupDraft(
 		// and deleting it takes the attachment with it, because `delete` clears
 		// the media record in the same transaction.
 		if (!hasSavedWork(draft) && (await media?.get(draft.id)) === undefined) {
-			if (repository.deleteIfUnchanged) {
-				if (!(await repository.deleteIfUnchanged(draft.id, 0))) {
-					const changed = await repository.get(draft.id);
-					if (changed && isReadableDraft(changed)) recoverable.push(changed);
-				}
-			} else await repository.delete(draft.id);
+			if (!(await repository.deleteIfUnchanged(draft.id, 0))) {
+				const changed = await repository.get(draft.id);
+				if (changed && isReadableDraft(changed)) recoverable.push(changed);
+			}
 			continue;
 		}
 		recoverable.push(draft);
@@ -126,9 +123,7 @@ export async function recoverStartupDraft(
 			copy.performers.length > 0
 		)
 			continue;
-		if (repository.deleteIfUnchanged) {
-			if (!(await repository.deleteIfUnchanged(copy.id, 0))) continue;
-		} else await repository.delete(copy.id);
+		if (!(await repository.deleteIfUnchanged(copy.id, 0))) continue;
 		recoverable.splice(recoverable.indexOf(copy), 1);
 		if (pointed === copy.id) await repository.setCurrent(source.id);
 	}

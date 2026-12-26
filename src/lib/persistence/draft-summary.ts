@@ -4,10 +4,6 @@ import type { DraftRecord, DraftSummary } from '../core/types.js';
 import { DEFAULT_DRAFT_TITLE } from './draft-defaults.js';
 import { isReadableDraft } from './readable-draft.js';
 
-function isUsableDraftTitle(value: unknown): value is string {
-	return typeof value === 'string' && value.trim().length > 0;
-}
-
 /** Both repositories expose the same lyric opening and full search text without persisting either. */
 export function summarizeDraft(draft: DraftRecord): DraftSummary {
 	const opening = isReadableDraft(draft)
@@ -20,7 +16,8 @@ export function summarizeDraft(draft: DraftRecord): DraftSummary {
 	const lyricPreview = characters.length > 96 ? `${characters.slice(0, 96).join('')}…` : opening;
 	const summary: DraftSummary = {
 		id: draft.id,
-		title: isUsableDraftTitle(draft.title) ? draft.title : DEFAULT_DRAFT_TITLE,
+		title:
+			typeof draft.title === 'string' && draft.title.trim() ? draft.title : DEFAULT_DRAFT_TITLE,
 		language: draft.language,
 		createdAt: draft.createdAt,
 		updatedAt: draft.updatedAt,

@@ -14,14 +14,14 @@ export const CONVERTER_VERSION = '3' as const;
 /** Checked before scanning. These ceilings describe work, never elapsed time. */
 export const CONVERSION_LIMITS = { text: 1_000_000, records: 100_000, edits: 10_000 } as const;
 export type ContentKind = 'original' | 'translation' | 'romanization' | 'unknown';
-export type EngineRefusalCode =
+type EngineRefusalCode =
 	| 'invalid-input'
 	| 'unsupported-version'
 	| 'operation-limit'
 	| 'stale-basis'
 	| 'invariant-failure'
 	| 'unavailable-capability';
-export interface EngineRefusal {
+interface EngineRefusal {
 	code: EngineRefusalCode;
 	message: string;
 }
@@ -62,7 +62,7 @@ export interface WrapperRecord extends TextRange {
 	annotationId?: string;
 	styleSlot?: StyleSlot;
 }
-export interface AuthoredForm extends TextRange {
+interface AuthoredForm extends TextRange {
 	id: string;
 	profile: ProfileId;
 	text: string;
@@ -92,7 +92,7 @@ export interface LinkRecord {
 	passages?: { members: LinkMember[] }[];
 	detached?: LinkMember[];
 }
-export interface MarkerRecord {
+interface MarkerRecord {
 	id: string;
 	at: number;
 	order: number;
@@ -166,7 +166,7 @@ export interface ProjectionSegment extends TextRange {
 	/** Identifies the exact visible delimiter for structural edit reconciliation. */
 	part?: 'header' | 'open' | 'close' | 'marker';
 }
-export interface HiddenRecord {
+interface HiddenRecord {
 	recordId: string;
 	at: number;
 	contentAt: number;
@@ -180,7 +180,7 @@ export interface ProjectedSection {
 	name: string;
 	type?: SectionRecord['type'];
 }
-export interface ConversionFinding {
+interface ConversionFinding {
 	code: string;
 	recordId: string;
 	message: string;

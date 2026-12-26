@@ -132,12 +132,6 @@
 		return acquirePreview(show, () => untrack(() => onCancelPreview()));
 	});
 
-	// Only one fix can sit in the document at a time, so reaching for a fix moves
-	// the preview onto it before it can be applied.
-	function showFix(fix: DiagnosticFix): void {
-		onPreviewFix(fix);
-	}
-
 	/**
 	 * The row is where its keyboard twins are learned, and the pointer is who
 	 * they are taught to: this is the most-pressed surface in the workbench, the
@@ -307,8 +301,8 @@
 				!leadsWithAccept &&
 				!conversionAction}
 			aria-keyshortcuts={index === 0 ? openFixKeys.keyshortcuts : undefined}
-			onpointerenter={() => showFix(fix)}
-			onfocus={() => showFix(fix)}
+			onpointerenter={() => onPreviewFix(fix)}
+			onfocus={() => onPreviewFix(fix)}
 			onclick={() => onApplyFix(fix)}
 			onkeydown={index === 0 ? applyOnOwnShortcut(fix) : undefined}
 			{@attach describeControl(() =>

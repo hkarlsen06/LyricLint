@@ -3,7 +3,7 @@ import type { SectionType } from './section-types.js';
 import { canRenderSection } from './section-placement.js';
 
 /** A section boundary as the main draft draws it: where it sits and what it is called. */
-export interface TaggedSection {
+interface TaggedSection {
 	id: string;
 	/** Offset of the boundary in the projected text. */
 	at: number;
