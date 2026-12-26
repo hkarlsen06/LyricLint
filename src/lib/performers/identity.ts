@@ -4,7 +4,7 @@ import type {
 	PerformerRecord,
 	TextRange,
 	VoiceGroupKey
-} from './types.js';
+} from '#lib/core/types.js';
 
 /**
  * Build a matching-only key while retaining accents and every meaningful

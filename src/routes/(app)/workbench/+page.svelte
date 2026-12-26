@@ -12,7 +12,6 @@
 	} from '#lib/core/types.js';
 	import EditorPane from '#lib/editor/EditorPane.svelte';
 	import {
-		closeDatabase,
 		createAutosaveController,
 		createDraftRepository,
 		createMediaRepository,
@@ -186,7 +185,7 @@
 				// is waiting on, which reads as that tab hanging on boot rather than
 				// as a page this one already left.
 				if (cancelled) {
-					closeDatabase(database);
+					database.close();
 					return;
 				}
 
@@ -313,7 +312,7 @@
 		void (controller?.flushAutosave() ?? Promise.resolve())
 			.catch((error: unknown) => console.error('The final autosave flush failed.', error))
 			.finally(() => {
-				if (database) closeDatabase(database);
+				if (database) database.close();
 				guard?.release();
 			});
 	});

@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /** Reviewed English section-header vocabulary. */
 export const englishLanguagePack: LanguagePack = {

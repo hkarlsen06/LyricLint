@@ -1,6 +1,6 @@
 import { profileGuidelines } from '#lib/profiles/coverage.js';
 import { getProfileSource } from '#lib/profiles/sources.js';
-import { profileGuidelineTitle, profileGuidelineProse } from '#lib/profiles/reference.server.js';
+import { profileGuidelineTitle, profileGuidelineProse } from '#lib/profiles/reference-topics.js';
 import { ruleReferences } from '#lib/rules/reference.js';
 
 export function musixmatchReaderData() {

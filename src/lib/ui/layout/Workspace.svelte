@@ -1072,7 +1072,7 @@
 				roster: controller.performers
 			});
 			if (result.status === 'applied') return result.edit;
-			const reason = (result.blocked ?? result.reason).replaceAll('-', ' ');
+			const reason = result.reason.replaceAll('-', ' ');
 			controller.feedback.announce(`Performer assignment blocked: ${reason}.`);
 			return undefined;
 		},
@@ -1110,7 +1110,7 @@
 				);
 				return result.edit;
 			}
-			const reason = (result.blocked ?? result.reason).replaceAll('-', ' ');
+			const reason = result.reason.replaceAll('-', ' ');
 			controller.feedback.announce(`Unknown voice assignment blocked: ${reason}.`);
 			return undefined;
 		},

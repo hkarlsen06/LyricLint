@@ -6,7 +6,7 @@ import { importDocument } from '../conversion/import.js';
 import { profilePolicyVersions } from '../profiles/versions.js';
 import { createAutosaveController } from './autosave.js';
 import { createConversionEnvelope } from './conversion.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from './database.js';
+import { openDatabase, type LyricLintDatabase } from './database.js';
 import { createDraftRepository } from './draft-repository.js';
 import {
 	createDepartureCheckpoint,
@@ -23,7 +23,7 @@ const controllers: ReturnType<typeof createAutosaveController>[] = [];
 afterEach(async () => {
 	for (const controller of controllers.splice(0)) controller.cancel();
 	for (const db of databases.splice(0)) {
-		closeDatabase(db);
+		db.close();
 		await Dexie.delete(db.name);
 	}
 });

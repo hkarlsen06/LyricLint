@@ -7,12 +7,6 @@ import type { LineAnchor } from './types.js';
  */
 export type TimedLyricsFormat = 'lrc' | 'srt' | 'vtt';
 
-export const timedLyricsExtensions = {
-	lrc: 'lrc',
-	srt: 'srt',
-	vtt: 'vtt'
-} satisfies Record<TimedLyricsFormat, string>;
-
 /**
  * Duration when no later displayed timestamp exists. Simultaneous cues share
  * the next distinct timestamp, so every exported subtitle has a positive duration.

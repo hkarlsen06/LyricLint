@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 import { englishLanguagePack } from './en.js';
 
 /** Genius Japan requires English section headers on song pages. */

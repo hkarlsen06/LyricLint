@@ -34,7 +34,7 @@
 	import Keys from '#lib/ui/docs/Keys.svelte';
 	import * as Table from '#lib/ui/primitives/table/index.js';
 	import { reviewedLanguagePacks } from '#lib/languages/registry.js';
-	import type { LanguagePack } from '#lib/languages/types.js';
+	import type { LanguagePack } from '#lib/core/types.js';
 
 	/**
 	 * A pack with no written note lists its terms for these parts: parts apart by commas,

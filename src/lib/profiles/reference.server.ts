@@ -5,11 +5,6 @@ import {
 	profileGuidelineTitle,
 	profileGuidelineProse
 } from './reference-topics.js';
-export {
-	profileGuidelineTopic,
-	profileGuidelineTitle,
-	profileGuidelineProse
-} from './reference-topics.js';
 import { ruleReferences } from '#lib/rules/reference.js';
 import { referenceTopics, type ReferenceTopic } from '#lib/reference/topics.js';
 import type { ReferenceDocument } from '#lib/reference/search.js';

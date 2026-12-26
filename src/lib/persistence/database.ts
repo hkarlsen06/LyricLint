@@ -154,8 +154,3 @@ export async function openDatabase(
 	await database.open();
 	return database;
 }
-
-/** Close a database instance without deleting its durable contents. */
-export function closeDatabase(database: LyricLintDatabase): void {
-	database.close();
-}

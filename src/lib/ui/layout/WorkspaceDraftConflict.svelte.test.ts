@@ -14,7 +14,7 @@ import { importDocument } from '#lib/conversion/index.js';
 import EditorPane from '#lib/editor/EditorPane.svelte';
 import { createAutosaveController } from '#lib/persistence/autosave.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from '#lib/persistence/database.js';
+import { openDatabase, type LyricLintDatabase } from '#lib/persistence/database.js';
 import { createDraftIgnoreStore } from '#lib/persistence/draft-ignores.js';
 import { createDraftRepository } from '#lib/persistence/draft-repository.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
@@ -27,7 +27,7 @@ afterEach(async () => {
 	await cleanup();
 	for (const autosave of saves.splice(0)) autosave.cancel();
 	for (const database of databases.splice(0)) {
-		closeDatabase(database);
+		database.close();
 		await Dexie.delete(database.name);
 	}
 });

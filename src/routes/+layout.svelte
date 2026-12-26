@@ -82,16 +82,16 @@
 	 * survives navigation between the rules and the workbench) while the view
 	 * joins it only when that state says there is something to show.
 	 */
-	type AssistantHostComponent = typeof import('#lib/ui/assistant/AssistantHost.svelte').default;
-	let AssistantHost = $state<AssistantHostComponent>();
-	let assistantHostLoading = false;
+	type AssistantDialogComponent = typeof import('#lib/ui/assistant/AssistantDialog.svelte').default;
+	let AssistantDialog = $state<AssistantDialogComponent>();
+	let assistantDialogLoading = false;
 
 	$effect(() => {
-		if (!assistant.isOpen || AssistantHost || assistantHostLoading) return;
-		assistantHostLoading = true;
-		void import('#lib/ui/assistant/AssistantHost.svelte')
+		if (!assistant.isOpen || AssistantDialog || assistantDialogLoading) return;
+		assistantDialogLoading = true;
+		void import('#lib/ui/assistant/AssistantDialog.svelte')
 			.then(({ default: component }) => {
-				AssistantHost = component;
+				AssistantDialog = component;
 			})
 			.catch((error: unknown) => {
 				// The latch exists to stop a second import racing the first, so a
@@ -101,7 +101,7 @@
 				// with an unhandled rejection as the only sign. The state is closed
 				// too: `open()` on a state still marked open changes nothing, so the
 				// effect would not run again for the next press.
-				assistantHostLoading = false;
+				assistantDialogLoading = false;
 				assistant.close();
 				console.error('assistant_host_import_failed', error);
 			});
@@ -226,6 +226,6 @@
 			: 'Opening page…'
 		: ''}
 </p>
-{#if AssistantHost}
-	<AssistantHost {assistant} />
+{#if AssistantDialog}
+	<AssistantDialog {assistant} />
 {/if}

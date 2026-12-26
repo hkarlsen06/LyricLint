@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /**
  * Reviewed German vocabulary. Rap commonly uses Part/Hook while other genres

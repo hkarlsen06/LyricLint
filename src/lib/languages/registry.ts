@@ -11,7 +11,7 @@ import { koreanLanguagePack } from './ko.js';
 import { norwegianLanguagePack } from './no.js';
 import { portugueseLanguagePack } from './pt.js';
 import { swedishLanguagePack } from './sv.js';
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 export const reviewedLanguagePacks: readonly LanguagePack[] = [
 	englishLanguagePack,

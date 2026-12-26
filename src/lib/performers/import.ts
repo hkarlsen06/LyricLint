@@ -11,7 +11,6 @@ import type { ImportExtraction, ImportedVoiceGroup } from './types.js';
 
 import { decodeLegendText } from '#lib/core/legend.js';
 import { exactMembers, logicalHeaderGroups } from './legend-groups.js';
-export { decodeLegendText } from '#lib/core/legend.js';
 
 function createRosterAddition(
 	displayName: string,

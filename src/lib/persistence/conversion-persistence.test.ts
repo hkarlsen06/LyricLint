@@ -8,7 +8,7 @@ import { parseScribe, serializeScribe } from '../scribe/format.js';
 import { createAutosaveController } from './autosave.js';
 import { createWorkspaceBackup, parseWorkspaceBackup } from './backup.js';
 import { createConversionEnvelope, parseConversionEnvelope } from './conversion.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from './database.js';
+import { openDatabase, type LyricLintDatabase } from './database.js';
 import { createDraftRepository } from './draft-repository.js';
 import { recoverStartupDraft } from './recovery.js';
 import type { DraftRecord, DraftSaveResult } from './types.js';
@@ -21,7 +21,7 @@ async function setup(name: string) {
 }
 afterEach(async () => {
 	for (const database of databases.splice(0)) {
-		closeDatabase(database);
+		database.close();
 		await Dexie.delete(database.name);
 	}
 });
@@ -170,7 +170,7 @@ describe('lossless conversion durability', () => {
 		const scribe = parseScribe(source);
 		expect(scribe.version).toBe(2);
 		expect(scribe.document.conversion).toEqual(original.conversion);
-		closeDatabase(database);
+		database.close();
 		await database.open();
 		const reopened = (await createDraftRepository(database).get(original.id))!;
 		const genius = renderProfile(reopened.conversion!.model, 'genius');

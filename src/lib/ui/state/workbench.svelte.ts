@@ -32,7 +32,7 @@ import { SvelteDate, SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { isLanguageTag } from '#lib/languages/language-tag.js';
 import { randomId } from '#lib/core/random-id.js';
 import type { TimedLyricsFormat } from '#lib/core/timed-lyrics.js';
-import { formatTimedLyrics, timedLyricsExtensions } from '#lib/core/timed-lyrics.js';
+import { formatTimedLyrics } from '#lib/core/timed-lyrics.js';
 import {
 	formatUnclearLyrics,
 	placeUnclearLyrics,
@@ -1745,7 +1745,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.announce('There are no line timings to export.');
 				return;
 			}
-			exportText(content, safeFilename(draft.title, timedLyricsExtensions[format]));
+			exportText(content, safeFilename(draft.title, format));
 			feedback.announce(`Exported ${draft.title} as ${format.toUpperCase()}.`);
 		},
 		setActiveTab: panel.setActiveTab,

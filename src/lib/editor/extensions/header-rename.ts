@@ -15,7 +15,7 @@ import {
 	nameBreaksHeaderStructure,
 	type MirroredName
 } from '#lib/performers/header-rename.js';
-import { decodeLegendText } from '#lib/performers/import.js';
+import { decodeLegendText } from '#lib/core/legend.js';
 import { findExactPerformer, renamedPerformer } from '#lib/performers/identity.js';
 import { conversionRosterEffect, validPerformerRecordDelta } from './conversion-roster.js';
 import {

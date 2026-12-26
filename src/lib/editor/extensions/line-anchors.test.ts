@@ -8,7 +8,6 @@ import {
 	anchorTimeAt,
 	clearAllLineAnchorsEffect,
 	clearLineAnchorEffect,
-	hasAnchorAt,
 	lineAnchorField,
 	lineAnchorHistory,
 	lineAnchorSetFor,
@@ -22,7 +21,7 @@ import {
 	setPlayheadEffect,
 	setPlayingEffect
 } from './line-anchors.js';
-import type { LineAnchor } from './line-anchors.js';
+import type { LineAnchor } from '#lib/core/types.js';
 
 const document = ['[Verse 1]', 'first line', 'second line', 'third line'].join('\n');
 
@@ -166,7 +165,7 @@ describe('line anchors', () => {
 		}).state;
 
 		expect(lineAnchorsFor(cleared)).toEqual([{ line: 3, time: 20 }]);
-		expect(hasAnchorAt(cleared, lineStart(cleared, 2))).toBe(false);
+		expect(anchorTimeAt(cleared, lineStart(cleared, 2))).toBeUndefined();
 	});
 
 	it('answers which line the caret is on', () => {
@@ -174,7 +173,6 @@ describe('line anchors', () => {
 
 		expect(anchorTimeAt(state, lineStart(state, 3) + 4)).toBe(20);
 		expect(anchorTimeAt(state, lineStart(state, 2))).toBeUndefined();
-		expect(hasAnchorAt(state, lineStart(state, 3))).toBe(true);
 	});
 });
 

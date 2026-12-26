@@ -53,7 +53,7 @@ import {
 	mapPassageState,
 	passageTargets,
 	type PassageState
-} from '../link-passage-edits.js';
+} from '#lib/core/passage-targets.js';
 import { linkingSectionKind, linkingSectionNames, sectionBodyRange } from '../section-links.js';
 import { recoverPastedSectionLinks } from '../pasted-section-links.js';
 import {

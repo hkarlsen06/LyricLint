@@ -10,7 +10,7 @@ import { createDepartureCheckpoint } from '#lib/persistence/departure-checkpoint
 import { createMemorySessionStorage } from './in-memory.js';
 import { createAutosaveController } from '#lib/persistence/autosave.js';
 import { createWorkspaceBackup, parseWorkspaceBackup } from '#lib/persistence/backup.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from '#lib/persistence/database.js';
+import { openDatabase, type LyricLintDatabase } from '#lib/persistence/database.js';
 import { createDraftRepository } from '#lib/persistence/draft-repository.js';
 import { createDraftIgnoreStore } from '#lib/persistence/draft-ignores.js';
 import { createMediaRepository } from '#lib/persistence/media-repository.js';
@@ -33,7 +33,7 @@ afterEach(async () => {
 	resetAppleMusic();
 	for (const backup of backups.splice(0)) backup.destroy();
 	for (const database of databases.splice(0)) {
-		closeDatabase(database);
+		database.close();
 		await Dexie.delete(database.name);
 	}
 });

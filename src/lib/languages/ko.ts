@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /**
  * Original Korean songs use English headers; Korean translations may use the

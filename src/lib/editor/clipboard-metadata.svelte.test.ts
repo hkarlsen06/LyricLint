@@ -2,13 +2,9 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { EditorHandle } from '#lib/core/types.js';
-import type {
-	ClipboardMediaSource,
-	EditorDisplayContext,
-	LyricEditorCallbacks
-} from './contracts.js';
+import type { EditorDisplayContext, LyricEditorCallbacks } from './contracts.js';
 import { clipboardHtml, metadataFromClipboardHtml } from './clipboard-metadata.js';
-import type { ClipboardMetadata } from './clipboard-metadata.js';
+import type { ClipboardMediaSource, ClipboardMetadata } from './clipboard-metadata.js';
 import EditorPane from './EditorPane.svelte';
 import { importDocument } from '#lib/conversion/import.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';

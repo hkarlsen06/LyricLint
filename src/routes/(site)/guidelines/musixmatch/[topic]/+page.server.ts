@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { musixmatchReaderData } from '#lib/profiles/reader.server.js';
-import { profileGuidelineTopic } from '#lib/profiles/reference.server.js';
+import { profileGuidelineTopic } from '#lib/profiles/reference-topics.js';
 import { referenceTopics } from '#lib/reference/topics.js';
 import type { EntryGenerator, PageServerLoad } from './$types.js';
 

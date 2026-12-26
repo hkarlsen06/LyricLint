@@ -2,7 +2,7 @@
 import type { CompareBaselineRecord, SectionLink, UnclearMark } from '../core/types.js';
 import { validateLinkPassages } from '../core/link-record.js';
 import {
-	copyConversionEnvelope,
+	parseConversionEnvelope,
 	parseConversionRecovery,
 	parseOriginalRecovery
 } from './conversion.js';
@@ -43,7 +43,7 @@ export function copyConversionFields(source: DraftRecord, target: DraftRecord): 
 		) {
 			throw new Error('The draft language and conversion document do not match.');
 		}
-		target.conversion = copyConversionEnvelope(
+		target.conversion = parseConversionEnvelope(
 			source.conversion,
 			target.conversionRecovery ? undefined : source.text
 		);

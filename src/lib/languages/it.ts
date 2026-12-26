@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /**
  * Reviewed Italian section-header vocabulary from Genius annotation 12745215.

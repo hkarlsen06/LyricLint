@@ -32,8 +32,6 @@ import {
 import type { Line } from '@codemirror/state';
 import type { LineAnchor } from '#lib/core/types.js';
 
-export type { LineAnchor };
-
 /**
  * Whether this line is one of the ones that gets timed.
  *
@@ -1433,11 +1431,6 @@ export function anchorDerivedAt(state: EditorState, pos: number): boolean {
 	return time !== undefined && anchorOnLine(state, field.derived, pos)?.time === time;
 }
 
-/** Whether the line containing `pos` already carries an anchor. */
-export function hasAnchorAt(state: EditorState, pos: number): boolean {
-	return anchorTimeAt(state, pos) !== undefined;
-}
-
 /**
  * The nearest anchored time at or above the line containing `pos`.
  *
@@ -1868,7 +1861,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 					// A timed line's pencil opens the pair rather than writing anything,
 					// and pressing it again is the way back out: the same press that
 					// asked the question answers it.
-					if (hasAnchorAt(view.state, line.from)) {
+					if (anchorTimeAt(view.state, line.from) !== undefined) {
 						event.preventDefault();
 						const open = adjustingLineStart(view.state) === line.from;
 						view.dispatch({ effects: setAnchorAdjustEffect.of(open ? undefined : line.from) });

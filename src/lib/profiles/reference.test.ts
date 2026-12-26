@@ -6,11 +6,8 @@ import { ruleReferenceFromSlug, ruleReferences } from '#lib/rules/reference.js';
 import { profileSourceRegistry } from './sources.js';
 import { profileGuidelines } from './coverage.js';
 import { musixmatchPolicyCases } from './policy-cases.js';
-import {
-	musixmatchReferenceCorpus,
-	profileGuidelineProse,
-	profileGuidelineTopic
-} from './reference.server.js';
+import { musixmatchReferenceCorpus } from './reference.server.js';
+import { profileGuidelineProse, profileGuidelineTopic } from './reference-topics.js';
 import { referenceTopics } from '#lib/reference/topics.js';
 
 describe('Musixmatch public policy reference', () => {

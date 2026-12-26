@@ -1,30 +1,11 @@
 import type {
 	AssignmentBlockReason,
 	AtomicDocumentEdit,
-	ImportSuggestion as CoreImportSuggestion,
-	PerformerColorId,
-	PerformerId,
+	ImportSuggestion,
 	PerformerRecord,
-	SerializedSelection,
-	StyleSlot,
-	TextRange,
 	VoiceGroup,
 	VoiceGroupKey
 } from '#lib/core/types.js';
-
-export type {
-	AtomicDocumentEdit,
-	PerformerColorId,
-	PerformerId,
-	PerformerRecord,
-	SerializedSelection,
-	StyleSlot,
-	TextRange,
-	VoiceGroup,
-	VoiceGroupKey
-};
-
-export type ImportSuggestion = CoreImportSuggestion;
 
 /** A header group resolved without changing the parser's lossless syntax model. */
 export interface ImportedVoiceGroup extends VoiceGroup {
@@ -44,20 +25,6 @@ export interface ImportExtraction {
 	suggestions: ImportSuggestion[];
 	voiceGroups: ImportedVoiceGroup[];
 }
-
-interface AppliedAssignmentResult {
-	status: 'applied';
-	edit: AtomicDocumentEdit;
-	styleSlot: StyleSlot;
-}
-
-interface BlockedAssignmentResult {
-	status: 'blocked';
-	reason: AssignmentBlockReason;
-	blocked?: AssignmentBlockReason;
-}
-
-export type AssignmentResult = AppliedAssignmentResult | BlockedAssignmentResult;
 
 export type DocumentTransformResult =
 	| { status: 'applied'; edit: AtomicDocumentEdit }

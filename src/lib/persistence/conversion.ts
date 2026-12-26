@@ -194,13 +194,6 @@ export function createConversionEnvelope(
 	});
 }
 
-export function copyConversionEnvelope(
-	envelope: ConversionEnvelope,
-	expectedText?: string
-): ConversionEnvelope {
-	return parseConversionEnvelope(envelope, expectedText);
-}
-
 /** Hidden structure and deliberate facts survive even when a profile renders no words. */
 export function hasConversionMetadata(envelope: ConversionEnvelope | undefined): boolean {
 	return envelope !== undefined && hasConversionContent(envelope.model);

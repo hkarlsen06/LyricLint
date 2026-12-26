@@ -20,7 +20,7 @@ import {
 	mapPassageState,
 	passageTargets,
 	type PassageState
-} from './link-passage-edits.js';
+} from '#lib/core/passage-targets.js';
 
 function fixture(bodies: string[]) {
 	let text = '';

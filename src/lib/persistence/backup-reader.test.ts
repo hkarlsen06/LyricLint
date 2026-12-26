@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_JSON_BYTES, readBackupEntries, WorkspaceBackupError } from './backup-reader.js';
 import type { Json } from './backup-reader.js';
 import { createWorkspaceBackup } from './backup.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from './database.js';
+import { openDatabase, type LyricLintDatabase } from './database.js';
 import type { DraftRecord } from './types.js';
 
 const lists = new Set(['drafts', 'media']);
@@ -106,7 +106,7 @@ describe('a backup over 50 MB', () => {
 
 	afterEach(async () => {
 		for (const db of opened.splice(0)) {
-			closeDatabase(db);
+			db.close();
 			await Dexie.delete(db.name);
 		}
 	});

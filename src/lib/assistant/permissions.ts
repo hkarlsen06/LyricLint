@@ -37,12 +37,12 @@ async function withDatabase<T>(operation: (database: LyricLintDatabase) => Promi
 	// draft. Keep Dexie out of every page that merely provides the closed
 	// assistant state; the operation is async already, so loading its database
 	// implementation here changes no caller contract.
-	const { closeDatabase, openDatabase } = await import('#lib/persistence/database.js');
+	const { openDatabase } = await import('#lib/persistence/database.js');
 	const database = await openDatabase();
 	try {
 		return await operation(database);
 	} finally {
-		closeDatabase(database);
+		database.close();
 	}
 }
 

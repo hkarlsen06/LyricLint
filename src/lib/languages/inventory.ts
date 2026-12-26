@@ -1,4 +1,4 @@
-import type { HeaderPolicy, LanguageInventoryEntry } from './types.js';
+import type { HeaderPolicy, LanguageInventoryEntry } from '#lib/core/types.js';
 
 interface LanguageSourceInventoryEntry extends LanguageInventoryEntry {
 	tag: string;

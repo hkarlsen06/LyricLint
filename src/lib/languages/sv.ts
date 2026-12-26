@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /** Reviewed Swedish section-header vocabulary from Genius annotation 12745194. */
 export const swedishLanguagePack: LanguagePack = {

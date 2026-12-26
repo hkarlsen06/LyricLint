@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /** Reviewed Spanish section-header vocabulary from Genius annotation 12744618. */
 export const spanishLanguagePack: LanguagePack = {

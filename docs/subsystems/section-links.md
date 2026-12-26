@@ -3,7 +3,7 @@
 Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.ts`,
 `src/lib/core/link-record.ts`, `src/lib/core/link-shape.ts`, `src/lib/core/link-compare.ts`,
 `src/lib/core/passage-targets.ts`,
-`src/lib/editor/link-passage-edits.ts`, `src/lib/editor/pasted-section-links.ts`,
+`src/lib/editor/pasted-section-links.ts`,
 `src/lib/editor/section-links.ts`,
 `src/lib/editor/extensions/section-links.ts`, `src/lib/editor/extensions/section-link-marker.ts`,
 `src/lib/editor/extensions/linked-edit.ts`, `src/lib/editor/extensions/linked-scope.ts`,

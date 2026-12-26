@@ -1,5 +1,5 @@
 // Rules: docs/subsystems/media.md, read it before changing this file, and update it with any behavior change.
-import type { ClipboardMediaSource } from '#lib/editor/contracts.js';
+import type { ClipboardMediaSource } from '#lib/editor/clipboard-metadata.js';
 import type { MediaRepository } from '#lib/persistence/media-repository.js';
 import type { MediaHandleRecord } from '#lib/persistence/types.js';
 import { SvelteDate } from 'svelte/reactivity';

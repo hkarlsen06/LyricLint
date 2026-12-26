@@ -33,7 +33,7 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
 | Review tab                                                                                 | `src/lib/ui/linter/LinterPanel.svelte` (cards: `docs/subsystems/diagnostics.md`)                      |
 | Performers, Linking tabs (`performers.md`, `section-links.md`)                             | `PerformersPanel.svelte`, `LinkingPanel.svelte`                                                       |
 | Song, Preferences tabs                                                                     | `src/lib/ui/tools/SongPanel.svelte`, `PreferencesPanel.svelte`                                        |
-| Assistant: tab, site dialog, transcript                                                    | `AssistantPanel.svelte`, `AssistantHost.svelte` + `AssistantDialog.svelte`, `AssistantConversation.svelte`, `AssistantAnswer.svelte` |
+| Assistant: tab, site dialog, transcript                                                    | `AssistantPanel.svelte`, `AssistantDialog.svelte`, `AssistantConversation.svelte`, `AssistantAnswer.svelte` |
 | Empty document guidance (`Paste or type your lyrics here`)                                 | `src/lib/editor/extensions/document-placeholder.ts`                                                   |
 | New-draft format (`Where will these lyrics go?`)                                           | `src/lib/ui/layout/DraftStart.svelte`                                                                 |
 | Tooltips and shortcut disclosure                                                           | `ControlTooltip.svelte`, `src/lib/ui/state/control-tooltip.svelte.ts`                                 |

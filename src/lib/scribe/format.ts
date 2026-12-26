@@ -5,7 +5,6 @@ import { normalizeGeniusUrl } from '#lib/core/genius-url.js';
 import { copySectionLinks, copyUnclearMarks } from '#lib/persistence/copy.js';
 import {
 	hasConversionMetadata,
-	copyConversionEnvelope,
 	parseConversionEnvelope,
 	parseConversionRecovery,
 	parseOriginalRecovery,
@@ -22,7 +21,7 @@ import type {
 	SerializedSelection,
 	UnclearMark
 } from '#lib/core/types.js';
-import type { ClipboardMediaSource } from '#lib/editor/contracts.js';
+import type { ClipboardMediaSource } from '#lib/editor/clipboard-metadata.js';
 import { performerColorIds } from '#lib/performers/color.js';
 
 const scribeFormat = 'LYRICLINT_SCRIBE';
@@ -296,7 +295,7 @@ export function serializeScribe(input: ScribeProjectInput): string {
 		if (input.conversion.model.defaultLanguage !== input.language && !input.conversionRecovery) {
 			throw new ScribeFormatError('The document language and conversion document do not match.');
 		}
-		scribeDocument.conversion = copyConversionEnvelope(
+		scribeDocument.conversion = parseConversionEnvelope(
 			input.conversion,
 			input.conversionRecovery ? undefined : input.lyrics
 		);

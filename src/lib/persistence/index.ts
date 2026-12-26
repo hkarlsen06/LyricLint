@@ -1,4 +1,4 @@
-export { LyricLintDatabase, closeDatabase, openDatabase } from './database.js';
+export { LyricLintDatabase, openDatabase } from './database.js';
 export { createDraftRepository } from './draft-repository.js';
 export { createMediaRepository } from './media-repository.js';
 export type { MediaRepository } from './media-repository.js';

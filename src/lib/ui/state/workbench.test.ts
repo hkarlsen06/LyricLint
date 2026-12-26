@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
-import { openDatabase, closeDatabase } from '#lib/persistence/database.js';
+import { openDatabase } from '#lib/persistence/database.js';
 import { createDraftRepository } from '#lib/persistence/draft-repository.js';
 import { parseScribe, serializeScribe } from '#lib/scribe/format.js';
 import { importDocument } from '#lib/conversion/index.js';
@@ -981,7 +981,7 @@ describe('workbench draft safety', () => {
 				expect(controller.draftId).not.toMatch(/^autosave:/u);
 			} finally {
 				autosave.cancel();
-				closeDatabase(db);
+				db.close();
 				await Dexie.delete(db.name);
 			}
 		}
@@ -3481,7 +3481,7 @@ test('a transferred recovery cannot export an unrelated local original through t
 	} finally {
 		for (const controller of controllers) await controller.flushAutosave();
 		for (const db of [source, destination]) {
-			closeDatabase(db);
+			db.close();
 			await Dexie.delete(db.name);
 		}
 	}

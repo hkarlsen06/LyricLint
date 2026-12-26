@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { afterEach, expect, test } from 'vitest';
-import { openDatabase, closeDatabase, type LyricLintDatabase } from './database.js';
+import { openDatabase, type LyricLintDatabase } from './database.js';
 import { createDraftRepository } from './draft-repository.js';
 import { createWorkspaceBackup } from './backup.js';
 import { createConversionEnvelope } from './conversion.js';
@@ -50,7 +50,7 @@ function legacyRecovery(kind: 'conversionRecovery' | 'originalRecovery'): DraftR
 afterEach(async () => {
 	for (const backup of backups.splice(0)) backup.destroy();
 	for (const db of databases.splice(0)) {
-		closeDatabase(db);
+		db.close();
 		await Dexie.delete(db.name);
 	}
 });

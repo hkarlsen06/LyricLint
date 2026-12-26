@@ -1,6 +1,7 @@
 // Rules: docs/subsystems/performers.md and docs/subsystems/section-links.md. Read both before changing this file; `narrowEdit` is load-bearing for the link mirror.
 import type {
 	AssignmentBlockReason,
+	AssignmentResult,
 	AssignmentRequest,
 	AtomicDocumentEdit,
 	InsertSectionHeaderRequest,
@@ -25,7 +26,7 @@ import { allocateStyleSlot } from './allocation.js';
 import { makeVoiceGroupKey } from './identity.js';
 import { extractPerformers } from './import.js';
 import { unaccountedStyledSlots, usedStyleSlots } from './legend-cleanup.js';
-import type { AssignmentResult, DocumentTransformResult } from './types.js';
+import type { DocumentTransformResult } from './types.js';
 
 interface StyledPiece {
 	text: string;

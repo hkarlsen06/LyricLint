@@ -18,8 +18,6 @@ import type {
 } from '#lib/core/types.js';
 import type { ClipboardMediaSource } from './clipboard-metadata.js';
 
-export type { ClipboardMediaSource };
-
 /**
  * The mark a control in the document carries while it is what opened the
  * diagnostic popover.

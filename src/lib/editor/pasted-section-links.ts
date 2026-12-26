@@ -8,7 +8,7 @@ import {
 	mapPassageState,
 	passageTargets,
 	type PassageState
-} from './link-passage-edits.js';
+} from '#lib/core/passage-targets.js';
 
 function sections(parsed: ParsedDocument) {
 	return parsed.sections.flatMap((section) => {

@@ -7,7 +7,7 @@ import lyricCases from '../../../fixtures/lyrics/cases.json';
 import { assistantDraftAccessKey } from '#lib/assistant/permissions.js';
 import { createAutosaveController } from './autosave.js';
 import { createWorkspaceBackup, parseWorkspaceBackup } from './backup.js';
-import { closeDatabase, openDatabase, type LyricLintDatabase } from './database.js';
+import { openDatabase, type LyricLintDatabase } from './database.js';
 import { createDraftRepository } from './draft-repository.js';
 import { createMediaRepository } from './media-repository.js';
 import { recoverStartupDraft } from './recovery.js';
@@ -40,7 +40,7 @@ async function createRepository(label: string) {
 }
 
 function closeTestDatabase(database: LyricLintDatabase): void {
-	closeDatabase(database);
+	database.close();
 	openDatabases.delete(database);
 }
 
@@ -92,7 +92,7 @@ async function seedRawDraft(
 afterEach(async () => {
 	vi.useRealTimers();
 	for (const database of openDatabases) {
-		closeDatabase(database);
+		database.close();
 	}
 	openDatabases.clear();
 

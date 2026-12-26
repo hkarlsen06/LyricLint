@@ -1,4 +1,4 @@
-import type { LanguagePack } from './types.js';
+import type { LanguagePack } from '#lib/core/types.js';
 
 /** Reviewed Norwegian section-header vocabulary. */
 export const norwegianLanguagePack: LanguagePack = {

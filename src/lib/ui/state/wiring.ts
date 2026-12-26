@@ -7,7 +7,7 @@ import { projectConfirmedFacts } from '#lib/profiles/confirmed-facts.js';
 import { projectedVoiceGroups } from '#lib/conversion/voices.js';
 import { projectOffset, renderProfile } from '#lib/conversion/index.js';
 import { findExactPerformer } from '#lib/performers/index.js';
-import { decodeLegendText } from '#lib/performers/import.js';
+import { decodeLegendText } from '#lib/core/legend.js';
 import type { VoiceGroupRange } from '#lib/editor/index.js';
 import { lineNumberAt, lineNumberLookup } from '#lib/core/line-numbers.js';
 import { scanAnnotations } from '#lib/core/annotations.js';
