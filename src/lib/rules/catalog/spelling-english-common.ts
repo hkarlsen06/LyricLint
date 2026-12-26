@@ -1,12 +1,6 @@
 import type { RuleDefinition } from '#lib/core/types.js';
 import { isEnglishLanguage } from '#lib/languages/registry.js';
-import {
-	type CatalogLookup,
-	diagnostic,
-	matchesOutsideMarkup,
-	preserveCase,
-	replacementFix
-} from './utils.js';
+import { type CatalogLookup, commonSpellingCheck, preserveCase } from './utils.js';
 
 export const replacements: CatalogLookup<string> = {
 	definately: 'definitely',
@@ -28,25 +22,11 @@ export const spellingEnglishCommonRule: RuleDefinition = {
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['L-EN-COMMON', 'L-EN-MORE', 'L-EN-TOP50'],
-	check(document, context) {
-		if (!isEnglishLanguage(context.language)) {
-			return [];
-		}
-
-		return document.sections.flatMap((section) =>
-			section.lines.flatMap((line) =>
-				matchesOutsideMarkup(line, commonEnglishError).map((match) => {
-					const preferred = replacements[match.text.toLocaleLowerCase('en')] ?? match.text;
-					const replacement = preserveCase(match.text, preferred);
-					return diagnostic(
-						this,
-						match,
-						`“${match.text}” is a common English spelling error.`,
-						`The standard spelling is “${replacement}.”`,
-						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
-					);
-				})
-			)
-		);
-	}
+	check: commonSpellingCheck({
+		applies: isEnglishLanguage,
+		pattern: commonEnglishError,
+		replace: (found) => preserveCase(found, replacements[found.toLocaleLowerCase('en')] ?? found),
+		message: (found) => `“${found}” is a common English spelling error.`,
+		explanation: (replacement) => `The standard spelling is “${replacement}.”`
+	})
 };

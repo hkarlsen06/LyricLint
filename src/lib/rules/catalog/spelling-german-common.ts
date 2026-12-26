@@ -1,11 +1,5 @@
 import type { RuleDefinition } from '#lib/core/types.js';
-import {
-	type CatalogLookup,
-	diagnostic,
-	matchesOutsideMarkup,
-	preserveCase,
-	replacementFix
-} from './utils.js';
+import { type CatalogLookup, commonSpellingCheck, preserveCase } from './utils.js';
 
 export const replacements: CatalogLookup<string> = {
 	garnicht: 'gar nicht',
@@ -28,25 +22,11 @@ export const spellingGermanCommonRule: RuleDefinition = {
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['L-DE-COMMON'],
-	check(document, context) {
-		if (!/^de(?:-|$)/iu.test(context.language)) {
-			return [];
-		}
-
-		return document.sections.flatMap((section) =>
-			section.lines.flatMap((line) =>
-				matchesOutsideMarkup(line, commonGermanError).map((match) => {
-					const preferred = replacements[match.text.toLocaleLowerCase('de')] ?? match.text;
-					const replacement = preserveCase(match.text, preferred);
-					return diagnostic(
-						this,
-						match,
-						`“${match.text}” is a common German spelling error.`,
-						`The standard spelling is “${replacement}.”`,
-						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
-					);
-				})
-			)
-		);
-	}
+	check: commonSpellingCheck({
+		applies: (language) => /^de(?:-|$)/iu.test(language),
+		pattern: commonGermanError,
+		replace: (found) => preserveCase(found, replacements[found.toLocaleLowerCase('de')] ?? found),
+		message: (found) => `“${found}” is a common German spelling error.`,
+		explanation: (replacement) => `The standard spelling is “${replacement}.”`
+	})
 };

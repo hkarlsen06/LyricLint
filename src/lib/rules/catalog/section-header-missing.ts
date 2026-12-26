@@ -1,16 +1,8 @@
-import { getLanguagePack, canLintHeaderLanguage } from '#lib/languages/registry.js';
 import type { RuleDefinition } from '#lib/core/types.js';
 import { diagnostic, replacementFix } from './utils.js';
+import { headerSourceIds } from './section-header-empty.js';
 import { isImmediateRepeat } from './section-immediate-repeat-spacing.js';
 import { sectionLeadsWithProseHeader } from './section-header-prose.js';
-
-function headerSourceIds(language: string): string[] {
-	const pack = getLanguagePack(language);
-	if (!canLintHeaderLanguage(pack)) {
-		return ['G-SECTIONS'];
-	}
-	return ['G-SECTIONS', ...pack.sourceIds];
-}
 
 export const sectionHeaderMissingRule: RuleDefinition = {
 	id: 'section.header-missing',

@@ -1,8 +1,40 @@
-import type { Diagnostic, LyricLine, RuleDefinition, SupportedStyleSpan } from '#lib/core/types.js';
-import { diagnostic } from './utils.js';
+import type {
+	Diagnostic,
+	RuleContext,
+	RuleDefinition,
+	SupportedStyleSpan
+} from '#lib/core/types.js';
+import { diagnostic, supportedSpans } from './utils.js';
 
-function supportedSpans(line: LyricLine): SupportedStyleSpan[] {
-	return line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span));
+/** The card for one style closed and immediately reopened. */
+function joinFinding(
+	rule: RuleDefinition,
+	context: RuleContext,
+	previousSpan: SupportedStyleSpan,
+	span: SupportedStyleSpan,
+	explanation: string
+): Diagnostic {
+	const closingRange = { from: previousSpan.contentTo, to: previousSpan.to };
+	const openingRange = { from: span.from, to: span.contentFrom };
+	return diagnostic(
+		rule,
+		{ from: closingRange.from, to: openingRange.to },
+		'This italic or bold is split in two and can be joined.',
+		explanation,
+		[
+			{
+				kind: 'safe',
+				label: 'Join the formatting',
+				edit: {
+					baseRevision: context.revision,
+					edits: [
+						{ ...closingRange, insert: '' },
+						{ ...openingRange, insert: '' }
+					]
+				}
+			}
+		]
+	);
 }
 
 export const performerRedundantMarkupRule: RuleDefinition = {
@@ -30,27 +62,13 @@ export const performerRedundantMarkupRule: RuleDefinition = {
 					) {
 						continue;
 					}
-					const closingRange = { from: previousSpan.contentTo, to: previousSpan.to };
-					const openingRange = { from: span.from, to: span.contentFrom };
 					diagnostics.push(
-						diagnostic(
+						joinFinding(
 							this,
-							{ from: closingRange.from, to: openingRange.to },
-							'This italic or bold is split in two and can be joined.',
-							'The same formatting ends and starts again right away. One pair of tags around the whole passage is enough.',
-							[
-								{
-									kind: 'safe',
-									label: 'Join the formatting',
-									edit: {
-										baseRevision: context.revision ?? 0,
-										edits: [
-											{ ...closingRange, insert: '' },
-											{ ...openingRange, insert: '' }
-										]
-									}
-								}
-							]
+							context,
+							previousSpan,
+							span,
+							'The same formatting ends and starts again right away. One pair of tags around the whole passage is enough.'
 						)
 					);
 				}
@@ -80,27 +98,13 @@ export const performerRedundantMarkupRule: RuleDefinition = {
 					continue;
 				}
 
-				const closingRange = { from: previousSpan.contentTo, to: previousSpan.to };
-				const openingRange = { from: span.from, to: span.contentFrom };
 				diagnostics.push(
-					diagnostic(
+					joinFinding(
 						this,
-						{ from: closingRange.from, to: openingRange.to },
-						'This italic or bold is split in two and can be joined.',
-						'The same formatting ends here and starts again on the next line. One pair of tags around the whole passage is enough.',
-						[
-							{
-								kind: 'safe',
-								label: 'Join the formatting',
-								edit: {
-									baseRevision: context.revision ?? 0,
-									edits: [
-										{ ...closingRange, insert: '' },
-										{ ...openingRange, insert: '' }
-									]
-								}
-							}
-						]
+						context,
+						previousSpan,
+						span,
+						'The same formatting ends here and starts again on the next line. One pair of tags around the whole passage is enough.'
 					)
 				);
 			}

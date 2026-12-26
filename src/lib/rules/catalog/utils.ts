@@ -5,6 +5,7 @@ import type {
 	ParsedDocument,
 	RuleContext,
 	RuleDefinition,
+	SupportedStyleSpan,
 	TextRange
 } from '#lib/core/types.js';
 
@@ -130,12 +131,60 @@ export function visibleLineStart(line: LyricLine): { offset: number; text: strin
 	return { offset: line.from + match.index, text: line.text.slice(match.index) };
 }
 
-export function preserveCase(found: string, replacement: string): string {
-	if (found === found.toUpperCase() && /\p{L}/u.test(found)) {
-		return replacement.toUpperCase();
+export { preserveSimpleCase as preserveCase } from '../data/spelling.js';
+
+/** The check shared by the whole-word misspelling rules: one pattern, one table. */
+export function commonSpellingCheck(options: {
+	applies: (language: string) => boolean;
+	pattern: RegExp;
+	replace: (found: string) => string;
+	message: (found: string, replacement: string) => string;
+	explanation: (replacement: string) => string;
+}): RuleDefinition['check'] {
+	return function (this: RuleDefinition, document, context) {
+		if (!options.applies(context.language)) {
+			return [];
+		}
+
+		return document.sections.flatMap((section) =>
+			section.lines.flatMap((line) =>
+				matchesOutsideMarkup(line, options.pattern).map((match) => {
+					const replacement = options.replace(match.text);
+					return diagnostic(
+						this,
+						match,
+						options.message(match.text, replacement),
+						options.explanation(replacement),
+						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
+					);
+				})
+			)
+		);
+	};
+}
+
+export function supportedSpans(line: LyricLine): SupportedStyleSpan[] {
+	return line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span));
+}
+
+export function trimmedRange(text: string, from: number, to: number): TextRange {
+	let start = from;
+	let end = to;
+	while (start < end && /\s/u.test(text[start] ?? '')) {
+		start += 1;
 	}
-	if (found[0] === found[0]?.toUpperCase()) {
-		return `${replacement[0]?.toUpperCase() ?? ''}${replacement.slice(1)}`;
+	while (end > start && /\s/u.test(text[end - 1] ?? '')) {
+		end -= 1;
 	}
-	return replacement;
+	return { from: start, to: end };
+}
+
+/** A performer with this exact name outranks the word list: it is a real name. */
+export function isRosterName(name: string, context: RuleContext): boolean {
+	const normalized = name.trim().toLocaleLowerCase('en');
+	return context.performers.some(
+		(performer) =>
+			performer.displayName.toLocaleLowerCase('en') === normalized ||
+			performer.aliases.some((alias) => alias.toLocaleLowerCase('en') === normalized)
+	);
 }

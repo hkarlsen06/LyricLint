@@ -75,7 +75,7 @@ function isLineStart(context: SpellingMatchContext): boolean {
 	return /(?:^|\n)[\s([{"“”«»„']*$/u.test(textBefore(context));
 }
 
-function preserveSimpleCase(found: string, preferred: string): string {
+export function preserveSimpleCase(found: string, preferred: string): string {
 	if (found === found.toUpperCase() && /\p{L}/u.test(found)) {
 		return preferred.toUpperCase();
 	}

@@ -1,5 +1,5 @@
 import type { RuleDefinition } from '#lib/core/types.js';
-import { type CatalogLookup, diagnostic, matchesOutsideMarkup, replacementFix } from './utils.js';
+import { type CatalogLookup, commonSpellingCheck } from './utils.js';
 
 export const replacements: CatalogLookup<string> = {
 	됬: '됐',
@@ -21,24 +21,12 @@ export const spellingKoreanCommonRule: RuleDefinition = {
 	defaultSeverity: 'suggestion',
 	fixability: 'preview',
 	sourceIds: ['L-KO-COMMON', 'L-KO-WAENJI', 'L-KO-ORAENMAN', 'L-KO-SEOLLEM', 'L-KO-IRIRI'],
-	check(document, context) {
-		if (!/^ko(?:-|$)/iu.test(context.language)) {
-			return [];
-		}
-
-		return document.sections.flatMap((section) =>
-			section.lines.flatMap((line) =>
-				matchesOutsideMarkup(line, commonFormPattern).map((match) => {
-					const replacement = replacements[match.text] ?? match.text;
-					return diagnostic(
-						this,
-						match,
-						`The standard Korean spelling of “${match.text}” is “${replacement}”.`,
-						'Keep the original if the artist writes it this way on purpose.',
-						[replacementFix(context, 'preview', `Replace with ${replacement}`, match, replacement)]
-					);
-				})
-			)
-		);
-	}
+	check: commonSpellingCheck({
+		applies: (language) => /^ko(?:-|$)/iu.test(language),
+		pattern: commonFormPattern,
+		replace: (found) => replacements[found] ?? found,
+		message: (found, replacement) =>
+			`The standard Korean spelling of “${found}” is “${replacement}”.`,
+		explanation: () => 'Keep the original if the artist writes it this way on purpose.'
+	})
 };

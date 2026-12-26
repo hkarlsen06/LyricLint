@@ -3,7 +3,7 @@ import { headerNameIsEmpty } from '#lib/core/parser.js';
 import type { RuleDefinition } from '#lib/core/types.js';
 import { diagnostic } from './utils.js';
 
-function headerSourceIds(language: string): string[] {
+export function headerSourceIds(language: string): string[] {
 	const pack = getLanguagePack(language);
 	if (!canLintHeaderLanguage(pack)) {
 		return ['G-SECTIONS'];

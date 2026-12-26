@@ -8,7 +8,7 @@ import type {
 	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
-import { type CatalogLookup, diagnostic } from './utils.js';
+import { type CatalogLookup, diagnostic, isRosterName, trimmedRange } from './utils.js';
 
 /**
  * How much of the section a collective identifier claims to cover.
@@ -61,16 +61,6 @@ function collectiveKind(name: string, language: string): CollectiveKind | undefi
 	return collectiveWords[base]?.[normalize(name)] ?? collectiveWords.en?.[normalize(name)];
 }
 
-/** A performer with this exact name outranks the word list: it is a real name. */
-function isRosterName(name: string, context: RuleContext): boolean {
-	const normalized = normalize(name);
-	return context.performers.some(
-		(performer) =>
-			performer.displayName.toLocaleLowerCase('en') === normalized ||
-			performer.aliases.some((alias) => alias.toLocaleLowerCase('en') === normalized)
-	);
-}
-
 /**
  * One ampersand-delimited name within a legend group. A group with no
  * ambiguous ampersands is its own single name.
@@ -80,18 +70,6 @@ interface LegendName {
 	segmentIndex: number;
 	text: string;
 	range: TextRange;
-}
-
-function trimmedRange(text: string, from: number, to: number): TextRange {
-	let start = from;
-	let end = to;
-	while (start < end && /\s/u.test(text[start] ?? '')) {
-		start += 1;
-	}
-	while (end > start && /\s/u.test(text[end - 1] ?? '')) {
-		end -= 1;
-	}
-	return { from: start, to: end };
 }
 
 function legendNames(header: SectionHeader, text: string): LegendName[] {
@@ -158,7 +136,7 @@ function expansionNames(
 function expansionFix(
 	flagged: LegendName,
 	expansion: string,
-	text: string,
+	names: readonly LegendName[],
 	context: RuleContext
 ): DiagnosticFix {
 	const group = flagged.group;
@@ -176,24 +154,13 @@ function expansionFix(
 		// The identifier shares one style run with real names ("B & Both"), so
 		// the whole run is rewritten: the names it keeps stay ampersand-joined,
 		// and the expansion becomes its own comma-separated joint group.
-		const parts: string[] = [];
-		const cuts = [
-			group.nameRange.from,
-			...group.ambiguousAmpersands.flatMap((ampersand) => [ampersand.from, ampersand.to]),
-			group.nameRange.to
-		];
-		for (let index = 0; index + 1 < cuts.length; index += 2) {
-			const range = trimmedRange(text, cuts[index] ?? 0, cuts[index + 1] ?? 0);
-			if (range.from >= range.to) {
-				continue;
-			}
-			const segment = text.slice(range.from, range.to);
-			const isFlagged = index / 2 === flagged.segmentIndex;
-			if (parts.length > 0) {
-				parts.push(isFlagged ? ', ' : ' & ');
-			}
-			parts.push(isFlagged ? expansion : segment);
-		}
+		const parts = names
+			.filter((name) => name.group === group)
+			.map((name, index) => {
+				const isFlagged = name === flagged;
+				const separator = index === 0 ? '' : isFlagged ? ', ' : ' & ';
+				return separator + (isFlagged ? expansion : name.text);
+			});
 		edits.push({ from: group.nameRange.from, to: group.nameRange.to, insert: parts.join('') });
 	}
 
@@ -233,9 +200,7 @@ export const performerCollectiveIdentifierRule: RuleDefinition = {
 						name.range,
 						`Write out the artist names instead of “${name.text}”.`,
 						'Genius staff ask for the artist names in section headers, never a word like “Both” or “All”. Join artists who sing the same lines together with “&”, so the header shows exactly who sings them.',
-						expansion
-							? [expansionFix(name, expansion.join(' & '), document.text, context)]
-							: undefined
+						expansion ? [expansionFix(name, expansion.join(' & '), names, context)] : undefined
 					)
 				);
 			}

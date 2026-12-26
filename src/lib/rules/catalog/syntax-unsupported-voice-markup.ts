@@ -237,13 +237,7 @@ function legendRemovals(group: LegendVoiceGroup): TextEdit[] {
 		to: group.from + match.index + match[0].length,
 		insert: ''
 	}));
-	let remaining = '';
-	let cursor = 0;
-	for (const edit of edits) {
-		remaining += group.raw.slice(cursor, edit.from - group.from);
-		cursor = edit.to - group.from;
-	}
-	remaining += group.raw.slice(cursor);
+	const remaining = group.raw.replace(/<\/?[A-Za-z][^>]*>/gu, '');
 	// Stripping the tags has to leave a performer name behind, not an empty slot.
 	return remaining.trim().length > 0 ? edits : [];
 }
