@@ -2,20 +2,6 @@
 	import type { SongDetails } from '../state/media-player.svelte.js';
 
 	/**
-	 * Whether any of the facts *this list draws* are known.
-	 *
-	 * `songDetails` existing is not the same question: a source that reports only an
-	 * artist and a title would otherwise open an empty `<dl>` under a heading, and
-	 * under `genius`, a song known only by its ISRC would open one the same way.
-	 */
-	export function hasSongFacts(details: SongDetails | undefined, genius = false): boolean {
-		if (details === undefined) return false;
-		const facts = [details.releaseDate, details.writers, details.album, details.label];
-		facts.push(...(genius ? [details.artist, details.title] : [details.isrc]));
-		return facts.some((fact) => fact !== undefined);
-	}
-
-	/**
 	 * A credit string cut into its names and the separators between them,
 	 * alternating: even indices are names, odd ones are the punctuation that stood
 	 * between them.
