@@ -63,19 +63,11 @@ export function validPerformerRecordDelta(
 	roster: readonly PerformerRecord[],
 	delta: PerformerRecordDelta
 ): boolean {
-	if (!Array.isArray(delta.before) || !Array.isArray(delta.after)) return false;
 	const valid = (record: PerformerRecord) =>
-		record &&
-		typeof record.id === 'string' &&
 		record.id.length > 0 &&
-		typeof record.displayName === 'string' &&
 		record.displayName.trim().length > 0 &&
-		typeof record.normalizedKey === 'string' &&
-		typeof record.colorId === 'string' &&
 		Number.isSafeInteger(record.order) &&
-		record.order >= 0 &&
-		Array.isArray(record.aliases) &&
-		record.aliases.every((alias) => typeof alias === 'string');
+		record.order >= 0;
 	if (
 		!delta.before.every(valid) ||
 		!delta.after.every(valid) ||
