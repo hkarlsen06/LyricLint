@@ -9,17 +9,9 @@
 	const player = $derived(media.player);
 	const cover = $derived(player.artwork);
 	/**
-	 * A song that is named but has no cover, which is not merely the wait.
-	 *
-	 * A catalogue read that comes back 404 or 403 never reports a picture at all,
-	 * and gating the whole band on one left that song anonymous for as long as it
-	 * was attached: the strip does not name a catalogue source (`drawsCoverBand`
-	 * hands that job here), so nothing on screen said what was playing and neither
-	 * mark was drawn, a standing attribution breach on the one surface both
-	 * Spotify and Apple require it on.
-	 *
-	 * So the row draws on the *name*, and the picture only decides whether there
-	 * is a thumbnail at its head.
+	 * The row keys on the name, not the picture: a catalogue read can 404 or 403 and
+	 * never report a cover, the strip does not name catalogue sources
+	 * (`drawsCoverBand`), and both Spotify and Apple require the attribution.
 	 */
 	const named = $derived(player.name !== undefined);
 
@@ -59,14 +51,6 @@
 	song and source link beside the controls makes their ownership explicit.
 	YouTube keeps its visible frame in the sidebar.
 
-	**The compact row is the only shape.** This band used to expand into a stage,
-	the full-width picture with the facts and a second transport scrimmed onto it,
-	behind a fold the controller remembered per workspace. What the stage actually
-	spent was two hundred pixels of the findings column on a picture nobody
-	operates, and what it carried (a second copy of the transport) was a row of
-	buttons for a picture nobody is looking at. The row is the band now: thumbnail,
-	title over artist, and the mark at the far end.
-
 	**Looking at the picture bigger is a press on the picture.** The thumbnail is
 	a button and the full-size cover opens in a modal, because looking at
 	artwork is a detour from transcribing, and the way back is every way out a
@@ -102,13 +86,11 @@
 
 		<!-- Title over artist, centred against the thumbnail: the song is what
 		     the row is about and the artist qualifies it. -->
-		<div class="media-artwork__identity">
-			<div class="media-artwork__meta">
-				<span class="media-artwork__title" {title}>{title}</span>
-				{#if artist}
-					<span class="media-artwork__artist" title={artist}>{artist}</span>
-				{/if}
-			</div>
+		<div class="media-artwork__meta">
+			<span class="media-artwork__title" {title}>{title}</span>
+			{#if artist}
+				<span class="media-artwork__artist" title={artist}>{artist}</span>
+			{/if}
 		</div>
 
 		<!-- The mark at the far end: the one thing in the row that has to be seen
@@ -150,18 +132,8 @@
 
 <style>
 	/*
-	 * The cover, in the video's band and under the video's rules: chrome, a hairline
-	 * over it, flush with the column.
-	 *
-	 * The picture is the surface here rather than a thing inside one. This band used
-	 * to be a chrome bar with a cover under it: a whole row of the panel's height
-	 * spent on two facts and one control, above a picture with four unused corners.
-	 * The facts sit on the artwork now, and the row that is left is the folded state.
-	 *
-	 * `--media-thumb` is the folded picture, and it is read off the strip's control
-	 * height rather than picked: the folded row is a thumbnail beside a stack of
-	 * artist, title and mark, and tying it to that token keeps it in the same family
-	 * as the row at the foot of the other column.
+	 * `--media-thumb` is read off the strip's control height, so the thumbnail stays
+	 * in the same family as the strip's row.
 	 */
 	.media-artwork {
 		--media-thumb: calc(var(--control-height-lg) * 2);
@@ -216,23 +188,10 @@
 		white-space: nowrap;
 	}
 
-	/*
-	 * Title over artist, centred against the thumbnail: the song is what the row
-	 * is about and the artist qualifies it. These two lines *are* the row, with a
-	 * whole thumbnail's height to fill, which is why they sit a step up from
-	 * caption type.
-	 */
-	.media-artwork__identity {
-		display: flex;
-		flex: 1 1 auto;
-		min-width: 0;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
+	/* The two lines are the whole row, so they sit a step up from caption type. */
 	.media-artwork__meta {
 		display: flex;
-		flex: 0 1 auto;
+		flex: 1 1 auto;
 		min-width: 0;
 		flex-direction: column;
 		gap: var(--space-1);
@@ -251,13 +210,10 @@
 		max-width: 100%;
 	}
 
-	/* The mark alone at the far end: the one thing in the row that has to be seen
-	   rather than pressed. */
 	.media-artwork__aside {
 		display: flex;
 		flex: none;
 		flex-direction: column;
-		gap: var(--space-2);
 		align-items: end;
 		justify-content: center;
 	}

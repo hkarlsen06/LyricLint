@@ -49,12 +49,7 @@
 	}
 </script>
 
-<!--
-	Copying the cover's address and saving its bytes, as one pair wherever the
-	cover is offered: the Song panel's metadata section and the artwork dialog
-	both render this rather than mirroring two buttons by hand, so the labels,
-	the copied confirmation and the fallback behaviour cannot drift apart.
--->
+<!-- The cover's copy and download pair, shared by the Song panel and the artwork dialog. -->
 <div class="artwork-actions">
 	<button type="button" class="button" onclick={() => copyUrl()}>
 		{#if copied}

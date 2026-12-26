@@ -11,15 +11,8 @@
 </script>
 
 <!--
-	The mark that says whose catalogue this is, in one implementation for the two
-	surfaces that can be showing the song.
-
-	It is a component rather than markup in the strip because the name it belongs
-	beside moves: a song with a cover is named on the artwork band's own bar, and
-	one without is named in the transport. Two copies of these two links would be
-	two copies of every rule below, and the first to drift would be the one nobody
-	is looking at, which, for an attribution, is the copy that gets a
-	quota-extension request refused.
+	The mark that says whose catalogue this is, drawn beside the name in the
+	artwork band, with or without a cover.
 
 	**Spotify's Design Guidelines require the mark wherever their content plays**,
 	beside the track and artist, with a way back to the track on Spotify. It is
@@ -77,9 +70,7 @@
 
 <style>
 	/*
-	 * The two attributions, drawn in whichever surface is showing the song: the
-	 * artwork band's bar where there is one, the transport strip where there is not.
-	 * This is the single markup, so these are sized once.
+	 * The two attributions.
 	 *
 	 * Spotify's mark is the one place in the workbench's styles a literal color is
 	 * right, the same exception the favicon takes.
@@ -100,11 +91,6 @@
 		line-height: 0;
 		text-decoration: none;
 	}
-
-	/* No underline and no color change: the mark is the affordance, and recoloring
-	   a brand asset on hover is the thing their guidelines forbid outright. There
-	   was a `:hover` here doing exactly that, directly under this sentence, and it
-	   was also a second literal green in the one place these styles allow one. */
 
 	/*
 	 * Apple's `Listen on Apple Music` lockup, sized and otherwise left alone.

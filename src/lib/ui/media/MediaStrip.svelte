@@ -1326,7 +1326,7 @@
 			grid-row: 1;
 		}
 
-		.media-strip :global(.media-artwork__identity) {
+		.media-strip :global(.media-artwork__meta) {
 			grid-column: 2;
 			grid-row: 1;
 		}
