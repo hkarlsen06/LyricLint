@@ -344,9 +344,6 @@ describe('bindTransportShortcuts', () => {
 		expect(tap).toHaveBeenCalledOnce();
 	});
 
-	// The tape is remembered but not attached yet, so a bare Escape loads it,
-	// the same press the strip's `Load …` control makes. Only the bare toggle
-	// does; the nudges have nothing to step through until something is loaded.
 	// A run is driven from the keyboard, and Escape pauses in one as it does
 	// everywhere else, so leaving has a chord of its own. It is bound to the
 	// window for the transport's own reason: the press lands wherever the user is.

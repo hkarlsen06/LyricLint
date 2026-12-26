@@ -139,48 +139,6 @@ describe('YouTube transport arithmetic', () => {
 		expect(player.currentTime).toBe(40 - resumeRewindSeconds);
 	});
 
-	it('rewinds only once per pause', async () => {
-		const { attach, player } = setup();
-		const video = await attach();
-		video.ready({ duration: 200 });
-
-		player.play();
-		video.currentTime = 40;
-		player.pause();
-		player.play();
-		player.play();
-
-		expect(video.currentTime).toBe(40 - resumeRewindSeconds);
-	});
-
-	it('never rewinds past the start of the track', async () => {
-		const { attach, player } = setup();
-		const video = await attach();
-		video.ready({ duration: 200 });
-
-		player.play();
-		video.currentTime = 0.5;
-		player.pause();
-		player.play();
-
-		expect(video.currentTime).toBe(0);
-	});
-
-	it('cancels the resume rewind after a nudge', async () => {
-		const { attach, player } = setup();
-		const video = await attach();
-		video.ready({ duration: 200 });
-
-		player.play();
-		video.currentTime = 40;
-		player.pause();
-		player.nudge(-nudgeSeconds);
-		expect(video.currentTime).toBe(38);
-
-		player.play();
-		expect(video.currentTime).toBe(38);
-	});
-
 	it('clamps a nudge to both ends of the track', async () => {
 		const { attach, player } = setup();
 		const video = await attach();

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
 	SpotifyPlaybackState,
-	SpotifyPlayerEvent,
 	SpotifyPlayerEventMap,
 	SpotifyPlayerLike,
 	SpotifyPlayerOptions,
@@ -173,7 +172,10 @@ class StubSpotifyPlayer implements SpotifyPlayerLike {
 		this.seeks.push(positionMs);
 	}
 
-	emit(event: keyof SpotifyPlayerEventMap, payload: SpotifyPlayerEvent): void {
+	emit(
+		event: keyof SpotifyPlayerEventMap,
+		payload: SpotifyPlayerEventMap[keyof SpotifyPlayerEventMap]
+	): void {
 		this.listeners.get(event)?.(payload as never);
 	}
 }
@@ -548,18 +550,7 @@ describe('createSpotifySource', () => {
 
 	it('fails a device registration that never becomes ready', async () => {
 		vi.useFakeTimers();
-		const events = {
-			timeChanged: vi.fn(),
-			durationChanged: vi.fn(),
-			ratesChanged: vi.fn(),
-			named: vi.fn(),
-			artworkChanged: vi.fn(),
-			detailsChanged: vi.fn(),
-			started: vi.fn(),
-			stopped: vi.fn(),
-			ended: vi.fn(),
-			failed: vi.fn()
-		};
+		const events = spyEvents();
 		const sdk: SpotifySdk = { Player: class extends StubSpotifyPlayer {} };
 		const source = createSpotifySource({
 			events,
@@ -733,13 +724,8 @@ describe('the Spotify session', () => {
 	});
 
 	/**
-	 * `JSON.parse` answers more than an object, and one of those answers is `null`.
-	 *
-	 * A stored `null` (or `{}`, or anything else that ever reached this key)
-	 * parsed without throwing, so the module held it as a session: `spotifySignedIn()`
-	 * said yes over nothing at all, the picker offered a search that needed no
-	 * sign-in, and the request went out as `Bearer undefined`. The shape is what
-	 * decides, and what fails it is cleared rather than re-read on the next miss.
+	 * A stored value that is not session-shaped counts as no session and is
+	 * cleared, or requests would go out as `Bearer undefined`.
 	 */
 	it('reads a stored value that is not a session as no session', () => {
 		const store = new Map<string, string>();
@@ -797,10 +783,7 @@ describe('the Spotify session', () => {
 		vi.unstubAllGlobals();
 	});
 
-	// A reload used to send the user back to Spotify's authorize screen for a
-	// session the browser still considered open. Module memory dies on reload;
-	// a browser session does not, and ends with the tab, which is what
-	// "session-scoped" meant all along.
+	// Tokens live in `sessionStorage`, so they survive a reload and end with the tab.
 	it('survives a reload and does not outlive the tab', () => {
 		const store = new Map<string, string>();
 		vi.stubGlobal('sessionStorage', {

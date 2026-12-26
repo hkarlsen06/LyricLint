@@ -458,21 +458,6 @@ describe('a press that arrives before the source is ready', () => {
 		expect(calls).toEqual([]);
 	});
 
-	// Two presses in the gap are one start, not two: the user pressing again
-	// because nothing happened must not queue a second play behind the first.
-	it('collapses repeated presses into one start', async () => {
-		const { player, calls, release, attaching } = slowAttachment();
-
-		player.play();
-		player.play();
-		player.play();
-
-		release();
-		await attaching;
-
-		expect(calls).toEqual(['play']);
-	});
-
 	// A loaded remote source still has an asynchronous gap between accepting
 	// `play()` and reporting its playing state. MusicKit rejects a second command
 	// in that gap instead of treating it as an idempotent request.

@@ -167,16 +167,12 @@ export function createStubYouTubeApi(): StubYouTubeApi {
  */
 export function createStubPoll() {
 	let tick: (() => void) | undefined;
-	let starts = 0;
 	let stops = 0;
 	let intervalMs: number | undefined;
 
 	return {
 		get running() {
 			return tick !== undefined;
-		},
-		get starts() {
-			return starts;
 		},
 		get stops() {
 			return stops;
@@ -192,7 +188,6 @@ export function createStubPoll() {
 		schedule(next: () => void, requestedIntervalMs: number): () => void {
 			tick = next;
 			intervalMs = requestedIntervalMs;
-			starts += 1;
 			return () => {
 				tick = undefined;
 				stops += 1;

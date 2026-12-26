@@ -251,15 +251,8 @@ describe('media store across sessions', () => {
 	});
 
 	/**
-	 * And the re-pick writes that position back down, which it did not.
-	 *
-	 * `remember` used to read `pendingPosition` off the module, and every caller
-	 * runs `adopt()` first, which clears it. So the record was rewritten with no
-	 * position at all, and `flushPosition`'s dedup then refused to repair it,
-	 * because `claim` had already recorded 90 as the last number written. On a
-	 * browser with no picker API this branch *is* the reconnect: reopen a draft,
-	 * pick the file again, close the tab without pressing play, and the playhead
-	 * was gone.
+	 * `adopt()` clears the pending position and records it as last written, so the
+	 * record must take it here. With no picker API, re-picking is the reconnect.
 	 */
 	it('writes the restored playhead back down when the file is picked again', async () => {
 		const repository = createInMemoryMediaRepository();
@@ -468,6 +461,7 @@ describe('media store across sessions', () => {
 
 		expect(await repository.get('draft-1')).toBeUndefined();
 		expect(media.player.attached).toBe(false);
+		expect(media.player.sourceKind).toBeUndefined();
 	});
 
 	/**
@@ -612,17 +606,6 @@ describe('the YouTube opt-in', () => {
 
 		expect((await repository.get('draft-1'))?.position).toBe(88);
 	});
-
-	it('detaching a video forgets the id with it', async () => {
-		const { media, repository } = setup();
-		await media.attachYouTube('https://youtu.be/dQw4w9WgXcQ');
-
-		await media.detach();
-
-		expect(await repository.get('draft-1')).toBeUndefined();
-		expect(media.player.attached).toBe(false);
-		expect(media.player.sourceKind).toBeUndefined();
-	});
 });
 
 describe('a draft on a Spotify track', () => {
@@ -647,13 +630,8 @@ describe('a draft on a Spotify track', () => {
 	});
 
 	/**
-	 * The sign-in round trip, and what it used to cost.
-	 *
-	 * `resumeSignIn` comes back holding the link and nothing else, so the attach
-	 * behind it named the record after the URL and wrote no position at all, so the
-	 * draft lost the title Spotify had already given it and reopened at 0:00. The
-	 * pending record is this same track's, so both are already in hand; they only
-	 * had to be read before `adoptTrack` cleared them.
+	 * `resumeSignIn` carries only the link, so the pending name and playhead must be
+	 * read before `adoptTrack` clears them.
 	 */
 	it('keeps the remembered title and playhead when the same track attaches again', async () => {
 		const trackId = '4cOdK2wGLETKBW3PvgPWqT';
