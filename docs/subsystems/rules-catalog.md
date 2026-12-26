@@ -176,8 +176,7 @@ Touches: `src/lib/build/harper-wasm.ts`, `src/lib/rules/catalog/`, `src/lib/rule
   claiming pack's part under every other language: `Bro` is a Pre-Chorus in Danish, a Bridge in
   Norwegian, and the Norwegian Bridge everywhere else. `section-header-language.test.ts` pins it.
 - `RulePolicyCase.title` names the failure, not the convention, and is the one written string
-  in the reference; `variant` collapses per-language families in the index only.
-  `reference.test.ts` pins title constraints.
+  in the reference. `reference.test.ts` pins title constraints.
 - The way to quiet Harper is a reviewed rule claiming the token (`mergeHarperDiagnostics`
   drops covered findings), never teaching `dictionaryWords` a word the catalog thinks is
   wrong. `harper.test.ts` drives the real rule, and the real WASM above 200 characters

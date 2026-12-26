@@ -56,32 +56,6 @@ export interface RulePolicyCase {
 	 * column beside the rule being read.
 	 */
 	title: string;
-	/**
-	 * The convention this rule is one language's copy of, where it is one.
-	 *
-	 * Eight of the eleven rules in the Spelling family are the same rule
-	 * instantiated per language pack: `A common English misspelling`, `A common
-	 * Norwegian misspelling`, and six more. They look alike in the index because
-	 * they *are* alike, and no amount of retitling fixes that: a transcriber
-	 * works in one language, so seven of those eight rows are noise to every
-	 * reader who ever sees them.
-	 *
-	 * The engine needs them separate (different data, different citations, a
-	 * different `check`), and the reader does not. Publishing the registry's
-	 * decomposition one-for-one is the same mistake `groupOrder` was making when
-	 * it was registry order: an implementation detail deciding what is on the
-	 * reader's first screen. So the index draws one row per `family` with its
-	 * `language`s as the links, while `groupedRuleReferences()` stays exhaustive,
-	 * so the sitemap, the prerender entries, the structured data and the search
-	 * all still see all 60.
-	 *
-	 * `family` is the collapsed row's own title and `language` is what the reader
-	 * picks from. Both are written here rather than derived from the rule ID,
-	 * because `spelling.arabic-common` is not a *common misspelling* rule in the
-	 * sense the other five are and its title says so; what makes the eight one
-	 * family is editorial, exactly as `groupOrder` is.
-	 */
-	variant?: { family: string; language: string };
 	invalid: string;
 	valid: string;
 	ambiguous: string;
@@ -355,7 +329,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.english-common',
 		title: 'A common English misspelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'English' },
 		invalid: '[Verse]\nI will definately stay',
 		valid: '[Verse]\nI will definitely stay',
 		ambiguous: '[Verse]\nA weird separate friend',
@@ -364,7 +337,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.norwegian-common',
 		title: 'A common Norwegian misspelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'Norwegian' },
 		invalid: '[Vers]\nDet er desverre sant',
 		valid: '[Vers]\nDet er dessverre sant',
 		ambiguous: '[Vers]\nVæret er verre',
@@ -373,7 +345,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.german-common',
 		title: 'A common German misspelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'German' },
 		invalid: '[Strophe]\nDas ist garnicht wahr',
 		valid: '[Strophe]\nDas ist gar nicht wahr',
 		ambiguous: '[Strophe]\nGar nichts bleibt',
@@ -390,7 +361,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.spanish-common',
 		title: 'A common Spanish misspelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'Spanish' },
 		invalid: '[Verso]\nPorfavor ven',
 		valid: '[Verso]\nPor favor ven',
 		ambiguous: '[Verso]\nUn favor más',
@@ -399,7 +369,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.french-common',
 		title: 'A common French misspelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'French' },
 		invalid: '[Couplet]\nJe sais, sa va',
 		valid: '[Couplet]\nJe sais, ça va',
 		ambiguous: '[Couplet]\nSa chanson va loin',
@@ -408,7 +377,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.arabic-common',
 		title: 'A non-standard Arabic spelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'Arabic' },
 		invalid: '[المقطع]\nلاكن أحبك',
 		valid: '[المقطع]\nلكن أحبك',
 		ambiguous: '[المقطع]\nمكان هذا',
@@ -417,7 +385,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.japanese-common',
 		title: 'A non-standard Japanese spelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'Japanese' },
 		invalid: '[Verse]\nこんにちわ',
 		valid: '[Verse]\nこんにちは',
 		ambiguous: '[Verse]\nわたしはここ',
@@ -426,7 +393,6 @@ export const policyCases: readonly RulePolicyCase[] = [
 	{
 		id: 'spelling.korean-common',
 		title: 'A non-standard Korean spelling',
-		variant: { family: 'Spellings the reviewed guides correct', language: 'Korean' },
 		invalid: '[벌스]\n됬어',
 		valid: '[벌스]\n됐어',
 		ambiguous: '[벌스]\n되어 간다',

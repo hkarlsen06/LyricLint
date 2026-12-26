@@ -173,8 +173,7 @@ function pairTable(
 }
 
 /**
- * Everything a table's page *says*, as one string for the reference's search
- * haystack: what the table is, every condition written on a row, and every form
+ * Everything a table's page *says*, as one string for search: what the table is, every condition written on a row, and every form
  * in it.
  *
  * The whole table is far too much to put in the index's payload, and it is served

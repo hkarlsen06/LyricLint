@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { policyCases } from './catalog/policy-cases.js';
 import { musixmatchPolicyCases } from '#lib/profiles/policy-cases.js';
 import { harperRuleIds } from './harper-ids.js';
-import { groupGuidance } from './reference-guide.js';
 import { ruleLookupTables } from './lookup-tables.js';
 import {
-	groupedRuleReferences,
 	ruleFromSlug,
 	ruleName,
 	ruleReferenceFromSlug,
@@ -62,54 +60,6 @@ describe('rule reference derivation', () => {
 		for (const id of harperRuleIds) expect(ruleName(id), id).not.toContain('harper');
 	});
 
-	it('states every family’s convention, and states it once', () => {
-		// The guide is the connective tissue the reference could not derive: the
-		// index used to give a reader arriving from the landing page the whole
-		// catalog of checks bare, which is the shape a linter decomposes into
-		// rather than an answer to “what are the conventions”. Exhaustive, so a
-		// rule family cannot ship into the index with no statement of what it is
-		// for.
-		const families = groupedRuleReferences().map((group) => group.group);
-		expect(Object.keys(groupGuidance).sort()).toEqual([...families].sort());
-		for (const family of families) {
-			const guidance = groupGuidance[family]!;
-			expect(guidance.trim(), family).toBe(guidance);
-			expect(guidance.length, family).toBeGreaterThan(80);
-		}
-
-		// And it is the *only* written prose in the reference, which is the bound
-		// that keeps it from drifting: a sentence here that restated a rule's
-		// message or explanation would have to be re-edited whenever that rule
-		// changed its wording, and nothing would say so.
-		const written = Object.values(groupGuidance).join('\n');
-		for (const reference of ruleReferences()) {
-			expect(written, reference.id).not.toContain(reference.message);
-			expect(written, reference.id).not.toContain(reference.explanation);
-		}
-	});
-
-	it('carries a variant marker only where a convention exists once per language', () => {
-		const variants = ruleReferences().filter((reference) => reference.variant);
-		expect(variants.map((reference) => reference.variant!.language)).toEqual([
-			'English',
-			'Norwegian',
-			'German',
-			'Spanish',
-			'French',
-			'Arabic',
-			'Japanese',
-			'Korean'
-		]);
-		// One family, named once. Two spellings of it would draw two rows.
-		expect(new Set(variants.map((reference) => reference.variant!.family)).size).toBe(1);
-		// The collapse is presentation only: every one of them is still its own
-		// entry here, which is what the sitemap, the prerender entries and the
-		// structured data all read.
-		expect(groupedRuleReferences().flatMap((group) => group.rules)).toHaveLength(
-			enabledRules.length
-		);
-	});
-
 	it('gives every rule a unique slug that round-trips to its ID', () => {
 		const slugs = enabledRules.map((rule) => ruleSlug(rule.id));
 		expect(new Set(slugs).size).toBe(enabledRules.length);
@@ -155,7 +105,7 @@ describe('rule reference derivation', () => {
 		// six of every seven pages never draw. The page loads its own through
 		// `+page.server.ts`, which is why the structure never rides along, only
 		// the text.
-		const payload = JSON.stringify(groupedRuleReferences()).length;
+		const payload = JSON.stringify(references).length;
 		const terms = references.reduce(
 			(sum, reference) => sum + (reference.lookupTerms?.length ?? 0),
 			0
@@ -172,27 +122,5 @@ describe('rule reference derivation', () => {
 			expect(reference.seoDescription.length, reference.id).toBeLessThanOrEqual(155);
 			expect(reference.seoDescription.length, reference.id).toBeGreaterThanOrEqual(90);
 		}
-	});
-
-	it('groups the index contiguously with every rule in exactly one group', () => {
-		const groups = groupedRuleReferences();
-		const flattened = groups.flatMap((group) => group.rules.map((reference) => reference.id));
-		expect(new Set(flattened).size).toBe(enabledRules.length);
-		expect(new Set(groups.map((group) => group.title)).size).toBe(groups.length);
-	});
-
-	it('opens the index on what a transcriber actually looks up', () => {
-		// `groupedRuleReferences` throws for a family with no place in `groupOrder`,
-		// so exhaustiveness is already a build error and needs no assertion. What is
-		// worth pinning is the decision itself: this order is editorial. Nothing
-		// here is measured, because the product measures nothing, so it has to be
-		// something a reorder changes on purpose rather than a side effect of the
-		// order the rules happen to run in.
-		const titles = groupedRuleReferences().map((group) => group.title);
-		expect(titles.slice(0, 2)).toEqual(['Section headers', 'Spelling']);
-		// The specific regression: registry order is the pipeline's order, and it
-		// put one rule nobody arrives looking for on the reader's first screen.
-		expect(titles.at(-1)).toBe('Language selection');
-		expect(titles.indexOf('Spelling')).toBeLessThan(titles.indexOf('Performer attribution'));
 	});
 });

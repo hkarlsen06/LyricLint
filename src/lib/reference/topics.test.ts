@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { guidanceEntries } from '#lib/guidance/entries.js';
 import { ruleLookupTable } from '#lib/rules/lookup-tables.js';
-import { groupedRuleReferences } from '#lib/rules/reference.js';
+import { ruleReferences } from '#lib/rules/reference.js';
 import { referenceTopicAnchors, referenceTopicForRule, referenceTopics } from './topics.js';
 
 describe('reference topic bookmarks', () => {
 	it('preserves every published rule family as an anchor on its owning topic', () => {
-		for (const group of groupedRuleReferences()) {
+		for (const group of ruleReferences()) {
 			const topic = referenceTopicForRule(group.group);
 			expect(referenceTopicAnchors(topic)).toContain(group.group);
 		}

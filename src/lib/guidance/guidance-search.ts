@@ -41,13 +41,9 @@ export interface GuidanceTopicSection {
 }
 
 /**
- * What the entry's topic page says about it, whole. The topic's own title and
- * the citations' titles were left out of the first version, and both omissions
- * were the lesson the rule reference already recorded about its own haystack:
- * a reader looking at the heading `Punctuation` typed it and lost every
- * guidance entry under that heading, and only the linter rows survived, because
- * only their ids happened to carry the word. A claim about what a query would
- * or would not distinguish is a measurement, not a judgment.
+ * What the entry's topic page says about it, whole, the topic's title and the
+ * citations' titles included: a reader typing a heading like `Punctuation` has
+ * to find the guidance entries under it, not only the linter rows.
  */
 function relatedRuleTerms(
 	relatedRuleIds: readonly string[] | undefined,

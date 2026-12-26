@@ -1,7 +1,7 @@
 # The transcription guide: conventions and linter checks in one reference
 
 Touches: `src/lib/reference/`, `src/lib/rules/reference.ts`, `src/lib/rules/names.ts`,
-`src/lib/rules/reference-search.ts`, `src/lib/rules/reference-guide.ts`,
+`src/lib/rules/reference-search.ts`,
 `src/lib/ui/site/SectionSplit.svelte`, `src/lib/ui/site/GuideWelcome.svelte`,
 `src/lib/ui/site/GuideArticle.svelte`, `src/lib/ui/site/GuidanceConvention.svelte`,
 `src/lib/ui/site/ReferenceIndex.svelte`, `src/lib/ui/site/GuideQuestions.svelte`,
@@ -136,9 +136,8 @@ Musixmatch additions: `src/lib/profiles/reference.server.ts`, `src/lib/profiles/
 - Topic snapshots preserve their contents disclosure and open checks by stable identity, then
   restore window position after disclosure heights settle. Root snapshots retain finder disclosures and scroll positions.
   Delayed restoration must not act after a different navigation. Browser Back remains native.
-- `title` on `RulePolicyCase` names the failure, not the convention. `variant` collapses language
-  families in the written check guide only; rules remain independently searchable and linked.
-  `reference.test.ts` pins names and the guide's no-restating rule.
+- `title` on `RulePolicyCase` names the failure, not the convention. `reference.test.ts` pins
+  names.
 - Matches use shared `SearchHighlight`. Significant tokens omit question stopwords, offset-aware
   folds preserve text and lyric whitespace, and marks use the selection token for contrast.
   `RuleSearchHighlight.svelte.test.ts` and the exact-example e2e assertions pin this.
