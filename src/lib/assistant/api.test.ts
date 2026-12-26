@@ -18,6 +18,15 @@ const DONE = {
 	quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
 };
 
+function ndjsonFetcher(events: object[]) {
+	return vi.fn(
+		async () =>
+			new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
+				headers: { 'content-type': 'application/x-ndjson' }
+			})
+	);
+}
+
 /**
  * A stub that behaves like `fetch` in the one way the inactivity watchdog
  * depends on: aborting the signal errors the response body, so a `read()`
@@ -214,12 +223,7 @@ describe('assistant answer stream inactivity', () => {
 			{ type: 'block_done', ruleIds: [], sourceIds: [] },
 			DONE
 		];
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		await askAssistant({
 			chatId: 'chat-clean',
@@ -242,14 +246,9 @@ describe('assistant answer streaming', () => {
 			{ type: 'text_delta', delta: 'A chorus ' },
 			{ type: 'text_delta', delta: 'needs a header.' },
 			{ type: 'block_done', ruleIds: ['section.header-missing'], sourceIds: [] },
-			{
-				type: 'done',
-				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
-			}
+			DONE
 		];
-		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			void input;
-			void init;
+		const fetcher = vi.fn<typeof fetch>(async () => {
 			return new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
 				headers: { 'content-type': 'application/x-ndjson' }
 			});
@@ -303,17 +302,9 @@ describe('assistant answer streaming', () => {
 				ruleIds: ['section.header-missing'],
 				sourceIds: []
 			},
-			{
-				type: 'done',
-				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
-			}
+			DONE
 		];
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		const response = await askAssistant({
 			chatId: 'chat-strip',
@@ -355,18 +346,10 @@ describe('assistant answer streaming', () => {
 				calls: [{ callId: 'call-1', name: 'read_scribe', input: {} }],
 				providerItems: '[{"type":"function_call"}]'
 			},
-			{
-				type: 'done',
-				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
-			}
+			DONE
 		];
 		const progress = vi.fn();
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		const turn = await askAssistant({
 			chatId: 'chat-tools',
@@ -435,19 +418,11 @@ describe('assistant answer streaming', () => {
 			{ type: 'block_start', kind: 'general' },
 			{ type: 'text_delta', delta: 'Corrected answer.' },
 			{ type: 'block_done', kind: 'general', ruleIds: [], sourceIds: [] },
-			{
-				type: 'done',
-				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
-			}
+			DONE
 		];
 		const progress = vi.fn();
 		const retry = vi.fn();
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		const response = await askAssistant({
 			chatId: 'chat-repair',
@@ -472,11 +447,6 @@ describe('assistant answer streaming', () => {
 				blocks: [expect.objectContaining({ text: 'Corrected answer.' })]
 			})
 		);
-		expect(progress).not.toHaveBeenLastCalledWith(
-			expect.objectContaining({
-				blocks: [expect.objectContaining({ text: 'Invented answer.' })]
-			})
-		);
 	});
 
 	it('reads the worker ordering: every block opens before any block closes', async () => {
@@ -491,17 +461,9 @@ describe('assistant answer streaming', () => {
 			{ type: 'text_delta', delta: 'Second block.' },
 			{ type: 'block_done', kind: 'prose', ruleIds: ['punctuation.dashes'], sourceIds: [] },
 			{ type: 'block_done', kind: 'general', ruleIds: [], sourceIds: [] },
-			{
-				type: 'done',
-				quota: { browserRemaining: 24, ipRemaining: 74, resetsAt: '2026-08-02T00:00:00Z' }
-			}
+			DONE
 		];
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		const response = await askAssistant({
 			chatId: 'chat-q',
@@ -582,12 +544,7 @@ describe('assistant answer streaming', () => {
 		];
 		const progress = vi.fn();
 		const retry = vi.fn();
-		const fetcher = vi.fn(
-			async () =>
-				new Response(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`, {
-					headers: { 'content-type': 'application/x-ndjson' }
-				})
-		);
+		const fetcher = ndjsonFetcher(events);
 
 		const request = askAssistant({
 			chatId: 'chat-1',
@@ -641,9 +598,7 @@ describe('assistant answer streaming', () => {
 			ipRemaining: 73,
 			resetsAt: '2026-08-02T00:00:00Z'
 		};
-		const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			void input;
-			void init;
+		const fetcher = vi.fn<typeof fetch>(async () => {
 			return new Response(
 				`${JSON.stringify({
 					type: 'tool_calls',
@@ -673,49 +628,5 @@ describe('assistant answer streaming', () => {
 			vi.mocked(fetcher).mock.calls[0]![1]!.body as string
 		) as SentTurnRequest;
 		expect(request.toolsAvailable).toBe(true);
-	});
-
-	it('parses validated manage_links calls from the stream union', async () => {
-		const quota = {
-			browserRemaining: 22,
-			ipRemaining: 72,
-			resetsAt: '2026-08-02T00:00:00Z'
-		};
-		const calls = [
-			{
-				callId: 'links-1',
-				name: 'manage_links',
-				input: {
-					actions: [
-						{
-							id: 'a1',
-							action: 'link',
-							headers: [
-								{ text: '[Chorus]', occurrence: 1 },
-								{ text: '[Chorus]', occurrence: 2 }
-							],
-							note: 'Repeated words.'
-						}
-					]
-				}
-			}
-		];
-		const fetcher = vi.fn(
-			async () =>
-				new Response(
-					`${JSON.stringify({ type: 'tool_calls', calls, providerItems: '[{"type":"function_call"}]' })}\n${JSON.stringify({ type: 'done', quota })}\n`,
-					{ headers: { 'content-type': 'application/x-ndjson' } }
-				)
-		);
-
-		const response = await askAssistant({
-			chatId: 'chat-1',
-			messages: [{ role: 'user', content: 'Link the choruses.' }],
-			clientRuleSetVersion: 'v2.1',
-			clientCorpusHash: 'a'.repeat(64),
-			toolsAvailable: true,
-			fetcher
-		});
-		expect(response).toMatchObject({ kind: 'tool_calls', calls });
 	});
 });

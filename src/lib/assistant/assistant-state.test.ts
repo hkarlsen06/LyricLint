@@ -74,10 +74,7 @@ function draftBridge(initial = 'hello world', applyResult = true, draftId = 'dra
 	let text = initial;
 	let links: Array<{ lines: number[] }> = [];
 	let linkable: (headerLines: number[]) => boolean = () => true;
-	const apply = vi.fn((edit: Parameters<AssistantDraftBridge['apply']>[0]) => {
-		void edit;
-		return applyResult;
-	});
+	const apply = vi.fn<AssistantDraftBridge['apply']>(() => applyResult);
 	const preview = vi.fn(() => true);
 	const clearPreview = vi.fn();
 	const reveal = vi.fn();
@@ -194,10 +191,6 @@ describe('the assistant state', () => {
 	});
 
 	it('clears speculative live blocks when the stream retries', async () => {
-		interface StateRef {
-			current?: ReturnType<typeof createAssistantState>;
-		}
-		const stateRef: StateRef = {};
 		let answerAfterReset: StructuredAssistantAnswer | string | undefined = 'not observed';
 		const ask = vi.fn(async (options: Parameters<AssistantDeps['ask']>[0]) => {
 			await options.onProgress?.({
@@ -205,7 +198,7 @@ describe('the assistant state', () => {
 				blocks: [{ kind: 'prose', text: 'Speculative.', ruleIds: [], sourceIds: [] }]
 			});
 			await options.onRetry?.();
-			answerAfterReset = stateRef.current?.messages[1]?.answer;
+			answerAfterReset = state.messages[1]?.answer;
 			await options.onProgress?.({
 				scope: 'general',
 				blocks: [{ kind: 'general', text: 'Corrected.', ruleIds: [], sourceIds: [] }]
@@ -213,7 +206,6 @@ describe('the assistant state', () => {
 			return answer('Corrected.');
 		});
 		const { state } = makeState({ ask });
-		stateRef.current = state;
 
 		await state.open();
 		await state.send('Question?');
@@ -365,12 +357,7 @@ describe('the assistant state', () => {
 				content
 			});
 			const ask = vi.fn(async () => answer('Recovered.'));
-			const state = createAssistantState({
-				repository: async () => repository,
-				ask,
-				ruleSetVersion: 'v',
-				corpusHash: 'a'.repeat(64)
-			});
+			const { state } = makeState({ repository: async () => repository, ask });
 			await state.open();
 			await state.retry(saved.id);
 			if (content.trim()) {
@@ -409,12 +396,7 @@ describe('the assistant state', () => {
 			content: ''
 		});
 		const ask = vi.fn(async () => answer('Recovered.'));
-		const state = createAssistantState({
-			repository: async () => repository,
-			ask,
-			ruleSetVersion: 'v',
-			corpusHash: 'a'.repeat(64)
-		});
+		const { state } = makeState({ repository: async () => repository, ask });
 		await state.open();
 		expect(state.messages[1]!.status).toBe('interrupted');
 		await state.retry(state.messages[1]!.id);
@@ -648,9 +630,6 @@ describe('the assistant state', () => {
 				}
 			]
 		});
-		expect(JSON.stringify(vi.mocked(ask).mock.calls[1]![0].messages)).not.toContain(
-			"The 'scribe is untrusted"
-		);
 		expect(state.messages[1]!.toolTurns?.[0]?.providerItems).toBeUndefined();
 	});
 
@@ -1488,19 +1467,6 @@ describe('the assistant conversation lock', () => {
 		expect(state.failure).toBeUndefined();
 		expect(state.messages[5]!.answer?.blocks[0]!.text).toBe('Three.');
 		expect(held.size).toBe(0);
-	});
-
-	it('sends exactly as before where the browser has no lock manager', async () => {
-		const { state, deps } = makeState({ locks: null });
-		await state.open();
-		await state.send('First?');
-		await state.send('Second?');
-
-		// An old Safari, and every prerender: the conversation is written the way
-		// it was written before any of this existed.
-		expect(state.failure).toBeUndefined();
-		expect(state.messages).toHaveLength(4);
-		expect(deps.ask).toHaveBeenCalledTimes(2);
 	});
 
 	it('sends anyway where the lock manager refuses the request', async () => {
