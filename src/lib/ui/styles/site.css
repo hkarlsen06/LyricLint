@@ -104,7 +104,6 @@
 	   misreporting the thing it is selling. */
 	--color-accent: oklch(74% 0.14 292);
 	--color-accent-hover: oklch(80% 0.12 292);
-	--color-accent-active: oklch(84% 0.1 292);
 	--color-accent-text: oklch(17% 0.008 285);
 	--color-accent-soft: oklch(32% 0.07 292);
 	--color-focus: oklch(62% 0 0);
@@ -120,7 +119,6 @@
 	--color-suggestion-soft: oklch(32% 0.065 255);
 	--color-manual: oklch(76% 0.01 285);
 	--color-manual-soft: oklch(32% 0.006 285);
-	--shadow-recessed: inset 0 1px 3px oklch(4% 0.005 285 / 0.5);
 	--shadow-control: 0 0 0 1px oklch(100% 0 0 / 0.07);
 	--shadow-raised: inset 0 1px 0 oklch(100% 0 0 / 0.05), 0 1px 2px oklch(4% 0.005 285 / 0.35);
 	--shadow-popover:
@@ -706,13 +704,6 @@
 	margin: 0;
 	color: var(--color-text-muted);
 	font-size: var(--font-size-xs);
-}
-
-/* Prose on the canvas, like every other full-column message on this site: a
-   single box in an empty column separates its contents from nothing at all. */
-.site-index__empty {
-	margin: 0;
-	color: var(--color-text-muted);
 }
 
 /* The action row is the foot of every page in the split shell, and it hangs

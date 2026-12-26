@@ -19,22 +19,15 @@
  *
  * `--font-size-lg` rather than a literal `1rem`: it is the first step on the
  * ramp that clears the threshold, it is a token, and slightly larger text under
- * a finger is right on its own terms. The editor moves through
- * `--font-size-editor` so the landing page's stand-in moves with it; the form
- * controls inherit their size from the body, so they are named directly.
+ * a finger is right on its own terms. The editor's `--font-size-editor` is
+ * already `lg` (tokens.css); the form controls inherit their size from the body,
+ * so they are named directly.
  *
  * Keyed on the pointer and not on width, like every other rule here that means
  * "a phone": a narrow window on a laptop has a fine pointer, does not zoom, and
  * has no reason to grow its type.
  */
 @media (pointer: coarse) {
-	:root {
-		/* The editor's default is `lg` now (tokens.css), so this is a floor rather
-		   than a step up, kept so the token can never drop back under the zoom
-		   threshold on a coarse pointer without this block refusing it. */
-		--font-size-editor: var(--font-size-lg);
-	}
-
 	:root input:not(:where([type='checkbox'], [type='radio'], [type='range'], [type='file'])),
 	:root select,
 	:root textarea {

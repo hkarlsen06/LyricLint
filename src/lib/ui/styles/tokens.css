@@ -90,15 +90,13 @@
 	   face, so the workbench takes the gentler of the two. Body and UI text
 	   keep the face's own spacing. */
 	--tracking-heading: -0.012em;
-	--tracking-display: -0.02em;
 	/* The lyric text's own size, alongside its own line height and measure. It is
 	   a step above the UI ramp's `md` on purpose: the document is the thing being
 	   read and written for an hour at a time, and 80% of the window's pixels are
 	   lyric lines, so it takes the reading size where the chrome around it stays
-	   at the workbench's own. It exists as a token of its own because a coarse
-	   pointer pins it at `lg` (responsive.css, the iOS 16px zoom rule, satisfied
-	   by default now, and the pin stays as the floor) and two surfaces have to
-	   move together when it changes: the editor, and the landing page's
+	   at the workbench's own. It must stay at least `lg` (16px) on touch, or iOS
+	   zooms the page on focus. It is a token of its own because two surfaces
+	   have to move together when it changes: the editor, and the landing page's
 	   prerendered stand-in, which is sized to be the shape the editor will be. */
 	--font-size-editor: var(--font-size-lg);
 	--font-weight-regular: 400;
@@ -110,7 +108,6 @@
 	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
 	--font-weight-bold: 700;
-	--font-weight-heavy: 750;
 
 	/* Spacing */
 	--space-0-5: 0.125rem;
@@ -227,9 +224,6 @@
 	--focus-ring-width: 2px;
 	/* Keep the entire outline inside controls, clear of ancestor overflow clips. */
 	--focus-ring-offset: calc(-1 * var(--focus-ring-width));
-	/* Retain the reference columns' existing clearance for their rounded washes
-	   and sticky bars. This legacy lane no longer depends on outline placement. */
-	--focus-ring-reach: calc(2 * var(--focus-ring-width));
 	--duration-fast: 120ms;
 	--duration-medium: 180ms;
 	--duration-slow: 240ms;
@@ -347,18 +341,10 @@
 	   the open tool, the open finding, the chosen format, the caret's line. */
 	--color-accent: oklch(51% 0.2 292);
 	--color-accent-hover: oklch(45% 0.2 292);
-	--color-accent-active: oklch(41% 0.19 292);
 	--color-accent-text: oklch(98.5% 0.002 285);
 	--color-accent-soft: oklch(93% 0.04 292);
 	--color-selected: var(--color-accent-soft);
 
-	/* Discord's own identity color, scheme-independent because it is theirs
-	   rather than ours: the landing hero's invite button wears their livery so
-	   the destination is legible before the label is read. Blurple, stated as
-	   the brand states it, with a pressed step darkened in their own hue. */
-	--color-discord: #5865f2;
-	--color-discord-hover: #4752c4;
-	--color-discord-ink: #ffffff;
 	--color-focus: oklch(54% 0 0);
 	--color-focus-soft: color-mix(in oklch, var(--color-focus) 28%, transparent);
 
@@ -403,9 +389,7 @@
 	--color-playhead: var(--color-warning);
 	--color-playhead-soft: var(--color-warning-soft);
 
-	/* Elevation. `--shadow-recessed` is the only one that points inward: it is
-	   what makes a selected row read as a well cut into a run of touching rows,
-	   rather than as one more card floating above them.
+	/* Elevation.
 
 	   These are the light values, and they used to be the weakest thing in the
 	   system by some distance: 8% to 18% where the dark set below runs 35% to
@@ -426,7 +410,6 @@
 	   so the only edges it can lift at are its top and bottom, and a shadow
 	   below it alone reads as the row *below* being lower rather than as this
 	   one being higher. The second layer is the light above it being occluded. */
-	--shadow-recessed: inset 0 1px 3px oklch(20% 0.01 285 / 0.2);
 	/* `--shadow-control` is the bordered tier's edge now that the tier draws no
 	   border: a one-pixel ambient ring carrying the boundary the border used to,
 	   plus a contact shadow so the control reads as sitting on the surface
@@ -589,7 +572,6 @@
 		--color-border-disabled: oklch(29% 0.005 285);
 		--color-accent: oklch(74% 0.14 292);
 		--color-accent-hover: oklch(80% 0.12 292);
-		--color-accent-active: oklch(84% 0.1 292);
 		--color-accent-text: oklch(17% 0.008 285);
 		--color-accent-soft: oklch(32% 0.07 292);
 		--color-focus: oklch(62% 0 0);
@@ -613,9 +595,7 @@
 		   rectangle rather than a lit object. The highlight is the light the shadow
 		   implies, falling on the edge that faces it; it rides the shadow token
 		   rather than the surfaces so nothing can pick up one cue without the
-		   other. `--shadow-recessed` stays dark-only inward, because a well is lit
-		   at its floor, not its rim. */
-		--shadow-recessed: inset 0 1px 3px oklch(4% 0.005 285 / 0.5);
+		   other. */
 		/* No inset top-light here, deliberately breaking the dark set's own
 		   convention: on a control-sized box the highlight-over-drop pair reads
 		   as an embossed bevel, not a lit object, and the transparent border

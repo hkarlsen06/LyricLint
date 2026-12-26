@@ -9,8 +9,6 @@
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
-	grid-row: 2;
-	border-left: 0;
 	background: var(--color-chrome);
 }
 

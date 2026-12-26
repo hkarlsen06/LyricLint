@@ -36,10 +36,6 @@
 	align-items: center;
 }
 
-.diagnostic-meta__separator {
-	color: var(--color-text-muted);
-}
-
 /* Where the finding is: a small tabular tag rather than loose words, so the
    eye can run down a column of line numbers. It is a location, not a control,
    so it takes a fill step and no edge. */
@@ -132,8 +128,6 @@
 /* Every decision about a diagnostic shares one geometry and one type size;
    emphasis is carried by the button tier alone. */
 .diagnostic-actions > .button {
-	min-height: var(--control-height-md);
-	border-radius: var(--radius-control);
 	font-size: var(--font-size-sm);
 }
 

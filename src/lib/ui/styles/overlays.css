@@ -106,7 +106,6 @@
 	position: fixed;
 	z-index: var(--layer-tooltip);
 	display: grid;
-	box-sizing: border-box;
 	width: max-content;
 	max-width: 16rem;
 	padding: var(--space-2) var(--space-4);

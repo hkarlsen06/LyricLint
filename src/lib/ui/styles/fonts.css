@@ -32,9 +32,7 @@
  * UI face: one variable file per subset carries the used weight axis
  * (400-700), so the token scale's 500/600 render as the face's own Medium
  * and SemiBold masters. The axis
- * tops out at 700 (IBM Plex has no 750), so --font-weight-heavy clamps to
- * 700 and renders like bold. That is a limit of the typeface itself, not of
- * this build; a local Plex install could do no better.
+ * tops out at 700.
  */
 @font-face {
 	font-family: 'IBM Plex Sans Variable';

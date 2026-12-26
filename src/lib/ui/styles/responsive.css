@@ -1,16 +1,5 @@
 /* Breakpoint overrides and motion preferences. Loaded last so it can override the parts above. */
 
-/* Too narrow for two columns, so the panel stacks under the editor as the grid's
-   third row (`Workspace.svelte` folds the grid; `RightPanel.svelte` moves the
-   panel's scroll port). The column itself is shared, so its placement is here. */
-@media (max-width: 68rem) {
-	.right-panel {
-		grid-row: 3;
-		border-top: 0;
-		border-left: 0;
-	}
-}
-
 /*
  * The transport rides the top of the software keyboard.
  *
@@ -67,12 +56,6 @@
 	   Reopening restores visibility synchronously so the selected tab can focus. */
 	.right-panel[aria-hidden='true'] {
 		transition: visibility var(--duration-slow);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.right-panel {
-		transition-property: none;
 	}
 }
 
