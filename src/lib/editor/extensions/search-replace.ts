@@ -542,6 +542,8 @@ class FindPanel implements Panel {
 	}
 
 	private keydown(event: KeyboardEvent): void {
+		// Safari sends the Enter that accepts a candidate after compositionend, as 229.
+		if (event.isComposing || event.keyCode === 229) return;
 		if (runScopeHandlers(this.view, event, 'search-panel')) {
 			event.preventDefault();
 		} else if (event.key === 'Enter' && event.target === this.find) {

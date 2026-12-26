@@ -196,6 +196,21 @@ describe('find and replace', () => {
 		expect(handle.getSnapshot().text).toBe('Song one\nEcho two\nEcho three');
 	});
 
+	it('leaves the Enter that accepts an IME candidate to the IME', async () => {
+		const handle = await mount();
+		openFind();
+		await page.getByRole('textbox', { name: 'Find' }).fill('echo');
+		const replace = page.getByRole('textbox', { name: 'Replace with' });
+		await replace.fill('Song');
+
+		replace
+			.element()
+			.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+			);
+		expect(handle.getSnapshot().text).toBe('Echo one\nEcho two\nEcho three');
+	});
+
 	// `Replace all` hides itself once nothing matches, and a hidden control drops
 	// its focus onto the page, where Escape no longer closes the bar.
 	it('hands focus to Find when a replace command removes itself', async () => {
