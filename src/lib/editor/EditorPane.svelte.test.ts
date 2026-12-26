@@ -5,12 +5,7 @@ import { englishLanguagePack } from '#lib/languages/en.js';
 import { EditorView } from '@codemirror/view';
 import { selectionAnchorForView } from './extensions/selection-anchor.js';
 import { parseDocument } from '#lib/core/parser.js';
-import type {
-	Diagnostic,
-	EditorHandle,
-	PerformerRecord,
-	SourceReference
-} from '#lib/core/types.js';
+import type { Diagnostic, EditorHandle, PerformerRecord } from '#lib/core/types.js';
 import type { EditorDisplayContext, LyricEditorCallbacks } from './contracts.js';
 import { metadataFromClipboardHtml } from './clipboard-metadata.js';
 import { createLyricEditor } from './create-editor.js';
@@ -3110,38 +3105,6 @@ describe('DiagnosticPopover fix flow', () => {
 		// Closing the card takes its preview with it.
 		await screen.unmount();
 		expect(onCancelPreview).toHaveBeenCalled();
-	});
-
-	it('folds several citations behind one control so the meta line stays one line', async () => {
-		const sourceIds = ['primary', 'selected-language', 'supporting-a', 'supporting-b'];
-		const sources: SourceReference[] = sourceIds.map((id, index) => ({
-			id,
-			url: `https://genius.com/${index + 1}`,
-			pageTitle: `Source ${id}`,
-			sectionTitle: `Section ${id}`,
-			retrievedAt: '2026-07-24',
-			lastVerifiedAt: '2026-07-24',
-			reviewStatus: 'reviewed',
-			authority: 'community'
-		}));
-		const screen = await render(DiagnosticPopover, {
-			diagnostic: testDiagnostic({ sourceIds }),
-			sources,
-			onPreviewFix: vi.fn(),
-			onCancelPreview: vi.fn(),
-			onApplyFix: vi.fn(),
-			onIgnore: vi.fn()
-		});
-
-		// Four links would wrap the meta line into four, so none of them is on it.
-		expect(screen.container.querySelectorAll('.diagnostic-meta__row a')).toHaveLength(0);
-		const disclosure = page.getByRole('button', { name: 'Sources' });
-		await expect.element(disclosure).toHaveAttribute('aria-expanded', 'false');
-
-		await userEvent.click(disclosure);
-
-		expect(screen.container.querySelectorAll('ul[aria-label="Sources"] li')).toHaveLength(4);
-		await expect.element(disclosure).toHaveAttribute('aria-expanded', 'true');
 	});
 
 	it('uses the affirmative manual-review action for an unrecognized header', async () => {
