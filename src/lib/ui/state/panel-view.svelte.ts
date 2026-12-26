@@ -62,7 +62,7 @@ interface PanelViewDependencies {
 	onIgnoredDiagnosticsChange?: () => void;
 }
 
-interface PanelView {
+export interface PanelView {
 	readonly activeTab: RightPanelTab;
 	readonly activeDiagnosticKey?: string;
 	readonly activeDiagnosticRange?: TextRange;

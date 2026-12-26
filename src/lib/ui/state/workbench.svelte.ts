@@ -8,12 +8,10 @@ import { parseDocument } from '#lib/core/parser.js';
 import { describeLrc, looksLikeLrc, readLrc, type LrcReading } from '#lib/core/read-lrc.js';
 import { extractCompletePerformers } from '#lib/performers/import.js';
 import type {
-	AtomicDocumentEdit,
 	AutosaveController,
 	AutosaveStatus,
 	CompareBaselineRecord,
 	Diagnostic,
-	DiagnosticFix,
 	DraftRecord,
 	DraftRepository,
 	DraftSummary,
@@ -26,7 +24,6 @@ import type {
 	RuleSetManifest,
 	SectionLink,
 	DraftIgnoreStore,
-	Severity,
 	SourceReference,
 	TextRange
 } from '#lib/core/types.js';
@@ -46,11 +43,7 @@ import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
 import type { FeedbackState } from './feedback.svelte.js';
 import { createFeedbackState } from './feedback.svelte.js';
-import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
-import type { Decision } from '#lib/diagnostics/decisions.js';
-import type { FixBatchScope, LinkedPlaces } from '#lib/diagnostics/fix-batch.js';
-import type { FixOrigin, FixReceipt } from '#lib/diagnostics/fix-receipt.js';
-import type { RightPanelTab } from './panel-view.svelte.js';
+import type { PanelView, RightPanelTab } from './panel-view.svelte.js';
 import { createPanelView } from './panel-view.svelte.js';
 import { replacedWholeDocument } from './whole-document.js';
 import type { RosterMergeSuggestion } from './roster-store.svelte.js';
@@ -178,7 +171,16 @@ export interface ExportUpdate {
 	merged?: ExportMerge;
 }
 
-export interface WorkbenchController {
+export interface WorkbenchController extends Omit<
+	PanelView,
+	| 'refreshIgnoredDiagnostics'
+	| 'adoptSnapshot'
+	| 'leadAfterFix'
+	| 'retryFixPreview'
+	| 'leadOnNextSnapshot'
+	| 'armLeadReveal'
+	| 'revealLead'
+> {
 	applyClipboardReview(): boolean;
 	dismissClipboardReview(): void;
 	readonly requestedSection: { id: string; origin: 'editor' | 'review' } | undefined;
@@ -292,20 +294,6 @@ export interface WorkbenchController {
 	readonly recentLanguages: readonly string[];
 	readonly performers: readonly PerformerRecord[];
 	readonly nextPerformerOrder: number;
-	readonly activeTab: RightPanelTab;
-	readonly activeDiagnosticKey?: string;
-	readonly activeDiagnosticRange?: TextRange;
-	readonly severityFilter: readonly Severity[];
-	readonly unignoredDiagnostics: readonly Diagnostic[];
-	readonly visibleDiagnostics: readonly Diagnostic[];
-	readonly unignoredDecisions: readonly Decision[];
-	readonly reviewDecisions: readonly Decision[];
-	readonly bulkFixPlan: BulkFixPlan;
-	/** Whether the bulk strip keeps its slot after its own press emptied it. */
-	readonly bulkFixHeld: boolean;
-	readonly ignoredDiagnosticKeys: readonly string[];
-	readonly ignoredDiagnosticMatches: ReadonlyMap<string, string>;
-	diagnosticRowKey(diagnostic: Diagnostic): string;
 	readonly ignoredDiagnosticCount: number;
 	readonly saveStatus: AutosaveStatus;
 	/** The Compare dialog's stored baseline for the current draft, if any. */
@@ -389,7 +377,6 @@ export interface WorkbenchController {
 	clearLineAnchors(): void;
 	/** Save this draft's line timings as a timed-lyrics file a player can read. */
 	exportTimedLyrics(format: TimedLyricsFormat): void;
-	setActiveTab(tab: RightPanelTab): void;
 	/**
 	 * Whether Harper, the English grammar proofreader, runs alongside the reviewed
 	 * rules. A preference rather than a per-finding ignore because it is a stance
@@ -413,52 +400,10 @@ export interface WorkbenchController {
 	 * A Musixmatch draft always does; a Genius draft follows the preference.
 	 */
 	readonly showsFormatTools: boolean;
-	toggleSeverity(severity: Severity): void;
-	/** Draw Review's rows in rank order again, after Review was hidden and is shown again. */
-	releaseReviewOrder(): void;
 	setTitle(title: string): Promise<void>;
 	setLanguage(language: string): boolean;
 	undo(): void;
 	redo(): void;
-	navigateToDiagnostic(
-		diagnostic: Diagnostic,
-		options?: { focus?: boolean; range?: TextRange }
-	): void;
-	/** Mark a diagnostic's card without moving the editor to it. */
-	highlightDiagnostic(diagnostic: Diagnostic): void;
-	chooseSectionHeader(diagnostic: Diagnostic): void;
-	canAssignDiagnosticPerformers(diagnostic: Diagnostic): boolean;
-	assignDiagnosticPerformers(diagnostic: Diagnostic): void;
-	linkDiagnosticSections(diagnostic: Diagnostic): void;
-	previewFix(diagnostic: Diagnostic, fix: DiagnosticFix): void;
-	clearFixPreview(): void;
-	applyFix(diagnostic: Diagnostic, fix: DiagnosticFix, from?: FixOrigin): void;
-	fixBatchSize(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): number;
-	/** How section links tie the lines a row lists, for this fix. */
-	fixBatchLinks(fix: DiagnosticFix, places: readonly Diagnostic[]): LinkedPlaces;
-	fixBatchEdit(
-		diagnostic: Diagnostic,
-		fix: DiagnosticFix,
-		scope?: FixBatchScope
-	): AtomicDocumentEdit | undefined;
-	previewFixBatch(diagnostic: Diagnostic, fix: DiagnosticFix, scope?: FixBatchScope): void;
-	applyFixBatch(
-		diagnostic: Diagnostic,
-		fix: DiagnosticFix,
-		scope?: FixBatchScope,
-		from?: FixOrigin
-	): void;
-	/** What the last fix wrote, until the next edit. See the panel view. */
-	readonly fixReceipt: FixReceipt | undefined;
-	undoFixReceipt(): void;
-	/** Draw the whole bulk fix in the lyrics while its button is reached for. */
-	previewBulkFix(): void;
-	endBulkFixPreview(): void;
-	applyBulkFix(): void;
-	ignoreDiagnostic(diagnostic: Diagnostic): void;
-	/** Store an acceptance already answered elsewhere; see `PanelView`'s own doc. */
-	recordAcceptedOccurrence(key: string): void;
-	restoreDiagnostic(diagnosticKey: string): void;
 	copyCanonical(): Promise<boolean>;
 	pasteLyrics(): Promise<void>;
 	insertUnknownMarker(): void;
