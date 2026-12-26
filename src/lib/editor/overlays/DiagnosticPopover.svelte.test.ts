@@ -73,7 +73,7 @@ describe('DiagnosticPopover button tiers', () => {
 		expect(fix!.classList.contains('button')).toBe(true);
 		expect(fix!.classList.contains('button--contrast')).toBe(true);
 
-		// Exactly the controls.css recipe. The scoped `button.apply` copy is gone.
+		// Exactly the controls.css recipe.
 		const fixStyle = getComputedStyle(fix!);
 		withContrastProbe((probe) => {
 			expect(fixStyle.backgroundColor).toBe(probe.backgroundColor);
@@ -106,7 +106,6 @@ describe('DiagnosticPopover button tiers', () => {
 		});
 
 		// Close is a reversible dismissal: quiet tier, so no border and no fill.
-		// The old hand-rolled bordered box is gone.
 		const close = document.querySelector<HTMLElement>('.diagnostic-actions__close');
 		expect(close).not.toBeNull();
 		expect(close!.textContent?.trim()).toBe('Close');

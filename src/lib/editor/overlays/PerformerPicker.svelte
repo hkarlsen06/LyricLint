@@ -34,11 +34,8 @@
 		prompt?: string;
 		/**
 		 * Which step of a multi-step flow this is, 1-based, and how many there
-		 * are. Drawn as a bar under the question rather than written into it: the
-		 * `· 1 of 2` the prompt used to carry was four words of chrome on the one
-		 * line of this card that has something to ask, and it changed the
-		 * question's width at every step. Both are omitted for a single-step
-		 * prompt, which then draws no bar at all.
+		 * are. Drawn as a bar under the question; both are omitted for a
+		 * single-step prompt.
 		 */
 		step?: number;
 		stepCount?: number;
@@ -199,12 +196,7 @@
 		allowRemoval && removalAvailable && initialSelectedIds.length > 0
 	);
 	const removalUnavailable = $derived(allowRemoval && removalSelected && !canRemoveFormatting);
-	/*
-	 * The action's label and its tier are one decision read once, rather than the
-	 * same three-branch ternary written out in the markup and again in a class.
-	 * Two copies of this would disagree the first time a branch moved, and the
-	 * one that drifted would be the tier, which is invisible in a diff.
-	 */
+	// Label and tier come from one decision, so they cannot drift.
 	const showsRemoval = $derived(removalSelected && allowRemoval);
 	const showsEmptyAnswer = $derived(
 		!showsRemoval && selectedIds.length === 0 && emptyApplyLabel !== undefined
@@ -313,15 +305,9 @@
 	}
 
 	// Roving tabindex leaves a single tab stop in the roster, so a plain Tab
-	// would land on the workbench behind this card while it stays open. The
-	// keyboard would then drive the page, not the picker. Cycle within instead;
-	// Escape and Apply remain the ways out.
-	//
-	// That containment is why the card is a `dialog` and not the `toolbar` it was
-	// announced as. A toolbar's whole convention is that Tab leaves it, so the
-	// keyboard was promised an exit this card does not give, and nothing else
-	// named the two it does, since the `↵` glyph is `aria-hidden`. A dialog is
-	// what a surface that holds the keyboard until it is answered actually is.
+	// would land on the workbench while this card stays open. Cycle within
+	// instead; Escape and Apply are the ways out. A card that holds the keyboard
+	// until answered is why the role is `dialog` and not `toolbar`.
 	function tabStops(): HTMLElement[] {
 		const rosterStop = adding ? addInput : chipButtons()[activeIndex];
 		return [
@@ -734,14 +720,9 @@
 		</div>
 		<div class="actions">
 			<!--
-				The empty answer steps down a tier. `Skip` is a real answer (the
-				rest of the section can be named later), but it is not the one this
-				card is asking for, and the contrast tier is how a surface says
-				"this is what you came to press". Left contrast, the loudest control
-				on the card was advertising *not* answering the question. Bordered
-					is the middle tier, so it stays plainly clickable without being
-					encouraged. When available, Add voice carries the contrast tier until
-					a named answer is ready and Apply takes it.
+				The empty answer (`Skip`) drops to the bordered tier because it is not
+				what the card asks for. `Add voice` carries the contrast tier until
+				Apply has a named answer.
 			-->
 			<button
 				type="button"
@@ -917,13 +898,8 @@
 		transform: none;
 	}
 
-	/* Every chip is always on screen. The roster used to be a scrollable track
-	   with a hidden bar and an edge fade, and a pre-selected chip scrolled past
-	   the edge was still part of what Apply would write, a joint assignment
-	   decided by state the card was not showing. This row is a ballot over a
-	   small closed set, not content to browse, so it wraps instead of scrolling
-	   and the card grows a line when the roster outgrows it. No overflow also
-	   means no clipping, so the focus rings need no reserved padding. */
+	/* The roster wraps and never scrolls, so no selected chip that Apply would
+	   write is hidden. No overflow also means focus rings need no padding. */
 	.roster {
 		display: flex;
 		flex-wrap: wrap;
@@ -953,26 +929,10 @@
 	}
 
 	/*
-	 * Selection is the chip's own colour, drawn as a border and a light fill.
-	 *
-	 * It used to be a check glyph appended after the name, which made a chip
-	 * change *width* when it was pressed, so choosing one performer shifted
-	 * every chip after it sideways, in a row the pointer is in the middle of
-	 * working along. The state is the whole control now rather than something
-	 * added to the end of it, and nothing in the row moves.
-	 *
-	 * The colour is the performer's own, because that is what it is for
-	 * everywhere else in this workbench: the dot on this chip, the bar in the
-	 * gutter, the name in the legend. A neutral accent here would have been the
-	 * one place a voice is picked without its identity on it.
-	 *
-	 * **It is not colour carrying the state, and that distinction is the reason
-	 * the fill is here at all.** What separates the two is a *fill against no
-	 * fill*, which is a lightness difference that survives a greyscale print;
-	 * the hue only says which performer. The border moves off
-	 * `--color-control-border` at the same time, so there are two cues, exactly
-	 * as `.filter-chip` carries two for its unpressed state. `aria-pressed`
-	 * carries it for anything that cannot see either.
+	 * Selection is the performer's own colour as border and fill, so nothing in
+	 * the row changes width. Fill against no fill survives greyscale, the border
+	 * leaving `--color-control-border` is the second cue, and `aria-pressed`
+	 * covers the rest.
 	 */
 	button.chip[aria-pressed='true'] {
 		border-color: var(--dot-color);
@@ -1102,22 +1062,10 @@
 	}
 
 	/*
-	 * A floor under the action, because its label changes underneath the pointer
-	 * that is about to press it.
-	 *
-	 * The two-voice flow rewrites this button three times without the user going
-	 * anywhere: `Next` on step one, then `Skip` while step two has nobody picked,
-	 * then `Apply` the moment somebody is. Each is a different width, and the
-	 * button is the last thing in the row, so the card's whole right edge stepped
-	 * in and out while the reader was working along the roster, and the target
-	 * moved between deciding to press it and pressing it.
-	 *
-	 * The floor is sized to the widest of those three rather than to the widest
-	 * label the component has. `Remove formatting` is far wider and simply exceeds
-	 * it, which is correct: a `min-width` that reserved room for a label this flow
-	 * never shows would leave the ordinary case sitting in a hand of empty pill.
-	 * `PerformerPicker.svelte.test.ts` measures the three against each other, since
-	 * the number is only right for as long as the labels and the type agree with it.
+	 * A floor that holds `Next`, `Skip` and `Apply` at one width, so the target
+	 * does not move under the pointer. It is sized to the widest of those three;
+	 * `Remove formatting` is wider and simply exceeds it.
+	 * `PerformerPicker.svelte.test.ts` measures the three.
 	 */
 	.actions button {
 		min-width: 5.25rem;

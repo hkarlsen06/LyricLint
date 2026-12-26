@@ -85,8 +85,7 @@ describe('PerformerPicker layout', () => {
 		expect(action!.classList.contains('button')).toBe(true);
 		expect(action!.classList.contains('button--contrast')).toBe(true);
 
-		// The recipe matches controls.css exactly. The drifted local copy
-		// (hover mixed toward transparent, pill silhouette) is gone.
+		// The recipe matches controls.css exactly.
 		const probe = document.createElement('button');
 		probe.className = 'button button--contrast';
 		document.body.append(probe);

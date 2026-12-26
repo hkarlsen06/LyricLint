@@ -10,7 +10,6 @@ describe('linkScopeLine', () => {
 		);
 	});
 
-	// The audit's case: the Outro changed and nothing on screen had named it.
 	it('names every section the answer also changes', () => {
 		expect(
 			linkScopeLine({ peers, reached: ['Chorus 2', 'Outro'], sectionOnly: false }, false)
