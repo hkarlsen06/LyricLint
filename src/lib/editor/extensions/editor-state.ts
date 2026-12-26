@@ -42,13 +42,9 @@ export const editorContextField = StateField.define<EditorDisplayContext | undef
 });
 
 /**
- * The parse the shell last pushed in, or a fresh one when it is stale.
- *
- * The context effect lands a beat behind the document, so a command that read
- * `editorContextField.parsed` unchecked would answer a question about the text
- * as it stood one keystroke ago. Every editor-side caller wants the same
- * fallback, and two spellings of "is this parse still current" would drift the
- * first time one of them learned about a new invalidation.
+ * The parse the shell last pushed in, or a fresh one when it is stale. The
+ * context effect lands a beat behind the document, so commands must not read
+ * `editorContextField.parsed` unchecked.
  */
 export function parsedDocumentForState(state: EditorState): ParsedDocument {
 	const memoized = parsedDocuments.get(state);

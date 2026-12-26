@@ -893,32 +893,16 @@ export function linkedPeerHeaders(
 /**
  * How far down two linked members a run may pair lines by position.
  *
- * `linkedFill` dates a repeat's lines from a peer's by index, and that
- * arithmetic assumes the two copies share a line structure, which the merge
- * model deliberately does not require: a chorus carrying a line its peer lacks
- * is the shape the whole feature was rebuilt for. Every line at or after such a
- * difference pairs with the wrong peer line, and the time it would take is
- * plausible and wrong by an amount nobody can see, the automatic anchor
- * stamp's failure, arriving through the link. Nothing downstream can catch it:
- * the derived times still increase, so the monotonicity guard passes.
+ * `linkedFill` pairs a repeat's lines with a peer's by index, but copies may
+ * differ in line structure. Past such a difference each line takes a wrong time
+ * that is still monotonic, so no guard catches it. Pairing is safe up to the
+ * first divergent run containing a line break, in either member; word-level
+ * differences pair on. It realigns the current text rather than reading stored
+ * intent, so records saved without runs are covered.
  *
- * A shared run is byte-identical in every member by construction, so pairing is
- * provably safe up to the first divergent run that moves a line boundary, one
- * whose text, in either member, contains a line break. A word-level difference
- * (`my love` against `my friend`) moves nothing and pairs on, which is the
- * common case the fill must keep.
- *
- * It aligns the pair afresh rather than reading the stored runs, and that is
- * the semantics rather than caution. Stored intent is the mirror's question
- * (a mistake against a decision), and the fill is not asking it: what pairs a
- * line with a line is the text as it stands, and a record written without runs
- * (`{ lines: [...] }`, every draft from before differences existed) describes
- * exactly the group this most needs to be true of.
- *
- * Returns each member's own document position for that run's start: line starts
- * strictly *before* it pair one-to-one. `Infinity` where nothing in either copy
- * moves a line boundary, and `undefined` where the pair's shape cannot be
- * described at all, which is a peer no fill should trust.
+ * Returns a document position per member (lines starting strictly before them
+ * pair), `Infinity` when every line does, or `undefined` when no fill should
+ * trust that peer.
  */
 export function linePairingLimits(
 	state: EditorState,
@@ -1488,18 +1472,9 @@ function winningWording(
 /**
  * Tie these sections together, keeping every word they already disagree on.
  *
- * This is the correction the whole feature turned on. A group used to be one
- * body repeated, so linking meant overwriting every copy from the one in front
- * of the user, which made a chorus that differed by a single line unlinkable,
- * because the only offer on the table destroyed the difference the user meant
- * to keep. Linking now writes nothing at all by default: `alignBodies` works
- * out which words the copies already share, those become the shared runs, and
- * everything else is set aside as each copy's own.
- *
- * Making copies agree is still available and is now expressed in the same call:
- * `keepDifferent[i] === false` collapses difference `i` to one wording, so
- * the destructive act is something the user asks for per difference rather than
- * the price of linking at all.
+ * Linking writes nothing by default: `alignBodies` finds the shared runs and
+ * the rest stays each copy's own. `keepDifferent[i] === false` collapses
+ * difference `i` to one wording.
  */
 export function linkSections(view: EditorView, choice: SectionLinkChoice): number {
 	const { headers } = choice;

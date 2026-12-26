@@ -113,9 +113,8 @@ function replacementAt(state: EditorState, match: MatchRange): string {
  * unchanged. Replacement commands stay in the search panel rather than
  * repeating a button beside each match.
  *
- * It has its own field rather than borrowing `fixPreviewField`, because that slot
- * is handed back and forth between the diagnostic card and the popover and a
- * third owner would clear whichever of them is open.
+ * It is drawn by its own plugin rather than through `fixPreviewField`, whose
+ * slot the diagnostic card and popover share: a third owner would clear them.
  *
  * The removal carries no wash of its own: the match already has a highlight
  * saying where it is, and a second fill over the first is two marks for one fact.
@@ -734,11 +733,8 @@ const searchReplaceTheme = EditorView.theme({
 		outlineOffset: 'var(--focus-ring-offset)'
 	},
 	/*
-	 * A match is not a finding. The old wash was `--color-warning-soft`, which is
-	 * the warning severity's own color: a yellow band over lyric text in a linter
-	 * means the linter said something about it. Matches take the accent instead,
-	 * and the one the reader is on is marked the way this editor marks everything
-	 * else: an underline, not a second fill.
+	 * A match is not a finding, so it takes the accent, not a severity color. The
+	 * current match is underlined rather than filled a second time.
 	 */
 	'.cm-content .cm-searchMatch': {
 		borderRadius: 'var(--radius-xs)',

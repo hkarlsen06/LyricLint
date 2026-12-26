@@ -537,9 +537,7 @@ export const performerDecorationTheme = EditorView.baseTheme({
 		background: 'var(--ll-performer-solid)',
 		// The document's own type, not a UI rung: the inset above is the leading
 		// either side of one lyric line, so both halves of the subtraction have to
-		// resolve against the size the lines are actually set in. This was
-		// `--font-size-md`, which only agreed while the editor happened to sit on
-		// the same rung.
+		// resolve against the size the lines are actually set in.
 		fontSize: 'var(--font-size-editor)',
 		lineHeight: 'var(--line-height-editor)'
 	},

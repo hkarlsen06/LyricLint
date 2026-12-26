@@ -14,11 +14,8 @@ import { invisibleCharacterAt, invisibleCharacterPattern } from '#lib/core/invis
 
 /**
  * The glyph standing in for a character with no visible form of its own.
- *
- * This replaces the editor's previously unconfigured `highlightSpecialChars`,
- * so it is also asked to draw the control characters that extension handles by
- * default. Those keep CodeMirror's own placeholder: only the characters in the
- * shared table get the lyric-specific treatment.
+ * `highlightSpecialChars` also routes its default control characters here; those
+ * keep CodeMirror's placeholder, and only the shared table gets the lyric look.
  */
 function renderInvisible(
 	code: number,

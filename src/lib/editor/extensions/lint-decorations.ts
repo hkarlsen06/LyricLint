@@ -54,9 +54,6 @@ export function sortDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[
 	);
 }
 
-/**
- * Collapse only intersecting badges on the same physical line.
- */
 function isValidRange(range: TextRange, documentLength: number): boolean {
 	return (
 		Number.isSafeInteger(range.from) &&
@@ -432,9 +429,7 @@ function buildDecorations(
 		}
 	}
 
-	// Per the approved design, only lines carrying two or more diagnostics get a
-	// circled count badge at the end of the line; a single diagnostic keeps just
-	// its severity underline.
+	// Only lines with two or more diagnostics get a count badge.
 	const byLine = new Map<number, Diagnostic[]>();
 	for (const diagnostic of diagnostics) {
 		const line = state.doc.lineAt(diagnostic.from).number;
@@ -771,10 +766,8 @@ export const lintDecorationTheme = EditorView.baseTheme({
 		position: 'relative',
 		display: 'inline-block'
 	},
-	// A cluster count is a small tinted tag in the severity color, the way the
-	// Review chips draw a kind: tint, a hairline of the same hue and a tabular
-	// count. A filled disc read as a sticker on the line; this reads as a note
-	// the line carries, and still separates by hue and position at a glance.
+	// A cluster count is a tinted tag in the severity color, matching the Review
+	// chips.
 	'.ll-diagnostic-badge': {
 		boxSizing: 'border-box',
 		minWidth: '1.25rem',
@@ -797,9 +790,6 @@ export const lintDecorationTheme = EditorView.baseTheme({
 	'.ll-diagnostic-badge:hover': {
 		background: 'color-mix(in oklch, currentColor 26%, transparent)'
 	},
-	// `--ll-focus` was never defined anywhere, so this ring had been rendering in
-	// its literal fallback, an off-palette orange at a width the focus tokens
-	// did not control.
 	'.ll-diagnostic-badge:focus-visible': {
 		outline: 'var(--focus-ring-width) solid var(--color-focus)',
 		outlineOffset: 'var(--focus-ring-offset)'

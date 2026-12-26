@@ -8,25 +8,13 @@ import { setConversionStateEffect } from './conversion-effects.js';
 import { editorContextField, setEditorContextEffect } from './editor-state.js';
 
 /*
- * What an empty document says for itself.
+ * What an empty document says for itself: a ghost of two section headers around
+ * a line of guidance.
  *
- * The editor opened as a black field with a caret in it and nothing anywhere
- * naming what belonged there. This is the ghost of a correct transcription
- * standing in that space: two section headers around a line of guidance, so the
- * shape of the document (bracketed headers, a blank line between sections) is
- * legible before the first keystroke rather than after the first diagnostic.
- *
- * The headers are the selected language's own terms, because a header is
- * document content and the language picker is what decides it: under Norwegian
- * the ghost reads `[Vers 1]`, not a shape the linter would then complain about.
- * The line between them is the one piece of chrome here and stays English, as
- * the status bar does: it is the application talking, not the document.
- *
- * The whole thing is `aria-hidden`. A screen reader cannot see a ghost, and
- * announcing four fragments of it as though they were text would be worse than
- * saying nothing; the guidance reaches the accessible tree through the content
- * element's `aria-placeholder` instead, which is what a textbox has the
- * attribute for.
+ * The headers use the selected language's terms, because they are document
+ * content the linter judges. The guidance stays English, as application chrome.
+ * The ghost is `aria-hidden`; the guidance reaches the accessibility tree
+ * through the content element's `aria-placeholder`.
  */
 
 /** The English guidance line, also the accessible placeholder for the editor. */

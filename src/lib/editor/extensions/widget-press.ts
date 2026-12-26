@@ -5,9 +5,7 @@
  * here. The widgets that carry controls sit inside `.cm-content`, which is
  * `contenteditable`, and CodeMirror answers Enter and Space against the
  * document the press bubbles into: the line breaks, the activation never
- * happens, and the control reads as one the keyboard cannot press at all. That
- * is what the count badge's cluster menu and the `⇄` beside a linked header
- * both were.
+ * happens, and the control reads as one the keyboard cannot press at all.
  *
  * So the press is claimed at the element: prevented, and **stopped**, or Enter
  * still splits the line under the control that just answered it.

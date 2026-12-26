@@ -456,24 +456,6 @@ export function seatTimedLyrics(
 	return { unseated: lyrics.anchors.length - seated.length };
 }
 
-/**
- * A paste carrying our own flavor lands the text and its metadata; anything
- * else is handed back to CodeMirror untouched.
- *
- * The plain flavor is what is inserted (the HTML never reaches the document),
- * and the fragment's line count is checked against it first: a clipboard
- * manager that merged flavors from two copies would otherwise land timings
- * measured against somebody else's lines, and the honest answer to that is the
- * text alone, through the default path.
- *
- * A carried timing lands only where it still runs forward: pasting two timed
- * lines later into their own section would otherwise re-plant their earlier
- * moments behind a later anchor, and everything downstream reads anchors as
- * ordered. Timings that would arrive before the anchor above the paste or at
- * or past the anchor below it (or behind a carried timing before them) are
- * dropped while the words still land.
- */
-
 function conversionForPaste(state: EditorState): ConversionState | undefined {
 	const existing = conversionForState(state);
 	if (existing) return existing;
@@ -736,6 +718,16 @@ function noteForeignPaste(data: DataTransfer, view: EditorView): void {
 	});
 }
 
+/**
+ * A paste carrying our own flavor lands the text and its metadata; anything
+ * else is handed back to CodeMirror untouched.
+ *
+ * The plain flavor is what is inserted (the HTML never reaches the document),
+ * and the fragment's line count is checked against it first: a clipboard
+ * manager that merged flavors from two copies would otherwise land timings
+ * measured against somebody else's lines, and the honest answer to that is the
+ * text alone, through the default path.
+ */
 function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 	const data = event.clipboardData;
 	if (!data) return false;

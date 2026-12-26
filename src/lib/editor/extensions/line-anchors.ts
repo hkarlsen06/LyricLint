@@ -89,8 +89,7 @@ export const setLineAnchorsEffect = StateEffect.define<readonly LineAnchor[]>();
  *
  * Every anchor is deliberate (`Ctrl-Alt-M`, the column's own control, or a tap
  * in sync mode), so there is nothing to arbitrate: correcting a wrong time is
- * most of what all three are for. There used to be a second, automatic kind
- * that never overwrote, and the flag telling them apart went when it did.
+ * most of what all three are for.
  */
 export const anchorLineEffect = StateEffect.define<{ pos: number; time: number }>();
 
@@ -277,11 +276,8 @@ interface LineAnchorState {
 }
 
 /**
- * `m:ss`, duplicated from the media player on purpose.
- *
- * The editor may not import from `#lib/ui` (it is the rule that keeps the
- * shell replaceable), and four lines of arithmetic is a cheaper price than the
- * dependency.
+ * `m:ss`, clamped at zero. Kept apart from the media player's `formatTime`,
+ * which prints a dash for a negative value.
  */
 export function formatAnchorTime(seconds: number): string {
 	const whole = Math.max(0, Math.floor(seconds));
@@ -321,10 +317,8 @@ function formatAnchorTimePrecise(seconds: number): string {
  * line), `Ctrl-Alt-M` (anchor it), and sync mode, all of which announce what they
  * did and need no aiming.
  *
- * Timestamp controls stay in the gutter, separate from lyric selection and
- * copy. The keyboard and sync paths above provide accessible equivalents.
- * Decorative widgets elsewhere, such as fix previews, must preserve the same
- * exact plain-text clipboard output; timestamps must never enter copied lyrics.
+ * Gutter controls and decorative widgets, such as fix previews, must keep the
+ * plain-text clipboard exact: timestamps must never enter copied lyrics.
  */
 class TimeGutterMarker extends GutterMarker {
 	constructor(
@@ -381,12 +375,7 @@ class TimeGutterMarker extends GutterMarker {
 			time.disabled = true;
 		} else {
 			if (this.current) time.classList.add('ll-time-value--current');
-			// Hundredths only while the pair is open. A column of `m:ss.cc` is a
-			// column of two digits nobody is reading. The resting job of this rail is
-			// to say where a line sits in the song, which whole seconds answer, but
-			// they are exactly what a quarter-second step needs on screen, and a press
-			// nothing answers reads as broken. So the precision arrives with the
-			// controls that spend it and leaves with them.
+			// Hundredths only while the pair is open (see `formatAnchorTimePrecise`).
 			time.textContent = this.adjusting
 				? formatAnchorTimePrecise(this.time)
 				: formatAnchorTime(this.time);
@@ -528,23 +517,11 @@ const seekKeystroke = mac ? '⌃⌥⏎' : 'Ctrl+Alt+Enter';
  * The control under a pointer event in the timestamp column, and what the
  * shared box should say about it.
  *
- * Delegated off the gutter rather than attached per cell, because the column
- * rebuilds whenever the playhead crosses a line: a listener pair tied to one
- * element would be orphaned mid-hover. These are the native `title`s the cells
- * used to carry, moved into the box every named control uses, plus the one fact
- * a `title` never held: the keystroke that does the same thing without aiming.
- * Everything is read off the element itself, never off editor state, so a hover
- * cannot disagree with the cell it is over.
- *
- * **The keystroke is named only on the caret's own line.** `Ctrl-Alt-Enter` and
- * `Ctrl-Alt-M` act on the line the caret is in, and a cell is any line the
- * pointer happens to cross, so on every other row the caption promised "the
- * keystroke that does the same thing" and delivered an action somewhere the
- * user was not looking, which was reported exactly that way. Hovering your own
- * line's cell is also the moment the disclosure is true *and* wanted: the
- * keyboard flow these keys serve is replay-and-restamp of the line being
- * worked on. `highlightActiveLineGutter` marks the row in every gutter, so the
- * class is the same field the commands answer from, read off the DOM.
+ * Delegated off the gutter, because cells rebuild as the playhead crosses lines
+ * and a per-element listener would be orphaned mid-hover. Everything is read off
+ * the element, never editor state. The keystroke is named only on the caret's
+ * own line, since `Ctrl-Alt-Enter` and `Ctrl-Alt-M` act there;
+ * `cm-activeLineGutter` (`highlightActiveLineGutter`) tracks the same line.
  */
 function onCaretLine(node: Element): boolean {
 	return node.closest('.cm-gutterElement')?.classList.contains('cm-activeLineGutter') === true;
@@ -1236,10 +1213,6 @@ function anchorPositions(anchors: RangeSet<AnchorValue>): { pos: number; time: n
  * Timing is part of the editor's history: one step per change, taken back by
  * the same `Ctrl-Z` that takes back a word.
  *
- * It used to ride effects that history never saw. A tap, a nudge and a cleared
- * time could not be undone at all, and the reflex that should have undone one
- * reverted the last *text* edit instead, wherever in the document that was.
- *
  * What a step remembers is the whole set as it stood before it, not the one
  * line it touched. A linked fill writes a section in one transaction, deleting
  * every timing empties the column, and an edit can erase a timed line or merge
@@ -1499,12 +1472,8 @@ const readingLineFraction = 1 / 3;
 /**
  * Park the line being timed at the reading line.
  *
- * Every advance targets the third, wherever the run started. It used to leave the
- * caret alone anywhere between the top and the reading line, so a run resumed
- * mid-song never came down to it: the caret just sat wherever the document
- * happened to be scrolled. Near the top of the document the browser clamps the
- * negative target away at zero, which is the behaviour that band was really
- * providing.
+ * Every advance targets the third; near the top of the document the browser
+ * clamps the negative target to zero.
  *
  * `scrollTo` rather than `scrollIntoView`, because CodeMirror's own scroll is a
  * nearest-edge nudge with no notion of a fixed reading position. Smooth, because
@@ -1957,12 +1926,9 @@ export const lineAnchorTheme = EditorView.baseTheme({
 		// a tight gap; an overlay bar (macOS, and any touch device) takes no layout
 		// space at all and paints over the last dozen or so pixels of the scrollport,
 		// where it also wins the press, so aiming at `+` scrubbed the document
-		// instead. The lane is the width the widest of those bars needs, which is the
-		// same answer `.rules__index` reaches from the other side: padding rather
-		// than `scrollbar-gutter`, because only padding is a lane an overlay bar can
-		// float in. It costs the document `--space-2` of width it did not spend
-		// before, and the lyric column is capped at `--measure-editor` anyway, so on
-		// anything but the narrowest pane it costs nothing at all.
+		// instead. The lane fits the widest of those bars. It is padding rather
+		// than `scrollbar-gutter`, because only padding is a lane an overlay bar
+		// can float in.
 		padding: 'var(--space-0-5) var(--space-4) 0 var(--space-2)',
 		gap: 'var(--space-1)',
 		// Top, not centre, because a gutter element is as tall as the block it
@@ -2045,11 +2011,8 @@ export const lineAnchorTheme = EditorView.baseTheme({
 		color: 'var(--color-text-muted)',
 		cursor: 'pointer'
 	},
-	// Three ways it shows, and the first is the one that makes it findable: the
-	// caret's own line always offers it. Hover alone meant the control existed only
-	// where the pointer happened to already be, which is nowhere until you know to
-	// look: a control discovered by hovering a blank column is a control nobody
-	// discovers. `highlightActiveLineGutter` is what puts the class here.
+	// The caret's own line always offers it, because a control found only by
+	// hovering is undiscoverable. `highlightActiveLineGutter` supplies the class.
 	'.cm-activeLineGutter .ll-time-action': {
 		visibility: 'visible'
 	},
@@ -2137,13 +2100,9 @@ export const lineAnchorTheme = EditorView.baseTheme({
 		// centring the time inside it lands the glyphs exactly one `--space-0-5`
 		// below the cell's top, which is where the line number's glyphs land too,
 		// pushed there by `lineNumbers`' hidden width spacer (a border-box element
-		// cannot be shorter than what it pads by). Stated in the cell's *own* `1lh`
-		// rather than the editor's type arithmetic, because the two columns are
-		// level by construction only while the offset is independent of the
-		// document's size: the old `font-size-editor × line-height` form was tuned
-		// to one rung and drifted the moment the editor's type moved. Stated as a
-		// height at all, rather than left to the content, or a wrapped row would
-		// centre the time in the whole block again.
+		// cannot be shorter than what it pads by). Stated in the cell's own `1lh`
+		// so the two columns stay level at any document size, and as a height so
+		// a wrapped row does not centre the time in the whole block.
 		height: 'calc(1lh + var(--space-0-5) + var(--space-0-5))',
 		gap: 'var(--space-1)',
 		alignItems: 'center',

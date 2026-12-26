@@ -8,19 +8,11 @@
 const hoverIntentDelay = 110;
 
 /**
- * The wait a pointer serves before something in the editor reveals itself.
+ * The wait before the severity underline or the line-end count badge reveals its
+ * surface.
  *
- * Every pointer route onto a surface shares this (the severity underline, the
- * count badge at the end of the line, and the `⇄` beside a linked header), so a
- * pointer crossing a crowded line meets one rule rather than a different one per
- * target. A marker that opened on the bare `pointerenter` was the odd one out:
- * a mouse flying across the document to reach the panel dragged a card open
- * behind it for every linked header it passed over.
- *
- * Arming is a no-op for the target already pending, which is what lets a pointer
- * that comes to a complete stop, emitting no further events at all, still open
- * the surface. Targets are compared by identity, so the value armed with has to
- * be stable for as long as the pointer is on the same thing.
+ * Arming the already pending target is a no-op, so a pointer that stops still
+ * opens it. Targets are compared by identity and must be stable.
  */
 export class HoverIntent<T> {
 	private pending?: T;

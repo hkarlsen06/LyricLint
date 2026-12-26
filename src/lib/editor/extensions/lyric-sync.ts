@@ -205,12 +205,10 @@ const appEdits = [
  * key are all named there, on any keyboard layout.
  *
  * **Every `input`, `delete`, `move` and `indent` event is the hands, except
- * the ones the app names as its own (`appEdits`).** It was the other way
- * round, a list of the events to refuse, and a list like that is only as long
- * as the commands somebody remembered: `Shift+Alt+ArrowDown` is
- * `input.copyline`, which was not on it, so the line was duplicated and the
- * run ended. An edit with no user event, an undo and a redo are not the hands
- * either.
+ * the ones the app names as its own (`appEdits`).** Matching by exclusion
+ * catches commands a list of refused events would miss (`Shift+Alt+ArrowDown`
+ * is `input.copyline`). An edit with no user event, an undo and a redo are not
+ * the hands either.
  */
 export function lyricSyncDirectEdit(transaction: Transaction): 'type' | 'edit' | undefined {
 	if (!transaction.docChanged) return undefined;
@@ -1245,22 +1243,12 @@ export function syncMoveTo(view: EditorView, pos: number): boolean {
 	const line = view.state.doc.lineAt(Math.min(Math.max(pos, 0), view.state.doc.length));
 	if (!isStampableLine(line, view.state.doc, profileForState(view.state))) return false;
 	view.dispatch({
-		// Armed, for the same reason a resumed run is: the press landed on a line
-		// that already has a time, so the next tap belongs to the one after it.
-		//
-		// It was disarmed once, on the reading that the press names the line the user
-		// wants timed, and that tap could not have timed anything. The seek goes to
-		// the pressed line's own stored anchor, so a tap against it can only rewrite
-		// the moment it just rewound to, to within the reaction it takes to make it:
-		// the caret does not move, the cell redraws the same `m:ss`, and the press
-		// reads as swallowed. Every tap after it then works, which is the shape this
-		// was reported in: one dead press per jump.
-		//
-		// A line whose time is actually wrong is not fixable that way either. Wrong
-		// late means the rewind starts *after* the line began, so its opening is gone
-		// before the tape is playing. Re-timing one line is `Ctrl-Alt-M` and the
-		// column's own ± pair; stepping back onto one is `Backspace`, which clears the
-		// anchor first and seeks to the line *before* it, so there is a run-up.
+		// Armed, as a resumed run is: the pressed line already has a time, and a
+		// tap against its own anchor would only rewrite the moment just rewound
+		// to, which reads as one dead press per jump. A late time cannot be
+		// fixed by tapping either, since the seek starts after the line began:
+		// that is `Ctrl-Alt-M`, the column's ± pair, or `Backspace`, which clears
+		// the anchor and seeks to the line before for a run-up.
 		effects: [
 			armEffect.of(true),
 			...(sync.until !== undefined ? [EditorView.scrollIntoView(line.from)] : [])
@@ -1334,13 +1322,11 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// **A run does not take typing, and says so where it can be seen.**
 		//
 		// A run is rhythmic pressing on the space bar with the eyes on the lyric,
-		// so the keys beside it get hit. Taking the character ended the run,
-		// paused the tape and left a stray letter at a line start, all on a press
-		// nobody meant; ignoring it in silence, which is what holding the document
-		// `EditorState.readOnly` once did, left the user typing at a line that
-		// would not take it with no sign of why. So the edit is refused, the run
-		// and the tape carry on, and the refusal is a sentence on both channels
-		// naming the control that ends the mode (`refuseEditEffect`, below).
+		// so the keys beside it get hit. A character taken would end the run,
+		// pause the tape and leave a stray letter, and `EditorState.readOnly`
+		// would drop the key with no sign why. So the edit is refused, the run and
+		// the tape carry on, and the refusal is said on both channels
+		// (`refuseEditEffect`, below).
 		//
 		// A filter, because the edit must not happen at all: no character, no
 		// moved caret, no history step. The transaction is replaced by one that
@@ -1374,10 +1360,8 @@ export function lyricSync(options: LyricSyncOptions): Extension {
 		// mode is on. Each command returns false when it is not, so the keys fall
 		// straight through to their usual owners the rest of the time.
 		//
-		// This is the whole of what keeps the run's keys out of the document, now
-		// that the document is not held read-only: while a run is under way each of
-		// these commands returns true down every path it has, so the key is
-		// answered here and its default never runs.
+		// While a run is under way each of these commands returns true down every
+		// path it has, so the key is answered here and its default never runs.
 		//
 		// **`Escape` is not here, and must not come back.** It plays and pauses,
 		// in a run exactly as outside one, through the window's transport
