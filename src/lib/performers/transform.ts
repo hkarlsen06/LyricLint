@@ -18,6 +18,7 @@ import type {
 	TextRange,
 	UnknownVoiceRequest
 } from '#lib/core/types.js';
+import { supportedSpans } from '#lib/core/lines.js';
 import { headerNameIsEmpty } from '#lib/core/parser.js';
 import { joinLegendGroups, serializeLegend, styleTags } from '#lib/serialization/genius-markup.js';
 import { allocateStyleSlot } from './allocation.js';
@@ -104,10 +105,6 @@ function sectionForRange(sections: readonly Section[], range: TextRange): Sectio
 
 function lineAtCaret(section: Section, offset: number): LyricLine | undefined {
 	return section.lines.find((line) => line.from <= offset && offset <= line.to);
-}
-
-function supportedSpans(line: LyricLine): SupportedStyleSpan[] {
-	return line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span));
 }
 
 function supportedStyleChains(section: Section): SupportedStyleSpan[][] {

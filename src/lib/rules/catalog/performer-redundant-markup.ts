@@ -4,7 +4,8 @@ import type {
 	RuleDefinition,
 	SupportedStyleSpan
 } from '#lib/core/types.js';
-import { diagnostic, supportedSpans } from './utils.js';
+import { supportedSpans } from '#lib/core/lines.js';
+import { diagnostic } from './utils.js';
 
 /** The card for one style closed and immediately reopened. */
 function joinFinding(

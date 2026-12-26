@@ -1,6 +1,6 @@
 import { scanAnnotations } from './annotations.js';
 import { parseLegend } from './legend.js';
-import { extractSectionStyleSpans } from './lines.js';
+import { extractSectionStyleSpans, trimmedRange } from './lines.js';
 import type {
 	AnnotationSpan,
 	EditorContext,
@@ -72,20 +72,6 @@ export function scanPhysicalLines(text: string): PhysicalLine[] {
 	}
 
 	return lines;
-}
-
-function trimmedRange(text: string, from: number, to: number): TextRange {
-	let trimmedFrom = from;
-	let trimmedTo = to;
-
-	while (trimmedFrom < trimmedTo && /\s/u.test(text[trimmedFrom] ?? '')) {
-		trimmedFrom += 1;
-	}
-	while (trimmedTo > trimmedFrom && /\s/u.test(text[trimmedTo - 1] ?? '')) {
-		trimmedTo -= 1;
-	}
-
-	return { from: trimmedFrom, to: trimmedTo };
 }
 
 /**

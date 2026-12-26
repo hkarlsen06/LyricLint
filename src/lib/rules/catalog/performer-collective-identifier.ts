@@ -8,7 +8,8 @@ import type {
 	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
-import { type CatalogLookup, diagnostic, isRosterName, trimmedRange } from './utils.js';
+import { trimmedRange } from '#lib/core/lines.js';
+import { type CatalogLookup, diagnostic, isRosterName } from './utils.js';
 
 /**
  * How much of the section a collective identifier claims to cover.

@@ -1,5 +1,6 @@
 import type { Diagnostic, RuleDefinition } from '#lib/core/types.js';
-import { diagnostic, replacementFix, supportedSpans, trimmedRange } from './utils.js';
+import { supportedSpans, trimmedRange } from '#lib/core/lines.js';
+import { diagnostic, replacementFix } from './utils.js';
 
 /**
  * Whether the `(` at `from` is matched by the `)` at `to - 1`, so the whole

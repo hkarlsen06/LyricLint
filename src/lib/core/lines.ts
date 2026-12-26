@@ -1,10 +1,28 @@
 import type {
+	LyricLine,
 	StyleSlot,
 	SupportedStyleSpan,
 	TextRange,
 	UnsupportedStyleSpan,
 	VoiceSpan
 } from './types.js';
+
+export function supportedSpans(line: LyricLine): SupportedStyleSpan[] {
+	return line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span));
+}
+
+/** The range with the whitespace at both of its ends left out. */
+export function trimmedRange(text: string, from: number, to: number): TextRange {
+	let start = from;
+	let end = to;
+	while (start < end && /\s/u.test(text[start] ?? '')) {
+		start += 1;
+	}
+	while (end > start && /\s/u.test(text[end - 1] ?? '')) {
+		end -= 1;
+	}
+	return { from: start, to: end };
+}
 
 interface SupportedWrapper {
 	slot: StyleSlot;

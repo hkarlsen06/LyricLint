@@ -5,6 +5,7 @@ import type {
 	StyleSlot,
 	TextRange
 } from './types.js';
+import { trimmedRange } from './lines.js';
 
 interface LocalRange {
 	from: number;
@@ -41,20 +42,6 @@ const LEGEND_WRAPPERS: readonly LegendWrapper[] = [
 		closingTag: '</b>'
 	}
 ];
-
-function trimRange(raw: string, range: LocalRange): LocalRange {
-	let from = range.from;
-	let to = range.to;
-
-	while (from < to && /\s/u.test(raw[from] ?? '')) {
-		from += 1;
-	}
-	while (to > from && /\s/u.test(raw[to - 1] ?? '')) {
-		to -= 1;
-	}
-
-	return { from, to };
-}
 
 function topLevelSeparatorOffsets(raw: string, range: LocalRange, separator: string): number[] {
 	const offsets: number[] = [];
@@ -133,8 +120,8 @@ function splitDifferentlyStyledAmpersand(raw: string, range: LocalRange): LocalR
 	const ampersands = topLevelSeparatorOffsets(raw, range, '&');
 
 	for (const ampersand of ampersands) {
-		const left = trimRange(raw, { from: range.from, to: ampersand });
-		const right = trimRange(raw, { from: ampersand + 1, to: range.to });
+		const left = trimmedRange(raw, range.from, ampersand);
+		const right = trimmedRange(raw, ampersand + 1, range.to);
 		if (left.from === left.to || right.from === right.to) {
 			continue;
 		}
@@ -160,10 +147,10 @@ function splitLegend(raw: string): LocalRange[] {
 	let segmentFrom = 0;
 
 	for (const comma of commaOffsets) {
-		commaSegments.push(trimRange(raw, { from: segmentFrom, to: comma }));
+		commaSegments.push(trimmedRange(raw, segmentFrom, comma));
 		segmentFrom = comma + 1;
 	}
-	commaSegments.push(trimRange(raw, { from: segmentFrom, to: raw.length }));
+	commaSegments.push(trimmedRange(raw, segmentFrom, raw.length));
 
 	return commaSegments
 		.filter((range) => range.from < range.to)

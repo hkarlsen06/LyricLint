@@ -5,7 +5,6 @@ import type {
 	ParsedDocument,
 	RuleContext,
 	RuleDefinition,
-	SupportedStyleSpan,
 	TextRange
 } from '#lib/core/types.js';
 
@@ -161,22 +160,6 @@ export function commonSpellingCheck(options: {
 			)
 		);
 	};
-}
-
-export function supportedSpans(line: LyricLine): SupportedStyleSpan[] {
-	return line.styleSpans.filter((span): span is SupportedStyleSpan => !('unsupported' in span));
-}
-
-export function trimmedRange(text: string, from: number, to: number): TextRange {
-	let start = from;
-	let end = to;
-	while (start < end && /\s/u.test(text[start] ?? '')) {
-		start += 1;
-	}
-	while (end > start && /\s/u.test(text[end - 1] ?? '')) {
-		end -= 1;
-	}
-	return { from: start, to: end };
 }
 
 /** A performer with this exact name outranks the word list: it is a real name. */
