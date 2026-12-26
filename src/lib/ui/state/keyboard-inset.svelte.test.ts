@@ -51,13 +51,7 @@ describe('trackKeyboardInset', () => {
 		stop();
 	});
 
-	/**
-	 * The gate is the *drop* in visible height, never a comparison against
-	 * `window.innerHeight`. What the layout viewport does when a keyboard opens
-	 * differs by engine and by version, and the first version of this shipped on
-	 * that assumption and did nothing at all on a real phone. A shrinking visual
-	 * viewport is the one thing that is true everywhere.
-	 */
+	/** The gate is the drop in visible height, never `window.innerHeight`. */
 	it('publishes the visible bottom edge once the viewport drops, and clears it again', async () => {
 		const viewport = stubViewport(800);
 		const stop = trackKeyboardInset();
@@ -115,13 +109,7 @@ describe('trackKeyboardInset', () => {
 		stop();
 	});
 
-	/**
-	 * Observed, not defensive: dismissing the iOS screenshot preview moved the
-	 * visible viewport and fired nothing, so the strip stayed pinned to where the
-	 * viewport had been and sat halfway down the keyboard. Anything the system
-	 * draws over the page can do this, so while a keyboard is up the tracker also
-	 * re-reads on a timer.
-	 */
+	/** A viewport can move without firing an event. */
 	it('corrects itself when the viewport moves and fires nothing', async () => {
 		const viewport = stubViewport(800);
 		const stop = trackKeyboardInset();

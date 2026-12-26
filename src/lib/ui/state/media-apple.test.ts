@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type {
-	AppleMusicEventMap,
-	AppleMusicInstance,
-	AppleMusicSource,
-	AppleMusicTimeEvent
-} from './media-apple.js';
+import type { AppleMusicEventMap, AppleMusicInstance, AppleMusicTimeEvent } from './media-apple.js';
 import {
 	appleMusicConfigured,
 	appleMusicTokenExpiry,
@@ -53,14 +48,8 @@ describe('parseAppleMusicSongId', () => {
 });
 
 /**
- * The load that never answers, and what it costs three surfaces away.
- *
- * MusicKit announces itself with a `musickitloaded` event, and an ad blocker, a
- * content policy or a stalled CDN leaves the script tag in the document and that
- * event unfired. With no timeout the promise is pending for the life of the page,
- * so `attachAppleMusicSong`'s `finally` never runs and `busy` stays true, which
- * is the same three-unrelated-faults presentation a blocked sign-in pop-up had,
- * arriving one step earlier.
+ * A blocked or stalled script leaves `musickitloaded` unfired, and without the
+ * timeout `busy` would stay true for the life of the page.
  */
 describe('loading MusicKit', () => {
 	it('rejects when the script never answers', async () => {
@@ -302,22 +291,14 @@ const songPayload = {
 	]
 };
 
-/** A source and the log of everything it reported, which is what a test reads. */
-interface BuiltSource {
-	source: AppleMusicSource;
-	events: ReturnType<typeof recorder>;
-}
-
-function build(
-	music: AppleMusicInstance,
-	rates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5]
-): BuiltSource {
+/** A source over the given MusicKit stub, with its events recorded. */
+function build(music: AppleMusicInstance) {
 	const events = recorder();
 	const source = createAppleMusicSource({
 		events,
 		music: async () => music,
 		playbackStates: async () => playbackStates,
-		rates,
+		rates: [0.5, 0.75, 1, 1.25, 1.5],
 		request: (async () =>
 			new Response(JSON.stringify(songPayload), {
 				headers: { 'content-type': 'application/json' }
@@ -576,11 +557,7 @@ describe('createAppleMusicSource', () => {
 		expect(source.time).toBe(38.2);
 	});
 
-	// The reported flash: skipping forward showed the target, dropped back to the
-	// line the skip started on, then went forward again. MusicKit emits a burst of
-	// stale events all carrying the pre-seek position, and an event tally alone
-	// spent its whole budget on that burst and released the hold before the seek
-	// had landed. The burst must be held through, however long it runs.
+	// A stale burst of any length must be held through, not counted toward giving up.
 	it('holds the target through the whole stale burst without flashing back', async () => {
 		const { instance, emit } = stubMusic();
 		const { source, events } = build(instance);
@@ -642,14 +619,8 @@ describe('createAppleMusicSource', () => {
 	});
 
 	/**
-	 * `time` is a reading, not a memory, and `liveTime()` is what a sync tap
-	 * stamps.
-	 *
-	 * Answered from the last `playbackTimeDidChange`, it was the same stale number
-	 * the mirror already held, so every anchor a run wrote was early by however
-	 * long had passed since that event, a different amount on every tap. On
-	 * playback that is a wash leading the vocal by a distance that changes line to
-	 * line, which is how it was reported.
+	 * `liveTime()` stamps sync taps, so a time read from the last event would
+	 * write every anchor early.
 	 */
 	it('reads the playhead live between time events', async () => {
 		const { instance, emit, advance } = stubMusic();
@@ -755,16 +726,8 @@ describe('createAppleMusicSource', () => {
 	});
 
 	/**
-	 * A queue built for the song the user has already moved off says nothing, and
-	 * claims nothing.
-	 *
-	 * `load` checks staleness after the instance and after the sign-in, and did
-	 * not after the queue, which is the longest await of the three. So a refused
-	 * queue for the outgoing song put `Apple Music would not queue that song.` on
-	 * a strip that had just attached a different one, and a queue that *succeeded*
-	 * late stamped `queuedAt` with the outgoing song's start time. That second one
-	 * is the quieter half: the next play then found `known !== queuedAt`, rebuilt
-	 * the queue nobody asked it to, and started the song a second time.
+	 * The queue is the longest await, so a superseded refusal stays silent, and a
+	 * late success must not stamp `queuedAt` or the song would restart.
 	 */
 	it('says nothing when a superseded queue is refused', async () => {
 		const queues = deferredQueues();
