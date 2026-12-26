@@ -112,11 +112,6 @@ describe('a request that never reaches the assistant', () => {
 	});
 });
 
-/**
- * The watchdog only ever fires against a wedged connection, so every test here
- * runs on virtual time. A real one would take three minutes to establish that
- * something did *not* happen.
- */
 it('preserves a ruleset mismatch as a distinct failure', async () => {
 	const fetcher = vi.fn(async () =>
 		Response.json(
@@ -136,6 +131,7 @@ it('preserves a ruleset mismatch as a distinct failure', async () => {
 	expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
+// Virtual time: a real watchdog run would take three minutes.
 describe('assistant answer stream inactivity', () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -370,12 +366,7 @@ describe('assistant answer streaming', () => {
 		expect(turn).toMatchObject({ kind: 'tool_calls', calls: [{ name: 'read_scribe' }] });
 	});
 
-	/**
-	 * NDJSON is newline-delimited, not newline-terminated. A stream whose last
-	 * line arrives without one used to leave a whole event (the `done` carrying
-	 * the quota) in the buffer, and the turn failed with the entire answer in
-	 * hand.
-	 */
+	// NDJSON is newline-delimited, so the final `done` line may arrive unterminated.
 	it('reads a final line that arrives without a trailing newline', async () => {
 		const events = [
 			{ type: 'start', requestId: 'req-tail', scope: 'general' },

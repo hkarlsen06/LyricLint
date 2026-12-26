@@ -872,12 +872,9 @@ export function createAssistantState(deps: AssistantDeps) {
 			isOpen = false;
 		},
 
-		// None of these three refuse on `toolSession` any more, and dropping that
-		// term unlocks exactly one state: a turn waiting on a decision. A round
-		// actually in flight is `busy`, which still refuses. A decision is not in
-		// flight: nothing is running, the record holds everything, and a session
-		// restored at boot would otherwise trap the panel in a conversation whose
-		// question the user no longer wants to answer.
+		// These three do not refuse on `toolSession`: a parked decision is not in
+		// flight (an in-flight round is `busy`), its record holds everything, and a
+		// session restored at boot would otherwise trap the panel in that chat.
 		async newChat(): Promise<void> {
 			if (busy || challengePending) return;
 			await initialize();

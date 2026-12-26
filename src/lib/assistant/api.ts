@@ -360,10 +360,8 @@ async function readAnswerStream(
 			}
 			if (done) break;
 		}
-		// NDJSON is newline-*delimited*, not newline-terminated: a stream whose
-		// last line arrives without one leaves a whole event (routinely the
-		// `done` that carries the quota) sitting in the buffer, so the answer
-		// failed as "did not finish" with every block of it already in hand.
+		// NDJSON is newline-delimited, not newline-terminated: the last line
+		// (routinely `done`, with the quota) may still be in the buffer.
 		const rest = buffer.trim();
 		if (rest) await consume(rest);
 	} catch (error) {
