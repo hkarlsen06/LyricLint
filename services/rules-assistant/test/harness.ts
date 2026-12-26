@@ -27,13 +27,13 @@ class FakeStorage implements QuotaStorage {
 }
 
 /** One request the Worker made to a counter, recorded for assertions. */
-export interface QuotaCall {
+interface QuotaCall {
 	name: string;
 	path: string;
 	body: Json | undefined;
 }
 
-export class FakeQuotaNamespace implements QuotaNamespace {
+class FakeQuotaNamespace implements QuotaNamespace {
 	readonly instances = new Map<string, QuotaCounter>();
 	readonly calls: QuotaCall[] = [];
 	idFromName(name: string): DurableObjectId {
@@ -61,7 +61,7 @@ export class FakeQuotaNamespace implements QuotaNamespace {
 }
 
 /** The Analytics Engine data point shape, as this suite reads it back. */
-export type MetricPoint = AnalyticsEngineDataPoint;
+type MetricPoint = AnalyticsEngineDataPoint;
 
 export function fakeRateLimit(succeed: () => boolean): RateLimit {
 	return { limit: vi.fn(async () => ({ success: succeed() })) };
@@ -98,7 +98,6 @@ export function makeEnv(
 
 export const RULE_ID = corpus.rules[0]!.id;
 export const SECOND_RULE_ID = corpus.rules[1]!.id;
-export const SOURCE_ID = corpus.sources[0]!.id;
 
 export function validAnswer(overrides: Partial<StructuredAnswer> = {}): StructuredAnswer {
 	return {

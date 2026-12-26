@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { createHandler } from '../src/index';
-import { corpus, corpusCatalog, createCorpusCatalog, type RulesCorpus } from '../src/corpus';
+import type { AssistantCorpus } from '../generated/rules-context';
+import { corpus, corpusCatalog, createCorpusCatalog } from '../src/corpus';
 import { goodTurnstile, makeEnv, makeRequest, providerReturning, requestBody } from './harness';
 
-function snapshot(label: string): RulesCorpus {
+function snapshot(label: string): AssistantCorpus {
 	return {
 		...corpus,
 		contentHash: `${label}-corpus`,
@@ -15,7 +16,7 @@ function snapshot(label: string): RulesCorpus {
 const previous = snapshot('previous');
 const candidate = snapshot('candidate');
 
-function answerFor(selected: RulesCorpus) {
+function answerFor(selected: AssistantCorpus) {
 	return {
 		scope: 'reviewed',
 		blocks: [

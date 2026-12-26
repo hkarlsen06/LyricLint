@@ -12,10 +12,8 @@ import { compatibleCorpora, legacyCorpusHash } from '../generated/release-corpor
 
 export { corpus };
 
-export type RulesCorpus = AssistantCorpus;
-
-export interface CorpusContext {
-	readonly corpus: RulesCorpus;
+interface CorpusContext {
+	readonly corpus: AssistantCorpus;
 	readonly ruleIds: ReadonlySet<string>;
 	readonly sourceIds: ReadonlySet<string>;
 }
@@ -28,7 +26,7 @@ export interface SupportedCorpus {
 }
 
 /** Only release-approved corpora can be selected. A request never supplies content. */
-export function createCorpusCatalog(corpora: readonly RulesCorpus[], legacyHash?: string) {
+export function createCorpusCatalog(corpora: readonly AssistantCorpus[], legacyHash?: string) {
 	const key = (profile: string, version: string, hash: string) =>
 		JSON.stringify([profile, version, hash]);
 	const contexts = new Map<string, CorpusContext>();

@@ -6,7 +6,7 @@
  * first and misses exactly when the corpus changes.
  */
 import { MAX_TOOL_ROUNDS, REQUEST_RULES } from './config';
-import type { RulesCorpus } from './corpus';
+import type { AssistantCorpus } from '../generated/rules-context';
 import type { AnswerRequest } from './schema';
 
 /**
@@ -349,7 +349,7 @@ Respond with the structured answer format only. Rules for it:
 
 export const CACHE_BREAKPOINT = '=== END OF STABLE CONTEXT, conversation follows ===';
 
-function corpusText(corpus: RulesCorpus): string {
+function corpusText(corpus: AssistantCorpus): string {
 	// The JSON artifact is already deterministic; serialize it whole so the
 	// cached prefix is exactly the committed corpus, nothing more or less.
 	return [
@@ -403,7 +403,7 @@ export function pruneHistory(messages: AnswerRequest['messages']): AnswerRequest
  * item the provider request marks with an explicit cache breakpoint, and it is
  * byte-identical for a given corpus.
  */
-export function developerPrompt(corpus: RulesCorpus): string {
+export function developerPrompt(corpus: AssistantCorpus): string {
 	const instructions =
 		corpus.profile === 'musixmatch'
 			? DEVELOPER_INSTRUCTIONS.replace('with Genius lyric', 'with Musixmatch lyric').replace(

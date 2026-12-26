@@ -507,11 +507,9 @@ export function createHandler(options: HandlerOptions = {}) {
 									timeout = setTimeout(() => providerController.abort(), MODEL.providerTimeoutMs);
 								};
 								try {
-									// One line per streamed answer: how long the model thought before
-									// its first visible token, and how many deltas followed. This is
-									// the number to look at before believing "streaming is broken":
-									// a late first delta with a fast tail is reasoning time, not a
-									// buffer (that diagnosis has been paid for once already).
+									// Logs time to first visible delta and the delta count. A late first delta with a
+									// fast tail is reasoning time, not buffering, while `cf-aig-skip-cache` is on
+									// (see `gatewayHeaders`).
 									let deltaCount = 0;
 									let firstDeltaAtMs: number | undefined;
 									let result = await provider(

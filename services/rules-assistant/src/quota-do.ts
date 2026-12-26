@@ -27,17 +27,17 @@ export interface BeginResult {
 	slot?: string;
 }
 
-export interface FinishBody {
+interface FinishBody {
 	slot: string;
 	/** USD this slot actually cost; booked whether or not the slot is still held. */
 	spendUsd?: number;
 }
 
-export interface CancelBody {
+interface CancelBody {
 	slot: string;
 }
 
-export interface PeekBody {
+interface PeekBody {
 	dailyLimit: number;
 }
 
@@ -96,7 +96,7 @@ export interface QuotaStorage {
 }
 
 /** What Cloudflare hands the constructor, in the one field this object reads. */
-export interface QuotaCounterState {
+interface QuotaCounterState {
 	storage: QuotaStorage;
 }
 
@@ -189,10 +189,8 @@ export class QuotaCounter implements DurableObject {
 			// SAFETY: /finish is reached only through this object's binding, carrying the slot
 			// token /begin minted for the caller and the spend that call settled at.
 			const body = payload as FinishBody;
-			// Spend is booked whether or not the slot is still here, so releasing
-			// the slot is an unconditional delete rather than the arm of a guard.
-			// A slot reclaimed as stale, or begun before the UTC day rolled, still
-			// cost the money it reports, and it went missing from every ledger.
+			// Spend is booked whether or not the slot is still here: a slot reclaimed as
+			// stale, or begun before the UTC day rolled, still cost what it reports.
 			state.spendUsd += Math.max(0, body.spendUsd ?? 0);
 			delete state.slots[body.slot];
 			await this.save(state);

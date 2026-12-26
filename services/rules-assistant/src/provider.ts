@@ -14,7 +14,8 @@ import {
 	MAX_TOOL_ARGUMENT_CHARS,
 	MODEL
 } from './config';
-import { corpus, type RulesCorpus } from './corpus';
+import type { AssistantCorpus } from '../generated/rules-context';
+import { corpus } from './corpus';
 import { ApiError } from './errors';
 import {
 	answerJsonSchema,
@@ -286,14 +287,11 @@ export function providerRequest(
 	messages: AnswerRequest['messages'],
 	safetyIdentifier: string,
 	tools: ToolAccess = 'none',
-	selectedCorpus: RulesCorpus = corpus
+	selectedCorpus: AssistantCorpus = corpus
 ): Omit<Anthropic.MessageCreateParamsNonStreaming, 'model' | 'stream'> {
 	const pruned = pruneHistory(messages);
-	// The history is walked in order rather than grouped by kind. Grouped, with every
-	// settled message and then every tool item, an instruction appended after the
-	// tool rounds arrived before them, so FINAL_ROUND_INSTRUCTION told the model
-	// its rounds were spent above the rounds it was talking about, and a repair
-	// prompt landed the same way.
+	// History is walked in order, so an instruction appended after the tool rounds
+	// (FINAL_ROUND_INSTRUCTION, a repair prompt) stays after them.
 	const history: Anthropic.MessageParam[] = [];
 	for (const message of pruned) {
 		if (message.role === 'assistant' && 'toolCalls' in message) {
@@ -466,7 +464,7 @@ export function createAnthropicProvider(
 	baseUrl: string,
 	anthropicApiKey: string,
 	gatewayToken: string,
-	selectedCorpus: RulesCorpus
+	selectedCorpus: AssistantCorpus
 ): AnswerProvider {
 	const client = new Anthropic({
 		baseURL: baseUrl,

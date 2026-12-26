@@ -23,8 +23,8 @@ import {
 } from './config';
 import { ApiError } from './errors';
 
-export const toolNames = ['read_scribe', 'propose_edits', 'manage_links', 'show_lyrics'] as const;
-export type ToolName = (typeof toolNames)[number];
+const toolNames = ['read_scribe', 'propose_edits', 'manage_links', 'show_lyrics'] as const;
+type ToolName = (typeof toolNames)[number];
 
 /** Anything `JSON.parse` yields and `JSON.stringify` accepts. What crosses this
  * service's two opaque seams (the provider's replay items and the tolerant
@@ -49,7 +49,7 @@ const anchorSchema = z
 	})
 	.strict();
 
-export const proposalSchema = z
+const proposalSchema = z
 	.object({
 		id: z.string().min(1),
 		anchor: anchorSchema,
@@ -67,7 +67,7 @@ export const proposeEditsArgumentsSchema = z
 	.strict();
 
 /** A proposal without a replacement: a place in the 'scribe worth pointing at. */
-export const referenceSchema = z
+const referenceSchema = z
 	.object({
 		// An empty exact is refused outright rather than left to the resolver: it
 		// only ever names an empty 'scribe, and there is nothing there to show.
@@ -153,7 +153,7 @@ function parseJson(value: string): Json | undefined {
 	}
 }
 
-export const wireToolCallSchema = z
+const wireToolCallSchema = z
 	.object({
 		callId: z.string().min(1),
 		name: z.enum(toolNames),
@@ -320,7 +320,7 @@ const wireToolCallMessageSchema = z
 		}
 	});
 
-export const wireMessageV2Schema = z.union([
+const wireMessageV2Schema = z.union([
 	z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1) }).strict(),
 	wireToolCallMessageSchema,
 	z.object({ role: z.literal('tool'), results: z.array(wireToolResultSchema) }).strict()

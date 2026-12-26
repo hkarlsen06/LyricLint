@@ -6,7 +6,7 @@ import {
 	type StructuredAnswer
 } from './schema';
 
-export interface AnswerBlockDoneEvent {
+interface AnswerBlockDoneEvent {
 	type: 'block_done';
 	kind: AnswerBlock['kind'];
 	ruleIds: string[];
@@ -175,7 +175,6 @@ export class IncrementalAnswerStream {
 			if (appendsOnly) {
 				const residual = block.text.slice(emitted.text.length);
 				if (residual) {
-					emitted.text = block.text;
 					this.emit({ type: 'text_delta', delta: residual });
 				}
 			}

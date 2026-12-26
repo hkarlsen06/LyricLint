@@ -10,10 +10,9 @@ export const LIMITS = {
 	/** Requests per minute per hashed IP (rate-limit binding). Keep room for
 	 * three independently active sessions behind one address. */
 	ipPerMinute: 90,
-	/** Requests per day per browser session (exact, Durable Object). Testing-
-	 * phase allowance: an agent turn is several requests, and the owner burned
-	 * the earlier 25 in one afternoon of testing. The spend caps below are the
-	 * real ceiling; tighten these counts again at launch. See the Rollout section of ../README.md. */
+	/** Requests per day per browser session (exact, Durable Object). Testing-phase
+	 * allowance (an agent turn is several requests); spend caps are the real ceiling.
+	 * Tighten at launch, see Rollout in ../README.md. */
 	sessionPerDay: 100,
 	/** Requests per day per hashed IP (exact, Durable Object). */
 	ipPerDay: 300,
