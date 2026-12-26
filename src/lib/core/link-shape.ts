@@ -432,16 +432,6 @@ export function bodiesAreSimilarEnoughToLink(
 	return bodySimilarity(left, right, options, true) >= MIN_LINK_SIMILARITY;
 }
 
-/** Whether a change sits wholly inside one divergent run, and is therefore its own. */
-export function holeContaining(
-	holes: readonly TextRange[],
-	from: number,
-	to: number
-): number | undefined {
-	const index = holes.findIndex((hole) => hole.from <= from && to <= hole.to);
-	return index < 0 ? undefined : index;
-}
-
 /**
  * The same span, in another member's body.
  *

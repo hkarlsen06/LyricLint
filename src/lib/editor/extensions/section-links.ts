@@ -35,7 +35,7 @@ import type {
 	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
-import { alignBodies, holeContaining, translateSpan } from '#lib/core/link-shape.js';
+import { alignBodies, translateSpan } from '#lib/core/link-shape.js';
 import { applyTextEdits } from '#lib/conversion/reconcile.js';
 import { narrowEdit } from '#lib/performers/transform.js';
 import {
@@ -1528,31 +1528,13 @@ function addDifference(members: MemberShape[], span: TextRange): boolean {
 	if (
 		relative.from < 0 ||
 		relative.to > source.body.to - source.body.from ||
-		relative.from > relative.to ||
-		holeContaining(source.holes, relative.from, relative.to) !== undefined
+		relative.from > relative.to
 	) {
 		return false;
 	}
-	let widenedFrom = relative.from;
-	let widenedTo = relative.to;
-	for (const hole of source.holes) {
-		if (hole.to >= widenedFrom && hole.from <= widenedTo) {
-			widenedFrom = Math.min(widenedFrom, hole.from);
-			widenedTo = Math.max(widenedTo, hole.to);
-		}
-	}
-	let firstHole = 0;
-	while (firstHole < source.holes.length && (source.holes[firstHole]?.to ?? 0) < widenedFrom) {
-		firstHole += 1;
-	}
-	let lastHole = firstHole;
-	while (lastHole < source.holes.length && (source.holes[lastHole]?.from ?? 0) <= widenedTo) {
-		lastHole += 1;
-	}
-	const widened = { from: widenedFrom, to: widenedTo, firstHole, lastHole };
-	if (widened.firstHole !== widened.lastHole) {
-		// The selection reached across a difference that is already there, so what
-		// it names is not one new run but a rewrite of several. Left alone.
+	const firstHole = source.holes.filter((hole) => hole.to < relative.from).length;
+	if ((source.holes[firstHole]?.from ?? Infinity) <= relative.to) {
+		// The span touches a difference that is already there. Left alone.
 		return false;
 	}
 	const sourceLength = source.body.to - source.body.from;
@@ -1562,7 +1544,7 @@ function addDifference(members: MemberShape[], span: TextRange): boolean {
 			: translateSpan(
 					{ holes: source.holes, length: sourceLength },
 					{ holes: member.holes, length: member.body.to - member.body.from },
-					widened
+					{ ...relative, firstHole, lastHole: firstHole }
 				)
 	);
 	// All or none. A run that landed in some copies and not others would leave the

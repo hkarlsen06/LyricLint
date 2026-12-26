@@ -3,7 +3,6 @@ import * as passages from './link-passages.js';
 import {
 	alignBodies,
 	bodiesAreSimilarEnoughToLink,
-	holeContaining,
 	linkBodySimilarity,
 	MIN_LINK_SIMILARITY,
 	translateSpan
@@ -276,11 +275,6 @@ describe('discovering copies by their shared lyrics', () => {
 describe('carrying an edit from one copy to another', () => {
 	const source = { holes: [{ from: 10, to: 17 }], length: 25 };
 	const peer = { holes: [{ from: 10, to: 15 }], length: 23 };
-
-	it('leaves an edit inside a difference where it was made', () => {
-		expect(holeContaining(source.holes, 12, 14)).toBe(0);
-		expect(holeContaining(source.holes, 2, 4)).toBeUndefined();
-	});
 
 	it('translates a span of shared text by measuring from the nearest difference', () => {
 		const span = { from: 20, to: 22, firstHole: 1, lastHole: 1 };
