@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { encodeHandoff } from '../src/lib/core/handoff.js';
+import { docText } from './format-fixture.js';
 
 const cityLights: string = JSON.parse(
 	readFileSync('scripts/fixtures/city-lights.json', 'utf8')
@@ -13,22 +14,6 @@ const opened = "Opened the linked lyrics as a new 'scribe.";
 
 function editor(page: Page): Locator {
 	return page.getByRole('textbox', { name: 'Lyrics editor' });
-}
-
-/** The CodeMirror document itself: the DOM flattens line breaks and draws badges. */
-function docText(page: Page): Promise<string | null> {
-	return page.evaluate(() => {
-		interface ContentHandle {
-			view: { state: { doc: { toString(): string } } };
-		}
-		interface ContentElement extends Element {
-			cmView?: ContentHandle;
-			cmTile?: ContentHandle;
-		}
-		const content = document.querySelector<ContentElement>('.cm-content');
-		const handle = content?.cmView ?? content?.cmTile;
-		return handle ? handle.view.state.doc.toString() : null;
-	});
 }
 
 function toasts(page: Page): Locator {

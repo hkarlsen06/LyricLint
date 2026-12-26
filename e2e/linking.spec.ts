@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { docText } from './format-fixture.js';
 
 // These cases exercise editing and history; normal-motion startup stays covered
 // by the desktop integration and CSP cases in lyriclint.spec.ts.
@@ -17,17 +18,7 @@ const original =
 	'[Chorus 1]\nHold on tight\nCarry me home\n\n[Verse]\nWalk with me\n\n[Chorus 2]\nHold on tighht\nCarry me home (Oh)';
 
 async function expectLyrics(page: Page, text: string): Promise<void> {
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				type Handle = { view: { state: { doc: { toString(): string } } } };
-				const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
-					'.cm-content'
-				);
-				return (content?.cmView ?? content?.cmTile)?.view.state.doc.toString();
-			})
-		)
-		.toBe(text);
+	await expect.poll(() => docText(page)).toBe(text);
 }
 
 async function openWorkspace(page: Page, text: string): Promise<void> {

@@ -1,15 +1,5 @@
-import { chooseFormat, enableMusixmatchTools, exportOutput } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools, exportOutput, docText } from './format-fixture.js';
 import { expect, test, type Page } from '@playwright/test';
-
-async function text(page: Page): Promise<string> {
-	return page.getByRole('textbox', { name: 'Lyrics editor' }).evaluate((element) => {
-		const node = element as HTMLElement & {
-			cmView?: { view: import('@codemirror/view').EditorView };
-			cmTile?: { view: import('@codemirror/view').EditorView };
-		};
-		return (node.cmView ?? node.cmTile)!.view.state.doc.toString();
-	});
-}
 
 // A cancelled beforeunload is not a reload, even if the old editor still has the words.
 async function freshReload(page: Page) {
@@ -36,10 +26,10 @@ test('native immediate reload preserves the pending words and selected lyric for
 	await editor.click();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.insertText(' tonight');
-	const before = await text(page);
+	const before = await docText(page);
 	expect(before).toContain('Silver moon tonight');
 	await freshReload(page);
-	expect(await text(page)).toBe(before);
+	expect(await docText(page)).toBe(before);
 });
 
 test('a failed local transaction retains the latest edit for a fresh reload', async ({ page }) => {
@@ -60,7 +50,7 @@ test('a failed local transaction retains the latest edit for a fresh reload', as
 	await page.keyboard.insertText(' tonight');
 	await expect(page.getByRole('img', { name: /^Autosave status: Save failed/u })).toBeAttached();
 	await freshReload(page);
-	expect(await text(page)).toBe('[Verse]\nSilver moon tonight');
+	expect(await docText(page)).toBe('[Verse]\nSilver moon tonight');
 });
 
 test('client navigation retains pending words before the page is reloaded elsewhere', async ({
@@ -99,7 +89,7 @@ test('client navigation retains pending words before the page is reloaded elsewh
 	await page.reload();
 	await page.goto('/workbench/');
 	await expect(editor).toBeVisible();
-	expect(await text(page)).toBe('[Verse]\nSilver moon tonight');
+	expect(await docText(page)).toBe('[Verse]\nSilver moon tonight');
 });
 
 test('failed departure recovery keeps the workbench accessible when an in-app exit is requested', async ({
@@ -146,7 +136,7 @@ test('failed departure recovery keeps the workbench accessible when an in-app ex
 		.getByRole('button', { name: 'Write', exact: true })
 		.click();
 	await expect(editor).toBeVisible();
-	expect(await text(page)).toBe('[Verse]\nSilver moon tonight');
+	expect(await docText(page)).toBe('[Verse]\nSilver moon tonight');
 });
 
 test('each draft restores its own format and lyrics after immediate reload', async ({ page }) => {
@@ -159,7 +149,7 @@ test('each draft restores its own format and lyrics after immediate reload', asy
 	await title.press('Enter');
 	await exportOutput(page, 'Musixmatch', 'Moon words');
 	await freshReload(page);
-	expect(await text(page)).toBe('[Verse]\nMoon words');
+	expect(await docText(page)).toBe('[Verse]\nMoon words');
 	await page.getByRole('button', { name: 'Document', exact: true }).click();
 	await page.getByRole('button', { name: "New 'scribe", exact: true }).click();
 	await chooseFormat(page, 'Musixmatch');
@@ -167,19 +157,19 @@ test('each draft restores its own format and lyrics after immediate reload', asy
 	await title.fill('Sun draft');
 	await title.press('Enter');
 	await freshReload(page);
-	expect(await text(page)).toBe('Sun words');
+	expect(await docText(page)).toBe('Sun words');
 	await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
 	await page.getByRole('button', { name: /^Moon draft/u }).click();
 	await expect(title).toHaveValue('Moon draft');
 	await freshReload(page);
 	await expect(page.getByRole('button', { name: 'Copy Genius', exact: true })).toBeVisible();
-	expect(await text(page)).toBe('[Verse]\nMoon words');
+	expect(await docText(page)).toBe('[Verse]\nMoon words');
 	await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
 	await page.getByRole('button', { name: /^Sun draft/u }).click();
 	await expect(title).toHaveValue('Sun draft');
 	await freshReload(page);
 	await expect(page.getByRole('button', { name: 'Copy Musixmatch', exact: true })).toBeVisible();
-	expect(await text(page)).toBe('Sun words');
+	expect(await docText(page)).toBe('Sun words');
 });
 
 test('a reload keeps an untouched new draft open instead of the last saved one', async ({
@@ -193,17 +183,17 @@ test('a reload keeps an untouched new draft open instead of the last saved one',
 	await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/u })).toBeAttached();
 	await page.getByRole('button', { name: 'Document', exact: true }).click();
 	await page.getByRole('button', { name: "New 'scribe", exact: true }).click();
-	await expect.poll(() => text(page)).toBe('');
+	await expect.poll(() => docText(page)).toBe('');
 
 	await freshReload(page);
-	expect(await text(page)).toBe('');
+	expect(await docText(page)).toBe('');
 	await freshReload(page);
-	expect(await text(page)).toBe('');
+	expect(await docText(page)).toBe('');
 
 	await editor.fill('Fresh words');
 	await expect(page.getByRole('img', { name: /^Autosave status: Saved locally/u })).toBeAttached();
 	await freshReload(page);
-	expect(await text(page)).toBe('Fresh words');
+	expect(await docText(page)).toBe('Fresh words');
 	await page.getByRole('button', { name: "Open saved 'scribes", exact: true }).click();
 	await expect(page.locator('.draft-list > li')).toHaveCount(2);
 });
@@ -231,5 +221,5 @@ test('malformed recovery is preserved with a visible alert and downloadable orig
 	expect(await page.evaluate(() => sessionStorage.getItem('lyriclint:departure:v2'))).toBe(raw);
 	await page.evaluate(() => sessionStorage.removeItem('lyriclint:departure:v2'));
 	await freshReload(page);
-	expect(await text(page)).toBe('[Verse]\nSaved original');
+	expect(await docText(page)).toBe('[Verse]\nSaved original');
 });

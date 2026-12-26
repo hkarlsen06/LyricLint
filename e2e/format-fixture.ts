@@ -3,6 +3,21 @@ import { conversionFixture } from '../src/lib/conversion/test-fixture.js';
 import { serializeScribe } from '../src/lib/scribe/format.js';
 import type { ProfileId } from '../src/lib/profiles/types.js';
 
+/**
+ * The canonical document, read from CodeMirror state: DOM text flattens line breaks and
+ * includes decoration widgets. Undefined while the editor is still mounting.
+ */
+export function docText(page: Page): Promise<string | undefined> {
+	return page.locator('.cm-content').evaluate((element) => {
+		// SAFETY: The mounted CodeMirror content owns these optional EditorView attachments.
+		const node = element as HTMLElement & {
+			cmView?: { view: import('@codemirror/view').EditorView };
+			cmTile?: { view: import('@codemirror/view').EditorView };
+		};
+		return (node.cmView ?? node.cmTile)?.view.state.doc.toString();
+	});
+}
+
 /** Import a real saved rich primary, retaining Genius annotations and sections. */
 export async function importPrimary(page: Page, text: string, profile: ProfileId = 'musixmatch') {
 	const conversion = conversionFixture(text, profile);
@@ -27,20 +42,7 @@ export async function importPrimary(page: Page, text: string, profile: ProfileId
 		mimeType: 'application/json',
 		buffer: Buffer.from(source)
 	});
-	await expect
-		.poll(() =>
-			page
-				.getByRole('textbox', { name: 'Lyrics editor', includeHidden: true })
-				.evaluate((element) => {
-					// SAFETY: The mounted CodeMirror content owns these optional EditorView attachments.
-					const node = element as HTMLElement & {
-						cmView?: { view: import('@codemirror/view').EditorView };
-						cmTile?: { view: import('@codemirror/view').EditorView };
-					};
-					return (node.cmView ?? node.cmTile)?.view.state.doc.toString();
-				})
-		)
-		.toBe(conversion.projectionText);
+	await expect.poll(() => docText(page)).toBe(conversion.projectionText);
 }
 
 /** Put a new empty draft in a format, whether the tray asks for it or offers the switch. */

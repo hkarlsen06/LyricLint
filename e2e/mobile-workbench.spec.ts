@@ -1,4 +1,4 @@
-import { enableMusixmatchTools, importPrimary, exportOutput } from './format-fixture.js';
+import { enableMusixmatchTools, importPrimary, exportOutput, docText } from './format-fixture.js';
 import { expect, test, type Page } from '@playwright/test';
 
 // Functional cases need the ready workspace. Keep the complete animated startup
@@ -16,17 +16,7 @@ async function openWorkspace(page: Page): Promise<void> {
 }
 
 async function expectLyrics(page: Page, text: string): Promise<void> {
-	await expect
-		.poll(() =>
-			page.evaluate(() => {
-				type Handle = { view: { state: { doc: { toString(): string } } } };
-				const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
-					'.cm-content'
-				);
-				return (content?.cmView ?? content?.cmTile)?.view.state.doc.toString();
-			})
-		)
-		.toBe(text);
+	await expect.poll(() => docText(page)).toBe(text);
 }
 
 async function replaceLyrics(page: Page, text: string): Promise<void> {

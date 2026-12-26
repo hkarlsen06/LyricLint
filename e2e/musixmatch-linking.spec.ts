@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
+import { chooseFormat, enableMusixmatchTools, docText } from './format-fixture.js';
 
 // These cases exercise editing and history, not the animated startup.
 test.use({ reducedMotion: 'reduce' });
@@ -25,16 +25,6 @@ type View = {
 	dispatch(spec: { selection: { anchor: number } }): void;
 	focus(): void;
 };
-
-async function lyrics(page: Page): Promise<string | undefined> {
-	return page.evaluate(() => {
-		type Handle = { view: { state: { doc: { toString(): string } } } };
-		const content = document.querySelector<HTMLElement & { cmView?: Handle; cmTile?: Handle }>(
-			'.cm-content'
-		);
-		return (content?.cmView ?? content?.cmTile)?.view.state.doc.toString();
-	});
-}
 
 /** Puts the caret after the `nth` occurrence of `word` and types. */
 async function typeAfter(page: Page, word: string, nth: number, text: string): Promise<void> {
@@ -62,7 +52,7 @@ async function musixmatchDraft(page: Page, text: string): Promise<void> {
 	await page.getByRole('button', { name: "New 'scribe", exact: true }).click();
 	await chooseFormat(page, 'Musixmatch');
 	await editor(page).fill(text);
-	await expect.poll(() => lyrics(page)).toBe(text);
+	await expect.poll(() => docText(page)).toBe(text);
 	// The fixture is a previous edit, not part of the actions being undone.
 	await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 600));
 }
@@ -104,7 +94,7 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	).toHaveText([/^Chorus 1\s*Line 1$/u, /^Chorus 2\s*Line 7$/u, /^Chorus 3\s*Line 13$/u]);
 	await expect(panel.getByText('3 choruses, 1 line differs')).toBeVisible();
 	await expect(panel.getByRole('checkbox')).toHaveCount(0);
-	await expect.poll(() => lyrics(page)).toBe(SONG);
+	await expect.poll(() => docText(page)).toBe(SONG);
 
 	// The rule above a section with a copy offers the link, and its review
 	// changes the chosen line and links in one undoable press.
@@ -115,7 +105,7 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	await review.getByRole('button', { name: 'Use Chorus 1 & 3 wording for line 2' }).click();
 	await review.getByRole('button', { name: 'Change 1 line and link', exact: true }).click();
 	await expect(review).toBeHidden();
-	await expect.poll(() => lyrics(page)).toBe(SAME);
+	await expect.poll(() => docText(page)).toBe(SAME);
 	await expect(linkedRules(page)).toHaveCount(3);
 	// The caret rests in the last chorus, whose rule says where a key would land.
 	await expect(editor(page).getByText('Linked', { exact: true })).toHaveCount(2);
@@ -130,8 +120,10 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	// A correction in one chorus reaches the others. The untagged verse under a
 	// linked chorus belongs to no section, so its twin is left alone.
 	await typeAfter(page, 'tight', 0, 'er');
-	await expect.poll(() => lyrics(page)).toBe(SAME.replaceAll('tight', 'tighter'));
+	await expect.poll(() => docText(page)).toBe(SAME.replaceAll('tight', 'tighter'));
 	await typeAfter(page, 'Radio', 0, 's');
-	await expect.poll(async () => (await lyrics(page))!.match(/Radios is playing/gu)?.length).toBe(1);
-	await expect.poll(async () => (await lyrics(page))!.match(/Radio is playing/gu)?.length).toBe(1);
+	await expect
+		.poll(async () => (await docText(page))!.match(/Radios is playing/gu)?.length)
+		.toBe(1);
+	await expect.poll(async () => (await docText(page))!.match(/Radio is playing/gu)?.length).toBe(1);
 });

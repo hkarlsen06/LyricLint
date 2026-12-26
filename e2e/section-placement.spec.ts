@@ -1,4 +1,4 @@
-import { importPrimary, exportOutput } from './format-fixture.js';
+import { importPrimary, exportOutput, docText } from './format-fixture.js';
 import { expect, test } from '@playwright/test';
 
 test.describe('retained placement at 390', () => {
@@ -9,16 +9,9 @@ test.describe('retained placement at 390', () => {
 		const genius = '[Verse]\nMy new song';
 		await page.goto('/workbench/');
 		const editor = page.getByRole('textbox', { name: 'Lyrics editor', includeHidden: true });
-		const lyrics = () =>
-			editor.evaluate((el) => {
-				const node = el as HTMLElement & {
-					cmView?: { view: import('@codemirror/view').EditorView };
-					cmTile?: { view: import('@codemirror/view').EditorView };
-				};
-				return (node.cmView ?? node.cmTile)!.view.state.doc.toString();
-			});
+		const lyrics = () => docText(page);
 		await importPrimary(page, source);
-		const before = await lyrics();
+		const before = (await lyrics())!;
 		await editor.evaluate((el) => {
 			const node = el as HTMLElement & {
 				cmView?: { view: import('@codemirror/view').EditorView };

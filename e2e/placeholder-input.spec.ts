@@ -1,14 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { chooseFormat } from './format-fixture.js';
-
-async function text(page: Page) {
-	return page.locator('.cm-content').evaluate((element) => {
-		const node = element as HTMLElement & {
-			cmTile?: { view: import('@codemirror/view').EditorView };
-		};
-		return node.cmTile?.view.state.doc.toString();
-	});
-}
+import { expect, test } from '@playwright/test';
+import { chooseFormat, docText } from './format-fixture.js';
 
 const passage =
 	'[Verse: Mira]\nThe [silver compass](123456) by the door\nHéllo 🌙 and café\nOther words stay exact\n\n[Chorus: Noor]\nHold the light\n\n[Chorus 2: Noor]\nHold the light';
@@ -33,14 +24,14 @@ test.describe('empty placeholder input at 1280', () => {
 			const write = page.getByRole('button', { name: 'Write', exact: true });
 			if (await write.isVisible()) await write.click();
 			await chooseFormat(page, 'Genius');
-			await expect.poll(() => text(page)).toBe('');
+			await expect.poll(() => docText(page)).toBe('');
 			await expect(page.locator('.ll-placeholder-line')).toHaveCount(4);
 			await editor.click();
 			const expected = passage + '\n'.repeat(trial % 3);
 			// Exercise Chromium's editing engine without injecting a model change.
 			// Bulk browser insertion is a regression probe, not a mobile IME proof.
 			await page.keyboard.insertText(expected);
-			await expect.poll(() => text(page)).toBe(expected);
+			await expect.poll(() => docText(page)).toBe(expected);
 		}
 	});
 });

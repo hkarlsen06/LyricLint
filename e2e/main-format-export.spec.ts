@@ -1,16 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator } from '@playwright/test';
-import { chooseFormat, enableMusixmatchTools } from './format-fixture.js';
-
-async function documentText(editor: Locator): Promise<string> {
-	return editor.evaluate((element) => {
-		const node = element as HTMLElement & {
-			cmView?: { view: import('@codemirror/view').EditorView };
-			cmTile?: { view: import('@codemirror/view').EditorView };
-		};
-		return (node.cmView ?? node.cmTile)!.view.state.doc.toString();
-	});
-}
+import { chooseFormat, enableMusixmatchTools, docText } from './format-fixture.js';
 
 interface PreparedExport {
 	editor: Locator;
@@ -54,7 +44,7 @@ for (const { width, primary } of [
 						'Independent export\nWith 2 old tickets and a folded map (Whatever)\n' +
 						'A long readable output line with words '.repeat(40);
 					await output.fill(edited);
-					await expect.poll(() => documentText(editor)).toBe(source);
+					await expect.poll(() => docText(page)).toBe(source);
 					const downloading = page.waitForEvent('download');
 					await page.getByRole('button', { name: 'Download .txt', exact: true }).click();
 					const path = await (await downloading).path();
@@ -90,7 +80,7 @@ for (const { width, primary } of [
 			async ({ page, preparedExport }) => {
 				const { editor, source, opener, output, edited } = preparedExport;
 				await page.reload();
-				await expect.poll(() => documentText(editor)).toBe(source);
+				await expect.poll(() => docText(page)).toBe(source);
 				await opener.click();
 				await expect(output).toHaveValue(edited);
 				await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -120,7 +110,7 @@ for (const { width, primary } of [
 				await expect(page.getByRole('textbox', { name: "'Scribe title", exact: true })).toHaveValue(
 					importedTitle
 				);
-				await expect.poll(() => documentText(editor)).toBe(source);
+				await expect.poll(() => docText(page)).toBe(source);
 				await opener.click();
 				await expect(output).toHaveValue(edited);
 				await page.keyboard.press('Escape');

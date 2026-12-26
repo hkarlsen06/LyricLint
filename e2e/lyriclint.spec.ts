@@ -10,6 +10,7 @@ import {
 	playerCaptions
 } from '../src/lib/ui/site/demo-captions.js';
 import { docsPages as docsCatalog } from '../src/lib/docs/catalog.js';
+import { docText } from './format-fixture.js';
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -25,28 +26,6 @@ interface ProbeWindow extends Window {
 
 function editor(page: Page): Locator {
 	return page.getByRole('textbox', { name: 'Lyrics editor' });
-}
-
-/**
- * Read the canonical document from CodeMirror state. DOM text is unusable for
- * byte-exact assertions: it flattens line breaks and includes decoration
- * widgets such as diagnostic badges.
- */
-function docText(page: Page): Promise<string | null> {
-	return page.evaluate(() => {
-		interface ContentHandle {
-			view: { state: { doc: { toString(): string } } };
-		}
-		interface ContentElement extends Element {
-			cmView?: ContentHandle;
-			cmTile?: ContentHandle;
-		}
-		const content = document.querySelector<ContentElement>('.cm-content');
-		// Return null (instead of throwing) while the editor is still mounting,
-		// e.g. immediately after a reload, so expect.poll keeps retrying.
-		const handle = content?.cmView ?? content?.cmTile;
-		return handle ? handle.view.state.doc.toString() : null;
-	});
 }
 
 async function expectDocText(page: Page, expected: string): Promise<void> {
