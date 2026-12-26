@@ -13,10 +13,8 @@ function previewDiagnostic(): Diagnostic {
 		message: 'This likely ad-lib may need parentheses.',
 		explanation: 'Review the contextual edit.',
 		sourceIds: [],
-		// A synthetic judgment-call finding: no catalog rule sets
-		// `presumedCorrect` today (the ad-lib wrap offer that did was retired),
-		// but the shell contract it exercises (accepting leads, the fix steps
-		// down) stays pinned for the next rule that does.
+		// Synthetic: no catalog rule sets `presumedCorrect`, and this fixture pins
+		// the shell contract (accepting leads, the fix steps down).
 		presumedCorrect: true,
 		fixes: [
 			{
@@ -69,9 +67,8 @@ describe('DiagnosticDetails preview flow', () => {
 			onIgnore
 		});
 
-		// An ad-lib the singer is performing as part of the line belongs exactly as
-		// it is written, so the answer that leads is that nothing is wrong, and the
-		// quiet `Ignore` that used to sit after the fix is what it replaces.
+		// An ad-lib may be correct as written, so accepting leads and replaces
+		// `Ignore`.
 		const accept = page.getByRole('button', { name: "It's correct" });
 		const wrap = page.getByRole('button', { name: 'Wrap as (Yeah)' });
 		await expect.element(accept).toBeVisible();
@@ -198,8 +195,7 @@ describe('DiagnosticDetails preview flow', () => {
 
 		const chooseHeader = page.getByRole('button', { name: 'Choose header' });
 		await expect.element(chooseHeader).toHaveClass('button--contrast');
-		// The card that used to draw here claimed `[]` was a custom header the
-		// user might mean, and led with agreeing to it.
+		// `[]` is not a custom header, so there is no accept button.
 		await expect
 			.element(page.getByRole('button', { name: "It's correct" }))
 			.not.toBeInTheDocument();
