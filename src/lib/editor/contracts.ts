@@ -435,6 +435,4 @@ export interface SelectionAnchor {
 	 * that were never opened from a selection.
 	 */
 	offersAssignment: boolean;
-	/** The whole header named by the selection. This metadata never opens Linking. */
-	linkHeader?: TextRange;
 }

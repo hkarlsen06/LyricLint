@@ -173,14 +173,10 @@ function isAsciiDigit(code: number): boolean {
 function parseHeaderName(
 	text: string,
 	range: TextRange
-): Pick<
-	SectionHeader,
-	'name' | 'namePart' | 'nameRange' | 'rawNamePart' | 'ordinal' | 'ordinalRange'
-> {
+): Pick<SectionHeader, 'name' | 'nameRange' | 'rawNamePart' | 'ordinal' | 'ordinalRange'> {
 	const rawNamePart = text.slice(range.from, range.to);
 	const unnumbered = {
 		name: rawNamePart,
-		namePart: rawNamePart,
 		nameRange: range,
 		rawNamePart
 	};
@@ -213,7 +209,6 @@ function parseHeaderName(
 
 	return {
 		name,
-		namePart: name,
 		nameRange: { from: range.from, to: range.from + name.length },
 		rawNamePart,
 		ordinal: Number.parseInt(ordinalText, 10),

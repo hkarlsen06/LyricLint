@@ -41,7 +41,6 @@ describe('LanguagePicker', () => {
 					props: {
 						language: 'en',
 						context,
-						custom: true,
 						onchoose: (tag) => {
 							chosen = tag;
 						}
@@ -99,7 +98,6 @@ describe('LanguagePicker', () => {
 	test('discloses reviewed and custom language limits beside the choice', async () => {
 		const view = await render(LanguagePicker, {
 			language: 'fr-CA',
-			custom: true,
 			onchoose: () => {}
 		});
 		await openPicker();
@@ -202,7 +200,6 @@ describe('LanguagePicker', () => {
 		const { controller } = createTestWorkbench({ text: 'Newly typed lyrics' });
 		await render(LanguagePicker, {
 			language: controller.language,
-			custom: true,
 			onchoose: (tag) => controller.setLanguage(tag)
 		});
 		await openPicker();

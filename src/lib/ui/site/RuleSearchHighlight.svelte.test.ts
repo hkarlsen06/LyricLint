@@ -2,13 +2,13 @@ import { tick } from 'svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import RuleSearchHighlight from './RuleSearchHighlight.svelte';
-import { setRuleSearchQuery } from './rule-search.svelte.js';
+import { setReferenceSearchQuery } from './reference-search.svelte.js';
 
 // The query is module state. It has to be, because the rule the reader opens
 // and the list they opened it from are sibling columns with nothing to hand
 // each other, so it survives a render the way it survives a navigation. Every
 // test here starts from a field nobody has typed in.
-beforeEach(() => setRuleSearchQuery(''));
+beforeEach(() => setReferenceSearchQuery(''));
 
 /**
  * The component renders text and `<mark>`s and no wrapper of its own (that is
@@ -43,7 +43,7 @@ describe('RuleSearchHighlight', () => {
 	});
 
 	it('marks the query where it appears', async () => {
-		setRuleSearchQuery('verse');
+		setReferenceSearchQuery('verse');
 		await draw('Use [Verse 1] rather than Verse 1:');
 
 		expect(marks()).toEqual(['Verse', 'Verse']);
@@ -59,7 +59,7 @@ describe('RuleSearchHighlight', () => {
 		// typed, and a formatter is what will introduce it. Nothing else here
 		// would catch it, because it looks exactly like working markup.
 		const lyric = '[Verse 1]\nI heard you say\n  it twice  ';
-		setRuleSearchQuery('verse say');
+		setReferenceSearchQuery('verse say');
 		await draw(lyric);
 
 		expect(drawn()).toBe(lyric);
@@ -67,7 +67,7 @@ describe('RuleSearchHighlight', () => {
 	});
 
 	it('marks whole characters where the fold changed the string’s length', async () => {
-		setRuleSearchQuery('ca va');
+		setReferenceSearchQuery('ca va');
 		await draw('Ça va bien');
 
 		expect(marks()).toEqual(['Ça', 'va']);
@@ -75,18 +75,18 @@ describe('RuleSearchHighlight', () => {
 	});
 
 	it('follows the query as it is typed, because the field is beside the page', async () => {
-		setRuleSearchQuery('head');
+		setReferenceSearchQuery('head');
 		await draw('Use song part headers');
 		expect(marks()).toEqual(['head']);
 
 		// Two words are two terms, both of which had to match for the rule to be
 		// listed, so both are marked, and the space between them is part of
 		// neither, which is why this is two marks rather than one.
-		setRuleSearchQuery('song part');
+		setReferenceSearchQuery('song part');
 		await tick();
 		expect(marks()).toEqual(['song', 'part']);
 
-		setRuleSearchQuery('');
+		setReferenceSearchQuery('');
 		await tick();
 		expect(marks()).toEqual([]);
 		expect(drawn()).toBe('Use song part headers');

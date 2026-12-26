@@ -18,7 +18,6 @@
 		label = 'Lyric language',
 		dialogLabel,
 		disabled = false,
-		custom = false,
 		scopeLanguages,
 		message = '',
 		context = '',
@@ -34,7 +33,6 @@
 		label?: string;
 		dialogLabel?: string;
 		disabled?: boolean;
-		custom?: boolean;
 		scopeLanguages?: readonly string[];
 		message?: string;
 		context?: string;
@@ -268,26 +266,24 @@
 					</p>
 				{/if}
 				{@render coverage()}
-				{#if custom}
-					<details class="disclosure">
-						<summary>Custom language code</summary>
-						<p>Codes without reviewed rules use language-independent checks and conversion only.</p>
-						<label>
-							Language code<input
-								bind:value={customCode}
-								oninput={() => (codeError = '')}
-								aria-invalid={codeError ? 'true' : undefined}
-								aria-describedby={codeError ? `${id}-code-error` : undefined}
-								spellcheck="false"
-								placeholder="For example, fr-CA"
-							/>
-						</label>
-						<button type="button" class="button" disabled={!customCode} onclick={chooseCustom}>
-							Use custom code
-						</button>
-						<p id={`${id}-code-error`} role="status">{codeError}</p>
-					</details>
-				{/if}
+				<details class="disclosure">
+					<summary>Custom language code</summary>
+					<p>Codes without reviewed rules use language-independent checks and conversion only.</p>
+					<label>
+						Language code<input
+							bind:value={customCode}
+							oninput={() => (codeError = '')}
+							aria-invalid={codeError ? 'true' : undefined}
+							aria-describedby={codeError ? `${id}-code-error` : undefined}
+							spellcheck="false"
+							placeholder="For example, fr-CA"
+						/>
+					</label>
+					<button type="button" class="button" disabled={!customCode} onclick={chooseCustom}>
+						Use custom code
+					</button>
+					<p id={`${id}-code-error`} role="status">{codeError}</p>
+				</details>
 				{#if filteredLanguages.length}
 					<ul aria-label="Languages">
 						{#if query.trim().length === 0}

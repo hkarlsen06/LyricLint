@@ -274,7 +274,7 @@ describe('retained section boundaries', () => {
 		view.dispatch({ selection: { anchor: 2, head: 5 } });
 		handle.requestSectionLink!();
 		expect(requestLink).toHaveBeenCalledWith(
-			{ range: { from: 2, to: 5 }, selection: { from: 2, to: 5 }, prefer: 'above' },
+			{ range: { from: 2, to: 5 }, prefer: 'above' },
 			undefined
 		);
 		expect(handle.getSnapshot().text).toBe('Moon rises');

@@ -43,14 +43,8 @@ export interface LinkOccurrence {
 	line: number;
 	/** The header as written, ordinal and all: `Chorus 2`. */
 	label: string;
-	/**
-	 * How this section's lyrics compare with the words a link would write.
-	 *
-	 * `source` is the section the card was opened from, unless it has no words,
-	 * in which case it reports `empty` like any other empty copy, because an
-	 * empty section is not what a link is written from.
-	 */
-	comparison: 'source' | 'same' | 'similar' | 'empty' | 'different';
+	/** The section has no lyric lines. */
+	empty: boolean;
 }
 
 interface LinkOccurrenceOptions {
@@ -82,11 +76,8 @@ export function linkOccurrences(
 	const sameKind = semantic
 		? headed.filter((section) => linkableSemantic(pack, section.header?.rawNamePart) === semantic)
 		: [];
-	// What a link would actually write: the opened section's words, or (where it
-	// has none) the first copy that has any, since that is where `linkSections`
-	// takes them from. Compared against an empty source every peer reads
-	// `different`, which is the card telling a user filling a new `[Chorus 3]`
-	// that the two identical choruses above it disagree.
+	// An empty opened section is compared through the first copy with words, the
+	// one `linkSections` takes them from, so its differently named repeats are listed.
 	const sourceLyrics =
 		comparableSectionBody(opened) ||
 		comparableSectionBody(
@@ -109,16 +100,7 @@ export function linkOccurrences(
 				headerFrom: header.from,
 				line: lineNumberAt(parsed.text, header.from),
 				label: header.rawNamePart.trim() || header.raw,
-				comparison:
-					body.length === 0
-						? 'empty'
-						: isSource
-							? 'source'
-							: body === sourceLyrics
-								? 'same'
-								: !isSameKind && isSimilar
-									? 'similar'
-									: 'different'
+				empty: body.length === 0
 			}
 		];
 	});
@@ -135,7 +117,6 @@ export function linkOccurrences(
  */
 export function linkableHeaderAt(
 	parsed: ParsedDocument,
-	_pack: LanguagePack | undefined,
 	from: number,
 	to: number
 ): TextRange | undefined {
@@ -159,13 +140,8 @@ export function linkableHeaderAt(
 }
 
 /**
- * What an aimed press means: which section's card to open, and which words the
- * user had in hand when they asked.
- *
- * A selection of *lyrics* inside a headed section resolves to that section's
- * header and reports itself. In an existing group it is the span `Edit this
- * section only` will replace; while linking new members it can still be set
- * aside as a difference immediately.
+ * The header whose card an aimed press means. A selection of *lyrics* inside a
+ * headed section resolves to that section's header.
  *
  * Deliberately not `linkableHeaderAt`, which stays exactly as narrow as it was.
  * That predicate answers the *pointer* path, where a card opens uninvited on a
@@ -175,13 +151,12 @@ export function linkableHeaderAt(
  */
 export function linkTargetAt(
 	parsed: ParsedDocument,
-	pack: LanguagePack | undefined,
 	from: number,
 	to: number
-): { header: TextRange; selection?: TextRange } | undefined {
-	const header = linkableHeaderAt(parsed, pack, from, to);
+): TextRange | undefined {
+	const header = linkableHeaderAt(parsed, from, to);
 	if (header) {
-		return { header };
+		return header;
 	}
 	if (from === to) {
 		return undefined;
@@ -189,9 +164,7 @@ export function linkTargetAt(
 	const section = parsed.sections.find(
 		(candidate) => candidate.header && candidate.header.to <= from && to <= candidate.to
 	);
-	return section?.header
-		? { header: { from: section.header.from, to: section.header.to }, selection: { from, to } }
-		: undefined;
+	return section?.header ? { from: section.header.from, to: section.header.to } : undefined;
 }
 
 /**

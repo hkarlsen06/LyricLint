@@ -92,7 +92,6 @@ export interface LyricLine extends TextRange {
 export interface SectionHeader extends TextRange {
 	raw: string;
 	name: string;
-	namePart: string;
 	nameRange: TextRange;
 	rawNamePart: string;
 	ordinal?: number;
@@ -886,7 +885,6 @@ export interface AutosaveController {
 export interface DraftIgnoreStore {
 	/** A workbench returns true when its guarded draft save owns this mutation. */
 	setPersistenceHandler?(handler: (draftId: string) => boolean): void;
-	isIgnored(draftId: string, diagnosticKey: string): boolean;
 	ignore(draftId: string, diagnosticKey: string): void;
 	restore(draftId: string, diagnosticKey: string): void;
 	list(draftId: string): string[];
@@ -989,7 +987,6 @@ export interface EditorHandle {
 		rosterChanges: PerformerRecordDelta,
 		baseRevision: number
 	): { ok: true } | { ok: false; message: string };
-	isLyricSyncActive?(): boolean;
 	isConversionSectionLocal?(sectionId: string): boolean;
 	toggleConversionSectionLocal?(sectionId: string): boolean;
 	dispatchConversionAction?(
@@ -1257,17 +1254,6 @@ export interface EditorContext {
 export interface EditorAnchorRequest {
 	range: TextRange;
 	prefer: 'above' | 'below';
-	/**
-	 * Words the user had selected when they asked, for a card that can offer
-	 * something about them.
-	 *
-	 * Only the link card reads it, and only from the keyboard path: selecting
-	 * lyrics and pressing the shortcut is how a difference is created by hand.
-	 * The pointer path deliberately does not report one, because widening what a
-	 * bare selection opens is how an uninvited card starts arriving on the most
-	 * common gesture in a text editor.
-	 */
-	selection?: TextRange;
 	/**
 	 * The retained section a control on its own rule asked from, in a draft
 	 * whose sections are tags outside the text and so have no header to resolve.

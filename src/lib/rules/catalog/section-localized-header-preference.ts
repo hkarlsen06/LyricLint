@@ -67,7 +67,7 @@ function isAdjacentTransposition(value: string, expected: string): boolean {
 export function hasChorusAffixes(document: ParsedDocument): boolean {
 	return document.sections.some(({ header }) => {
 		if (!header) return false;
-		const key = preferenceKey(header.namePart);
+		const key = preferenceKey(header.name);
 		const replacement = norwegianPreferences.get(key)?.replacement ?? key;
 		return /^(pre|post)-chorus$/i.test(replacement);
 	});
@@ -110,7 +110,7 @@ export const sectionLocalizedHeaderPreferenceRule: RuleDefinition = {
 		return document.sections.flatMap((section) => {
 			const header = section.header;
 			const preference = header
-				? localizedHeaderPreference(context.language, header.namePart, withChorusAffixes)
+				? localizedHeaderPreference(context.language, header.name, withChorusAffixes)
 				: undefined;
 			if (!header || !preference) {
 				return [];
@@ -123,10 +123,10 @@ export const sectionLocalizedHeaderPreferenceRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`Use the Norwegian header “${preference.replacement}” instead of “${header.namePart}”.`,
+					`Use the Norwegian header “${preference.replacement}” instead of “${header.name}”.`,
 					chorusFamily
 						? 'The Norwegian Genius community uses Chorus if the song has a Pre-Chorus or Post-Chorus, and Refreng if it does not. Pre-Chorus and Post-Chorus stay in English.'
-						: `“${header.namePart}” is another name for the same song part. The usual Norwegian header is “${preference.replacement}”.`,
+						: `“${header.name}” is another name for the same song part. The usual Norwegian header is “${preference.replacement}”.`,
 					[
 						replacementFix(
 							context,

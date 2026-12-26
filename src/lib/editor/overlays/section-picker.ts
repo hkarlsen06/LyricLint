@@ -172,8 +172,8 @@ export function repeatedSectionName(
 	if (!words) return undefined;
 	return sections.find(
 		(section) =>
-			section !== target && section.header?.namePart.trim() && wording(section.lines) === words
-	)?.header?.namePart;
+			section !== target && section.header?.name.trim() && wording(section.lines) === words
+	)?.header?.name;
 }
 
 export function sectionHeaderOptions(

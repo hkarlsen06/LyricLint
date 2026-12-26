@@ -174,7 +174,7 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   and `EditorPane` to the shell panel. Opening it closes the current anchored overlay.
   Selecting a whole header, hovering its link marker, and focusing the marker do not open
   or redirect Linking. Marker clicks and Enter/Space request it without editing lyrics.
-  `section-links.svelte.test.ts` and `overlay-state.test.ts` pin these boundaries.
+  `section-links.svelte.test.ts` pins these boundaries.
 
 - When the shell requests `diagnosticsInPanel`, hover never opens a diagnostic overlay.
   Deliberate underline and badge presses use `onDiagnosticReviewRequest` through

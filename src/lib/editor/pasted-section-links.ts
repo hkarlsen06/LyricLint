@@ -17,7 +17,7 @@ function sections(parsed: ParsedDocument) {
 			? [
 					{
 						header: header.from,
-						key: header.namePart.toLowerCase(),
+						key: header.name.toLowerCase(),
 						from: header.to,
 						text: parsed.text.slice(header.to, section.to)
 					}

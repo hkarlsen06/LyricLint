@@ -182,9 +182,6 @@ export function createInMemoryMediaRepository(
 		},
 		async detach(draftId) {
 			records.delete(draftId);
-		},
-		async clear() {
-			records.clear();
 		}
 	};
 }
@@ -278,9 +275,6 @@ export function createContractIgnoreStore(storage: SessionStorageLike): DraftIgn
 	}
 
 	return {
-		isIgnored(draftId, diagnosticKey) {
-			return read(draftId).includes(diagnosticKey);
-		},
 		ignore(draftId, diagnosticKey) {
 			write(draftId, [...read(draftId), diagnosticKey]);
 		},

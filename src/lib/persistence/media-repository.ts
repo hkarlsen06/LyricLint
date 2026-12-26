@@ -39,7 +39,6 @@ export interface MediaRepository {
 	 */
 	saveName(draftId: string, name: string): Promise<void>;
 	detach(draftId: string): Promise<void>;
-	clear(): Promise<void>;
 }
 
 /** The name and handle can change on one attachment; a new attachment changes one of these. */
@@ -121,10 +120,6 @@ export function createMediaRepository(database: LyricLintDatabase): MediaReposit
 
 		async detach(draftId) {
 			await database.mediaHandles.delete(draftId);
-		},
-
-		async clear() {
-			await database.mediaHandles.clear();
 		}
 	};
 }

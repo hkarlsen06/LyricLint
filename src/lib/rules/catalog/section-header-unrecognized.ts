@@ -54,9 +54,9 @@ export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 			if (
 				!header ||
 				headerNameIsEmpty(header) ||
-				isRecognizedHeader(header.namePart) ||
-				isDocumentedHeaderForm(header.namePart, context.language) ||
-				localizedHeaderPreference(context.language, header.namePart, withChorusAffixes) ||
+				isRecognizedHeader(header.name) ||
+				isDocumentedHeaderForm(header.name, context.language) ||
+				localizedHeaderPreference(context.language, header.name, withChorusAffixes) ||
 				isNonEnglishTitleHeader(header.raw, context.language, sectionIndex)
 			) {
 				return [];
@@ -66,7 +66,7 @@ export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`LyricLint does not know the section header “${header.namePart}”.`,
+					`LyricLint does not know the section header “${header.name}”.`,
 					'It may be a typo, or a name you chose on purpose. Correct it if it is wrong, or keep it if it is right.',
 					undefined,
 					orderedSourceIds(context.language)

@@ -1172,8 +1172,8 @@ describe('draft ignores', () => {
 		const firstLoad = await createDraftIgnoreStore(database);
 
 		firstLoad.ignore('draft:A', 'rule:markup');
-		expect(firstLoad.isIgnored('draft:A', 'rule:markup')).toBe(true);
-		expect(firstLoad.isIgnored('draft:B', 'rule:markup')).toBe(false);
+		expect(firstLoad.list('draft:A')).toContain('rule:markup');
+		expect(firstLoad.list('draft:B')).not.toContain('rule:markup');
 
 		// A reload is a fresh store hydrated from the same database. The ignores
 		// used to live in sessionStorage and die with the tab; this is the
@@ -1182,7 +1182,7 @@ describe('draft ignores', () => {
 		expect(reloaded.list('draft:A')).toEqual(['rule:markup']);
 
 		reloaded.restore('draft:A', 'rule:markup');
-		expect(reloaded.isIgnored('draft:A', 'rule:markup')).toBe(false);
+		expect(reloaded.list('draft:A')).not.toContain('rule:markup');
 
 		reloaded.ignore('draft:A', 'rule:second');
 		reloaded.ignore('draft:A', 'rule:first');

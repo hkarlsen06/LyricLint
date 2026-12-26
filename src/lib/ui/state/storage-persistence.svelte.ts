@@ -18,7 +18,7 @@
  *   presses the control in the Preferences panel's Local data section. The
  *   press pays for the dialog, the same rule the YouTube opt-in follows.
  *
- * Module state for the same reason `rule-search.svelte.ts` is: the boot page
+ * Module state for the same reason `reference-search.svelte.ts` is: the boot page
  * resolves it and the Preferences panel reads it, and the two have nothing to
  * hand each other. Component tests must therefore reset it
  * (`configureStoragePersistence()`), or one test's outcome is the next test's

@@ -118,7 +118,6 @@
 	dialogLabel="Selected passage language"
 	hideWhenUnavailable={contextual}
 	triggerLabel="Selection language"
-	custom
 	disabled={!eligible}
 	onopen={() => {
 		captured = {

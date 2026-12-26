@@ -1943,7 +1943,7 @@ export function insertSectionHeader(request: InsertSectionHeaderRequest): Docume
 				!header?.ordinalRange ||
 				header.ordinal === undefined ||
 				header.ordinal < request.ordinal ||
-				!matchingTerms.has(header.namePart.trim().toLocaleLowerCase())
+				!matchingTerms.has(header.name.trim().toLocaleLowerCase())
 			) {
 				continue;
 			}

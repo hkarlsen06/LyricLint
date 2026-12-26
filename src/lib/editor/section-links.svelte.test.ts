@@ -169,11 +169,6 @@ describe('what the link picker discovers', () => {
 			'Chorus 2',
 			'Chorus 3'
 		]);
-		expect(occurrences.map((occurrence) => occurrence.comparison)).toEqual([
-			'source',
-			'different',
-			'empty'
-		]);
 		// Line numbers are what gets written down, so they have to match
 		// CodeMirror's own 1-based numbering.
 		expect(occurrences.map((occurrence) => occurrence.line)).toEqual([4, 11, 15]);
@@ -196,7 +191,6 @@ describe('what the link picker discovers', () => {
 		const occurrences = linkOccurrences(crossKind, englishLanguagePack, offsetOf(text, '[Intro]'));
 
 		expect(occurrences.map((occurrence) => occurrence.label)).toEqual(['Intro', 'Chorus']);
-		expect(occurrences.map((occurrence) => occurrence.comparison)).toEqual(['source', 'similar']);
 	});
 
 	it('keeps an existing peer even when its current lyrics are no longer similar', () => {
@@ -230,40 +224,31 @@ describe('what the link picker discovers', () => {
 		).toHaveLength(2);
 	});
 
-	it('names sections with the same lyrics as the source', () => {
-		const repeated = parseDocument(SONG.replace('Hold on tigth', 'Hold on tight'));
+	// Opened on a section with nothing in it, the words come from a sibling copy,
+	// and a differently named section quoting them is still listed.
+	it('finds repeats through a sibling copy when the opened section is empty', () => {
+		const text =
+			'[Intro]\nHold the line\nAnd wait for me\n\n[Chorus]\nHold the line\nAnd wait for me\n\n[Chorus 2]';
 		expect(
-			linkOccurrences(repeated, englishLanguagePack, offsetOf(repeated.text, '[Chorus]')).map(
-				(occurrence) => occurrence.comparison
+			linkOccurrences(parseDocument(text), englishLanguagePack, offsetOf(text, '[Chorus 2]')).map(
+				(occurrence) => occurrence.label
 			)
-		).toEqual(['source', 'same', 'empty']);
-	});
-
-	// Opened on a section with nothing in it, the words can only come from a copy
-	// that has some, so the comparisons are read against that copy rather than
-	// against the empty one, which would name two identical choruses `different`.
-	it('compares against the copy with words when the one it opened on has none', () => {
-		const occurrences = linkOccurrences(parsed, englishLanguagePack, offsetOf(SONG, '[Chorus 3]'));
-		expect(occurrences.map((occurrence) => occurrence.comparison)).toEqual([
-			'same',
-			'different',
-			'empty'
-		]);
+		).toEqual(['Intro', 'Chorus', 'Chorus 2']);
 	});
 
 	it('offers any section header only when it is selected whole, on one line', () => {
 		const header = offsetOf(SONG, '[Chorus]');
-		expect(linkableHeaderAt(parsed, englishLanguagePack, header, header + 8)).toEqual({
+		expect(linkableHeaderAt(parsed, header, header + 8)).toEqual({
 			from: header,
 			to: header + 8
 		});
 		// Half a header is a word being retyped.
-		expect(linkableHeaderAt(parsed, englishLanguagePack, header + 1, header + 4)).toBeUndefined();
+		expect(linkableHeaderAt(parsed, header + 1, header + 4)).toBeUndefined();
 		// A selection reaching into the lyrics below it is a passage.
-		expect(linkableHeaderAt(parsed, englishLanguagePack, header, header + 20)).toBeUndefined();
+		expect(linkableHeaderAt(parsed, header, header + 20)).toBeUndefined();
 		// A differently named repeat can start from a verse too.
 		const verse = offsetOf(SONG, '[Verse 1]');
-		expect(linkableHeaderAt(parsed, englishLanguagePack, verse, verse + 9)).toEqual({
+		expect(linkableHeaderAt(parsed, verse, verse + 9)).toEqual({
 			from: verse,
 			to: verse + 9
 		});
@@ -857,11 +842,10 @@ describe('recording a deliberate difference', () => {
 	it('resolves a lyric selection for the shortcut and not for the pointer', () => {
 		const parsed = parseDocument(SAME);
 		const words = SAME.indexOf('tight');
-		const target = linkTargetAt(parsed, englishLanguagePack, words, words + 5);
-		expect(target?.header.from).toBe(offsetOf(SAME, '[Chorus]'));
-		expect(target?.selection).toEqual({ from: words, to: words + 5 });
+		const target = linkTargetAt(parsed, words, words + 5);
+		expect(target?.from).toBe(offsetOf(SAME, '[Chorus]'));
 		// The predicate the anchor plugin reads answers nothing here.
-		expect(linkableHeaderAt(parsed, englishLanguagePack, words, words + 5)).toBeUndefined();
+		expect(linkableHeaderAt(parsed, words, words + 5)).toBeUndefined();
 	});
 });
 

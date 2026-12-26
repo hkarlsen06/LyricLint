@@ -95,6 +95,8 @@ test('waits for the mounted editor and applies a recording identity once, then d
 	expect(apply).toHaveBeenCalledTimes(2);
 });
 
+const syncing = () => document.querySelector('.cm-editor')?.classList.contains('ll-syncing');
+
 test.each(['[Verse]\nOne\nTwo', 'One\nTwo'])(
 	'export preserves a sync run without changing playback: %s',
 	async (text) => {
@@ -104,7 +106,7 @@ test.each(['[Verse]\nOne\nTwo', 'One\nTwo'])(
 			expect(controller.snapshot.conversion?.model.recordingId).toBe(controller.media?.recordingId)
 		);
 		await fireEvent.click(await screen.findByRole('button', { name: 'Sync lyrics' }));
-		expect(controller.editor.isLyricSyncActive?.()).toBe(true);
+		expect(syncing()).toBe(true);
 		expect(player.playing).toBe(true);
 		audio.currentTime = 23;
 		const pause = vi.spyOn(player, 'pause');
@@ -112,7 +114,7 @@ test.each(['[Verse]\nOne\nTwo', 'One\nTwo'])(
 		const original = controller.snapshot;
 		expect(controller.getExport()).toBe(text.replace('[Verse]\n', ''));
 		controller.requestExport();
-		expect(controller.editor.isLyricSyncActive?.()).toBe(true);
+		expect(syncing()).toBe(true);
 		expect(controller.snapshot.text).toBe(original.text);
 		expect(player.playing).toBe(true);
 		expect(audio.currentTime).toBe(23);
@@ -142,7 +144,7 @@ test('recording-only metadata changes keep sync active when lyrics and profile a
 		expect(controller.snapshot.conversion?.model.recordingId).toBe(controller.media?.recordingId)
 	);
 	controller.editor.setLyricSync?.(true);
-	expect(controller.editor.isLyricSyncActive?.()).toBe(true);
+	expect(syncing()).toBe(true);
 	const pause = vi.spyOn(player, 'pause');
 	expect(
 		controller.editor.dispatchConversionAction?.(
@@ -150,7 +152,7 @@ test('recording-only metadata changes keep sync active when lyrics and profile a
 			controller.snapshot.revision
 		)
 	).toEqual({ ok: true });
-	expect(controller.editor.isLyricSyncActive?.()).toBe(true);
+	expect(syncing()).toBe(true);
 	expect(pause).not.toHaveBeenCalled();
 });
 

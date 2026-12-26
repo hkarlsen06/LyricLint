@@ -38,9 +38,6 @@ export async function createDraftIgnoreStore(
 		setPersistenceHandler(handler) {
 			persistenceHandler = handler;
 		},
-		isIgnored(draftId, diagnosticKey) {
-			return ignores.get(draftId)?.has(diagnosticKey) ?? false;
-		},
 
 		ignore(draftId, diagnosticKey) {
 			const keys = ignores.get(draftId) ?? new Set<string>();

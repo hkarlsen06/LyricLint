@@ -24,11 +24,7 @@ import {
 	typeOnlyHere
 } from './extensions/section-links.js';
 import { keepLinkedEditHere } from './extensions/linked-edit.js';
-import {
-	editorComposingField,
-	editorContextField,
-	parsedDocumentForState
-} from './extensions/editor-state.js';
+import { editorComposingField, parsedDocumentForState } from './extensions/editor-state.js';
 import {
 	anchorLineEffect,
 	anchorTimeAtOrAbove,
@@ -131,15 +127,10 @@ export function requestSectionLink(view: EditorView, callbacks: LyricEditorCallb
 	}
 	const range = logicalSelection(view);
 	if (profileForState(view.state) === 'musixmatch') {
-		callbacks.onSectionLinkRequest?.({ range, selection: range, prefer: 'above' });
+		callbacks.onSectionLinkRequest?.({ range, prefer: 'above' });
 		return true;
 	}
-	const target = linkTargetAt(
-		parsedDocumentForState(view.state),
-		view.state.field(editorContextField, false)?.languagePack,
-		range.from,
-		range.to
-	);
+	const target = linkTargetAt(parsedDocumentForState(view.state), range.from, range.to);
 	if (!target) {
 		return refuse(
 			callbacks,
@@ -147,9 +138,8 @@ export function requestSectionLink(view: EditorView, callbacks: LyricEditorCallb
 		);
 	}
 	callbacks.onSectionLinkRequest?.({
-		range: target.header,
-		prefer: 'above',
-		selection: target.selection
+		range: target,
+		prefer: 'above'
 	});
 	return true;
 }
@@ -175,17 +165,12 @@ function typeOnlyInLinkedSection(callbacks: LyricEditorCallbacks): (view: Editor
 					: CONVERSION_SECTION_ONLY_OFF
 			);
 		}
-		const target = linkTargetAt(
-			parsedDocumentForState(view.state),
-			view.state.field(editorContextField, false)?.languagePack,
-			range.from,
-			range.to
-		);
+		const target = linkTargetAt(parsedDocumentForState(view.state), range.from, range.to);
 		if (!target) {
 			return refuse(callbacks, SECTION_ONLY_REFUSED);
 		}
-		const turningOff = isTypeOnlyHere(view.state, target.header.from);
-		if (!typeOnlyHere(view, target.header.from)) {
+		const turningOff = isTypeOnlyHere(view.state, target.from);
+		if (!typeOnlyHere(view, target.from)) {
 			return refuse(callbacks, SECTION_ONLY_REFUSED);
 		}
 		return announce(callbacks, turningOff ? SECTION_ONLY_OFF : SECTION_ONLY_ON);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ruleSearchTokens } from './rule-search.svelte.js';
+	import { referenceSearchTokens } from './reference-search.svelte.js';
 	import SearchHighlight from './SearchHighlight.svelte';
 
 	/**
@@ -12,4 +12,4 @@
 	let { text }: { text: string } = $props();
 </script>
 
-<SearchHighlight {text} tokens={ruleSearchTokens()} />
+<SearchHighlight {text} tokens={referenceSearchTokens()} />

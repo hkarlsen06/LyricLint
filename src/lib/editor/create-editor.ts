@@ -1173,9 +1173,6 @@ export function createLyricEditor(
 	}
 
 	const handle: EditorHandle = {
-		isLyricSyncActive() {
-			return lyricSyncActive(view.state);
-		},
 		isConversionSectionLocal(sectionId) {
 			return conversionSectionLocal(view.state) === sectionId;
 		},

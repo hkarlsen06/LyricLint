@@ -290,7 +290,6 @@
 				triggerLabel={phone.current
 					? 'Document language'
 					: `${folded ? 'Document language' : 'Document'}: ${controller.language}`}
-				custom
 				disabled={!!controller.snapshot.conversionRecovery ||
 					!!controller.snapshot.originalRecovery}
 			/>

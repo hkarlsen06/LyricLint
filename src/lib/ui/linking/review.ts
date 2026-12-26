@@ -221,7 +221,7 @@ export function reviewModel(
 				from: body.from,
 				text: parsed.text.slice(body.from, body.to),
 				group: groupOf.get(occurrence.headerFrom),
-				empty: occurrence.comparison === 'empty'
+				empty: occurrence.empty
 			}
 		];
 	});

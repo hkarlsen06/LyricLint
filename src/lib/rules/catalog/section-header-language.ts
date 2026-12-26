@@ -55,15 +55,12 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 		}
 		return document.sections.flatMap((section) => {
 			const header = section.header;
-			if (
-				!header ||
-				localizedHeaderPreference(context.language, header.namePart, withChorusAffixes)
-			) {
+			if (!header || localizedHeaderPreference(context.language, header.name, withChorusAffixes)) {
 				return [];
 			}
-			const canonical = selectedCanonicalTerm(selected, header.namePart);
+			const canonical = selectedCanonicalTerm(selected, header.name);
 			if (canonical) {
-				if (header.namePart === canonical) {
+				if (header.name === canonical) {
 					return [];
 				}
 				return [
@@ -77,7 +74,7 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 					)
 				];
 			}
-			const conflict = recognizeInOtherReviewedPack(header.namePart, selected);
+			const conflict = recognizeInOtherReviewedPack(header.name, selected);
 			if (!conflict) {
 				return [];
 			}
@@ -96,7 +93,7 @@ export const sectionHeaderLanguageRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`“${header.namePart}” is not a header in the selected language, ${selected.displayName}.`,
+					`“${header.name}” is not a header in the selected language, ${selected.displayName}.`,
 					replacements
 						? `This is the ${conflict.pack.displayName} name for ${conflict.semanticPart}. Use the ${selected.displayName} name instead, or change the lyric language if the wrong one is selected.`
 						: `This is the ${conflict.pack.displayName} name for ${conflict.semanticPart}, and LyricLint has no ${selected.displayName} name for that part. Write the name in the language of the lyrics yourself, or change the lyric language if the wrong one is selected.`,

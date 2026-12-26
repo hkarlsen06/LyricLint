@@ -52,7 +52,7 @@ export const sectionDeprecatedHookRule: RuleDefinition = {
 			const header = section.header;
 			if (
 				!header ||
-				header.namePart.trim().toLocaleLowerCase(selectedPack.tag) !== 'hook' ||
+				header.name.trim().toLocaleLowerCase(selectedPack.tag) !== 'hook' ||
 				selectedTerms.has('hook')
 			)
 				return [];
