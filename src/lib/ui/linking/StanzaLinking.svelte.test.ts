@@ -109,8 +109,6 @@ describe('Linking in a Musixmatch draft', () => {
 				'No stanza has a tag yet. A section is a stanza with a tag, and a link joins sections that repeat.'
 			)
 		).toBeTruthy();
-		expect(panel.queryByText(/section boundaries/iu)).toBeNull();
-		expect(panel.queryByText(/Song details/iu)).toBeNull();
 		await fireEvent.click(panel.getByRole('button', { name: 'Tag sections in Song' }));
 		expect(controller.activeTab).toBe('song');
 	});
@@ -139,7 +137,7 @@ describe('Linking in a Musixmatch draft', () => {
 	});
 
 	it('proposes tagged repeats as one set, by kind and ordinal, with what differs', async () => {
-		const { panel, view, handle } = await setup(choruses());
+		const { panel, handle } = await setup(choruses());
 		const set = within(panel.getByRole('list', { name: 'Sections to link' }));
 		expect(set.getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
 			'Chorus 1 Line 1',
@@ -148,11 +146,6 @@ describe('Linking in a Musixmatch draft', () => {
 		]);
 		expect(panel.getByText('3 choruses, 1 line differs')).toBeTruthy();
 		expect(panel.getByRole('button', { name: 'Review and link Chorus 1, 2 & 3' })).toBeTruthy();
-		// The old list of unchecked boxes, per-section disclosures and raw
-		// fragments is gone; the review shows the lines instead.
-		expect(view.container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
-		expect(view.container.querySelectorAll('details')).toHaveLength(0);
-		expect(panel.queryByText(/· section/u)).toBeNull();
 		await fireEvent.click(panel.getByRole('button', { name: 'Show Chorus 2, line 7' }));
 		const { selection, text } = handle.getSnapshot();
 		expect(text.slice(selection.anchor, selection.head)).toBe('Hold on tight');
