@@ -3,19 +3,11 @@ import type { MediaSource, MediaSourceEvents, SongDetails } from './media-player
 import { remoteLoadTimeoutMs, remoteSearchLimit } from './media-remote-policy.js';
 
 /**
- * Apple Music as a fourth source, and the first one with nothing to apologise for.
- *
- * It clears both of the things that make Spotify a local-only experiment. There
- * is no allowlist and no quota review: an Apple Developer Program membership
- * signs the token, and any Apple Music subscriber can then use it, so this is
- * the one remote source the deployed build can actually offer. And it has a
- * **playback rate**, which Spotify has at no layer, which makes it the better
- * source than YouTube for the job this application exists for.
- *
- * What it costs instead is a signature. The developer token is a JWT signed with
- * a Media Services private key and it expires within six months, which is a real
- * constraint on a folder of static files with no server behind it. See
- * `appleMusicConfigured`.
+ * Apple Music. No allowlist or quota review: an Apple Developer Program
+ * membership signs the token and any subscriber can use it, and it has a
+ * playback rate. The token is a JWT signed with a Media Services private key that
+ * expires within six months, with no server behind the static files to renew it.
+ * See `appleMusicConfigured`.
  */
 
 const catalogApi = 'https://api.music.apple.com/v1';
@@ -272,14 +264,8 @@ export function appleMusicConfigured(now = Date.now()): boolean {
  * returns the same object anyway, and holding the promise means a search and the
  * attach that follows it share one script load rather than racing two.
  *
- * **Keyed on the loader, not held in one module-level slot**, and that is a
- * correction rather than caution. A single slot is right for the page, where
- * `loadMusicKit` is the only loader there will ever be, and wrong everywhere
- * two players exist in one process, because the second silently inherits the
- * first one's instance. That is a test double answering for a stub it was never
- * given, which is exactly the kind of agreement between a suite and a bug this
- * codebase has been bitten by before. Production still gets one instance,
- * because production passes one loader.
+ * Keyed on the loader, so a second player in one process (a test) cannot inherit
+ * the first one's instance. Production passes one loader and gets one instance.
  */
 let configuredFor = new WeakMap<MusicKitLoader, Promise<AppleMusicInstance>>();
 
@@ -330,9 +316,8 @@ export function resetAppleMusic(): void {
  */
 type AppleAuthorizationOutcome = 'authorized' | 'blocked' | 'refused' | 'unanswered';
 
-/** What the user is told, per outcome. `authorized` says nothing. */
-function appleSignInMessage(outcome: AppleAuthorizationOutcome): string | undefined {
-	if (outcome === 'authorized') return undefined;
+/** What the user is told, per failed outcome. */
+function appleSignInMessage(outcome: Exclude<AppleAuthorizationOutcome, 'authorized'>): string {
 	if (outcome === 'blocked') {
 		return 'Apple Music’s sign-in window was blocked. Allow pop-ups for this site, then press again.';
 	}
@@ -413,31 +398,12 @@ function isWindowOpen(value: unknown): value is WindowOpen {
 /**
  * Sign in, and never hang doing it.
  *
- * `authorize()` opens Apple's sign-in in a pop-up, and MusicKit's own bookkeeping
- * has no answer for one that never opened:
+ * Only MusicKit's close-polling interval settles `authorize()`, and it starts only
+ * if the window exists, so a blocked pop-up stays pending forever. `window.open`
+ * is patched for the call, and a `null` return resolves `blocked` at once.
  *
- * ```js
- * this._window = window.open(e, this.target, m) || void 0;
- * _startPollingForWindowClosed(e){ this._window && … setInterval(…) }
- * ```
- *
- * The interval is the only thing that ever settles the promise, and it is guarded
- * on the window existing, so a blocked pop-up is not a rejection, it is silence
- * for the rest of the page's life. Everything downstream inherits that silence:
- * `load` never returns, `reconnect`'s `finally` never runs, `busy` stays true,
- * and the picker's search button, disabled on `busy`, reads as a dead dialog in
- * a completely different part of the workbench. One unsettled promise presenting
- * as three unrelated faults is the whole reason this wrapper exists.
- *
- * So the block is **observed rather than waited out**: `window.open` is patched
- * for the length of the call, and a `null` return resolves the race at once. That
- * is the exact condition MusicKit cannot recover from, which is what makes it a
- * better signal than any duration: the user is told about their pop-up blocker
- * while the sign-in they asked for is still the thing on their mind.
- *
- * The patch is restored in a `finally`, including on the success path, and a
- * `null` return is still handed back to MusicKit unchanged: this watches the
- * call, it does not change what the SDK sees.
+ * The patch is restored in a `finally`, and `null` is still handed back to
+ * MusicKit unchanged: this watches the call without changing what the SDK sees.
  */
 export async function authorizeAppleMusic(
 	instance: AppleMusicInstance,
@@ -652,14 +618,13 @@ export async function searchAppleMusicSongs(
 	query: string,
 	deps: {
 		music: () => Promise<AppleMusicInstance>;
-		token?: () => string | undefined;
 		request?: typeof fetch;
 	}
 ): Promise<AppleMusicSearchOutcome> {
 	const trimmed = query.trim();
 	if (trimmed === '') return { results: [] };
 
-	const token = (deps.token ?? appleMusicDeveloperToken)();
+	const token = appleMusicDeveloperToken();
 	if (token === undefined) return { error: 'Apple Music is not configured for this build.' };
 
 	let music: AppleMusicInstance;
@@ -718,7 +683,6 @@ export interface AppleMusicSourceDependencies {
 	rates: readonly number[];
 	/** Injectable so a test answers the catalogue without a network. */
 	request?: typeof fetch;
-	token?: () => string | undefined;
 	/**
 	 * How a sign-in is asked for, injected so a test can be blocked without a
 	 * browser. Defaults to the wrapper that cannot hang.
@@ -777,38 +741,17 @@ export function createAppleMusicSource(deps: AppleMusicSourceDependencies): Appl
 	// readout goes target, back to where it was, and only then to the new time,
 	// which is the async gap the YouTube and Spotify bridges already hide.
 	let target: number | undefined;
-	// Where that seek started from. The stale burst above all carries this
-	// position, so it is how a stale event is told from a real one: an event still
-	// at the origin is the burst and is held through, while one that has moved
-	// somewhere that is neither the origin nor the target is a seek the player
-	// redirected or ignored, and only those count toward giving the hold up.
-	// Counting the burst instead, which is what an event tally alone did, spent
-	// the whole budget before the seek landed and dropped the readout back to the
-	// origin for a tick, the "flash to the previous line" a skip was reported to
-	// show.
+	// Where that seek started from, which every event of the stale burst carries.
+	// Counting the burst would spend the give-up budget before the seek lands and
+	// flash the readout back to the origin.
 	let origin: number | undefined;
 	let targetEvents = 0;
 
 	/**
-	 * MusicKit's own playhead, read now rather than remembered.
-	 *
-	 * `known` is written by `playbackTimeDidChange` and by nothing else, so a
-	 * source answering `time` from it hands the *same* stale number to the mirror
-	 * and to `liveTime()`, and `liveTime()` is what a sync tap stamps. Every
-	 * anchor was therefore written early by however long had passed since the last
-	 * event, by a different amount each tap, which is the one thing the
-	 * live-versus-mirror split exists to prevent: on playback the wash led the
-	 * vocal, and it led it by a different distance on every line.
-	 *
-	 * `currentPlaybackTime` is the live property, exactly as YouTube's
-	 * `getCurrentTime()` is, and it is read the same defensive way: the two
-	 * bridges front third-party players that are entitled to throw.
-	 *
-	 * Only once playback has started. Before the first press there is no
-	 * `nowPlayingItem` for the property to describe, and `known` is the restored
-	 * position the queue was built around, the same distinction `seek` makes one
-	 * screen down, and reading live through it would report a reopened draft at
-	 * 0:00 until something pressed play.
+	 * MusicKit's own playhead, read live: `known` only moves on time events, and
+	 * `liveTime()` stamps sync taps. The third-party player may throw. Before the
+	 * first press there is no `nowPlayingItem`, `known` is the restored position,
+	 * and a live read would report 0:00.
 	 */
 	function rawTime(): number {
 		if (!music || !started) return known;
@@ -848,12 +791,7 @@ export function createAppleMusicSource(deps: AppleMusicSourceDependencies): Appl
 				origin = undefined;
 				targetEvents = 0;
 			} else if (origin === undefined || Math.abs(known - origin) > settleToleranceSeconds) {
-				// The player has moved off the position it was seeked from but not
-				// onto the target: a seek it redirected or ignored, so count it
-				// toward giving the hold up rather than stranding the readout on a
-				// moment nothing is playing from. The events still carrying the origin
-				// are the stale burst and are deliberately not counted, or the burst
-				// would spend the budget and flash the readout back.
+				// Only an event at neither origin nor target counts toward giving up.
 				targetEvents += 1;
 				if (targetEvents >= settleMaxEvents) {
 					target = undefined;
@@ -894,7 +832,7 @@ export function createAppleMusicSource(deps: AppleMusicSourceDependencies): Appl
 
 	/** Name and length without playing a note, so attaching stays silent. */
 	async function fetchSong(instance: AppleMusicInstance, id: string): Promise<void> {
-		const token = (deps.token ?? appleMusicDeveloperToken)();
+		const token = appleMusicDeveloperToken();
 		if (token === undefined) return;
 		const request = deps.request ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 		// `include=albums` rather than a second request: a song carries no label of
@@ -963,24 +901,13 @@ export function createAppleMusicSource(deps: AppleMusicSourceDependencies): Appl
 			// the transport's offer narrowed to the single rate that one reported.
 			events.ratesChanged(deps.rates);
 
-			// A sign-in is only asked for where there is not one already. MusicKit
-			// keeps its own user token between sessions, so a returning subscriber
-			// usually passes straight through, the same trade the file source makes
-			// with a permission already granted for this origin.
-			//
-			// **Per origin**, which is why this branch is so rarely exercised and was
-			// wrong for so long: moving a dev server to a new hostname is enough to
-			// make every subscriber a first-time one again.
-			//
-			// It goes through `authorizeAppleMusic` rather than calling `authorize`
-			// directly because a blocked pop-up leaves MusicKit's own promise
-			// unsettled forever. See that function. Every outcome but `authorized`
-			// reports and returns, so this can no longer be the step the whole
-			// workbench waits behind.
+			// The user token is per origin, so a new hostname is a first-time sign-in.
+			// Go through `authorizeAppleMusic`: a blocked pop-up never settles
+			// MusicKit's `authorize()`.
 			if (!instance.isAuthorized) {
 				const outcome = await (deps.authorize ?? authorizeAppleMusic)(instance);
 				if (outcome !== 'authorized') {
-					events.failed(appleSignInMessage(outcome) ?? 'Apple Music sign-in did not finish.');
+					events.failed(appleSignInMessage(outcome));
 					return;
 				}
 				if (songId !== nextSongId) return;
