@@ -3,11 +3,9 @@ import { pasteDocument, sliceDocument } from './clipboard.js';
 import {
 	importDocument,
 	renderProfile,
-	resolveDecision,
 	reconcileEdit,
 	validateModel,
 	type ConversionDocument,
-	type EngineResult,
 	type LinkRecord
 } from './index.js';
 import {
@@ -16,11 +14,7 @@ import {
 	retainLinksInsideSections
 } from './link-ranges.js';
 import { conversionLinkDifferences, resolveLinkDecision } from './links.js';
-
-function value<T>(result: EngineResult<T>): T {
-	if (!result.ok) throw new Error(result.refusal.message);
-	return result.value;
-}
+import { value, musixmatch, plain, tag } from './test-fixture.js';
 
 const CHORUS = 'Hold on tight\nCarry me home';
 const VERSE = 'Radio is playing\nHands are warm';
@@ -29,26 +23,8 @@ const SONG = ['Streetlights hum\nCounting cracks', CHORUS, VERSE, CHORUS, VERSE,
 	'\n\n'
 );
 
-function musixmatch(text = SONG): ConversionDocument {
-	return value(importDocument({ text, profile: 'musixmatch', language: 'en' }));
-}
-function plain(document: ConversionDocument) {
-	return value(renderProfile(document, 'musixmatch'));
-}
-/** Tags the `nth` stanza that opens with `line`, as the Song outline does. */
-function tag(
-	document: ConversionDocument,
-	line: string,
-	nth = 0,
-	type: 'Chorus' | 'Verse' = 'Chorus'
-): ConversionDocument {
-	const projection = plain(document);
-	let at = -1;
-	for (let index = 0; index <= nth; index++) at = projection.text.indexOf(line, at + 1);
-	return value(resolveDecision(document, projection, { kind: 'insertSection', at, type })).document;
-}
 function taggedChoruses(): ConversionDocument {
-	let document = musixmatch();
+	let document = musixmatch(SONG);
 	for (const nth of [0, 1, 2]) document = tag(document, 'Hold on tight', nth);
 	return document;
 }
@@ -143,7 +119,7 @@ describe('what a link reaches in a tagged Musixmatch section', () => {
 
 describe('a link saved while a section ran on to the next tag', () => {
 	it('loads unchanged and reaches the tagged stanza only', () => {
-		let document = musixmatch();
+		let document = musixmatch(SONG);
 		for (const nth of [0, 1]) document = tag(document, 'Hold on tight', nth);
 		const legacy = wideLink(document);
 		const stored = structuredClone(legacy);
@@ -171,7 +147,7 @@ describe('a link saved while a section ran on to the next tag', () => {
 	});
 
 	it('refuses a detail paste inside the tagged stanza as it does on a stanza-wide record', () => {
-		let document = musixmatch();
+		let document = musixmatch(SONG);
 		for (const nth of [0, 1]) document = tag(document, 'Hold on tight', nth);
 		const stanzaWide = value(
 			resolveLinkDecision(document, plain(document), {
@@ -220,7 +196,7 @@ describe('a link saved while a section ran on to the next tag', () => {
 	});
 
 	it('lets the stanza that follows be tagged, and takes it out of the stored link', () => {
-		let document = musixmatch();
+		let document = musixmatch(SONG);
 		for (const nth of [0, 1]) document = tag(document, 'Hold on tight', nth);
 		const legacy = wideLink(document);
 		const tagged = tag(legacy, 'Radio is playing', 0, 'Verse');

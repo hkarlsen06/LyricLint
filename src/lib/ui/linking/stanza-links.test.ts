@@ -1,42 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import {
-	importDocument,
-	renderProfile,
-	resolveDecision,
-	type ConversionDocument,
-	type EngineResult
-} from '#lib/conversion/index.js';
+import { resolveDecision, type ConversionDocument } from '#lib/conversion/index.js';
 import { linkStanzas } from '#lib/conversion/link-discovery.js';
-import type { SectionType } from '#lib/conversion/section-types.js';
 import { reviewState } from './review.js';
 import { linkSuggestions, stanzaOverview, stanzaReviewModel } from './stanza-links.js';
-
-function value<T>(result: EngineResult<T>): T {
-	if (!result.ok) throw new Error(result.refusal.message);
-	return result.value;
-}
+import { value, musixmatch, plain, tag } from '#lib/conversion/test-fixture.js';
 
 const CHORUS = 'Hold on tight\nCarry me home';
 const VARIED = 'Hold on tight\nCarry me home again';
 const VERSE = 'Radio is playing\nHands are warm';
 
-function musixmatch(text: string): ConversionDocument {
-	return value(importDocument({ text, profile: 'musixmatch', language: 'en' }));
-}
-function plain(document: ConversionDocument) {
-	return value(renderProfile(document, 'musixmatch'));
-}
-function tag(
-	document: ConversionDocument,
-	line: string,
-	nth = 0,
-	type: SectionType = 'Chorus'
-): ConversionDocument {
-	const projection = plain(document);
-	let at = -1;
-	for (let index = 0; index <= nth; index++) at = projection.text.indexOf(line, at + 1);
-	return value(resolveDecision(document, projection, { kind: 'insertSection', at, type })).document;
-}
 /** A verse between three choruses, each chorus tagged and the verse left alone. */
 function song(second = CHORUS): ConversionDocument {
 	let document = musixmatch([CHORUS, VERSE, second, VERSE, CHORUS].join('\n\n'));

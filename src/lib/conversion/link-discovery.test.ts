@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-	importDocument,
-	renderProfile,
-	resolveDecision,
-	type ConversionDocument,
-	type EngineResult
-} from './index.js';
+import { resolveDecision, type ConversionDocument } from './index.js';
 import { discoverLink, linkStanzas, linkableSectionAt, untaggedRepeats } from './link-discovery.js';
-import type { SectionType } from './section-types.js';
-
-function value<T>(result: EngineResult<T>): T {
-	if (!result.ok) throw new Error(result.refusal.message);
-	return result.value;
-}
+import { value, musixmatch, plain, tag } from './test-fixture.js';
 
 const CHORUS = 'Hold on tight\nCarry me home';
 const VARIED = 'Hold on tight\nCarry me home again';
@@ -20,26 +9,8 @@ const VERSE = 'Radio is playing\nHands are warm';
 /** Verse, chorus, the same verse, a chorus sung a little differently, a bridge, the chorus. */
 const SONG = [VERSE, CHORUS, VERSE, VARIED, 'Nothing left to say', CHORUS].join('\n\n');
 
-function musixmatch(text = SONG): ConversionDocument {
-	return value(importDocument({ text, profile: 'musixmatch', language: 'en' }));
-}
-function plain(document: ConversionDocument) {
-	return value(renderProfile(document, 'musixmatch'));
-}
-/** Tags the `nth` stanza that opens with `line`, as the Song outline does. */
-function tag(
-	document: ConversionDocument,
-	line: string,
-	nth = 0,
-	type: SectionType = 'Chorus'
-): ConversionDocument {
-	const projection = plain(document);
-	let at = -1;
-	for (let index = 0; index <= nth; index++) at = projection.text.indexOf(line, at + 1);
-	return value(resolveDecision(document, projection, { kind: 'insertSection', at, type })).document;
-}
 function choruses(): ConversionDocument {
-	let document = musixmatch();
+	let document = musixmatch(SONG);
 	for (const nth of [0, 1, 2]) document = tag(document, 'Hold on tight', nth);
 	return document;
 }
@@ -68,7 +39,7 @@ describe('tagged stanzas as linking reads them', () => {
 	});
 
 	it('spells a pre-chorus as its tag reads', () => {
-		const document = tag(musixmatch(), 'Radio is playing', 0, 'PreChorus');
+		const document = tag(musixmatch(SONG), 'Radio is playing', 0, 'PreChorus');
 		expect(stanzasOf(document).map((stanza) => [stanza.name, stanza.kind])).toEqual([
 			['Pre-Chorus', 'prechorus']
 		]);
@@ -102,7 +73,7 @@ describe('discovering a link from stanza identity', () => {
 	});
 
 	it('finds two verses with the same words, and no verse that only shares a tag', () => {
-		let document = musixmatch();
+		let document = musixmatch(SONG);
 		for (const nth of [0, 1]) document = tag(document, 'Radio is playing', nth, 'Verse');
 		document = tag(document, 'Nothing left', 0, 'Verse');
 		const found = discoverLink(stanzasOf(document), { id: 0 })!.found;
@@ -165,7 +136,7 @@ describe('discovering a link from stanza identity', () => {
 
 describe('repeats a link cannot reach yet', () => {
 	it('finds an untagged stanza beside the tagged one it repeats', () => {
-		const document = tag(musixmatch(), 'Hold on tight', 0);
+		const document = tag(musixmatch(SONG), 'Hold on tight', 0);
 		const found = untaggedRepeats(document, plain(document));
 		expect(
 			found.repeats.map((repeat) => [repeat.line, repeat.twin.name, repeat.identical])
@@ -179,7 +150,7 @@ describe('repeats a link cannot reach yet', () => {
 	});
 
 	it('names untagged stanzas that repeat each other and nothing tagged', () => {
-		const document = tag(musixmatch(), 'Hold on tight', 0);
+		const document = tag(musixmatch(SONG), 'Hold on tight', 0);
 		expect(untaggedRepeats(document, plain(document)).clusters).toEqual([[1, 7]]);
 	});
 
@@ -190,7 +161,7 @@ describe('repeats a link cannot reach yet', () => {
 	});
 
 	it('finds repeats in a draft with no tag at all', () => {
-		const document = musixmatch();
+		const document = musixmatch(SONG);
 		const found = untaggedRepeats(document, plain(document));
 		expect(found.repeats).toEqual([]);
 		expect(found.clusters).toEqual([
