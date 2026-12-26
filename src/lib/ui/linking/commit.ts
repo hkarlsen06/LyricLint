@@ -86,8 +86,8 @@ export function undoLinkOutcome(controller: WorkbenchController): void {
 }
 
 /**
- * A visible receipt with Undo for lyrics a review rewrote through another path (the
- * Musixmatch reconciler). Undo is refused once anything else has been written.
+ * The toast for lyrics a review rewrote. Its Undo takes back that review only, so it
+ * is refused once anything else has been written, a newer review included.
  */
 export function reportLinkEdit(controller: WorkbenchController, outcome: string): void {
 	const written = controller.editor.getSnapshot().text;
@@ -153,8 +153,8 @@ export function commitLinkReview(
 		return false;
 	}
 	controller.onSectionLinksChanged();
-	controller.feedback.announce(outcome);
 	if (after.text === current.text) {
+		controller.feedback.announce(outcome);
 		controller.setLinkOutcome(undefined);
 		return true;
 	}
@@ -164,10 +164,6 @@ export function commitLinkReview(
 		text: after.text,
 		depth: editor.getUndoDepth?.()
 	});
-	controller.feedback.addToast({
-		message: outcome,
-		actionLabel: 'Undo',
-		action: () => undoLinkOutcome(controller)
-	});
+	reportLinkEdit(controller, outcome);
 	return true;
 }

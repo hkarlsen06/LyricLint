@@ -309,6 +309,36 @@ describe('the link review over the editor', () => {
 		expect(handle.getSectionLinks?.() ?? []).toEqual([]);
 	});
 
+	it('refuses an older toast Undo once a newer review has rewritten lyrics', async () => {
+		const verses = ['[Verse]', '[Verse 2]']
+			.map(
+				(header, index) =>
+					`${header}\nA second thing entirely\nWalking through the city\nWaiting for the morning\nCalling out your ${index ? 'number' : 'name'}`
+			)
+			.join('\n\n');
+		const chorus = SONG.replace('[Verse]\nA second thing entirely\n\n', '');
+		const { panel, handle, host, feedback } = await setup(`${chorus}\n\n${verses}`);
+		await fireEvent.click(panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' }));
+		const first = openDialog(host).review;
+		await fireEvent.click(first.getByRole('button', { name: 'Use Chorus 2 wording for line 2' }));
+		await fireEvent.click(first.getByRole('button', { name: 'Change 1 line and link' }));
+		const firstUndo = feedback.toasts.at(-1)!.action!;
+
+		await fireEvent.click(
+			await waitFor(() => panel.getByRole('button', { name: 'Review and link Verse & Verse 2' }))
+		);
+		const second = openDialog(host).review;
+		await fireEvent.click(second.getByRole('button', { name: 'Use Verse 2 wording for line 4' }));
+		await fireEvent.click(second.getByRole('button', { name: 'Change 1 line and link' }));
+		const written = handle.getSnapshot().text;
+
+		firstUndo();
+		expect(handle.getSnapshot().text).toBe(written);
+		expect(feedback.announcement).toBe(
+			'The lyrics or links changed since. Use Undo in the editor instead.'
+		);
+	});
+
 	it('closes on Escape, on its own control and on a press outside, changing nothing', async () => {
 		const { panel, handle, host, controller } = await setup();
 		const opener = panel.getByRole('button', { name: 'Review and link Chorus & Chorus 2' });

@@ -6,7 +6,7 @@
 	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import type { WorkbenchController } from '#lib/ui/state/workbench.svelte.js';
 	import LinkReviewDialog from './LinkReviewDialog.svelte';
-	import { changedLineStarts, undoLinkOutcome } from './commit.js';
+	import { changedLineStarts, reportLinkEdit } from './commit.js';
 	import type { ReviewPlan } from './review.js';
 	import { stanzaReviewModel } from './stanza-links.js';
 
@@ -111,9 +111,10 @@
 		controller.closeLinking();
 		if (!done) return;
 		const after = controller.editor.getSnapshot().text;
-		controller.feedback.announce(outcome);
-		if (after === before) controller.setLinkOutcome(undefined);
-		else {
+		if (after === before) {
+			controller.feedback.announce(outcome);
+			controller.setLinkOutcome(undefined);
+		} else {
 			// Where lyrics changed, the lines and an Undo stay in Linking as well
 			// as in a toast, so the change does not depend on having watched it.
 			controller.setLinkOutcome({
@@ -122,11 +123,7 @@
 				text: after,
 				depth: controller.editor.getUndoDepth?.()
 			});
-			controller.feedback.addToast({
-				message: outcome,
-				actionLabel: 'Undo',
-				action: () => undoLinkOutcome(controller)
-			});
+			reportLinkEdit(controller, outcome);
 		}
 		void restoreFocus(from.id, fromOverview);
 	}

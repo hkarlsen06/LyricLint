@@ -500,8 +500,9 @@ Touches: `src/lib/core/link-passages.ts`, `src/lib/core/link-passage-extension.t
   (`Last link change`). Undo in the editor removes it and redo brings it back. Any later undo
   step retires it for as long as that step stands, a link-only one and a letter typed and
   deleted included: the receipt holds the editor's undo depth (`getUndoDepth`) beside the text,
-  so its `Undo` only ever takes back the review. A Musixmatch review leaves the same receipt. A
-  link that wrote nothing only announces.
+  so its `Undo` only ever takes back the review. A toast's `Undo` holds its own review's text and
+  depth, so an older toast is refused after a newer review. A Musixmatch review leaves the same
+  receipt. A link that wrote nothing only announces.
 - **The Linking tab is an overview of sets, and each row is the review it opens.**
   `overviewOf` builds every row from the review a section opens and `reviewFact`, so the
   members and the count of differing lines a row states are the ones its review shows.
