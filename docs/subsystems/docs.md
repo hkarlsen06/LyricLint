@@ -28,7 +28,8 @@ Touches: `src/lib/docs/catalog.ts`, `src/lib/docs/content/`, `src/lib/docs/keys.
   workbench is not, and passes `platform` for one form.
 - The shadcn components under `src/lib/ui/primitives/<name>/` are shadcn-svelte's API and file
   shape ported onto `bits-ui`, styled with semantic tokens in their own `<style>` blocks. The
-  project has no Tailwind and does not add one. Port a part when a page uses it, not before.
+  project has no Tailwind and does not add one. Each `index.ts` exports only the short part names
+  (`Root`, `Row`), used through `import * as Table`, not shadcn's prefixed aliases. Port a part when a page uses it, not before.
 - Every figure is generated. `render-docs.mjs` drives the real workbench over invented
   lyrics and writes `static/docs-<scene>` stills and loops; landing loops are reused by name.
   `DocsFigure` reads `shot-dimensions.json`, so a figure without its still fails the build
