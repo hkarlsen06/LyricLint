@@ -3,15 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { EditorState, StateEffect } from '@codemirror/state';
 import { describe, expect, it, vi } from 'vitest';
 import type { Diagnostic, LanguagePack, PerformerRecord } from '#lib/core/types.js';
+import { canonicalLineBreaks } from '#lib/core/line-numbers.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { englishLanguagePack } from '#lib/languages/en.js';
 import { norwegianLanguagePack } from '#lib/languages/no.js';
-import type { LyricEditorCallbacks } from './contracts.js';
-import {
-	createCallbackProxy,
-	lyricEditorCallbackKeys,
-	prepareInitialDocument
-} from './create-editor.js';
+import { createCallbackProxy } from './create-editor.js';
 import {
 	diagnosticsForState,
 	lintDecorationField,
@@ -99,20 +95,7 @@ describe('editor pure helpers', () => {
 		expect(parsedDocumentForState(state)).toBe(parsedDocumentForState(state));
 	});
 
-	it('keeps the live callback proxy exhaustive with the callback contract', () => {
-		const callbacks: LyricEditorCallbacks = {
-			onSnapshot: vi.fn(),
-			onAssignRequest: vi.fn(),
-			onSectionHeaderRequest: vi.fn(),
-			onDiagnosticActivate: vi.fn(),
-			onAnnouncement: vi.fn()
-		};
-		const proxy = createCallbackProxy(() => callbacks);
-
-		expect(Object.keys(proxy).sort()).toEqual([...lyricEditorCallbackKeys].sort());
-	});
-
-	it('adds a sync exit reason only for a profile switch', () => {
+	it('forwards the sync exit reason', () => {
 		const onLyricSyncChange = vi.fn();
 		const proxy = createCallbackProxy(() => ({
 			onSnapshot: vi.fn(),
@@ -126,8 +109,8 @@ describe('editor pure helpers', () => {
 		proxy.onLyricSyncChange?.(false);
 		proxy.onLyricSyncChange?.(false, undefined, undefined, 'profile');
 		expect(onLyricSyncChange.mock.calls).toEqual([
-			[true, 12, false],
-			[false, undefined, undefined],
+			[true, 12, false, undefined],
+			[false, undefined, undefined, undefined],
 			[false, undefined, undefined, 'profile']
 		]);
 	});
@@ -437,13 +420,11 @@ describe('editor pure helpers', () => {
 	});
 
 	it('canonicalizes every line-ending style to LF exactly once', () => {
-		expect(prepareInitialDocument('one\r\ntwo\r\n')).toEqual({ text: 'one\ntwo\n' });
-		expect(prepareInitialDocument('one\ntwo\n')).toEqual({ text: 'one\ntwo\n' });
-		expect(prepareInitialDocument('one\r\ntwo\nthree\r')).toEqual({ text: 'one\ntwo\nthree\n' });
+		expect(canonicalLineBreaks('one\r\ntwo\r\n')).toBe('one\ntwo\n');
+		expect(canonicalLineBreaks('one\ntwo\n')).toBe('one\ntwo\n');
+		expect(canonicalLineBreaks('one\r\ntwo\nthree\r')).toBe('one\ntwo\nthree\n');
 		// Idempotent: a second pass changes nothing.
-		expect(prepareInitialDocument(prepareInitialDocument('a\r\nb\rc\n').text)).toEqual({
-			text: 'a\nb\nc\n'
-		});
+		expect(canonicalLineBreaks(canonicalLineBreaks('a\r\nb\rc\n'))).toBe('a\nb\nc\n');
 	});
 
 	it('rejects stale, overlapping, and out-of-bounds atomic edits before dispatch', () => {

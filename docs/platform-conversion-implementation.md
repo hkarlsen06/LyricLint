@@ -119,7 +119,7 @@ Musixmatch, literal `[Chorus]` does not become a Genius section without an expli
 action. One profile-aware parse/classification owner must serve linting, sync, timestamps,
 section controls, and `parsedDocumentForState`; raw Genius parsing cannot remain their fallback.
 
-Working text already normalizes CRLF/CR to LF in `prepareInitialDocument`. Exactness starts
+Working text already normalizes CRLF/CR to LF in `createLyricEditor`. Exactness starts
 after that existing boundary; preserve `originalText` according to its existing import contract.
 Never normalize Unicode or rewrite original import bytes as a side effect of conversion.
 

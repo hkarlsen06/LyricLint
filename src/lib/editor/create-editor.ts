@@ -197,8 +197,6 @@ export interface CreateLyricEditorOptions {
 	context: EditorDisplayContext;
 	callbacks: LyricEditorCallbacks;
 	onSelectionAnchor?: (anchor: SelectionAnchor | undefined) => void;
-	keymapOverrides?: Parameters<typeof lyricLintKeymap>[1];
-	selectionSettleDelay?: number;
 	/**
 	 * Whether a headerless section offers its `+ Add section header` row. On by
 	 * default for standalone editors. The workbench uses its persistent Section
@@ -463,29 +461,12 @@ const autoHeightTheme = EditorView.theme({
 	}
 });
 
-interface PreparedInitialDocument {
-	text: string;
-}
-
-/**
- * Canonicalize line endings to LF exactly once at load.
- *
- * CodeMirror counts every line break as a single document position, so a
- * multi-code-unit separator in snapshot text would desynchronize every parser,
- * diagnostic, and decoration offset from editor positions. The canonical
- * working document therefore always uses `\n`; the untouched original bytes
- * are preserved separately on the draft record (`originalText`).
- */
-export function prepareInitialDocument(text: string): PreparedInitialDocument {
-	return { text: canonicalLineBreaks(text) };
-}
-
 function prepareInitialSelection(
 	selection: SerializedSelection | undefined,
 	sourceText: string,
-	prepared: PreparedInitialDocument
+	preparedText: string
 ): SerializedSelection | undefined {
-	if (!selection || prepared.text === sourceText) {
+	if (!selection || preparedText === sourceText) {
 		return selection;
 	}
 	if (
@@ -629,63 +610,9 @@ function audioFileDrop(callbacks: LyricEditorCallbacks): Extension {
 	];
 }
 
-const lyricEditorCallbackKeySet = {
-	onSnapshot: true,
-	onAssignRequest: true,
-	onSectionHeaderRequest: true,
-	onSectionDetailRequest: true,
-	onConversionAction: true,
-	onPerformerRecordsChanged: true,
-	getNextPerformerOrder: true,
-	onDiagnosticActivate: true,
-	onAnnouncement: true,
-	onRefusal: true,
-	createPerformerEdit: true,
-	createPerformerLegendEdit: true,
-	createUnknownVoiceEdit: true,
-	createSectionHeaderEdit: true,
-	onApplyDiagnosticFix: true,
-	countDiagnosticFixBatch: true,
-	diagnosticFixBatchEdit: true,
-	onApplyDiagnosticFixBatch: true,
-	onIgnoreDiagnostic: true,
-	onSetLanguage: true,
-	onConversionReviewRequest: true,
-	onAddPerformer: true,
-	onPerformerRenamed: true,
-	onDiagnosticActivateIntent: true,
-	onDiagnosticReviewRequest: true,
-	onAudioFileDropped: true,
-	onTimedLyricsFileDropped: true,
-	onRequestMediaTime: true,
-	onRequestMediaPlayback: true,
-	onRequestMediaSource: true,
-	onMediaSourcePasted: true,
-	onPerformersPasted: true,
-	onGeniusFormattingPasted: true,
-	onTimedLyricsPasted: true,
-	onSeekMedia: true,
-	onLineAnchorsChanged: true,
-	onLyricSyncChange: true,
-	onLyricSyncRetimeChange: true,
-	onLyricSyncFillChange: true,
-	onLyricSyncNotice: true,
-	onDiagnosticHighlight: true,
-	onDiagnosticHover: true,
-	onDiagnosticDismiss: true,
-	onSectionLinkRequest: true,
-	onSectionLinksChanged: true,
-	onUnknownMarkerRequest: true,
-	onSearchOpenChange: true
-} as const satisfies Record<keyof LyricEditorCallbacks, true>;
-
-export const lyricEditorCallbackKeys =
-	// SAFETY: the literal above is `as const satisfies Record<keyof LyricEditorCallbacks, true>`, so
-	// its own keys are exactly the callback names: one missing or misspelled fails to compile
-	// there. Only `Object.keys`'s `string[]` return loses that, which is what this restores.
-	Object.keys(lyricEditorCallbackKeySet) as (keyof LyricEditorCallbacks)[];
-
-export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEditorCallbacks {
+export function createCallbackProxy(
+	read: () => LyricEditorCallbacks
+): Required<LyricEditorCallbacks> {
 	return {
 		onSnapshot: (snapshot) => read().onSnapshot(snapshot),
 		onAssignRequest: (request) => read().onAssignRequest(request),
@@ -749,9 +676,7 @@ export function createCallbackProxy(read: () => LyricEditorCallbacks): LyricEdit
 		onTimedLyricsPasted: (range) => read().onTimedLyricsPasted?.(range),
 		onSeekMedia: (time) => read().onSeekMedia?.(time),
 		onLyricSyncChange: (active, startAt, scoped, reason) =>
-			reason === undefined
-				? read().onLyricSyncChange?.(active, startAt, scoped)
-				: read().onLyricSyncChange?.(active, startAt, scoped, reason),
+			read().onLyricSyncChange?.(active, startAt, scoped, reason),
 		onLyricSyncRetimeChange: (retime) => read().onLyricSyncRetimeChange?.(retime),
 		onLyricSyncFillChange: (fill) => read().onLyricSyncFillChange?.(fill),
 		onLyricSyncNotice: (message) => read().onLyricSyncNotice?.(message),
@@ -783,10 +708,6 @@ export function createLyricEditor(
 	host: HTMLElement,
 	options: CreateLyricEditorOptions
 ): LyricEditorInstance {
-	if (!('window' in globalThis) || !('document' in globalThis)) {
-		throw new Error('createLyricEditor can only run in a browser.');
-	}
-
 	let activeCallbacks = options.callbacks;
 	let pendingContext: EditorDisplayContext | undefined;
 	let appliedContext: EditorDisplayContext | undefined;
@@ -838,11 +759,14 @@ export function createLyricEditor(
 	if (!Number.isSafeInteger(initialRevision) || initialRevision < 0) {
 		throw new RangeError('Initial editor revision must be a non-negative safe integer.');
 	}
-	const preparedDocument = prepareInitialDocument(options.initialText);
+	// CodeMirror counts every line break as one position, so a multi-code-unit
+	// separator would desynchronize every parser, diagnostic and decoration offset.
+	// The working document is LF; the draft record keeps the original bytes (`originalText`).
+	const preparedText = canonicalLineBreaks(options.initialText);
 	const preparedSelection = prepareInitialSelection(
 		options.initialSelection,
 		options.initialText,
-		preparedDocument
+		preparedText
 	);
 
 	// The field and its theme are one decision, so they are gated by one value:
@@ -855,25 +779,14 @@ export function createLyricEditor(
 	// the handle below), and both have to be the same command over the same
 	// options or a tap and a press would stop meaning the same thing.
 	const syncOptions = {
-		// The triple a tap needs: where the tape is, how fast it runs, and whether
-		// it is running at all. A shell that wires only the plain time is read as
-		// playing at 1×, which is exactly the behaviour taps had before pause and
-		// rate were facts a tap could ask about, so the demo and every older
-		// harness keep working without learning the new hook.
-		playback: () => {
-			const reading = callbackProxy.onRequestMediaPlayback?.();
-			if (reading) return reading;
-			const time = callbackProxy.onRequestMediaTime?.();
-			return time === undefined ? undefined : { time, rate: 1, playing: true };
-		},
+		// Where the tape is, how fast it runs and whether it is running at all.
+		playback: () => callbackProxy.onRequestMediaPlayback?.(),
 		// The same hook the timestamp column and `Ctrl-Alt-Enter` seek through, so
 		// backing a run up and jumping to a line cannot come to mean different
 		// things about where the tape ends up.
 		onSeek: (time: number) => callbackProxy.onSeekMedia?.(time),
 		onChange: (active: boolean, startAt?: number, scoped?: boolean, reason?: 'profile') =>
-			reason === undefined
-				? callbackProxy.onLyricSyncChange?.(active, startAt, scoped)
-				: callbackProxy.onLyricSyncChange?.(active, startAt, scoped, reason),
+			callbackProxy.onLyricSyncChange?.(active, startAt, scoped, reason),
 		onRetimeChange: (retime: { changed: number } | undefined) =>
 			callbackProxy.onLyricSyncRetimeChange?.(retime),
 		onFillChange: (fill: LyricSyncFill | undefined) => callbackProxy.onLyricSyncFillChange?.(fill),
@@ -903,7 +816,7 @@ export function createLyricEditor(
 	const bindings = [
 		...findKeymap,
 		...searchKeymap.filter((binding) => binding.key === 'Mod-Alt-g' || binding.key === 'Mod-d'),
-		...lyricLintKeymap(callbackProxy, options.keymapOverrides)
+		...lyricLintKeymap(callbackProxy)
 	];
 	const extensions: Extension[] = [
 		nativeEditorFocus(),
@@ -1044,10 +957,7 @@ export function createLyricEditor(
 		lyricSync(syncOptions),
 		lyricSyncTheme,
 		keymap.of([capsLockChords(bindings), ...bindings]),
-		selectionAnchorPlugin(
-			(anchor) => options.onSelectionAnchor?.(anchor),
-			options.selectionSettleDelay
-		),
+		selectionAnchorPlugin((anchor) => options.onSelectionAnchor?.(anchor)),
 		performerCaretAnnouncementPlugin(),
 		// CodeMirror may finish a Safari dead-key composition through its private
 		// observer rather than a DOM compositionend. That produces a view update,
@@ -1070,8 +980,8 @@ export function createLyricEditor(
 	];
 
 	const emptyContextState = EditorState.create({
-		doc: preparedDocument.text,
-		selection: initialSelection(preparedSelection, preparedDocument.text.length),
+		doc: preparedText,
+		selection: initialSelection(preparedSelection, preparedText.length),
 		extensions
 	});
 	// Populate the display fields before a view exists, so its first DOM already
@@ -1129,10 +1039,9 @@ export function createLyricEditor(
 	// Read once, beside the extension list's own options: a listener bound at
 	// mount is not something a pane can take back without remounting.
 	const windowFind = options.windowFind ?? true;
+	const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
 	const openFind = (event: KeyboardEvent): void => {
-		const modifier = /Mac|iPhone|iPad|iPod/u.test(navigator.platform)
-			? event.metaKey
-			: event.ctrlKey;
+		const modifier = mac ? event.metaKey : event.ctrlKey;
 		if (event.key.toLowerCase() !== 'f' || !modifier || event.altKey || event.shiftKey) {
 			return;
 		}
@@ -1165,9 +1074,7 @@ export function createLyricEditor(
 	// the keymap can, the transport's rule about two implementations of one
 	// keystroke, honoured from the other side.
 	const openFix = (event: KeyboardEvent): void => {
-		const modifier = /Mac|iPhone|iPad|iPod/u.test(navigator.platform)
-			? event.metaKey
-			: event.ctrlKey;
+		const modifier = mac ? event.metaKey : event.ctrlKey;
 		// `event.code`, because the shifted chord never reports `.` as its key.
 		// `Shift+.` is `>` on a US layout and `:` on a Nordic one. The unshifted
 		// key check stays as the fallback for synthetic events with no code.
@@ -1213,7 +1120,6 @@ export function createLyricEditor(
 	// its native undo, which covers the lyrics themselves (one implementation of
 	// the keystroke, the keymap's) and every field; an open modal owns its keys.
 	const windowHistory = (event: KeyboardEvent): void => {
-		const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
 		const modifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 		if (!modifier || event.altKey || event.isComposing) {
 			return;
@@ -1340,6 +1246,13 @@ export function createLyricEditor(
 		view.dispatch({ effects, annotations: Transaction.addToHistory.of(false) });
 	}
 
+	function dropFixPreview(): void {
+		view.dispatch({
+			effects: setFixPreviewEffect.of(undefined),
+			annotations: Transaction.addToHistory.of(false)
+		});
+	}
+
 	const handle: EditorHandle = {
 		isLyricSyncActive() {
 			return lyricSyncActive(view.state);
@@ -1387,10 +1300,7 @@ export function createLyricEditor(
 			// Validation belongs before cleanup: a stale edit throws without changing
 			// either the document or the preview the reader is still considering.
 			dispatchAtomicEdit(view, edit, [], rosterChanges);
-			view.dispatch({
-				effects: setFixPreviewEffect.of(undefined),
-				annotations: Transaction.addToHistory.of(false)
-			});
+			dropFixPreview();
 		},
 		dispatchLinkedPerformer(edit, anchor, options) {
 			if (options?.onlyHere) {
@@ -1409,10 +1319,7 @@ export function createLyricEditor(
 					linked.peersSkipped ? [linkedPerformerAnnotation.of(true)] : []
 				);
 			}
-			view.dispatch({
-				effects: setFixPreviewEffect.of(undefined),
-				annotations: Transaction.addToHistory.of(false)
-			});
+			dropFixPreview();
 		},
 		linkedPerformerScope(anchor, edit) {
 			return linkedPerformerReach(view.state, anchor, edit);
@@ -1424,10 +1331,7 @@ export function createLyricEditor(
 			// links can neither copy the proposal first nor record its exception
 			// after a snapshot has already escaped.
 			dispatchAtomicEdit(view, edit, [applyOnlyHereAnnotation.of(range)]);
-			view.dispatch({
-				effects: setFixPreviewEffect.of(undefined),
-				annotations: Transaction.addToHistory.of(false)
-			});
+			dropFixPreview();
 		},
 		linkedCopies(edit) {
 			const state = view.state;
@@ -1488,10 +1392,7 @@ export function createLyricEditor(
 		},
 		clearPreview() {
 			if (view.state.field(fixPreviewField).size === 0) return;
-			view.dispatch({
-				effects: setFixPreviewEffect.of(undefined),
-				annotations: Transaction.addToHistory.of(false)
-			});
+			dropFixPreview();
 		},
 		undo() {
 			undoCommand(view);

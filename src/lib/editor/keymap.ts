@@ -61,8 +61,7 @@ function announce(callbacks: EditorCallbacks, message: string): true {
  * as a shortcut that is broken.
  */
 function refuse(callbacks: EditorCallbacks, message: string): true {
-	if (callbacks.onRefusal) callbacks.onRefusal(message);
-	else callbacks.onAnnouncement(message);
+	callbacks.onRefusal?.(message);
 	return true;
 }
 
@@ -229,10 +228,6 @@ export function requestSectionHeader(view: EditorView, callbacks: EditorCallback
 	return true;
 }
 
-function insertSection(callbacks: EditorCallbacks): (view: EditorView) => boolean {
-	return (view) => requestSectionHeader(view, callbacks);
-}
-
 /**
  * Write Genius's unknown-lyric marker over whatever is selected.
  *
@@ -265,11 +260,7 @@ function activateDiagnostic(
 		scrollIntoView: true
 	});
 	lastActivated.set(view, diagnostic);
-	if (callbacks.onDiagnosticActivateIntent) {
-		callbacks.onDiagnosticActivateIntent(diagnostic, intent);
-	} else {
-		callbacks.onDiagnosticActivate(diagnostic);
-	}
+	callbacks.onDiagnosticActivateIntent?.(diagnostic, intent);
 	return true;
 }
 
@@ -352,10 +343,6 @@ export function openAvailableFix(callbacks: LyricEditorCallbacks): (view: Editor
 	};
 }
 
-function dismissDiagnostic(callbacks: LyricEditorCallbacks): () => boolean {
-	return () => callbacks.onDiagnosticDismiss?.() ?? false;
-}
-
 /**
  * Anchor this line to where the audio is now, replacing whatever was there.
  *
@@ -431,14 +418,9 @@ function playFromCurrentLine(callbacks: LyricEditorCallbacks): (view: EditorView
 
 /**
  * LyricLint commands precede standard CodeMirror editing/history bindings.
- * Callers may place explicit overrides first.
  */
-export function lyricLintKeymap(
-	callbacks: LyricEditorCallbacks,
-	overrides: readonly KeyBinding[] = []
-): KeyBinding[] {
+export function lyricLintKeymap(callbacks: LyricEditorCallbacks): KeyBinding[] {
 	return [
-		...overrides,
 		// `Alt-p` has never fired on macOS. Option+P types a character there, so
 		// CodeMirror's dispatcher refuses the base-key fallback for Alt held without
 		// Ctrl or Cmd and nothing matches, the same trap the transport below
@@ -447,7 +429,11 @@ export function lyricLintKeymap(
 		// Windows and Linux have been pressing all along.
 		{ key: 'Ctrl-Alt-p', run: assignPerformers(callbacks), preventDefault: true },
 		{ key: 'Alt-p', run: assignPerformers(callbacks), preventDefault: true },
-		{ key: 'Mod-Shift-h', run: insertSection(callbacks), preventDefault: true },
+		{
+			key: 'Mod-Shift-h',
+			run: (view) => requestSectionHeader(view, callbacks),
+			preventDefault: true
+		},
 		// `Mod-Shift-L` arms the local exception, the same press as the link
 		// card's `Edit this section only` button. It used to open the link picker, and a
 		// whole card arriving under a keystroke read as the workbench doing
@@ -517,7 +503,7 @@ export function lyricLintKeymap(
 				callbacks.onRequestMediaTime?.() === undefined &&
 				(cancelConversionSectionLocal(view) || cancelTypeOnlyHere(view))
 		},
-		{ key: 'Escape', run: dismissDiagnostic(callbacks) },
+		{ key: 'Escape', run: () => callbacks.onDiagnosticDismiss?.() ?? false },
 		...defaultKeymap,
 		...historyKeymap
 	];

@@ -224,9 +224,7 @@ interface EditorOverlayCallbacks {
 	 * next line, wrong by the length of the pause with nothing on screen saying
 	 * so. And the playback rate, because the tap offset is a wall-clock fact
 	 * about a hand and the track only advances `rate` seconds per second under
-	 * it. `undefined` means nothing is attached, exactly as `onRequestMediaTime`
-	 * answers; a shell that wires only that hook is read as playing at 1×, which
-	 * is the behaviour taps always had.
+	 * it. `undefined` means nothing is attached.
 	 */
 	onRequestMediaPlayback?(): MediaPlaybackReading | undefined;
 	/**
