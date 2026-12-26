@@ -16,7 +16,6 @@ function draftLines(text: string): DraftLine[] {
 /** Resolve one exact header-line occurrence to its 1-based draft line. */
 export function resolveHeaderLine(text: string, header: AssistantLinkHeader): number | undefined {
 	const wanted = header.text.trim();
-	if (header.occurrence < 1) return undefined;
 	let occurrence = 0;
 	for (const line of draftLines(text)) {
 		if (line.text !== wanted) continue;

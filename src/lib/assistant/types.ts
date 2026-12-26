@@ -139,15 +139,6 @@ export type AssistantLinkActionRecord = AssistantLinkAction &
 		| { status: 'failed'; reason?: AssistantLinkFailureReason }
 	);
 
-/**
- * The compact result returned to the model for one link action. Its reason is
- * the repair sentence `outcomeReason` writes, not the record's terse code,
- * which is why it is a free string here while the record above keeps the union.
- */
-export type AssistantLinkActionOutcome =
-	| { id: string; status: 'applied' | 'rejected'; reason?: never }
-	| { id: string; status: 'failed'; reason?: string };
-
 /** The only two ways an exact-text anchor can fail to identify one range. */
 export type AssistantAnchorFailureReason = 'not-found' | 'ambiguous';
 
@@ -161,7 +152,11 @@ export type AssistantProposalRecord = AssistantProposal &
 		| { status: 'failed'; reason?: string }
 	);
 
-/** The compact result returned to the model after a proposal is acknowledged. */
+/**
+ * The compact result returned to the model after a proposal or link action is
+ * acknowledged. A failed reason is a free string: for a link action it is the
+ * repair sentence `outcomeReason` writes, not the record's terse code.
+ */
 type AssistantProposalOutcome =
 	| { id: string; status: 'applied' | 'rejected'; reason?: never }
 	| { id: string; status: 'failed'; reason?: string };
@@ -189,7 +184,7 @@ export type WireToolResult =
 	| {
 			callId: string;
 			name: 'manage_links';
-			result: { outcomes: AssistantLinkActionOutcome[] };
+			result: { outcomes: AssistantProposalOutcome[] };
 	  }
 	| {
 			callId: string;
@@ -276,18 +271,6 @@ export const MAX_QUESTION_CHARS = 2000;
 
 /** Maximum browser-executed tool rounds within one logical user turn. */
 export const MAX_TOOL_ROUNDS = 4;
-
-/** Maximum proposals accepted in one `propose_edits` call. */
-export const MAX_PROPOSALS = 8;
-
-/** Maximum references accepted in one `show_lyrics` call. */
-export const MAX_REFERENCES = 8;
-
-/** Maximum operations accepted in one `manage_links` call. */
-export const MAX_LINK_ACTIONS = 8;
-
-/** Maximum addressed headers in one link operation. */
-export const MAX_LINK_HEADERS = 12;
 
 /** Maximum current link descriptions sent with a granted draft read. */
 export const MAX_LINK_SUMMARIES = 64;

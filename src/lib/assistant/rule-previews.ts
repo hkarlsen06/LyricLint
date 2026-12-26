@@ -29,13 +29,7 @@ export interface RulePreview {
 	sources: RulePreviewSource[];
 }
 
-let cache:
-	| Promise<{
-			ruleSetVersion: string;
-			previews: Map<string, RulePreview>;
-			sources: Map<string, RulePreviewSource>;
-	  }>
-	| undefined;
+let cache: ReturnType<typeof loadRulePreviews> | undefined;
 
 export function loadRulePreviews(): Promise<{
 	ruleSetVersion: string;

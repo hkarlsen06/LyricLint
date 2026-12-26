@@ -27,10 +27,6 @@ export function memoryRepository(): AssistantChatRepository {
 			chats.set(record.id, record);
 			return record;
 		},
-		async renameChat(id, title) {
-			const chat = chats.get(id);
-			if (chat) chat.title = title;
-		},
 		async touchChat(id) {
 			const chat = chats.get(id);
 			if (chat) chat.updatedAt = new Date().toISOString();

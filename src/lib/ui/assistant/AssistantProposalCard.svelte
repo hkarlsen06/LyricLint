@@ -45,7 +45,7 @@
 			() => {
 				assistant.previewProposal(proposal.id);
 			},
-			() => assistant.endProposalPreview(proposal.id)
+			() => assistant.endProposalPreview()
 		);
 	}
 

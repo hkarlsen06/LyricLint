@@ -199,10 +199,6 @@ export function liveToolSuffix(
 	return messages;
 }
 
-function wireContent(message: AssistantMessageRecord): string {
-	return message.content;
-}
-
 /**
  * `history` is the settled conversation (no pending placeholder), `question`
  * the text being asked now. Only complete exchanges (a user turn and the
@@ -229,8 +225,8 @@ export function boundedHistory(
 			usable.push({
 				index: i,
 				pair: [
-					{ role: 'user', content: wireContent(user) },
-					{ role: 'assistant', content: wireContent(assistant) }
+					{ role: 'user', content: user.content },
+					{ role: 'assistant', content: assistant.content }
 				]
 			});
 			i += 1;

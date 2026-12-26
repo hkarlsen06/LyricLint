@@ -114,7 +114,7 @@ describe('an assistant proposal card', () => {
 
 		await fireEvent.pointerEnter(card);
 		await fireEvent.pointerLeave(card);
-		expect(assistant.endProposalPreview).toHaveBeenCalledWith('proposal-1');
+		expect(assistant.endProposalPreview).toHaveBeenCalled();
 	});
 
 	test('approve and reject call the store, and outcomes replace both controls', async () => {

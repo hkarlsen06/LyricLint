@@ -276,7 +276,6 @@ function withoutProviderItems(turns: AssistantToolTurnRecord[] | undefined) {
 export function createAssistantState(deps: AssistantDeps) {
 	let repositoryPromise: Promise<AssistantChatRepository> | undefined;
 	let isOpen = $state(false);
-	let ready = $state(false);
 	let chats = $state<AssistantChatRecord[]>([]);
 	let activeChatId = $state<string | undefined>(undefined);
 	let messages = $state<AssistantMessageRecord[]>([]);
@@ -397,17 +396,15 @@ export function createAssistantState(deps: AssistantDeps) {
 		restoreToolSession();
 	}
 
-	// Memoized on the in-flight promise, not on `ready` alone: `open()` and the
-	// conversation surface's own `ensureLoaded()` run together on a dialog opened
-	// with a question, and a second concurrent load would overwrite the messages
-	// the first caller's `send()` had already appended.
+	// Memoized on the in-flight promise, not on a "loaded" flag: `open()` and the
+	// conversation surface's own `ensureLoaded()` run together, and a second
+	// concurrent load would overwrite messages a `send()` had already appended.
 	function initialize(): Promise<void> {
 		initializePromise ??= (async () => {
 			const repo = await repository();
 			chats = await repo.listChats();
 			const latest = chats[0];
 			if (latest) await openChat(repo, latest.id);
-			ready = true;
 		})();
 		return initializePromise;
 	}
@@ -835,9 +832,6 @@ export function createAssistantState(deps: AssistantDeps) {
 		get isOpen() {
 			return isOpen;
 		},
-		get ready() {
-			return ready;
-		},
 		get chats() {
 			return chats;
 		},
@@ -891,26 +885,6 @@ export function createAssistantState(deps: AssistantDeps) {
 		 */
 		async ensureLoaded(): Promise<void> {
 			await initialize();
-		},
-
-		/**
-		 * The /rules/ prompt: open the modal and send in one gesture.
-		 *
-		 * Every question asked from that field starts its own chat, because that
-		 * field is not in a conversation. `initialize()` re-seats the last chat the
-		 * user had open, which is what the workbench panel and the modal's own
-		 * composer want, since both are looking at the transcript they are adding
-		 * to, so a question typed on the rule reference landed at the foot of a
-		 * conversation the reader had not seen, possibly from another day, and the
-		 * model answered it with that history as context. `newChat()` writes no
-		 * record; `send()` is what creates one, so an empty question leaves the
-		 * transcript alone rather than replacing it with a chat that never existed.
-		 */
-		async openWithQuestion(question: string): Promise<void> {
-			await this.open();
-			if (!question.trim()) return;
-			await this.newChat();
-			await this.send(question);
 		},
 
 		/** Closing never cancels a request; state lives here, not in the dialog. */
@@ -1181,10 +1155,7 @@ export function createAssistantState(deps: AssistantDeps) {
 				return;
 			}
 			const resolution = resolveLinkAction(bridge!.readText(), action);
-			if (!resolution.ok) {
-				await settleLinkAction(id, 'failed', resolution.reason);
-				return;
-			}
+			if (!resolution.ok) return;
 			const applied =
 				action.action === 'link'
 					? bridge!.linkSections(resolution.headerLines)
@@ -1222,8 +1193,7 @@ export function createAssistantState(deps: AssistantDeps) {
 			return true;
 		},
 
-		endProposalPreview(id: string): void {
-			void id;
+		endProposalPreview(): void {
 			draftBridge?.clearPreview();
 		},
 

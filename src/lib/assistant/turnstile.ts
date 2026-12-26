@@ -1,13 +1,11 @@
 /**
  * Turnstile, loaded only when the backend has actually asked for a challenge,
  * the same rule every third-party script here follows: nothing contacts anyone
- * until a press needs it. The site key is committed like the Spotify client id
- * (it is not a secret and resolves at build time); `PUBLIC_TURNSTILE_SITE_KEY`
- * overrides it, and an empty value reports the challenge as unavailable rather
- * than rendering a widget that cannot pass.
+ * until a press needs it. The site key resolves at build time from
+ * `PUBLIC_TURNSTILE_SITE_KEY`; without one the challenge reports unavailable
+ * rather than rendering a widget that cannot pass.
  */
 
-const DEFAULT_SITE_KEY = '0x4AAAAAAALyricLintAssistant';
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 interface TurnstileApi {
@@ -25,9 +23,7 @@ declare global {
 }
 
 function turnstileSiteKey(): string {
-	const configured = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
-	if (configured !== undefined) return configured.trim();
-	return DEFAULT_SITE_KEY;
+	return (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim();
 }
 
 let loading: Promise<TurnstileApi> | undefined;

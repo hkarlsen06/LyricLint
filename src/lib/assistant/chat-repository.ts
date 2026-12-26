@@ -12,7 +12,6 @@ import type { AssistantChatRecord, AssistantMessageRecord } from '#lib/persisten
 export interface AssistantChatRepository {
 	listChats(): Promise<AssistantChatRecord[]>;
 	createChat(title: string, ruleSetVersion: string): Promise<AssistantChatRecord>;
-	renameChat(id: string, title: string): Promise<void>;
 	touchChat(id: string): Promise<void>;
 	deleteChat(id: string): Promise<void>;
 	messagesFor(chatId: string): Promise<AssistantMessageRecord[]>;
@@ -44,8 +43,6 @@ export function nowIso(): string {
 	return new Date().toISOString();
 }
 
-const now = nowIso;
-
 export function createAssistantChatRepository(
 	database: LyricLintDatabase
 ): AssistantChatRepository {
@@ -59,20 +56,16 @@ export function createAssistantChatRepository(
 			const record: AssistantChatRecord = {
 				id: randomId(),
 				title,
-				createdAt: now(),
-				updatedAt: now(),
+				createdAt: nowIso(),
+				updatedAt: nowIso(),
 				ruleSetVersion
 			};
 			await database.assistantChats.add(record);
 			return record;
 		},
 
-		async renameChat(id, title) {
-			await database.assistantChats.update(id, { title, updatedAt: now() });
-		},
-
 		async touchChat(id) {
-			await database.assistantChats.update(id, { updatedAt: now() });
+			await database.assistantChats.update(id, { updatedAt: nowIso() });
 		},
 
 		async deleteChat(id) {
