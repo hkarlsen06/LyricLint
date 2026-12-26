@@ -198,6 +198,20 @@ describe('ReferenceIndex', () => {
 		expect(ask.getBoundingClientRect().y).toBe(before);
 		await page.getByRole('button', { name: 'Ask a question', exact: true }).click();
 		expect(assistant.isOpen).toBe(true);
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+
+		assistant.failOpen();
+		expect(assistant.isOpen).toBe(false);
+		await expect
+			.element(page.getByRole('alert'))
+			.toHaveTextContent(
+				'The assistant could not load. Check your connection and try again. If it still does not open, reload the page.'
+			);
+		expect(ask.getBoundingClientRect().y).toBe(before);
+
+		await page.getByRole('button', { name: 'Ask a question', exact: true }).click();
+		expect(assistant.isOpen).toBe(true);
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 	});
 
 	it('keeps legacy topic fragments and meaningful highlighting', async () => {

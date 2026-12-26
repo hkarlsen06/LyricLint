@@ -276,6 +276,7 @@ function withoutProviderItems(turns: AssistantToolTurnRecord[] | undefined) {
 export function createAssistantState(deps: AssistantDeps) {
 	let repositoryPromise: Promise<AssistantChatRepository> | undefined;
 	let isOpen = $state(false);
+	let openFailed = $state(false);
 	let chats = $state<AssistantChatRecord[]>([]);
 	let activeChatId = $state<string | undefined>(undefined);
 	let messages = $state<AssistantMessageRecord[]>([]);
@@ -819,6 +820,10 @@ export function createAssistantState(deps: AssistantDeps) {
 		get isOpen() {
 			return isOpen;
 		},
+		/** The dialog's code could not be fetched on the last `open()`. */
+		get openFailed() {
+			return openFailed;
+		},
 		get chats() {
 			return chats;
 		},
@@ -861,6 +866,7 @@ export function createAssistantState(deps: AssistantDeps) {
 				guideProfile = profile;
 				clearConversationForDraftChange();
 			}
+			openFailed = false;
 			isOpen = true;
 			await initialize();
 		},
@@ -877,6 +883,12 @@ export function createAssistantState(deps: AssistantDeps) {
 		/** Closing never cancels a request; state lives here, not in the dialog. */
 		close(): void {
 			isOpen = false;
+		},
+
+		/** Closed too, so the next `open()` is a change and asks for the dialog again. */
+		failOpen(): void {
+			isOpen = false;
+			openFailed = true;
 		},
 
 		// These three do not refuse on `toolSession`: a parked decision is not in

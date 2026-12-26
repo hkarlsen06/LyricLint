@@ -148,5 +148,7 @@ Musixmatch additions: `src/lib/profiles/reference.server.ts`, `src/lib/profiles/
   navigation. Canonical metadata and the sitemap include the directory, topics, Essentials,
   the complete guide and check pages, never legacy `/rules/` routes. Known legacy convention
   fragments at the root or another topic replace-navigate to their canonical topic, retaining search.
+  If the dialog's code cannot be fetched, an alert under the button says so and the next press
+  asks again.
 
 The guidance catalog's content pipeline stays in `docs/guidelines.md` and is followed exactly.

@@ -1393,6 +1393,7 @@ test.describe('when the assistant view cannot be fetched', () => {
 		const ask = page.getByRole('button', { name: 'Ask a question', exact: true });
 		await ask.click();
 		await expect.poll(() => failures).toBe(1);
+		await expect(page.getByRole('alert')).toContainText('The assistant could not load.');
 		// The count, not the dialog: a browser may keep a failed import cached, but
 		// the press still has to reach it.
 		await ask.click();

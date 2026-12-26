@@ -165,6 +165,12 @@
 				</button>
 			{/if}
 		</div>
+		{#if assistant?.openFailed}
+			<p class="reference-ask-error" role="alert">
+				The assistant could not load. Check your connection and try again. If it still does not
+				open, reload the page.
+			</p>
+		{/if}
 		<p class="sr-only" role="status">{showResults ? `${results.length} results` : ''}</p>
 	</search>
 	<div id="reference-filters" class="reference-filters" hidden={!filtersOpen}>
@@ -407,6 +413,10 @@
 		flex-wrap: wrap;
 		gap: var(--space-1);
 		margin-top: var(--space-2);
+	}
+	.reference-ask-error {
+		margin: var(--space-2) 0 0;
+		font-size: var(--font-size-sm);
 	}
 	.reference-filters {
 		padding-block: var(--space-4);
