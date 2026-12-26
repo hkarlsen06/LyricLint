@@ -19,7 +19,6 @@
 	import type { MediaStore } from '../state/media-store.svelte.js';
 	import { pendingMediaLabel } from './pending-media-label.js';
 	import MediaTransport from './MediaTransport.svelte';
-	import MediaAttribution from './MediaAttribution.svelte';
 	import MediaArtwork from './MediaArtwork.svelte';
 	import LoadingMark from '../primitives/LoadingMark.svelte';
 
@@ -212,29 +211,11 @@
 	/**
 	 * Keep the caret where the user put it.
 	 *
-	 * Focus moves on `mousedown`, so preventing its default is what stops a press
-	 * here from taking focus off the document, and on a phone, focus leaving the
-	 * document is the keyboard closing. The loop this row exists for is listen,
-	 * pause, type: a pause that dismissed the keyboard would cost a tap to bring it
-	 * back and a scroll to find the line again, every single time.
-	 *
-	 * Buttons only, and not the rate's combobox. A list and a `range` need their
-	 * default press to open and to drag, so the rate control and the scrubber are
-	 * left alone. They are also the two controls here that are aimed rather than
-	 * tapped, where losing the keyboard is the smaller cost.
-	 *
-	 * Leave `pointerdown` alone: cancelling a touch pointerdown suppresses the
-	 * activation click in WebKit. Its compatibility mousedown is the focus gate;
-	 * cancelling that keeps the keyboard open while the real tap still plays.
-	 *
-	 * `click` is not a default action of `mousedown` and still fires, so every
-	 * control keeps working exactly as it did. This is the same move a rich-text
-	 * toolbar makes for the same reason.
-	 *
-	 * An attachment rather than an inline handler because the row is a `<div>`: a
-	 * mouse handler written on it is an interactive element with no role, and the
-	 * honest answer is that the row is not interactive: its buttons are, and this
-	 * listens on their behalf.
+	 * Focus moves on `mousedown`, so preventing it keeps a press from taking focus
+	 * off the document and closing the phone's keyboard. Cancel `mousedown`, never
+	 * `pointerdown`: in WebKit that also suppresses the touch click. Buttons only,
+	 * since the rate combobox and the range need their default press. An attachment
+	 * because a handler on the role-less row would be wrong.
 	 */
 	function keepFocus(node: HTMLElement) {
 		const onPress = (event: MouseEvent) => {
@@ -252,22 +233,9 @@
 	/**
 	 * Publish this row's height, so a toast can clear it.
 	 *
-	 * The toast region is `position: fixed`, centred on the window, and mounted by
-	 * the app layout, nowhere near this element in the tree, so nothing in CSS
-	 * can tell it how tall this row currently is. Left at the status bar's height
-	 * alone, a toast raised while audio is attached lands over the transport: the
-	 * one row a transcriber is operating while everything that raises a toast is
-	 * happening.
-	 *
-	 * It has to be measured rather than named as a constant, for the same reason
-	 * `responsive.css` moves this row onto the keyboard with a `- 100%` translate
-	 * instead of an offset: the row is one control tall at rest, taller under a
-	 * coarse pointer where every `.button` steps up to `--control-height-lg`, and
-	 * taller again while a decode error wraps across it.
-	 *
-	 * On `<html>`, beside `--keyboard-top`, and removed on teardown. A height left
-	 * behind holds every later toast above a strip that is no longer drawn, which
-	 * is this same bug wearing the other hat.
+	 * The toast region is fixed and mounted by the app layout, and the height varies
+	 * (coarse pointer, a wrapped decode error), so it is measured. It is removed on
+	 * teardown, or later toasts would float above a strip that is gone.
 	 */
 	function publishStripHeight(node: HTMLElement) {
 		const root = document.documentElement;
@@ -344,21 +312,10 @@
 			     existence. The editor tray keeps the change-source action in place. -->
 				<p class="media-strip__error">{player.error}</p>
 			{:else}
-				<!-- The value is clamped to the range that exists, and it is the same
-			     `seekable` the range is drawn from rather than a second condition.
-			     A restored position is reported the moment a draft opens, before the
-			     metadata that says how long the song is, so an unclamped `112` was
-			     handed to an element still spanning one second, the browser clamped
-			     the DOM value to 1, and Svelte never pushed it again because
-			     `currentTime` had not changed since the value it cached. The thumb
-			     stayed at 1/161 beside a readout printing 1:52.
-
-			     `aria-valuetext` because the raw pair is a hundredth-of-a-second step
-			     against a duration in seconds: what a screen reader read out was
-			     `112.35 of 241.4`, several times a second while the track ran. It says
-			     what the two readouts either side of it say, in the same `m:ss`, and
-			     before the metadata lands it says why the control cannot be aimed
-			     rather than reporting a range that is not the song's. -->
+				<!-- The value is clamped to the drawn range: a restored position arrives
+			     before the duration, the browser clamps the DOM value, and Svelte will
+			     not push it again. `aria-valuetext` reads it as `m:ss` rather than raw
+			     seconds. -->
 				<input
 					class="media-strip__seek"
 					type="range"
@@ -547,24 +504,10 @@
 						</div>
 					{:else if sync}
 						<!--
-					A finished song says so rather than offering the job again, but it is
-					still the same control and still one press: `runStart` reads a fully
-					timed lyric as a fresh pass from the top, which is the only sensible
-					reading of pressing sync on finished work. The checkmark is the state
-					and the title is what the press does; a readout that could not be
-					pressed would take away the only way to re-time a song.
-
-					A standing selection renames the press before it is made, to `Sync
-					selection`, because the scope is decided at entry, and a label that
-					only changed afterwards would be a control doing something it never
-					offered. It outranks the finished state: selected lines over a fully
-					timed song are a request to re-time exactly those lines.
-
-					The idle title also names the slower rate, because slow-rate tapping
-					is the sanctioned way to time a fast song and nothing else on screen
-					connects the two controls: the tap offset scales with the rate, so a
-					practice-rate run is as accurate as a full-speed one, and the anchors
-					come out in track time either way.
+					A finished song is still one press, which retimes it from the top. A
+					standing selection renames the press to `Sync selection` before it is
+					made, and outranks the finished state. The idle title names the slower
+					rate, since nothing else on screen connects the two controls.
 				-->
 						<button
 							type="button"
@@ -619,31 +562,11 @@
 							</button>
 						{/if}
 						<!--
-					The tap itself, because a finger has no `Space`. It takes the slot the
-					hint took: the run's instruction is now the thing you press, which is
-					shorter to read and is the only way to drive a run on a phone.
-
-					It is a control on every pointer rather than one that appears under a
-					coarse one. The command is the same command, pressing it is a legitimate
-					way to time a line with a mouse, and a button that exists only on some
-					devices is one nobody documents and nobody tests. What the pointer
-					changes is its width (this file's styles): under a finger it takes the
-					row's slack, because a target tapped in rhythm has to be found without
-					looking.
-
-					`Space` and `Enter` both activate a focused button, and both are the
-					run's own keys, so a press here leaves the keyboard path working
-					exactly as it did, on the button instead of in the document.
-
-					The visible label is one word and a mark, and the mark is the
-					tapping hand, the gesture the button exists for, drawn as every
-					touch UI already draws it. A target pressed in rhythm is found by
-					shape, not by reading three words, and the word beside the glyph
-					confirms rather than instructs. The stopwatch would tie this to
-					the mode better, but the sync control beside it already wears it,
-					and one glyph on two adjacent controls is no glyph at all. The
-					whole instruction stays the accessible name, because a glyph says
-					nothing to a screen reader.
+					The tap itself, because a finger has no `Space`. It is a control on every
+					pointer (only its width changes), and `Space` and `Enter` on the focused
+					button keep the keyboard path. The glyph is not the stopwatch, which the
+					sync button beside it wears. The whole instruction stays the accessible
+					name.
 				-->
 						<button
 							type="button"
@@ -660,36 +583,20 @@
 				</div>
 				{#if !sync?.active && !retime}
 					<!--
-					The name and the mark are said once, and both are said wherever the song
-					is being shown: on the artwork band's own bar for a source that has one,
-					here for a source that does not.
-
-					**The condition is the source kind and not `player.artwork`, which is the
-					bug this replaces.** A catalogue source is named before its cover arrives,
-					because the read that fetches one is a round trip behind the attach, so keying on
-					the picture put the title and the badge in this row for as long as that
-					took and then moved them to the band underneath. What the user sees is the
-					name flashing into the shortest row in the window and leaving again, which
-					reads as a glitch rather than as a hand-off. Where a band is coming, this
-					row never draws them at all.
+					The name draws here only when no cover band will. Key on the source kind,
+					not `player.artwork`: a catalogue cover arrives a round trip after attach,
+					and the name would flash into this row.
 				-->
 					{#if !drawsCoverBand(player.sourceKind)}
 						<div class="media-strip__source">
 							<span class="media-strip__name" title={player.name}>{player.name}</span>
-							<MediaAttribution {media} />
 						</div>
 					{/if}
 				{/if}
 
 				<!--
-			No detach control, and there used to be one: an X at the end of the
-			most-operated row in the window, a few pixels from the transport, so
-			the press that missed threw the track away in the middle of the loop
-			this row exists to serve. Detaching is a decision about what the
-			draft's song is, not a transport operation, so it lives in the audio
-			dialog beside every other answer to that question
-			(`MediaPicker.svelte`), behind the same deliberate press, for a
-			remembered source no less than an attached one.
+			No detach control here: detaching lives in the audio dialog
+			(`MediaPicker.svelte`), so it cannot be hit by accident.
 		-->
 			</div>
 			{#if sync?.active}
@@ -722,11 +629,8 @@
 			{/if}
 			{#if sync?.fill}
 				<!--
-		One tap in a linked section timed the rest of it from the earlier copy,
-		moved the caret to its last line and sent the tape there. This says what
-		was written and carries the way to refuse it, and it stays for as long as
-		the run is in that section: it was a toast once, gone in two seconds at
-		the foot of the window while the eyes were on the lyric.
+		Says what a tap in a linked section wrote and carries the way to refuse it. It
+		stays while the run is in that section, so it is not a toast.
 
 		It takes a line of its own above the controls and never a place among
 		them, so nothing under the pointer or the thumb moves when it arrives or
@@ -810,15 +714,8 @@
 
 <style>
 	/*
-		The row scrolls sideways rather than dropping controls off its end. Every
-		control here is `flex: none` on purpose (a transport glyph that shrank would
-		stop being aimable), so in a narrow window the sync button, the track's name
-		and the detach control simply left the strip, silently, clipped by the editor
-		column. There is no second place any of them appear. Scrolling keeps the row
-		one line tall, which is what the strip is worth, and keeps every control
-		reachable. The bar itself is hidden: it would draw a permanent grey rule
-		across the shortest row in the window for an overflow that only happens at
-		the narrowest widths.
+		Controls are `flex: none`, so a narrow window would clip them. The row
+		scrolls sideways to stay one line with everything reachable.
 	*/
 	.media-strip__controls {
 		display: flex;
@@ -1391,8 +1288,7 @@
 			padding-block: var(--space-1);
 		}
 
-		.media-strip .media-strip__duration,
-		.media-strip .media-strip__hint {
+		.media-strip .media-strip__duration {
 			display: none;
 		}
 
@@ -1476,9 +1372,7 @@
 	   pointer at a wide layout. The key is the pointer, not the width.
 
 	   It costs the strip the height the phone layout already spends, which is what
-	   `publishStripHeight` measures and republishes rather than assuming. The
-	   desktop measurement `MediaStrip.svelte.test.ts` makes is untouched: that
-	   suite runs on a fine pointer, where this block does not apply.
+	   `publishStripHeight` measures and republishes rather than assuming.
 
 	   Global parts reach the transport glyphs (MediaTransport) and the artwork
 	   dialog's controls (MediaArtwork, ArtworkActions) inside this row. */

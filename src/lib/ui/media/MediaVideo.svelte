@@ -49,13 +49,6 @@
 	 * there is no third material here.
 	 */
 	.media-video {
-		/*
-		 * YouTube's embed terms require a visible player of at least 200 by 200
-		 * pixels. This is `px` and not `rem` on purpose, and it is the one place in
-		 * the system where that is right: a `rem` shrinks with the reader's root font
-		 * size, and a minimum set by somebody else is not ours to scale below.
-		 */
-
 		display: flex;
 		flex: none;
 		padding: var(--space-2) var(--space-3);
@@ -71,6 +64,9 @@
 	 * picture is pillarboxed by a few pixels inside a slightly wide box. That is the
 	 * right end of the trade: a couple of pixels of black beside the video costs
 	 * nothing, and a frame 189px tall is a term broken quietly.
+	 *
+	 * YouTube's terms require 200 by 200, and the floor is `px`, not `rem`, so it
+	 * cannot shrink with the reader's root font size.
 	 */
 	.media-video__frame {
 		width: 100%;

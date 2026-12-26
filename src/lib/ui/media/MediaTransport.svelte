@@ -12,10 +12,6 @@
 
 	const fallbackModifier = transportModifier();
 
-	// Labels and movement share the player's adaptive cue-or-nudge decision.
-	const backLabel = $derived(player.backLabel);
-	const forwardLabel = $derived(player.forwardLabel);
-
 	// One keystroke per control, the one a transcriber's hands can actually reach
 	// for: the Escape family. Escape toggles, Shift+Escape backs up, Alt+Escape
 	// (Option+Escape) goes forward, with one key under the pinky and a modifier under
@@ -28,40 +24,16 @@
 </script>
 
 <!--
-	Back, play/pause, forward: the three controls, in one implementation.
-
-	Two surfaces show them: the strip under the editor, which is the transport's
-	home, and the artwork band in the right panel, where the cover is already being
-	looked at and the nearest play button was otherwise a whole column away. They
-	share this rather than mirroring it by hand, for the reason the diagnostic card
-	and its popover share theirs. Two copies of three buttons is two copies of
-	every label rule, and `Previous line` appearing on one of them and
-	`Back 2 seconds` on the other is a bug nobody would notice for months.
-
-	**They are now identical, and the caption that used to separate them is gone.**
-	The one-modifier keystroke was printed under each glyph, which is where a
-	shortcut with nowhere else to live belongs, but it has somewhere else now, in
-	the shared tooltip that names the control anyway. Printed as well it was the
-	same fact twice, six pixels apart, in the shortest row in the window. A device
-	with no pointer to produce that tooltip has no modifier keys either, so nothing
-	is lost where the box cannot be opened.
-
-	The old note, kept because the reasoning still governs anything added here:
-	**a caption was a prop rather than a
-	second component.** The strip prints the reliable one-modifier fallback under
-	each glyph, because the strip is where the shortcut is learned: it appears with
-	the song and stays attached to the action it operates. Printing them again in
-	the panel would be the same legend twice on one screen, which is how a row of
-	controls turns into a row of documentation. `aria-keyshortcuts` is on both,
-	because that costs no pixels and a screen reader user gets the keys either way.
+	No printed captions under the glyphs: the shared tooltip names the shortcut, and
+	a device that cannot open it has no modifier keys either.
 -->
 <button
 	type="button"
 	class="button button--quiet media-strip__transport-button"
 	onclick={() => player.transport('back')}
-	aria-label={backLabel}
+	aria-label={player.backLabel}
 	aria-keyshortcuts={`Shift+Escape F7 ${fallbackModifier}+J Control+Alt+J`}
-	{@attach describeControl(() => ({ label: backLabel, shortcut: shiftEscape }))}
+	{@attach describeControl(() => ({ label: player.backLabel, shortcut: shiftEscape }))}
 >
 	<SkipBackIcon aria-hidden="true" size={14} weight="bold" />
 </button>
@@ -101,33 +73,19 @@
 	type="button"
 	class="button button--quiet media-strip__transport-button"
 	onclick={() => player.transport('forward')}
-	aria-label={forwardLabel}
+	aria-label={player.forwardLabel}
 	aria-keyshortcuts={`Alt+Escape F9 ${fallbackModifier}+L Control+Alt+L`}
-	{@attach describeControl(() => ({ label: forwardLabel, shortcut: altEscape }))}
+	{@attach describeControl(() => ({ label: player.forwardLabel, shortcut: altEscape }))}
 >
 	<SkipForwardIcon aria-hidden="true" size={14} weight="bold" />
 </button>
 
 <style>
 	/*
-		The glyph, centred, and nothing under it.
-
-		It carried the one-modifier keystroke as a caption for as long as that
-		keystroke had nowhere else to live. It has somewhere now, the shared tooltip
-		that names the control anyway (`describeControl`), and printed in both places
-		it was the same fact twice, six pixels apart, in the shortest row in the
-		window.
-
-		The height rule it was written for still governs, so it is kept here rather
-		than deleted with the caption: this row is `--control-height-lg`, every other
-		control in it is `--control-height-md` plus the row's padding, and that comes
-		to exactly the same. Anything stacked under a glyph again has to fit inside one
-		`md` control, and `MediaStrip.svelte.test.ts` measures it against a sibling
-		rather than trusting the arithmetic: every pixel this row takes is a pixel off
-		the document above it.
-
-		The strip's coarse-pointer block (`MediaStrip.svelte`) raises these to the
-		touch floor.
+		The strip row is `--control-height-lg` and its other controls are
+		`--control-height-md` plus padding, so anything under a glyph must fit one
+		`md` control (`MediaStrip.svelte.test.ts` measures it). `MediaStrip.svelte`'s
+		coarse-pointer block raises these to the touch floor.
 	*/
 	.media-strip__transport-button {
 		display: inline-flex;
