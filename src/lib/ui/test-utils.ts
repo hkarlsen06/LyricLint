@@ -35,10 +35,7 @@ interface EditorCallLog {
 	undoCount: number;
 	redoCount: number;
 	sectionHeaderRequestCount: number;
-	searchOpenCount: number;
 	lineAnchors: LineAnchor[];
-	/** Every playhead push, so a test can assert the document did not follow it. */
-	playheads: (number | undefined)[];
 }
 
 const testSource: SourceReference = {
@@ -155,9 +152,7 @@ export function createTestWorkbench(options?: {
 		undoCount: 0,
 		redoCount: 0,
 		sectionHeaderRequestCount: 0,
-		searchOpenCount: 0,
-		lineAnchors: [],
-		playheads: []
+		lineAnchors: []
 	};
 	const editor: EditorHandle = {
 		focus() {
@@ -187,17 +182,11 @@ export function createTestWorkbench(options?: {
 		requestSectionHeader() {
 			calls.sectionHeaderRequestCount += 1;
 		},
-		toggleSearch() {
-			calls.searchOpenCount += 1;
-		},
 		getLineAnchors() {
 			return calls.lineAnchors.map((anchor) => ({ ...anchor }));
 		},
 		setLineAnchors(anchors) {
 			calls.lineAnchors = anchors.map((anchor) => ({ ...anchor }));
-		},
-		setMediaPlayhead(time) {
-			calls.playheads.push(time);
 		}
 	};
 	const repository = createInMemoryDraftRepository(options?.drafts ?? [initialDraft]);
