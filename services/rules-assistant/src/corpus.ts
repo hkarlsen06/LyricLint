@@ -6,9 +6,8 @@
  * hand. Parity tests in the main app fail when it goes stale.
  */
 import type { AssistantCorpus } from '../generated/rules-context';
-import { corpus } from '../generated/rules-context-data';
-import { corpus as musixmatchCorpus } from '../generated/musixmatch-context-data';
 import { compatibleCorpora, legacyCorpusHash } from '../generated/release-corpora';
+import { corpus, musixmatchCorpus } from './corpus-data';
 
 export { corpus };
 

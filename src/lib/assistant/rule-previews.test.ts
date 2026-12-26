@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corpus } from '../../../services/rules-assistant/generated/rules-context-data.js';
+import { corpus } from '../../../services/rules-assistant/src/corpus-data.js';
 import { loadRulePreviews } from './rule-previews.js';
 
 describe('loadRulePreviews', () => {

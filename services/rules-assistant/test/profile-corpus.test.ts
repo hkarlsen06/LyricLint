@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { corpus as genius } from '../generated/rules-context-data';
-import { corpus as musixmatch } from '../generated/musixmatch-context-data';
 import { createCorpusCatalog } from '../src/corpus';
+import { corpus as genius, musixmatchCorpus as musixmatch } from '../src/corpus-data';
 import { createHandler } from '../src/index';
 import { developerPrompt } from '../src/prompt';
 import { providerRequest } from '../src/provider';

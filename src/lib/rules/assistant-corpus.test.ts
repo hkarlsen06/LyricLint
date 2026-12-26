@@ -8,9 +8,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { corpus as generatedCorpus } from '../../../services/rules-assistant/generated/rules-context-data.js';
+import {
+	corpus as committed,
+	musixmatchCorpus
+} from '../../../services/rules-assistant/src/corpus-data.js';
 import { corpusMetadata } from '../../../services/rules-assistant/generated/rules-context-meta.js';
-import { corpus as musixmatchCorpus } from '../../../services/rules-assistant/generated/musixmatch-context-data.js';
 import { musixmatchCorpusMetadata } from '../../../services/rules-assistant/generated/musixmatch-context-meta.js';
 import { profileGuidelines } from '#lib/profiles/coverage.js';
 import { profileSourceRegistry } from '#lib/profiles/sources.js';
@@ -22,7 +24,6 @@ import {
 	corpusContentHash,
 	ruleCatalogFromRulesDoc
 } from './assistant-corpus.js';
-import type { AssistantCorpus } from './assistant-corpus-types.js';
 import { policyCases } from './catalog/policy-cases.js';
 import { currentRuleSet } from './data/rule-set.js';
 import { sourceRegistry } from './data/sources.js';
@@ -33,7 +34,6 @@ import { enabledRules, sharedTranscriptionRules } from './registry.js';
 
 const root = join(__dirname, '../../..');
 const rulesMd = readFileSync(join(root, 'docs/rules.md'), 'utf8');
-const committed: AssistantCorpus = generatedCorpus;
 
 describe('Musixmatch assistant corpus parity', () => {
 	it('pins all reviewed claims, their language limits and sources to its own artifact', async () => {
@@ -66,14 +66,8 @@ describe('Musixmatch assistant corpus parity', () => {
 			expect(entry.handling).toBe(claim.handling);
 			for (const source of entry.sourceIds) expect(profileSourceRegistry.has(source)).toBe(true);
 		}
-		expect(
-			JSON.parse(
-				readFileSync(
-					join(root, 'services/rules-assistant/generated/musixmatch-context.json'),
-					'utf8'
-				)
-			)
-		).toEqual(musixmatchCorpus);
+		const { generatedAt, contentHash } = musixmatchCorpus;
+		expect(musixmatchCorpus).toEqual({ ...content, generatedAt, contentHash });
 	});
 });
 
@@ -84,14 +78,15 @@ describe('assistant corpus parity', () => {
 			corpusHash: committed.contentHash
 		});
 	});
-	it('keeps the committed JSON artifact equal to the typed data module', () => {
-		// The JSON is still read at runtime by the Worker eval harness and as
-		// fixture data, and it cannot carry a "do not edit" header, so this is its
-		// only guard against a hand-edit or a partial regeneration.
-		const json: unknown = JSON.parse(
-			readFileSync(join(root, 'services/rules-assistant/generated/rules-context.json'), 'utf8')
-		);
-		expect(json).toEqual(generatedCorpus);
+	it('keeps every field of the committed artifact equal to a fresh build', () => {
+		// The file is JSON and cannot carry a "do not edit" header, so this is its
+		// only guard against a hand-edit that leaves the content hash alone.
+		const { generatedAt, contentHash } = committed;
+		expect(committed).toEqual({
+			...buildAssistantCorpusContent(rulesMd),
+			generatedAt,
+			contentHash
+		});
 	});
 	it('keeps the Worker type artifact byte-equal to the producer contract', () => {
 		const source = readFileSync(join(root, 'src/lib/rules/assistant-corpus-types.ts'), 'utf8');

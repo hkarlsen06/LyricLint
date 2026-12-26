@@ -5,7 +5,6 @@
  * generated corpus the Worker validates citations with, never from model
  * output. Loaded lazily so the artifact stays out of the initial bundle.
  */
-import type { AssistantCorpus } from '#lib/rules/assistant-corpus-types.js';
 
 export interface RulePreviewSource {
 	id: string;
@@ -36,17 +35,13 @@ export function loadRulePreviews(): Promise<{
 	previews: Map<string, RulePreview>;
 	sources: Map<string, RulePreviewSource>;
 }> {
-	cache ??= Promise.all([
-		import('../../../services/rules-assistant/generated/rules-context-data.js'),
-		import('../../../services/rules-assistant/generated/musixmatch-context-data.js')
-	])
-		.then(([module, mxm]) => {
-			const corpus: AssistantCorpus = module.corpus;
+	cache ??= import('../../../services/rules-assistant/src/corpus-data.js')
+		.then(({ corpus, musixmatchCorpus }) => {
 			const sourcesById = new Map(
-				[...corpus.sources, ...mxm.corpus.sources].map((source) => [source.id, source])
+				[...corpus.sources, ...musixmatchCorpus.sources].map((source) => [source.id, source])
 			);
 			const previews = new Map<string, RulePreview>(
-				[...corpus.rules, ...mxm.corpus.rules].map((rule) => [
+				[...corpus.rules, ...musixmatchCorpus.rules].map((rule) => [
 					rule.id,
 					{
 						...rule,
