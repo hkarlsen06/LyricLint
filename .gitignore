@@ -1,9 +1,6 @@
 node_modules
 
 # Output
-.output
-.vercel
-.netlify
 .wrangler
 /.svelte-kit
 /build
@@ -18,13 +15,11 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-!.env.test
 
 # Dev certificates (per-machine, made by `bun run certs`)
 certs
 
 # Vite
-vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
 test-results
