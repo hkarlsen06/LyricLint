@@ -132,10 +132,10 @@ describe('real autosave + workbench status integration', () => {
 			'Local save failed. Keep this tab open and try again.'
 		);
 		expect(controller.feedback.announcementId).toBe(before + 1);
-		expect(controller.toasts).toHaveLength(1);
+		expect(controller.feedback.toasts).toHaveLength(1);
 		// A refusal carrying an instruction is not read in the two seconds a
 		// confirmation gets.
-		expect(controller.toasts[0]?.duration).toBe(NOTICE_TOAST_DURATION);
+		expect(controller.feedback.toasts[0]?.duration).toBe(NOTICE_TOAST_DURATION);
 
 		// The poll and the controller both re-report the same state; neither is a
 		// new thing that happened.
@@ -143,8 +143,8 @@ describe('real autosave + workbench status integration', () => {
 		controller.setSaveStatus('failed');
 
 		expect(controller.feedback.announcementId).toBe(before + 1);
-		expect(controller.toasts).toHaveLength(1);
-		expect(controller.toasts[0]?.count).toBeUndefined();
+		expect(controller.feedback.toasts).toHaveLength(1);
+		expect(controller.feedback.toasts[0]?.count).toBeUndefined();
 	});
 
 	/*

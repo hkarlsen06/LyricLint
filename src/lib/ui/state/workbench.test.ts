@@ -355,7 +355,7 @@ describe('workbench draft safety', () => {
 		await controller.exportScribe();
 		expect(exportText).toHaveBeenCalledOnce();
 		expect(controller.feedback.announcement).toBe("That 'scribe could not be exported.");
-		expect(controller.toasts.at(-1)?.message).toBe("That 'scribe could not be exported.");
+		expect(controller.feedback.toasts.at(-1)?.message).toBe("That 'scribe could not be exported.");
 	});
 
 	test('writes the editor’s own anchors out as a timed-lyrics file', () => {
@@ -1344,7 +1344,7 @@ describe('workbench link review', () => {
 		expect(controller.linkReview).toBeUndefined();
 		controller.openLinking(999);
 		expect(controller.linkReview).toBeUndefined();
-		expect(controller.toasts.at(-1)?.message).toContain('section has changed');
+		expect(controller.feedback.toasts.at(-1)?.message).toContain('section has changed');
 	});
 
 	test('closes when another draft opens', async () => {
@@ -3303,7 +3303,7 @@ describe('workbench lyric hand-over', () => {
 		});
 		expect(await repository.list()).toHaveLength(2);
 		expect(controller.feedback.announcement).toBe(opened);
-		expect(controller.toasts.at(-1)).toMatchObject({
+		expect(controller.feedback.toasts.at(-1)).toMatchObject({
 			message: opened,
 			duration: NOTICE_TOAST_DURATION
 		});
@@ -3347,7 +3347,7 @@ describe('workbench lyric hand-over', () => {
 		expect(await repository.list()).toHaveLength(1);
 		const refusal = "This link's lyrics could not be read, so no 'scribe was created.";
 		expect(controller.feedback.announcement).toBe(refusal);
-		expect(controller.toasts.at(-1)).toMatchObject({
+		expect(controller.feedback.toasts.at(-1)).toMatchObject({
 			message: refusal,
 			duration: NOTICE_TOAST_DURATION
 		});
@@ -3429,7 +3429,7 @@ describe('workbench lyric hand-over', () => {
 		expect(await repository.list()).toHaveLength(MAX_HANDOFFS_PER_PAGE + 1);
 		const refusal = `This tab has taken ${MAX_HANDOFFS_PER_PAGE} lyric links. Reload it to open another link.`;
 		expect(controller.feedback.announcement).toBe(refusal);
-		expect(controller.toasts.at(-1)).toMatchObject({
+		expect(controller.feedback.toasts.at(-1)).toMatchObject({
 			message: refusal,
 			duration: NOTICE_TOAST_DURATION
 		});
@@ -3441,12 +3441,12 @@ describe('workbench lyric hand-over', () => {
 		const { controller } = setup({ workspaceShown });
 
 		expect(await controller.openHandoff(await encodeHandoff(handoff))).toBe(true);
-		expect(controller.toasts.map((toast) => toast.message)).not.toContain(opened);
+		expect(controller.feedback.toasts.map((toast) => toast.message)).not.toContain(opened);
 
 		show();
 		await workspaceShown;
 		expect(controller.feedback.announcement).toBe(opened);
-		expect(controller.toasts.at(-1)?.message).toBe(opened);
+		expect(controller.feedback.toasts.at(-1)?.message).toBe(opened);
 	});
 });
 
