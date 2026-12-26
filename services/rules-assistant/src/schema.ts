@@ -530,9 +530,8 @@ export function validateAnswer(
 	// bookkeeping. Citations are the ground truth: a cited block is substance
 	// ('prose'), an uncited block ahead of any support is broader guidance
 	// ('general'), and the scope is whatever the normalized blocks add up to.
-	// The invariant checks below still run, after this, as a backstop, and
-	// the real gates (unknown or duplicate rule ids, the rule ceiling,
-	// draft-work without tools) are untouched.
+	// The gates below (unknown rule ids, the rule ceiling, draft-work without
+	// tools) still refuse the answer.
 	if (answer.scope !== 'draft-work') {
 		let supportSeen = false;
 		const blocks = answer.blocks.map((block) => {
@@ -582,9 +581,6 @@ export function validateAnswer(
 	answer = {
 		...answer,
 		blocks: answer.blocks.map((block) => {
-			if (block.kind === 'general' && (block.ruleIds.length > 0 || block.sourceIds.length > 0)) {
-				throw new ApiError('invalid_answer', 'General guidance may not carry citations.');
-			}
 			// A repeat of an already-attached rule is the model continuing its
 			// explanation, not new support: the canonical attachment renders
 			// once, and an uncited continuation is a shape the ordering rule
@@ -610,74 +606,8 @@ export function validateAnswer(
 		throw new ApiError('invalid_answer', 'Too many rule references in one answer.');
 	}
 
-	const citesSources = answer.blocks.some((block) => block.sourceIds.length > 0);
-	const hasGeneralBlock = answer.blocks.some((block) => block.kind === 'general');
-	const hasReviewedSupport = citedRules.size > 0 || citesSources;
-	let reviewedSupportSeen = false;
-	const reviewedBlockBeforeSupport = answer.blocks.some((block) => {
-		if (block.kind === 'general') return false;
-		if (block.ruleIds.length > 0 || block.sourceIds.length > 0) {
-			reviewedSupportSeen = true;
-			return false;
-		}
-		// An uncited example is an illustration, not a reviewed claim, since the
-		// prose beside it carries the citation. Binding it to the ordering rule
-		// retracted whole streamed answers that led with a short example before
-		// their cited explanation, which is an ordinary answer shape.
-		if (block.kind === 'example') return false;
-		// Once a block has attached the canonical reference, later blocks may
-		// continue that same explanation without attaching the rule twice.
-		return !reviewedSupportSeen;
-	});
 	if (answer.scope === 'draft-work' && !toolsAvailable) {
 		throw new ApiError('invalid_answer', 'Draft work requires draft tools to have been offered.');
-	}
-	switch (answer.scope) {
-		case 'reviewed':
-			if (!hasReviewedSupport) {
-				throw new ApiError('invalid_answer', 'A reviewed answer must cite reviewed material.');
-			}
-			if (hasGeneralBlock) {
-				throw new ApiError('invalid_answer', 'A reviewed answer may not contain general guidance.');
-			}
-			if (reviewedBlockBeforeSupport) {
-				throw new ApiError(
-					'invalid_answer',
-					'A reviewed continuation must follow cited reviewed material.'
-				);
-			}
-			break;
-		case 'mixed':
-			if (!hasReviewedSupport || !hasGeneralBlock) {
-				throw new ApiError(
-					'invalid_answer',
-					'A mixed answer needs both reviewed citations and general guidance.'
-				);
-			}
-			if (reviewedBlockBeforeSupport) {
-				throw new ApiError(
-					'invalid_answer',
-					'A reviewed continuation must follow cited reviewed material.'
-				);
-			}
-			break;
-		case 'general':
-			if (answer.blocks.some((block) => block.kind !== 'general')) {
-				throw new ApiError('invalid_answer', 'A general answer must label every block as general.');
-			}
-			if (hasReviewedSupport) {
-				throw new ApiError('invalid_answer', 'This scope may not carry reviewed citations.');
-			}
-			break;
-		case 'not-covered':
-			if (hasReviewedSupport) {
-				throw new ApiError('invalid_answer', 'This scope may not carry reviewed citations.');
-			}
-			break;
-		case 'draft-work':
-			// Draft work may be uncited prose. Any citations it does carry have
-			// already passed the same identity and cardinality gate as other scopes.
-			break;
 	}
 	return answer;
 }

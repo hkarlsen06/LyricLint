@@ -1184,6 +1184,21 @@ describe('draft-work answer validation', () => {
 		expect(validated.blocks.map((block) => block.kind)).toEqual(['example', 'prose']);
 	});
 
+	it('relabels a cited general block instead of refusing the answer', () => {
+		const validated = validateAnswer(
+			{
+				scope: 'draft-work',
+				blocks: [{ kind: 'general', text: 'x', ruleIds: [RULE_ID], sourceIds: [] }]
+			},
+			knownRules,
+			knownSources,
+			true
+		);
+		expect(validated.blocks).toEqual([
+			{ kind: 'prose', text: 'x', ruleIds: [RULE_ID], sourceIds: [] }
+		]);
+	});
+
 	it('rejects draft-work when tools were not offered', () => {
 		expect(() =>
 			validateAnswer(
