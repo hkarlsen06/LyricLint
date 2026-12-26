@@ -19,10 +19,9 @@
  *     node scripts/render-motion.mjs --player     # synced lyric playback
  *     node scripts/render-motion.mjs --song       # credits and artwork
  *
- * `ORIGIN` overrides the server it drives. The detail scenes write two files
- * each into `static/`: a `.webm` for the page, and a `.gif` for anywhere a video
- * tag is not welcome, such as a README, an issue, a social post. The hero writes full
- * and phone-sized WebMs, with no GIF for the reason given where it is encoded.
+ * `ORIGIN` overrides the server it drives. Every scene writes
+ * a `.webm` into `static/` for the page. The performer and grammar scenes also
+ * write a `.gif` for the README, and the hero a phone-sized WebM.
  *
  * Run it with **node**, not bun: bun resolves `playwright-core` out of its own
  * global cache, which is routinely a different version from the one in
@@ -917,6 +916,11 @@ async function main() {
 			console.log('no gif for the hero scene; the still is its sharing copy');
 			return;
 		}
+		if (mediaScene) {
+			const { size } = await (await import('node:fs/promises')).stat(webmPath);
+			console.log(`wrote ${webmPath} (webm, ${(size / 1024).toFixed(0)}KB)`);
+			return;
+		}
 
 		// The GIF is 1x. It is the sharing copy rather than the page's, and GIF
 		// pays for a wider picture twice over: in palette error across a dark UI
@@ -925,20 +929,19 @@ async function main() {
 		// the acres of still background, and `diff_mode=rectangle` writes each
 		// frame as the rectangle that moved, which is most of the saving on a
 		// loop whose subject is a pointer crossing a static document.
-		const gifInput = player ? ['-i', webmPath] : input;
 		const gifWidth = even(crop.width / SCALE);
 		const palette = join(frameDir, 'palette.png');
 		const gifScale = `fps=50,scale=${gifWidth}:-2:flags=lanczos`;
 		await run('ffmpeg', [
 			'-y',
-			...gifInput,
+			...input,
 			'-vf',
-			`${cropFilter},${gifScale},palettegen=max_colors=${player ? 48 : 192}:stats_mode=diff`,
+			`${cropFilter},${gifScale},palettegen=max_colors=192:stats_mode=diff`,
 			palette
 		]);
 		await run('ffmpeg', [
 			'-y',
-			...gifInput,
+			...input,
 			'-i',
 			palette,
 			'-lavfi',
