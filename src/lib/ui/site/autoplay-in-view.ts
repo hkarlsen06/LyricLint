@@ -2,35 +2,15 @@ import type { Attachment } from 'svelte/attachments';
 import { prefersReducedMotion } from '#lib/interaction/motion.js';
 
 /*
- * A section's loop plays as an enhancement, never as the markup's own state.
- * There is no `autoplay` attribute, so a reader with no JavaScript gets frame
- * one (the state the loop opens on, which is the same thing the still it
- * replaced used to say) rather than a section that starts halfway through
- * explaining itself. Motion is something the page adds once it knows it is
- * allowed to.
+ * The loop shared by the landing page and the docs' figures. There is no
+ * `autoplay` attribute, so a reader with no JavaScript gets frame one.
  *
- * **It starts when the section is actually being read, not when the page
- * loads.** Both loops sit most of a screen below the hero, so one started at
- * load has already run itself out by the time anybody scrolls to it, and what
- * they arrive at is the last frame of a demonstration they never saw. An
- * `IntersectionObserver` is what ties the seconds to the reader rather than to
- * the clock, and it stops the loop again on the way past, so a page left open
- * on another section is not decoding video into an empty viewport.
- *
- * `prefers-reduced-motion` gates the whole thing, as it gates every other
- * transition here: asked for stillness, a section keeps frame one, which is
- * the picture it carried before any of this, so the argument is made either
- * way and only the medium changes.
- *
- * It is an **attachment** rather than one bound element and an `onMount`,
- * and it lives here rather than in the landing page, because every loop on
- * the site (the landing page's sections and the docs' figures) plays by it. A
- * rule written per video is a rule that gets copied, and the copy that
- * drifted would be the one nobody is scrolled to.
+ * It plays only while at least 35% in view, so it starts when it is read rather
+ * than at load, and it rewinds on the way out so nothing decodes into an empty
+ * viewport. Under reduced motion the still stays.
  *
  * `frameSelector` names the ancestor that receives `data-video-ready` once a
- * decoded frame can replace the still, and `posterSelector` the still inside
- * it; each surface styles the hand-off off those two hooks.
+ * decoded frame can replace the still, and `posterSelector` the still inside it.
  */
 export function createAutoplayInView(
 	frameSelector: string,

@@ -23,12 +23,8 @@
 		guidanceTopics().find((candidate) => candidate.topic === topic)!.entries
 	);
 
-	/**
-	 * The unique sources this page cites, for the structured data: the
-	 * landmarks' as well as the entries', because a landmark states its
-	 * standing on the page and a citation drawn there but missing here would
-	 * describe the page as resting on less than it does.
-	 */
+	// For the structured data. Landmark sources count too, since a landmark states
+	// its standing on the page.
 	const sources = $derived(
 		[
 			...new Set([
@@ -41,10 +37,7 @@
 		})
 	);
 
-	// Title case for the section's own name, exactly as the index page's tab
-	// carries it: a tab is a label, not a sentence. The topic's title leads,
-	// because a tab shows its first few characters and the topic is what tells
-	// two of these apart.
+	// The topic leads because a tab shows only its first characters.
 	const pageTitle = $derived(`${topicTitle} · Transcription guide · LyricLint`);
 	const pageDescription = $derived(
 		`Genius transcription conventions for ${topicTitle.toLowerCase()}: ${entries

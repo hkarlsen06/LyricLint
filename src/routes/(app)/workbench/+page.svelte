@@ -341,7 +341,6 @@
 	/>
 </svelte:head>
 
-<!-- Render the recovered workspace as soon as it is available. -->
 {#if bootError}
 	<div class="boot-message">
 		<p role="alert">{bootError}</p>

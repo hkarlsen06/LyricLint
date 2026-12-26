@@ -41,16 +41,6 @@ const immutablePaths = new Set(build);
 const isWasm = (asset: string): boolean => asset.endsWith('.wasm');
 const precachedImmutable = build.filter((asset) => !isWasm(asset));
 
-/**
- * Only the app's own pages are precached: the workbench, and the front page the
- * offline navigation fallback serves. The other ~57 prerendered pages are the
- * rule reference, ~6MB of markup that changes every deploy and that most
- * sessions never open, and precaching it made install the most expensive thing
- * this application did, per visitor, per deploy. A rules page is cached when it
- * is actually read (the navigation strategy writes what it serves), which keeps
- * the pages someone uses offline without shipping the whole reference to
- * everyone.
- */
 const shellPath = root.pathname;
 
 // The snapshot holds one copy per URL, written by a plain fetch at install, so
@@ -61,6 +51,9 @@ const oneCopy: CacheQueryOptions = { ignoreVary: true };
 // A page is one copy too, whatever query string it was opened with.
 const onePage: CacheQueryOptions = { ...oneCopy, ignoreSearch: true };
 const pages = prerendered.map(toPathname);
+// Precache only the workbench and the front page, which is the offline navigation
+// fallback. Other pages join the snapshot when read: the reference is large,
+// changes every deploy and is rarely opened.
 const precachedPages = pages.filter(
 	(path) => path === shellPath || path.replace(/\/$/u, '') === `${shellPath}workbench`
 );
@@ -185,13 +178,8 @@ async function precacheApplication(): Promise<void> {
 }
 
 worker.addEventListener('install', (event) => {
-	// Deliberately no skipWaiting: this worker activates only once no page from
-	// the previous version is open anywhere. Activation is when the previous
-	// snapshot is deleted, and a deploy used to do both mid-session, so a tab
-	// still running the old document lost the cache its own lazy imports resolved
-	// from, and the next dynamic import rejected for the life of that document.
-	// Waiting costs nothing the user can see, because navigations are
-	// network-first: the site is current the moment it is deployed, worker or no.
+	// No skipWaiting: activation deletes the old snapshot that open tabs still
+	// lazy-load from. Navigations are network-first, so waiting costs nothing visible.
 	event.waitUntil(precacheApplication());
 });
 

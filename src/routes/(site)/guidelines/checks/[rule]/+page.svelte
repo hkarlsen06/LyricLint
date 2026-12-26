@@ -25,37 +25,19 @@
 	// is `svelte/no-useless-mustaches`, the guidelines topic page's own trade.
 	const guidelineSeparator = ', ';
 
-	// Seven rules are a lookup table rather than a judgment, and for those the
-	// table is the rule; the reviewed example below only demonstrates one row of
-	// it. Loaded by this page rather than carried on the reference, because the
-	// reference travels in the section layout's data; `+page.server.ts` has the
-	// arithmetic.
+	// For a lookup-table rule the table is the rule, and the reviewed example below
+	// only demonstrates one row of it.
 	const lookup = $derived(data.lookup);
 
-	/**
-	 * Whether the fix behavior is worth stating on every row.
-	 *
-	 * It varies inside `spelling.standardized` alone: most reviewed spellings are
-	 * a one-press fix, the context-gated ones are previewed, and the two
-	 * accepted-variant records are flagged by nothing, so there it is the fact a
-	 * reader most wants beside the pair. In the other six it is the same words on
-	 * every row, which is the repetition that made the diagnostic card drop its
-	 * severity word: a label that never varies stops being read by the second row,
-	 * and the page's own "The fix" section already says it once.
-	 */
+	// The per-row fix label shows only when it varies; "The fix" section already says
+	// an unvarying one once.
 	const fixVaries = $derived(new Set((lookup?.entries ?? []).map((entry) => entry.fix)).size > 1);
 	const hasCurated = $derived(
 		(lookup?.entries ?? []).some((entry) => entry.curatedMisspellings || entry.fuzzy)
 	);
 
-	/**
-	 * What LyricLint catches beyond the forms the guideline names, as one phrase.
-	 *
-	 * Two facts, and they are the same fact (this is our own detection rather
-	 * than reviewed guidance), so they share one "Also catches" rather than
-	 * repeating the words either side of an interpunct. What that phrase means is
-	 * said once under the run.
-	 */
+	// "Also catches" is LyricLint's own detection rather than reviewed guidance,
+	// explained once under the list.
 	function alsoCatches(entry: { curatedMisspellings?: string[]; fuzzy?: boolean }): string {
 		const parts = [
 			...(entry.curatedMisspellings ? [entry.curatedMisspellings.join(', ')] : []),
@@ -70,11 +52,7 @@
 	const publishedAt = $derived(
 		reference.profile === 'musixmatch' ? '2026-09-16' : currentRuleSet.publishedAt
 	);
-	// The rule's name, not the message it happens to produce on its example. The
-	// index row that opened this page leads with the same string, and a heading
-	// that disagreed with the row pressed to reach it reads as having landed
-	// somewhere else. The message is still on the page, under the example that
-	// produced it, which is what it is a statement about.
+	// The rule's name, not the example's message, so it matches the index row.
 	const pageTitle = $derived(`${reference.title} · LyricLint`);
 	const canonicalUrl = $derived(siteUrl(`/guidelines/checks/${reference.slug}/`));
 	const structuredData = $derived({
@@ -157,12 +135,8 @@
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/if}
 
-	<!-- The table, above the example rather than below it, because for these
-	     seven rules it is the thing the reader came to look up; the example
-	     demonstrates one of its rows. One bordered object with hairlines between
-	     the rows, exactly as the linter draws a run of diagnostics: the run is
-	     what is separated from the page, and the members from each other by the
-	     line where they meet. -->
+	<!-- The table sits above the example on purpose: it is what the reader came to
+	     look up. -->
 	{#if lookup}
 		<h2>What this check detects</h2>
 		<p><CodeProse text={lookup.description} mark={sourceText} glossary /></p>
@@ -202,10 +176,6 @@
 				</li>
 			{/each}
 		</ul>
-		<!-- Said once, under the run, rather than on every row it applies to. The
-		     distinction has to be on the page (the guideline does not name any of
-		     this), but the sentence carrying it was on 14 of 29 rows verbatim,
-		     which is the repetition that stops being read by the second row. -->
 		{#if hasCurated}
 			<p class="site-aside">
 				“Also catches” is LyricLint's own work rather than reviewed guidance: curated transcription

@@ -200,16 +200,9 @@
 	     only, so it takes the dark canvas. -->
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
-	<!-- The layout owns what is true of every route: icons and the browser-chrome
-	     tint. Titles and descriptions belong to the leaf routes.
-
-	     There is deliberately no default <meta name="description"> here. SvelteKit
-	     concatenates heads rather than deduping them, and where two of the same tag
-	     end up in one document the first one wins, and a layout-level default would
-	     therefore be emitted *above* each rule page's own description and shadow
-	     all forty-seven of them, which is the opposite of what a default is for.
-	     The same reasoning is why there is no layout <title>: it would silently
-	     defeat the error page's. -->
+	<!-- Icons and browser-chrome tint only; titles and descriptions belong to the leaf
+	     routes. Heads are concatenated and the first description wins, so a layout
+	     default would shadow every rule page's own. -->
 
 	<!-- Browser-chrome tint, tracking --color-canvas (the recessed page surface the
 	     chrome sits against). Hex rather than oklch() on purpose: theme-color is

@@ -26,13 +26,7 @@
 </span>
 
 <style>
-	/*
-	 * The authority ladder: four ascending steps for
-	 * the four source tiers, filled up to the tier the entry's sources establish.
-	 * The bars are `aria-hidden` (the tier label beside them is the fact), and
-	 * an unmet step keeps an opaque muted colour rather than fading, because
-	 * opacity is never a state carrier.
-	 */
+	/* An unmet step is an opaque muted colour, because opacity never carries state. */
 	.site-ladder {
 		display: inline-flex;
 		gap: var(--space-0-5);

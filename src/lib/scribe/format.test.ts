@@ -122,11 +122,8 @@ describe('LyricLint Scribe format', () => {
 		expect(() => parseScribe(source)).toThrow(ScribeFormatError);
 	});
 
-	// A Scribe is a *shared* file, which is the one path in this application
-	// where somebody else's bytes become workspace state, so the parser owes at
-	// least what the clipboard's own reader asks of the same shapes. Each of
-	// these passed before, and each landed as state nothing downstream could
-	// make sense of.
+	// A Scribe is a *shared* file, so the parser owes at least the checks the
+	// clipboard reader applies to the same shapes.
 	test.each([
 		[
 			'a color no palette token declares',

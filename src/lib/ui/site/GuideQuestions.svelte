@@ -81,10 +81,8 @@
 		padding: 0;
 		list-style: none;
 	}
-	/* Each tile is one independent destination: the border marks that region, and the
-	   link stretches over it so the whole tile answers a press. The raised surface and the
-	   muted subject icon are the old welcome column's question cards, kept beside the
-	   example and caret the destination tile added. */
+	/* Each tile is one independent destination: the border marks its region, and the
+	   link stretches over it so the whole tile answers a press. */
 	.guide-questions li {
 		position: relative;
 		display: grid;

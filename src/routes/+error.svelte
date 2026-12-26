@@ -10,10 +10,8 @@
 <main class="error-page">
 	<div>
 		<h1>LyricLint could not open this page</h1>
-		<!-- Neither sentence may assume the workbench has ever been opened. "Not
-		     part of the installed app" and "your local 'scribes" both name things a
-		     stranger following a truncated rule-page link has never seen. As
-		     the note below the copy says, that is who most often reads this. -->
+		<!-- Neither sentence may assume the workbench has ever been opened: a truncated
+		     rule-page link often brings a stranger. -->
 		<p>
 			{page.status === 404
 				? 'There is nothing at this address. LyricLint is a tool for checking Genius lyric transcriptions, and the link that brought you here may have been cut short.'
