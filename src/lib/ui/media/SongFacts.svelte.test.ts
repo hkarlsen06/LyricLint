@@ -83,7 +83,7 @@ describe('creditSegments', () => {
 
 async function mountFacts(details = KATASTROFE) {
 	const feedback = createFeedbackState();
-	const view = await render(SongFacts, { props: { details, genius: true, feedback } });
+	const view = await render(SongFacts, { props: { details, feedback } });
 	await render(ToastRegion, { feedback });
 	await render(LiveRegion, { feedback });
 	// Cold font loading changes writer wrapping before any interaction occurs.

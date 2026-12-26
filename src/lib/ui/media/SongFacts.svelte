@@ -31,12 +31,10 @@
 
 	let {
 		details,
-		genius = false,
 		feedback,
 		children
 	}: {
 		details?: SongDetails;
-		genius?: boolean;
 		feedback: FeedbackState;
 		/** More `<div><dt><dd>` rows, in the same two columns as the facts. */
 		children?: Snippet;
@@ -124,12 +122,6 @@
 {/snippet}
 
 <dl class="metadata-list">
-	{#if genius && details?.artist}
-		{@render fact('Artist', details.artist)}
-	{/if}
-	{#if genius && details?.title}
-		{@render fact('Title', details.title)}
-	{/if}
 	{#if details?.releaseDate}
 		{@render fact('Released', details.releaseDate, { datetime: details.releaseDate })}
 	{/if}
@@ -142,7 +134,7 @@
 	{#if details?.label}
 		{@render fact('Label', details.label)}
 	{/if}
-	{#if !genius && details?.isrc}
+	{#if details?.isrc}
 		{@render fact('ISRC', details.isrc)}
 	{/if}
 	{@render children?.()}
