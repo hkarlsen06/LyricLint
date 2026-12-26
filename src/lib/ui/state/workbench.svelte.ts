@@ -44,8 +44,8 @@ import {
 import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
-import type { FeedbackState, ToastMessage } from './feedback.svelte.js';
-import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js';
+import type { FeedbackState } from './feedback.svelte.js';
+import { createFeedbackState } from './feedback.svelte.js';
 import type { BulkFixPlan } from '#lib/rules/bulk-fix.js';
 import type { Decision } from '#lib/diagnostics/decisions.js';
 import type { FixBatchScope, LinkedPlaces } from '#lib/diagnostics/fix-batch.js';
@@ -313,7 +313,6 @@ export interface WorkbenchController {
 	setCompareBaseline(text: string): void;
 	readonly drafts: readonly DraftSummary[];
 	readonly feedback: FeedbackState;
-	readonly toasts: readonly ToastMessage[];
 	readonly sources: ReadonlyMap<string, SourceReference>;
 	readonly ruleSet?: RuleSetManifest;
 	readonly rosterSuggestions: readonly RosterMergeSuggestion[];
@@ -336,12 +335,8 @@ export interface WorkbenchController {
 	/**
 	 * A line anchor was written, corrected, or cleared.
 	 *
-	 * Anchors are saved with the draft, but no way of setting one changes any text:
-	 * a sync tap writes an anchor and moves the caret, and `Ctrl-Alt-M` and
-	 * the timestamp column's own control move nothing. `onSnapshot` therefore
-	 * never hears about them, and for a while a whole synced song was lost on
-	 * reload because the only anchors that survived were the ones the automatic
-	 * stamp happened to write alongside a keystroke.
+	 * Anchors are saved with the draft, but setting one (a sync tap, `Ctrl-Alt-M`,
+	 * the timestamp control) changes no text, so `onSnapshot` never hears of it.
 	 */
 	onLineAnchorsChanged(): void;
 	/**
@@ -612,9 +607,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	let conversionPassageRequest = $state<WorkbenchController['conversionPassageRequest']>();
 	let linkReview = $state<LinkReviewRequest>();
 	let linkOutcome = $state<LinkOutcome>();
-	function resetLinking(): void {
-		linkReview = undefined;
-	}
 
 	const draft = createDraftStore({
 		initialDraft: deps.initialDraft,
@@ -688,7 +680,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				metadataEditorReady = false;
 				draftSession += 1;
 				noteArrival();
-				resetLinking();
+				linkReview = undefined;
 				linkOutcome = undefined;
 				roster.reset(nextDraft.performers);
 				panel.refreshIgnoredDiagnostics();
@@ -729,17 +721,14 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			);
 			if (result?.ok) return true;
 			const message = result?.message ?? 'The performer history is not ready. Try again.';
-			feedback.announce(message);
-			feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+			feedback.report(message);
 			return false;
 		}
 	});
 
-	// Grammar checking is on by default: the feedback that prompted the toggle
-	// called the corrections nice and only wanted a way out. The stored value
-	// arrives a tick later and flips the flag if the user turned it off; Workspace
-	// watches the flag and re-lints, so a stored `false` drops Harper's findings
-	// without a keystroke.
+	// Grammar checking is on by default. The stored value arrives later, and
+	// Workspace watches the flag and re-lints, so a stored `false` drops Harper's
+	// findings.
 	let grammarCheckEnabled = $state(true);
 	void deps.repository
 		.getPreference(grammarCheckPreference)
@@ -848,16 +837,24 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		onIgnoredDiagnosticsChange: deps.backup?.schedule
 	});
 
+	function announceRename(message: string, id: string, previousName: string): void {
+		const records = () => cloneRoster(roster.performers.filter((entry) => entry.id === id));
+		feedback.announce(message);
+		feedback.addToast({
+			message,
+			actionLabel: 'Undo',
+			action: roster.guardUndo({ before: records(), after: records() }, () =>
+				renamePerformer(id, previousName)
+			)
+		});
+	}
+
 	/**
 	 * Rename a performer from the roster, carrying the new spelling into every
 	 * section header that names them.
 	 *
-	 * The mirror already runs the other way (editing a name inside one header
-	 * rewrites the others and the roster adopts it), so a roster rename that
-	 * stopped at the record left the workbench contradicting itself: the toast
-	 * said renamed, the legend went on reading the old name, and the new name
-	 * appeared nowhere in the document. Keeping the headers in step is the one
-	 * job a roster rename exists for.
+	 * The header-side mirror already runs the other way, so this keeps headers and
+	 * roster in step.
 	 *
 	 * Text and the affected roster records share one editor history event. The
 	 * history listener publishes the roster before the snapshot can re-import
@@ -906,18 +903,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			roster.adoptHeaderRename(id, previousName, trimmed);
 			roster.recolorPerformer(id);
 			const message = `Renamed ${previousName} to ${trimmed}. The headers keep ${previousName}, because the new name cannot be written inside one.`;
-			feedback.announce(message);
-			feedback.addToast({
-				message,
-				actionLabel: 'Undo',
-				action: roster.guardUndo(
-					{
-						before: cloneRoster(roster.performers.filter((entry) => entry.id === id)),
-						after: cloneRoster(roster.performers.filter((entry) => entry.id === id))
-					},
-					() => renamePerformer(id, previousName)
-				)
-			});
+			announceRename(message, id, previousName);
 			return;
 		}
 		const next = {
@@ -936,18 +922,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		);
 		const headers = occurrences.length === 1 ? 'header' : 'headers';
 		const message = `Renamed ${previousName} to ${trimmed} in ${occurrences.length} ${headers}.`;
-		feedback.announce(message);
-		feedback.addToast({
-			message,
-			actionLabel: 'Undo',
-			action: roster.guardUndo(
-				{
-					before: cloneRoster(roster.performers.filter((entry) => entry.id === id)),
-					after: cloneRoster(roster.performers.filter((entry) => entry.id === id))
-				},
-				() => renamePerformer(id, previousName)
-			)
-		});
+		announceRename(message, id, previousName);
 	}
 
 	/**
@@ -996,10 +971,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	let handoffQueue: Promise<unknown> = Promise.resolve();
 
 	function reportHandoff(message: string): void {
-		const say = () => {
-			feedback.announce(message);
-			feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
-		};
+		const say = () => feedback.report(message);
 		if (deps.workspaceShown) void deps.workspaceShown.then(say);
 		else say();
 	}
@@ -1054,21 +1026,11 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		return opened;
 	}
 
-	// Counted once per snapshot: the Review row and the paste button both ask.
-	let headerCount: { snapshot: EditorSnapshot; profile: ProfileId; count: number } | undefined;
 	function countGeniusHeadersInLyrics(): number {
-		const snapshot = editorSession.snapshot;
-		const profile = draft.writing.profile;
-		if (headerCount?.snapshot !== snapshot || headerCount.profile !== profile)
-			headerCount = {
-				snapshot,
-				profile,
-				count:
-					profile === 'musixmatch' && snapshot.text.includes('[')
-						? recognizedSectionHeaders(parseDocument(snapshot.text), controller.language)
-						: 0
-			};
-		return headerCount.count;
+		const { text } = editorSession.snapshot;
+		return draft.writing.profile === 'musixmatch' && text.includes('[')
+			? recognizedSectionHeaders(parseDocument(text), controller.language)
+			: 0;
 	}
 
 	/**
@@ -1165,8 +1127,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		if (!result?.ok) {
 			if (arrived && !result?.kept) return false;
 			const message = result?.message ?? 'The lyrics are not ready to be converted yet.';
-			feedback.announce(message);
-			feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+			feedback.report(message);
 			return false;
 		}
 		const revision = editorSession.snapshot.revision;
@@ -1194,8 +1155,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	function generatedExport(report: boolean): string | undefined {
 		const say = (message: string): undefined => {
 			if (!report) return;
-			feedback.announce(message);
-			feedback.addToast({ message });
+			reportNow(message);
 		};
 		if (editorSession.snapshot.conversionRecovery || editorSession.snapshot.originalRecovery)
 			return say(
@@ -1219,8 +1179,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			const result = editorSession.editor.applyClipboardReview?.();
 			if (!result?.ok) {
 				const message = result?.message ?? 'The copied details are no longer available.';
-				feedback.announce(message);
-				feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+				feedback.report(message);
 				return false;
 			}
 			feedback.announce('Passage details applied to this lyric format.');
@@ -1282,15 +1241,13 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			) {
 				const message =
 					'This retained header cannot be opened yet. Finish editing and reopen the current detail.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 			if (controller.profile !== 'genius') {
 				controller.requestExport();
 				return;
 			}
-			if (controller.profile !== 'genius') return;
 			controller.showConversionPassage({ from: section.headerFrom, to: section.headerTo }, 'edit');
 		},
 		dismissConversionReview() {
@@ -1334,8 +1291,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			});
 			if (!result?.ok) {
 				const message = result?.message ?? 'Select a passage in the lyrics first.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 			panel.setActiveTab('song');
@@ -1360,8 +1316,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			);
 			if (result?.ok) return true;
 			const message = result?.message ?? 'Document details are not ready yet.';
-			feedback.announce(message);
-			feedback.addToast({ message });
+			reportNow(message);
 			return false;
 		},
 		adoptPastedPerformers(performers) {
@@ -1382,8 +1337,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.announce('Original recovery data exported.');
 			} catch {
 				const message = 'The original data could not be exported. It has not been changed.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 			}
 		},
 		get exportSession() {
@@ -1442,8 +1396,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			if (session !== draftSession) {
 				const message =
 					'This output belongs to another draft. Copy or download it before reopening Export.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 			try {
@@ -1454,8 +1407,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			} catch (error) {
 				const message =
 					error instanceof Error ? error.message : 'The edited export could not be saved.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 		},
@@ -1474,8 +1426,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				return true;
 			} catch {
 				const message = 'Copy failed. Check browser clipboard permission and try again.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 		},
@@ -1615,9 +1566,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		get feedback() {
 			return feedback;
 		},
-		get toasts() {
-			return feedback.toasts;
-		},
 		get sources() {
 			return sources;
 		},
@@ -1693,8 +1641,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			if (nextSnapshot.conversionRecovery && !previous.conversionRecovery) {
 				const message =
 					'Your latest text is preserved, but its retained details need recovery. Export a Scribe from Song to keep both the text and the last valid document.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 			}
 			// A marker is text, so every change to the set arrives with a snapshot.
 			if (metadataEditorReady)
@@ -1705,7 +1652,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			}
 			// Offsets and difference indexes belong to the text that was reviewed.
 			// A new text needs a fresh choice; selection and lint-only updates do not.
-			if (previous.text !== nextSnapshot.text) resetLinking();
+			if (previous.text !== nextSnapshot.text) linkReview = undefined;
 			// `Ctrl+V` over everything is the toolbar's paste by another door, and
 			// so is the undo of either: the list is drawn afresh, and the lyrics are
 			// shown at its leading finding. The caret stays where the paste left it,
@@ -1743,8 +1690,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			if (!line || !editorSession.editor.setLineTiming?.(line.line, time)) {
 				const message =
 					'Finish typing the current character, then choose a lyric line and a time of zero seconds or later.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 			knownLineAnchors = editorSession.editor.getLineAnchors?.() ?? knownLineAnchors;
@@ -1770,8 +1716,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				.parsed.sections.find((section) => section.header?.from === headerFrom)?.header;
 			if (!header) {
 				const message = 'That section has changed. Choose it again in Linking.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 			linkReview = {
@@ -1787,8 +1732,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				!conversion.model.sections.some((section) => section.id === sectionId)
 			) {
 				const message = 'That section has changed. Choose it again in Linking.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 			linkReview = {
@@ -1809,7 +1753,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			return true;
 		},
 		closeLinking() {
-			resetLinking();
+			linkReview = undefined;
 		},
 		get linkOutcome() {
 			// Undo takes the lyrics back and this with them; redo brings both back.
@@ -1880,8 +1824,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 		setLanguage(language) {
 			if (!isLanguageTag(language)) {
 				const message = 'Choose a valid language code.';
-				feedback.announce(message);
-				feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
+				feedback.report(message);
 				return false;
 			}
 			if (
@@ -2028,8 +1971,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			}
 			if (!exported) {
 				const message = "That 'scribe could not be exported.";
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return;
 			}
 
@@ -2062,9 +2004,8 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				lineAnchors: exported.lineAnchors ?? [],
 				ignoredDiagnostics: deps.ignoreStore.list(id)
 			};
-			// Each of these four is absent rather than present-and-undefined: the
-			// Scribe file is JSON, and a key written as `null` is a claim the
-			// record never made.
+			// Absent rather than present-and-undefined: the Scribe file is JSON, and a key
+			// written as `null` is a claim the record never made.
 			if (exported.unclearMarks !== undefined) project.unclearMarks = exported.unclearMarks;
 			if (exported.geniusUrl !== undefined) project.geniusUrl = exported.geniusUrl;
 			if (exported.originalText !== undefined) project.originalText = exported.originalText;
@@ -2090,8 +2031,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				feedback.announce(`Exported ${exported.title} as a LyricLint Scribe.`);
 			} catch {
 				const message = "That 'scribe could not be exported.";
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 			}
 		},
 		readPastedTimes(range) {
@@ -2200,8 +2140,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				if (!stillCurrent()) {
 					const message =
 						'The imported draft was saved separately. Open it from saved scribes when ready.';
-					feedback.announce(message);
-					feedback.addToast({ message });
+					reportNow(message);
 					return true;
 				}
 				await draft.openDraft(imported.id);
@@ -2232,8 +2171,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 				source.conversion === editorSession.snapshot.conversion;
 			if (!file.name.toLocaleLowerCase().endsWith('.lls')) {
 				const message = 'Choose a LyricLint Scribe file ending in .lls.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 			// Refused on its size rather than after the browser has decoded it, the
@@ -2242,8 +2180,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			// spends the memory.
 			if (file.size > maxScribeBytes) {
 				const message = 'This Scribe file is too large to import.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 
@@ -2254,8 +2191,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			} catch (error) {
 				const message =
 					error instanceof ScribeFormatError ? error.message : 'This Scribe could not be read.';
-				feedback.announce(message);
-				feedback.addToast({ message });
+				reportNow(message);
 				return false;
 			}
 
