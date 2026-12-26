@@ -38,19 +38,15 @@ describe('release corpus compatibility', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('keeps same-version corpora distinct and makes legacy selection explicit', () => {
-		const catalog = createCorpusCatalog([candidate, previous], previous.contentHash);
+	it('keeps same-version corpora distinct and refuses a request without a hash', () => {
+		const catalog = createCorpusCatalog([candidate, previous]);
 		expect(catalog.resolve(candidate.ruleSetVersion, candidate.contentHash)?.corpus).toBe(
 			candidate
 		);
 		expect(catalog.resolve(previous.ruleSetVersion, previous.contentHash)?.corpus).toBe(previous);
-		expect(catalog.resolve(previous.ruleSetVersion)?.corpus).toBe(previous);
+		expect(catalog.resolve(previous.ruleSetVersion)).toBeUndefined();
 		expect(catalog.resolve('unpublished-version', previous.contentHash)).toBeUndefined();
 		expect(catalog.resolve(candidate.ruleSetVersion, 'unknown-hash')).toBeUndefined();
-		expect(createCorpusCatalog([candidate]).resolve(candidate.ruleSetVersion)).toBeUndefined();
-		expect(() => createCorpusCatalog([candidate], previous.contentHash)).toThrow(
-			'The legacy client corpus must be included in the release.'
-		);
 	});
 
 	it.each([
@@ -78,20 +74,6 @@ describe('release corpus compatibility', () => {
 			expect(env.quotaNamespace.calls).toEqual([]);
 		}
 	);
-
-	it('continues serving the published legacy site while the next site is pending', async () => {
-		const handler = createHandler({
-			corpusCatalog: createCorpusCatalog([candidate, previous], previous.contentHash),
-			provider: providerReturning(answerFor(previous)),
-			verifyTurnstile: goodTurnstile
-		});
-		const response = await handler(
-			makeRequest(requestBody({ clientCorpusHash: undefined, turnstileToken: 'good-token' })),
-			makeEnv()
-		);
-		expect(response.status).toBe(200);
-		expect(await response.json()).toMatchObject({ assistant: answerFor(previous) });
-	});
 
 	it.each(['application/json', 'application/x-ndjson'])(
 		'keeps concurrent old/new prompts, repairs and citations on their own corpus (%s)',

@@ -162,8 +162,7 @@ export function releaseCorporaModule(current, live, liveRelease) {
 	return (
 		'// Prepared by the coordinated CI release from the currently published website.\n' +
 		"import type { AssistantCorpus } from './rules-context';\n\n" +
-		`export const compatibleCorpora: readonly AssistantCorpus[] = ${JSON.stringify(compatible)};\n` +
-		`export const legacyCorpusHash: string | undefined = undefined;\n`
+		`export const compatibleCorpora: readonly AssistantCorpus[] = ${JSON.stringify(compatible)};\n`
 	);
 }
 

@@ -27,8 +27,7 @@ export async function checkAssistantDeployment(
 			...corpora.map((entry) => ({
 				profile: entry.profile ?? 'genius',
 				ruleSetVersion: entry.ruleSetVersion,
-				corpusHash: entry.contentHash,
-				clientCorpusHash: true
+				corpusHash: entry.contentHash
 			})),
 			...(liveRelease ? siteReleaseCorpora(liveRelease) : [])
 		]) {
@@ -40,10 +39,10 @@ export async function checkAssistantDeployment(
 					entry?.ruleSetVersion === release.ruleSetVersion &&
 					entry.corpusHash === release.corpusHash
 			);
-			if (!supported || (!release.clientCorpusHash && supported.acceptsLegacyClients !== true)) {
+			if (!supported) {
 				throw new Error(
 					`The assistant does not support the live and incoming websites: missing ruleset ${release.ruleSetVersion}, ` +
-						`corpus ${release.corpusHash}${release.clientCorpusHash ? '' : ' (legacy clients)'}. ` +
+						`corpus ${release.corpusHash}. ` +
 						'Pages publication was stopped; rerun bun run assistant:deploy.'
 				);
 			}

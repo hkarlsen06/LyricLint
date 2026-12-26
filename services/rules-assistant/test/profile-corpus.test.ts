@@ -68,9 +68,9 @@ describe('profile corpus allowlist', () => {
 			)
 		).toThrow();
 	});
-	it('selects the exact profile/version/hash triple and leaves legacy clients on Genius', () => {
-		const catalog = createCorpusCatalog([genius, musixmatch], genius.contentHash);
-		expect(catalog.resolve(genius.ruleSetVersion)?.corpus).toBe(genius);
+	it('selects the exact profile/version/hash triple', () => {
+		const catalog = createCorpusCatalog([genius, musixmatch]);
+		expect(catalog.resolve(genius.ruleSetVersion)).toBeUndefined();
 		expect(
 			catalog.resolve(musixmatch.ruleSetVersion, musixmatch.contentHash, 'musixmatch')?.corpus
 		).toBe(musixmatch);
@@ -79,7 +79,6 @@ describe('profile corpus allowlist', () => {
 			catalog.resolve(genius.ruleSetVersion, genius.contentHash, 'musixmatch')
 		).toBeUndefined();
 		expect(catalog.resolve(musixmatch.ruleSetVersion, undefined, 'musixmatch')).toBeUndefined();
-		expect(() => createCorpusCatalog([musixmatch], musixmatch.contentHash)).toThrow();
 	});
 
 	it('binds prompts, cache identity and offered tools to the selected platform', () => {
@@ -110,7 +109,7 @@ describe('profile corpus allowlist', () => {
 			blocks: [{ kind: 'general', text: 'Example', ruleIds: [], sourceIds: [] }]
 		});
 		const handler = createHandler({
-			corpusCatalog: createCorpusCatalog([genius, musixmatch], genius.contentHash),
+			corpusCatalog: createCorpusCatalog([genius, musixmatch]),
 			provider,
 			verifyTurnstile: goodTurnstile
 		});

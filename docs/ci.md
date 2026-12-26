@@ -157,9 +157,8 @@ A site without readable release metadata fails closed.
 
 Each browser request sends its ruleset version and `clientCorpusHash`. The Worker
 uses the matching bundled corpus for the prompt, prompt cache, and citation
-validation. Hashless legacy requests can use only an explicitly retained legacy
-corpus; they never select the newest corpus merely because its ruleset version
-matches. Unknown pairs remain `ruleset_mismatch` errors before provider work.
+validation. Requests without a hash and unknown pairs are refused with
+`ruleset_mismatch` before provider work.
 This supports the new and actual previous live site across rollout and failed
 publication. It does not promise compatibility with arbitrarily old open tabs;
 those retain their question and receive the reload recovery message.

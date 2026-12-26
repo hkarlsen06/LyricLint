@@ -6,7 +6,7 @@
  * hand. Parity tests in the main app fail when it goes stale.
  */
 import type { AssistantCorpus } from '../generated/rules-context';
-import { compatibleCorpora, legacyCorpusHash } from '../generated/release-corpora';
+import { compatibleCorpora } from '../generated/release-corpora';
 import { corpus, musixmatchCorpus } from './corpus-data';
 
 export { corpus };
@@ -21,11 +21,10 @@ export interface SupportedCorpus {
 	profile?: 'genius' | 'musixmatch';
 	ruleSetVersion: string;
 	corpusHash: string;
-	acceptsLegacyClients: boolean;
 }
 
 /** Only release-approved corpora can be selected. A request never supplies content. */
-export function createCorpusCatalog(corpora: readonly AssistantCorpus[], legacyHash?: string) {
+export function createCorpusCatalog(corpora: readonly AssistantCorpus[]) {
 	const key = (profile: string, version: string, hash: string) =>
 		JSON.stringify([profile, version, hash]);
 	const contexts = new Map<string, CorpusContext>();
@@ -36,21 +35,11 @@ export function createCorpusCatalog(corpora: readonly AssistantCorpus[], legacyH
 			sourceIds: new Set(corpus.sources.map((source) => source.id))
 		});
 	}
-	if (
-		legacyHash !== undefined &&
-		!corpora.some(
-			(corpus) => (corpus.profile ?? 'genius') === 'genius' && corpus.contentHash === legacyHash
-		)
-	) {
-		throw new Error('The legacy client corpus must be included in the release.');
-	}
 	return {
 		supportedCorpora: [...contexts.values()].map(({ corpus }): SupportedCorpus => {
 			const result: SupportedCorpus = {
 				ruleSetVersion: corpus.ruleSetVersion,
-				corpusHash: corpus.contentHash,
-				acceptsLegacyClients:
-					(corpus.profile ?? 'genius') === 'genius' && corpus.contentHash === legacyHash
+				corpusHash: corpus.contentHash
 			};
 			if (corpus.profile) result.profile = corpus.profile;
 			return result;
@@ -60,17 +49,11 @@ export function createCorpusCatalog(corpora: readonly AssistantCorpus[], legacyH
 			hash?: string,
 			profile: 'genius' | 'musixmatch' = 'genius'
 		): CorpusContext | undefined {
-			const selectedHash = hash ?? (profile === 'genius' ? legacyHash : undefined);
-			return selectedHash === undefined
-				? undefined
-				: contexts.get(key(profile, version, selectedHash));
+			return hash === undefined ? undefined : contexts.get(key(profile, version, hash));
 		}
 	};
 }
 
 export type CorpusCatalog = ReturnType<typeof createCorpusCatalog>;
 
-export const corpusCatalog = createCorpusCatalog(
-	[corpus, musixmatchCorpus, ...compatibleCorpora],
-	legacyCorpusHash
-);
+export const corpusCatalog = createCorpusCatalog([corpus, musixmatchCorpus, ...compatibleCorpora]);

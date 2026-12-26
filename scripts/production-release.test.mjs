@@ -86,7 +86,6 @@ test('checks both corpus identity and the actual committed content before prepar
 test('retains the actual published corpus even when the candidate reuses its version label', () => {
 	const module = releaseCorporaModule([candidate.corpus], [previous.corpus], previous.release);
 	assert.ok(module.includes(JSON.stringify(previous.corpus)));
-	assert.ok(module.includes('legacyCorpusHash: string | undefined = undefined'));
 	const unchanged = releaseCorporaModule([previous.corpus], [previous.corpus], previous.release);
 	assert.ok(unchanged.includes('compatibleCorpora: readonly AssistantCorpus[] = []'));
 });

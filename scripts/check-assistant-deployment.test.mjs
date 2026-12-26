@@ -89,33 +89,6 @@ for (const supportedCorpora of [
 	});
 }
 
-test('requires explicit hashless support while the legacy website is live', async () => {
-	const legacy = { ...live, clientCorpusHash: false };
-	await assert.rejects(
-		checkAssistantDeployment(
-			answersUrl,
-			corpus,
-			async () =>
-				Response.json({
-					...currentHealth,
-					supportedCorpora: [currentHealth, live]
-				}),
-			legacy
-		),
-		/legacy clients/
-	);
-	await checkAssistantDeployment(
-		answersUrl,
-		corpus,
-		async () =>
-			Response.json({
-				...currentHealth,
-				supportedCorpora: [currentHealth, { ...live, acceptsLegacyClients: true }]
-			}),
-		legacy
-	);
-});
-
 test('requires current and previous Musixmatch profile hashes before publishing either website', async () => {
 	const mxm = { profile: 'musixmatch', ruleSetVersion: 'mxm-2', contentHash: 'new-mxm' };
 	const current = {
