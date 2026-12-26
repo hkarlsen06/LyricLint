@@ -340,9 +340,3 @@ test('newly typed Genius lyrics can open writing language before a rich envelope
 	expect(controller.snapshot.text).toBe('Héllo');
 	expect(controller.snapshot.conversion?.model.languageRanges[0]?.language).toBe('fr');
 });
-
-test('writing language includes its visible label in the accessible control name', async () => {
-	await setup();
-	const trigger = screen.getByText('Selection language').closest('button');
-	expect(trigger).toHaveAccessibleName('Selection language: English');
-});

@@ -29,10 +29,6 @@ test('does not ask to reconfirm section types already named by Genius headings',
 	const { controller } = createTestWorkbench({
 		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
 	});
-	controller.onSnapshot({
-		...controller.snapshot,
-		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
-	});
 	expect(retainedFindings(controller.snapshot)).toEqual([]);
 });
 
@@ -42,10 +38,6 @@ test('keeps completion focus when the reviewed section has no visible lyrics', a
 	const projection = renderProfile(imported.value, 'musixmatch');
 	if (!projection.ok) throw Error(projection.refusal.message);
 	const { controller } = createTestWorkbench({
-		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
-	});
-	controller.onSnapshot({
-		...controller.snapshot,
 		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
 	});
 	const view = await render(RetainedReview, {
@@ -93,10 +85,6 @@ test('identifies retained sections by their header and lyric, including empty bo
 	const { controller } = createTestWorkbench({
 		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
 	});
-	controller.onSnapshot({
-		...controller.snapshot,
-		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
-	});
 	const findings = retainedFindings(controller.snapshot);
 	const view = await render(RetainedReview, { controller, findings });
 	const message = () => view.container.querySelector('[aria-live="polite"]')?.textContent;
@@ -122,14 +110,6 @@ test('identifies retained sections by their active wording after a format-specif
 	});
 	if (!changed.ok) throw Error(changed.refusal.message);
 	const { controller } = createTestWorkbench({
-		conversion: createConversionEnvelope(
-			changed.value.document,
-			'musixmatch',
-			profilePolicyVersions
-		)
-	});
-	controller.onSnapshot({
-		...controller.snapshot,
 		conversion: createConversionEnvelope(
 			changed.value.document,
 			'musixmatch',
@@ -215,10 +195,6 @@ test('expires a prepared section choice after an edit while retaining selection-
 	const { controller } = createTestWorkbench({
 		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
 	});
-	controller.onSnapshot({
-		...controller.snapshot,
-		conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
-	});
 	const view = await render(RetainedReview, {
 		controller,
 		findings: retainedFindings(controller.snapshot)
@@ -273,10 +249,6 @@ for (const header of ['Chorus x2', 'Repeat Chorus', 'Chorus 2x', 'Chorus x 2']) 
 		const section = imported.value.sections[0]!;
 		section.type = 'Chorus';
 		const { controller } = createTestWorkbench({
-			conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
-		});
-		controller.onSnapshot({
-			...controller.snapshot,
 			conversion: createConversionEnvelope(imported.value, 'musixmatch', profilePolicyVersions)
 		});
 		const findings = retainedFindings(controller.snapshot);

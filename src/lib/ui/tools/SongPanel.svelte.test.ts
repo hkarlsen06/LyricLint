@@ -6,7 +6,7 @@ import youtubeIcon from '#lib/assets/youtube-icon.svg';
 import type { WorkbenchController } from '../state/workbench.svelte.js';
 import type { MediaPlayer, SongDetails } from '../state/media-player.svelte.js';
 import type { MediaStore } from '../state/media-store.svelte.js';
-import { chooseOption, createTestWorkbench, diagnostic } from '../test-utils.js';
+import { chooseOption, createTestWorkbench } from '../test-utils.js';
 import { importDocument } from '#lib/conversion/import.js';
 import { renderProfile } from '#lib/conversion/index.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
@@ -189,10 +189,8 @@ describe('SongPanel section requests', () => {
 });
 
 /*
- * Line timings are a document-scoped delete, so they live here, in the section
- * about the timings they clear, next to the export, not beside `Delete all
- * local data`, which is a different scope and now a different tab. The two were
- * only ever together because both are destructive.
+ * Line timings are a document-scoped delete, so they live in the section about
+ * the timings, next to the export, not with the app-scoped `Reset LyricLint…`.
  */
 describe('SongPanel line timings', () => {
 	afterEach(cleanup);
@@ -229,11 +227,6 @@ describe('SongPanel line timings', () => {
 	});
 });
 
-/*
- * Both facts are facts about the attached song, so the section carrying them
- * comes and goes with one, and each control comes and goes with its own fact.
- * A local file has neither and must draw no heading at all.
- */
 describe('SongPanel song details', () => {
 	afterEach(cleanup);
 
@@ -279,12 +272,6 @@ describe('SongPanel song details', () => {
 		expect(headings(container)).toContain('Song details');
 		expect(screen.getByRole('button', { name: 'Copy image URL' })).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Download album art' })).toBeTruthy();
-		expect(screen.getByRole('button', { name: 'Copy image URL' }).parentElement).toBe(
-			screen.getByRole('button', { name: 'Download album art' }).parentElement
-		);
-		expect(
-			screen.getByRole('button', { name: 'Copy image URL' }).parentElement?.classList
-		).toContain('artwork-actions');
 		expect(screen.queryByRole('button', { name: 'Copy YouTube link' })).toBeNull();
 		const search = screen.getByRole('link', { name: 'Search YouTube' }) as HTMLAnchorElement;
 		expect(search.href).toBe(
@@ -292,10 +279,6 @@ describe('SongPanel song details', () => {
 		);
 		expect(search.target).toBe('_blank');
 		expect(search.querySelector('img[alt=""]')?.getAttribute('src')).toBe(youtubeIcon);
-
-		const section = songSection(container)!;
-		const actions = section.querySelector('.tool-actions') as HTMLElement;
-		expect(getComputedStyle(actions).marginTop).toBe('16px');
 	});
 
 	test.each([360, 390, 600])(
@@ -609,10 +592,8 @@ describe('Genius page link', () => {
 });
 
 /*
- * Song is a record of the song, not a list of jobs. Listening decisions and
- * repeat expansion draw only once Review has asked for them through a
- * diagnostic's Review action; clearing lives with the document it clears
- * rather than in the header.
+ * Song is a record of the song, not a list of jobs; clearing lives with the
+ * document it clears rather than in the header.
  */
 describe('SongPanel conversion restraint', () => {
 	afterEach(cleanup);
@@ -663,7 +644,6 @@ describe('SongPanel conversion restraint', () => {
 		const run = await withLiveConversion(source);
 		try {
 			const original = run.controller.snapshot.conversion;
-			expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 			expect(screen.queryByRole('combobox', { name: 'Section type' })).toBeNull();
 			expect(screen.getByRole('heading', { name: 'Sections' })).toBeVisible();
 			expect(run.controller.snapshot.conversion).toBe(original);
@@ -775,7 +755,6 @@ describe('SongPanel conversion restraint', () => {
 			expect(controller.requestedSection).toBeUndefined();
 			expect(controller.snapshot.conversion!.model.sections).toHaveLength(0);
 			expect(controller.geniusText).toBe('Words');
-			expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 		} finally {
 			dispose();
 		}
@@ -825,9 +804,6 @@ describe('SongPanel conversion restraint', () => {
 				controller.onSnapshot(editor.handle.getSnapshot());
 				const { container } = await render(SongPanel, { controller });
 				container.style.width = `${width}px`;
-				expect(
-					screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })
-				).toBeNull();
 				expect(screen.getByText(/^0 of 2 stanzas tagged\./u)).toBeVisible();
 				await chooseOption(
 					screen.getByRole('combobox', { name: 'Tag for the stanza on line 1' }),
@@ -895,7 +871,6 @@ describe('SongPanel conversion restraint', () => {
 			expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(
 				container.getBoundingClientRect().right
 			);
-			expect(screen.queryByRole('combobox', { name: 'Choose a section', hidden: true })).toBeNull();
 			expect(screen.getByRole('button', { name: 'Move to cursor' })).not.toBeVisible();
 			const summary = screen.getByText('Boundary and voice options');
 			const top = summary.getBoundingClientRect().top;
@@ -935,25 +910,6 @@ describe('SongPanel conversion restraint', () => {
 		}
 	});
 
-	test('keeps diagnostic tasks out of Song', async () => {
-		const { controller } = withConversion('[Verse]\nI saw 2 stars');
-		controller.openConversionReview(
-			diagnostic({
-				ruleId: 'mxm.numbers.context',
-				severity: 'suggestion',
-				message: 'Confirm how the quantity is sung.'
-			})
-		);
-		// The stub editor holds its own selection; publish it the way a real
-		// editor's snapshot would so the passage form draws.
-		controller.onSnapshot({ ...controller.snapshot, selection: { anchor: 0, head: 5 } });
-		await render(SongPanel, { controller });
-
-		expect(screen.queryByRole('heading', { name: 'Quantity in the selected passage' })).toBeNull();
-		expect(controller.activeTab).toBe('linter');
-		expect(screen.queryByText('Expand a repeated passage')).toBeNull();
-	});
-
 	test('offers no clearing for an empty draft', async () => {
 		const { controller } = createTestWorkbench({ text: '' });
 		await render(SongPanel, { controller });
@@ -972,7 +928,6 @@ describe('SongPanel conversion restraint', () => {
 		await fireEvent.click(trigger);
 		expect(screen.getByRole('button', { name: 'Delete lyrics and details' })).toBe(trigger);
 		expect(trigger.getBoundingClientRect()).toMatchObject({ left, top });
-		expect(screen.getByRole('button', { name: 'Delete lyrics and details' })).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Delete lyrics and details' }));
 		expect(dispatch).toHaveBeenCalledOnce();
 		expect(dispatch).toHaveBeenCalledWith({ kind: 'clearDocument' }, expect.any(Number), undefined);

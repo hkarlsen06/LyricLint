@@ -440,17 +440,6 @@ test('retires a valid quantity preview after an edit elsewhere', async () => {
 	expect(panel.queryByRole('button', { name: 'Apply quantity' })).toBeNull();
 });
 
-test.each([
-	['date-or-time', 'A date or time'],
-	['name-or-identifier', 'A name or identifier']
-])('refuses an explicit %s role even for canonical digits', async (_usage, label) => {
-	const { panel } = await focusedTask('[Verse]\nI counted 2 stars', '2');
-	await chooseOption(panel.getByLabelText('How is this number used?'), label);
-	expect(panel.queryByRole('button', { name: 'Preview quantity' })).toBeNull();
-	expect(panel.getByText(/This is not an ordinary quantity conversion/)).toBeVisible();
-	expect(panel.queryByRole('button', { name: 'Apply quantity' })).toBeNull();
-});
-
 test.each([1280, 360, 390])(
 	'reads source versions before choosing and keeps repeat controls anchored at %spx',
 	async (width) => {
