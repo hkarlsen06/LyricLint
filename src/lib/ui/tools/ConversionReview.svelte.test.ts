@@ -717,3 +717,20 @@ test('offers direct editing when a repeat placeholder has no earlier source', as
 	expect(controller.snapshot.text).toBe(text);
 	expect(JSON.stringify(controller.snapshot.conversion?.model)).toBe(model);
 });
+
+test('tells repeated section pairs apart when placing an instrumental interval', async () => {
+	const { panel } = await focusedTask(
+		'[Verse]\nFirst line\n#INSTRUMENTAL\n[Chorus]\nSecond line\n\n[Verse]\nThird line\n\n[Chorus]\nFourth line',
+		'#INSTRUMENTAL',
+		'mxm.structure.instrumental'
+	);
+	await userEvent.click(panel.getByLabelText('Between sections'));
+	await expect
+		.poll(() =>
+			page
+				.getByRole('option')
+				.elements()
+				.map((option) => option.textContent?.trim())
+		)
+		.toEqual(['Verse 1 → Chorus 1', 'Chorus 1 → Verse 2', 'Verse 2 → Chorus 2']);
+});

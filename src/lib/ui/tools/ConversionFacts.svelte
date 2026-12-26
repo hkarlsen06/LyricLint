@@ -128,10 +128,15 @@
 		)
 	);
 	const pair = $derived(pairs.find((entry) => entry.before.id === beforeId));
+	// A type that repeats is numbered, or two boundaries would read the same.
+	function sectionName(section: (typeof typedSections)[number]): string {
+		const same = typedSections.filter((other) => other.type === section.type);
+		return same.length > 1 ? `${section.type} ${same.indexOf(section) + 1}` : `${section.type}`;
+	}
 	const pairOptions = $derived(
 		pairs.map((entry) => ({
 			value: entry.before.id,
-			label: `${entry.before.type} → ${entry.after.type}`
+			label: `${sectionName(entry.before)} → ${sectionName(entry.after)}`
 		}))
 	);
 	const recordingId = $derived(controller.media?.recordingId);
