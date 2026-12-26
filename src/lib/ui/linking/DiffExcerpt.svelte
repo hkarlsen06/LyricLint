@@ -81,16 +81,14 @@
 <style>
 	.excerpt {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr) max-content;
+		column-gap: var(--space-3);
 	}
 	.excerpt__line {
 		display: grid;
 		grid-template-columns: subgrid;
 		grid-column: 1 / -1;
 		align-items: baseline;
-	}
-	.excerpt {
-		grid-template-columns: minmax(0, 1fr) max-content;
-		column-gap: var(--space-3);
 	}
 	.excerpt__numbers {
 		display: flex;

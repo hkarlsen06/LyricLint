@@ -2,7 +2,7 @@
 import { sectionNoun, type NamedSection } from './names.js';
 
 /** Where the next key lands, as counts: the linked sections and how many it reaches. */
-export interface EditingScope {
+interface EditingScope {
 	/** Every section in the link, the one being edited included. */
 	members: readonly NamedSection[];
 	/** How many of the other sections typing reaches. */

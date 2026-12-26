@@ -61,8 +61,7 @@ export function stanzaReviewModel(
 		initial: units
 			.filter((unit) => unit.ids.every((id) => flags.get(id)?.ticked))
 			.map((unit) => unit.key),
-		home: discovery.home,
-		locked: false
+		home: discovery.home
 	};
 }
 
@@ -81,7 +80,7 @@ export function stanzaOverview(stanzas: readonly LinkStanza[]): LinkingOverview 
 }
 
 /** One repeat Review points at, with the review its action opens. */
-export interface LinkSuggestion {
+interface LinkSuggestion {
 	key: string;
 	/** The section the review opens from, and any that start added to its link. */
 	sectionId: string;
@@ -94,10 +93,8 @@ export interface LinkSuggestion {
  * pre-chorus, hook) whose copies are not one link yet. An intro quoted by the
  * outro stays an offer in Linking and is not raised here, as in a Genius draft.
  */
-export function linkSuggestions(
-	stanzas: readonly LinkStanza[],
-	overview: LinkingOverview = stanzaOverview(stanzas)
-): LinkSuggestion[] {
+export function linkSuggestions(stanzas: readonly LinkStanza[]): LinkSuggestion[] {
+	const overview = stanzaOverview(stanzas);
 	const byId = new Map(stanzas.map((stanza) => [stanza.id, stanza]));
 	const repeating = (ids: readonly number[]): boolean =>
 		ids.every((id) => repeatsAsKind(byId.get(id)?.kind ?? ''));

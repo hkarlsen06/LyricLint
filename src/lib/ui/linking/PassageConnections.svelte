@@ -1,19 +1,16 @@
 <script lang="ts">
 	import type { LinkConnectionPreview } from '#lib/core/types.js';
-	import { lineNumberAt } from '#lib/core/line-numbers.js';
 	import DiffExcerpt from './DiffExcerpt.svelte';
 
 	let {
 		connectionsFor,
 		nameFor,
 		documentText,
-		onNavigate,
 		onReconnect
 	}: {
 		connectionsFor: () => LinkConnectionPreview[];
 		nameFor: (header: number) => string;
 		documentText: string;
-		onNavigate?: (from: number) => void;
 		onReconnect: () => void;
 	} = $props();
 	const id = $props.id();
@@ -99,26 +96,13 @@
 													name: nameFor(passage.headers[0]!)
 												}
 											]}
-											{onNavigate}
 										/>
 									{:else}
-										<div class="empty-passage">
-											<p>
-												{passage.text.length
-													? 'Keep these spaces and line breaks in sync.'
-													: 'Keep text typed at this position in sync.'}
-											</p>
-											{#if onNavigate}
-												<button
-													type="button"
-													class="button button--quiet"
-													aria-label={`Go to ${nameFor(passage.headers[0]!)}, line ${lineNumberAt(documentText, passage.from)}`}
-													onclick={() => onNavigate?.(passage.from)}
-												>
-													Line {lineNumberAt(documentText, passage.from)}
-												</button>
-											{/if}
-										</div>
+										<p>
+											{passage.text.length
+												? 'Keep these spaces and line breaks in sync.'
+												: 'Keep text typed at this position in sync.'}
+										</p>
 									{/if}
 								</li>
 							{/each}
@@ -170,15 +154,6 @@
 	}
 	li {
 		min-width: 0;
-	}
-	.empty-passage {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-	.empty-passage button {
-		flex: none;
 	}
 	.reconnect {
 		white-space: normal;

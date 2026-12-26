@@ -81,8 +81,6 @@ export interface ReviewModel {
 	initial: string[];
 	/** Sections of the link being managed, in document order. Empty when setting one up. */
 	home: number[];
-	/** Membership cannot change here; only wording is reviewed. */
-	locked: boolean;
 }
 
 /** What a press on the primary button commits. */
@@ -96,7 +94,7 @@ export interface ReviewPlan {
 	edits: boolean;
 }
 
-export interface ReviewWording {
+interface ReviewWording {
 	text: string;
 	parts: ComparePart[];
 	ids: number[];
@@ -126,8 +124,6 @@ export interface ReviewState {
 	differing: number;
 	/** Rows with a wording chosen. */
 	changing: number;
-	added: ReviewSection[];
-	removed: ReviewSection[];
 	/** Ticked sections with no lyrics, and the lyrics each will receive. */
 	filled: ReviewSection[];
 	/** Distinct lyrics a fill could take, where the ticked copies will still differ. */
@@ -144,13 +140,13 @@ export interface ReviewState {
 	outcome: string;
 }
 
-export type ReviewChoices = Readonly<Record<string, string>>;
+type ReviewChoices = Readonly<Record<string, string>>;
 
 function kindOf(pack: LanguagePack | undefined, section: Section): string {
 	return linkingSectionKind(pack, section.header?.rawNamePart ?? '');
 }
 
-export interface ReviewRequest {
+interface ReviewRequest {
 	/** The section the review was opened from. */
 	headerFrom: number;
 	/** Sections to tick as well, for an `Add` pressed in the overview. */
@@ -302,8 +298,7 @@ export function reviewModel(
 		sections,
 		units,
 		initial: units.filter((unit) => unit.ids.every((id) => ticked.has(id))).map((unit) => unit.key),
-		home,
-		locked: false
+		home
 	};
 }
 
@@ -350,7 +345,6 @@ export function reviewState(
 			return section ? [section] : [];
 		});
 	const managing = model.home.length > 0;
-	const noun = (sections: readonly ReviewSection[]) => sectionCount(sections);
 
 	const comparison: SectionComparison =
 		selected.length > 1
@@ -453,7 +447,9 @@ export function reviewState(
 	const idle =
 		managing && !dissolves && added.length + removed.length + changing + filled.length === 0;
 	const names = (sections: readonly ReviewSection[]): string =>
-		sections.length <= 2 ? joinNames(sections.map((section) => section.name)) : noun(sections);
+		sections.length <= 2
+			? joinNames(sections.map((section) => section.name))
+			: sectionCount(sections);
 
 	let action: string;
 	if (dissolves) action = 'Unlink all';
@@ -465,7 +461,7 @@ export function reviewState(
 				: filled.length > 0
 					? `Fill ${names(filled)} and link`
 					: selected.length > 1
-						? `Link ${noun(selected)}`
+						? `Link ${sectionCount(selected)}`
 						: 'Link sections';
 	} else {
 		const kinds = [changing > 0, added.length > 0, removed.length > 0].filter(Boolean).length;
@@ -484,19 +480,21 @@ export function reviewState(
 	const sentences: string[] = [];
 	if (dissolves) {
 		sentences.push(
-			`Fewer than 2 sections selected. This unlinks all ${noun(named(model.home))}; lyrics stay as written.`
+			`Fewer than 2 sections selected. This unlinks all ${sectionCount(named(model.home))}; lyrics stay as written.`
 		);
 	} else if (selected.length < 2) {
 		sentences.push('Select at least 2 sections to link.');
 	} else if (already) {
-		sentences.push(`These ${noun(selected)} are already linked. Select another section to add.`);
+		sentences.push(
+			`These ${sectionCount(selected)} are already linked. Select another section to add.`
+		);
 	} else if (!comparison.comparable) {
 		sentences.push(
 			'These sections are too long to compare here. Every difference stays as written.'
 		);
 	} else {
 		if (differing === 0) {
-			if (sung.length > 1) sentences.push(`All ${noun(sung)} match.`);
+			if (sung.length > 1) sentences.push(`All ${sectionCount(sung)} match.`);
 		} else if (changing === 0) {
 			sentences.push(
 				`${lineCount(differing)} ${differing === 1 ? 'differs' : 'differ'}, none changing.`
@@ -523,10 +521,10 @@ export function reviewState(
 	}
 
 	let outcome: string;
-	if (dissolves) outcome = `Unlinked ${noun(named(model.home))}. Lyrics stayed as written.`;
+	if (dissolves) outcome = `Unlinked ${sectionCount(named(model.home))}. Lyrics stayed as written.`;
 	else {
 		const parts: string[] = [];
-		if (!managing) parts.push(`Linked ${noun(selected)}.`);
+		if (!managing) parts.push(`Linked ${sectionCount(selected)}.`);
 		else {
 			if (added.length > 0) parts.push(`Added ${names(added)}.`);
 			if (removed.length > 0) parts.push(`Unlinked ${names(removed)}.`);
@@ -548,15 +546,13 @@ export function reviewState(
 		rows,
 		differing,
 		changing,
-		added,
-		removed,
 		filled,
 		fillSources,
 		fillFrom: fillSources.length > 0 ? source?.id : undefined,
 		title: managing
 			? `Linked ${sectionCount(named(model.home)).replace(/^\d+ /u, '')}`
 			: selected.length > 1
-				? `Link ${noun(selected)}`
+				? `Link ${sectionCount(selected)}`
 				: 'Link sections',
 		summary: sentences.join(' '),
 		action,
@@ -567,7 +563,7 @@ export function reviewState(
 	};
 }
 
-export interface ReviewFact {
+interface ReviewFact {
 	text: string;
 	/** Nothing differs and nothing is empty, so nothing needs reading first. */
 	identical: boolean;

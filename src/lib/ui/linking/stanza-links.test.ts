@@ -111,9 +111,8 @@ describe('the Linking overview of a Musixmatch draft', () => {
 });
 
 describe('the link review of a Musixmatch draft', () => {
-	it('opens with the copies ticked and nothing locked', () => {
+	it('opens with the copies ticked', () => {
 		const model = stanzaReviewModel(stanzasOf(song(VARIED)), { id: 1 })!;
-		expect(model.locked).toBe(false);
 		expect(model.home).toEqual([]);
 		expect(model.units.map((unit) => unit.label)).toEqual(['Chorus 1', 'Chorus 2', 'Chorus 3']);
 		expect(model.initial).toEqual(['0', '1', '2']);

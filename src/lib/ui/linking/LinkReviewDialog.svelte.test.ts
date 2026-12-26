@@ -183,14 +183,6 @@ describe('link review dialog', () => {
 		expect(short.review.queryByRole('group', { name: 'Lines shown' })).toBeNull();
 	});
 
-	it('keeps membership fixed where the caller manages it elsewhere', async () => {
-		const model = modelOf(SONG, 0, [{ lines: [1, 6, 11] }]);
-		const { review } = await open({ ...model, locked: true });
-		expect(review.queryAllByRole('checkbox')).toHaveLength(0);
-		expect(review.queryByRole('button', { name: 'Unlink all' })).toBeNull();
-		expect(review.getByRole('button', { name: 'Done' })).toBeTruthy();
-	});
-
 	it('offers matching lyrics again only while nothing else is pending', async () => {
 		const model = modelOf(SONG, 0, [{ lines: [1, 6, 11] }]);
 		const onReconnect = vi.fn();

@@ -11,7 +11,7 @@ import {
 	type ReviewSection
 } from './review.js';
 
-export interface OverviewMember {
+interface OverviewMember {
 	id: number;
 	name: string;
 	line: number;
@@ -115,7 +115,6 @@ export function overviewOf(
 		if (ticked.length < 2 || ticked.some((section) => inLink.has(section.id))) return;
 		if (reach && ticked.some((section) => covered.has(section.id))) return;
 		const key = ticked.map((section) => section.id).join(',');
-		if (available.some((row) => row.key === key)) return;
 		for (const section of ticked) covered.add(section.id);
 		const state = reviewState(model, model.initial);
 		const fact = reviewFact(model, false, state);
@@ -169,5 +168,3 @@ export function linkingOverview(
 		(headerFrom, reach) => reviewModel(parsed, pack, links, { headerFrom, reach })
 	);
 }
-
-export { linkingSectionNames } from '#lib/editor/section-links.js';

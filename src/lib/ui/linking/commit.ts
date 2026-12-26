@@ -56,7 +56,7 @@ export function changedLineStarts(before: string, after: string): number[] {
 	return starts;
 }
 
-export interface LinkBasis {
+interface LinkBasis {
 	/** The lyrics and links the plan was made against. */
 	text: string;
 	links: string;

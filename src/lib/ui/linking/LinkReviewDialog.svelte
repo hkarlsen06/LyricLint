@@ -63,11 +63,9 @@
 		return result;
 	});
 	const subtitle = $derived(
-		model.locked
-			? 'Matching lines stay in sync. Choose a wording to unify a differing line.'
-			: managing
-				? 'Matching lines stay in sync. Choose a wording to unify a differing line, or adjust linked sections.'
-				: 'Matching lines stay in sync. Differing lines stay as written unless you choose one wording.'
+		managing
+			? 'Matching lines stay in sync. Choose a wording to unify a differing line, or adjust linked sections.'
+			: 'Matching lines stay in sync. Differing lines stay as written unless you choose one wording.'
 	);
 	/** Lyrics that match again after being edited apart, if the link has any. */
 	const reconnectable = $derived(
@@ -174,23 +172,17 @@
 
 {#snippet unitBox(unit: ReviewUnit)}
 	{@const note = unitState(unit)}
-	{#if model.locked}
-		<span class="unit unit--fixed">
-			<span class="unit__name">{unit.label}</span><span class="unit__line">line {unit.line}</span>
-		</span>
-	{:else}
-		<label class="unit">
-			<input
-				type="checkbox"
-				checked={checked.includes(unit.key)}
-				onchange={() => toggle(unit)}
-				aria-describedby={note ? `${id}-unit-${unit.key}` : undefined}
-			/>
-			<span class="unit__name">{unit.label}</span>
-			<span class="unit__line">line {unit.line}</span>
-			{#if note}<span class="unit__state" id={`${id}-unit-${unit.key}`}>{note}</span>{/if}
-		</label>
-	{/if}
+	<label class="unit">
+		<input
+			type="checkbox"
+			checked={checked.includes(unit.key)}
+			onchange={() => toggle(unit)}
+			aria-describedby={note ? `${id}-unit-${unit.key}` : undefined}
+		/>
+		<span class="unit__name">{unit.label}</span>
+		<span class="unit__line">line {unit.line}</span>
+		{#if note}<span class="unit__state" id={`${id}-unit-${unit.key}`}>{note}</span>{/if}
+	</label>
 {/snippet}
 
 <dialog
@@ -217,7 +209,7 @@
 				<legend class="sr-only">{managing ? 'Linked sections' : 'Sections to link'}</legend>
 				<div class="units__row">
 					{#each primaryUnits as unit (unit.key)}{@render unitBox(unit)}{/each}
-					{#if managing && !model.locked}
+					{#if managing}
 						<button type="button" class="button button--quiet units__all" onclick={unlinkAll}>
 							Unlink all
 						</button>
@@ -303,9 +295,7 @@
 		</div>
 
 		<div class="link-review__body">
-			{#if review.selected.length < 2}
-				<p class="link-review__empty">{review.summary}</p>
-			{:else if !review.comparable}
+			{#if review.selected.length < 2 || !review.comparable}
 				<p class="link-review__empty">{review.summary}</p>
 			{:else}
 				<ol class="lyric" aria-label="Lyrics compared">
@@ -504,9 +494,6 @@
 		gap: var(--space-2);
 		align-items: center;
 		cursor: pointer;
-	}
-	.unit--fixed {
-		cursor: default;
 	}
 	/* The shared field rules give every input a text field's height, padding
 	   and ring; a tick box takes none of them. */

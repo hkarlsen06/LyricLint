@@ -19,16 +19,14 @@ const nameFor = (header: number) =>
 	({ 0: 'Intro', 20: 'Chorus 1', 40: 'Outro' })[header] ?? 'Section';
 
 describe('passage connection review', () => {
-	it('shows exact additions and recipient groups before offering reconnect, with lyric navigation', async () => {
+	it('shows exact additions and recipient groups before offering reconnect', async () => {
 		const connectionsFor = vi.fn(() => connections);
 		const onReconnect = vi.fn();
-		const onNavigate = vi.fn();
 		const view = await render(PassageConnections, {
 			connectionsFor,
 			nameFor,
 			documentText,
-			onReconnect,
-			onNavigate
+			onReconnect
 		});
 		const panel = within(view.container);
 		expect(connectionsFor).toHaveBeenCalledOnce();
@@ -38,20 +36,15 @@ describe('passage connection review', () => {
 		expect(disclosure).toHaveAttribute('aria-expanded', 'true');
 		expect(panel.getByRole('heading', { name: 'Intro and Chorus 1' })).toBeTruthy();
 		expect(panel.queryByRole('heading', { name: 'Intro, Chorus 1, and Outro' })).toBeNull();
-		expect(panel.queryByText('Will reconnect')).toBeNull();
-		expect(panel.queryByText('Already connected')).toBeNull();
 		expect(panel.queryByText('matching ending')).toBeNull();
 		expect(panel.getByText('i et badekar')).toBeTruthy();
 		expect(panel.getByText(/previously edited them separately/)).toBeTruthy();
-		await fireEvent.click(panel.getByRole('button', { name: 'Go to Intro, line 2' }));
-		expect(onNavigate).toHaveBeenCalledWith(documentText.indexOf('i et'));
 		expect(onReconnect).not.toHaveBeenCalled();
 		await fireEvent.click(panel.getByRole('button', { name: 'Link these lyrics again' }));
 		expect(onReconnect).toHaveBeenCalledOnce();
 	});
 
-	it('omits whitespace-only snippets and navigates trimmed previews to the first visible lyric', async () => {
-		const onNavigate = vi.fn();
+	it('omits whitespace-only snippets and numbers trimmed previews from the first visible lyric', async () => {
 		const text = '[Intro]\n\n  i et badekar  \n';
 		const view = await render(PassageConnections, {
 			connectionsFor: () => [
@@ -60,20 +53,16 @@ describe('passage connection review', () => {
 			],
 			nameFor,
 			documentText: text,
-			onNavigate,
 			onReconnect: vi.fn()
 		});
 		const panel = within(view.container);
 		await fireEvent.click(panel.getByRole('button', { name: 'Link matching lyrics again' }));
 		expect(panel.getByText('i et badekar')).toBeTruthy();
-		expect(panel.queryByText('Already connected')).toBeNull();
-		expect(panel.getAllByRole('button', { name: /^Go to / })).toHaveLength(1);
-		await fireEvent.click(panel.getByRole('button', { name: 'Go to Intro, line 3' }));
-		expect(onNavigate).toHaveBeenCalledWith(text.indexOf('i et'));
+		expect(view.container.querySelectorAll('li')).toHaveLength(1);
+		expect(view.container.querySelector('.line-number')?.textContent).toBe('3');
 	});
 
 	it('discloses added empty and whitespace connections before reconnecting them', async () => {
-		const onNavigate = vi.fn();
 		const view = await render(PassageConnections, {
 			connectionsFor: () => [
 				{ text: '', from: 8, headers: [0, 20], added: true },
@@ -81,15 +70,12 @@ describe('passage connection review', () => {
 			],
 			nameFor,
 			documentText,
-			onNavigate,
 			onReconnect: vi.fn()
 		});
 		const panel = within(view.container);
 		await fireEvent.click(panel.getByRole('button', { name: 'Link matching lyrics again' }));
 		expect(panel.getByText('Keep text typed at this position in sync.')).toBeTruthy();
 		expect(panel.getByText('Keep these spaces and line breaks in sync.')).toBeTruthy();
-		await fireEvent.click(panel.getByRole('button', { name: 'Go to Intro, line 2' }));
-		expect(onNavigate).toHaveBeenCalledWith(8);
 		expect(panel.getByRole('button', { name: 'Link these lyrics again' })).toBeTruthy();
 	});
 
