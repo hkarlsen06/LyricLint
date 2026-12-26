@@ -77,11 +77,7 @@
 </script>
 
 <!--
-	Everything the surface knows about the finding besides its message and its
-	reasoning, on one line: what kind of problem it is, where it is, and what says
-	so. The severity used to be a filled badge on a line of its own and the
-	citations a footer at the bottom of the card, which spent two blocks of height
-	on facts that read as a single sentence.
+	Severity, place and citation on one meta line.
 -->
 <div class="diagnostic-meta">
 	<span class="diagnostic-meta__row" class:diagnostic-meta__row--detail={detail !== undefined}>
@@ -103,15 +99,8 @@
 			{#if location !== undefined}
 				<span class="diagnostic-meta__separator" aria-hidden="true">·</span>
 			{/if}
-			<!--
-				The check is LyricLint's own reading of the sources cited after it, and
-				the card is the one surface where that fact was carried by the
-				explanation's prose alone. The mark is `lyriclint-mark.svg` itself, and
-				the words beside it are what a screen reader gets, so the mark stays
-				decorative. The `@html` is our own committed asset, not anything
-				user-supplied, and the wrapper hides the SVG's own `LyricLint` label
-				from assistive technology.
-			-->
+			<!-- The mark is decorative and the words carry the fact. The `@html` is our
+			     own committed asset, and the wrapper hides its `LyricLint` label. -->
 			<span class="diagnostic-meta__derivation">
 				<span class="diagnostic-meta__derivation-mark" aria-hidden="true">
 					<!-- eslint-disable-next-line svelte/no-at-html-tags -- lyricLintMark is a local constant, not user content. -->
@@ -177,12 +166,8 @@
 </div>
 
 <style>
-	/*
-	 * The check is LyricLint's own reading of the sources cited after it (the
-	 * `derivation` set docs/rules.md names), and this is where the card says so.
-	 * The mark is the deployed favicon's waveform, the one mark this application
-	 * owns; the words beside it carry the fact for anything that cannot see it.
-	 */
+	/* The check is LyricLint's own reading of the sources cited after it (the
+	   `derivation` set docs/rules.md names). */
 	.diagnostic-meta__derivation {
 		display: inline-flex;
 		gap: 0.25rem;
@@ -190,10 +175,7 @@
 		font-weight: var(--font-weight-semibold);
 	}
 
-	/* The mark is the actual `lyriclint-mark.svg`, inlined so its brackets take
-	   `currentColor` from this line's own text. The waveform keeps its fixed
-	   amber, exactly as the favicon and the wordmark draw it. No radius: this is
-	   our mark, not a square tile fetched from somebody else's site. */
+	/* The waveform keeps its fixed amber. No radius: this is our own mark. */
 	.diagnostic-meta__derivation-mark {
 		display: inline-flex;
 		flex: none;

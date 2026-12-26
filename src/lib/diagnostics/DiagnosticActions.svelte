@@ -133,14 +133,9 @@
 	});
 
 	/**
-	 * The row is where its keyboard twins are learned, and the pointer is who
-	 * they are taught to: this is the most-pressed surface in the workbench, the
-	 * pointer crosses a control here on every press, and the shared box arrives
-	 * with the keystroke at exactly that moment, which no legend or one-shot tip
-	 * can match. Printed as pressed, the action tray's own idiom
-	 * (`EditorActions.svelte`). The box repeats the visible label on purpose: the
-	 * label is the accessible name, the keystroke is `aria-keyshortcuts`, and the
-	 * box is `aria-hidden`, so nothing announces twice.
+	 * The row is where its keyboard twins are learned: a box over the pressed
+	 * control names the chord. `aria-keyshortcuts` announces it and the box is
+	 * `aria-hidden`, so nothing announces twice.
 	 */
 	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
 	const chooseHeaderKeys = {
@@ -152,14 +147,8 @@
 		keyshortcuts: 'Control+Alt+P'
 	};
 	/**
-	 * `Mod-.` selects the nearest fixable finding and lands focus on this row, so
-	 * the disclosure rides the leading fix, the one that press reaches. And with
-	 * focus already here, the same keystroke *applies*: the box over the focused
-	 * control names `⌘.` as its own press, so a second `⌘.` that only re-opened
-	 * the popover would be the disclosure exposed as a lie by the very keystroke
-	 * it teaches. Pressed again after that, the selection has moved on and the
-	 * window's binding reaches the next finding, so the whole panel is walked
-	 * one chord at a time.
+	 * Only the leading fix names `Mod-.`, the one that press reaches. With focus
+	 * already on it, a second press applies.
 	 */
 	const openFixKeys = {
 		caption: mac ? '⌘.' : 'Ctrl+.',
@@ -263,9 +252,7 @@
 		</button>
 	{/if}
 	{#if offersSectionLink}
-		<!-- No keyboard twin to name: `Mod-Shift-L` arms Type only here now, and
-		     the picker's ways in are the pointer's own: this action and the `⇄`
-		     marker. A box that only repeated the label would be the label twice. -->
+		<!-- No keyboard twin to name: `Mod-Shift-L` does something else. -->
 		<button type="button" class="button diagnostic-actions__guided" onclick={onLinkSections}>
 			Manage linking
 		</button>
@@ -279,20 +266,10 @@
 			Set language to {detectedLanguage.displayName}
 		</button>
 	{/if}
-	<!-- The fix names itself. "Apply" in front of a label that already reads as a
-	     command ("Apply Replace with Don't") says the same thing twice, so the
-	     button is the label and nothing else. -->
-	<!-- A surface has one contrast action, and a diagnostic can carry several
-	     fixes. Harper offers up to three, and `ur` alone emits two. Drawn a tier
-	     each they were three answers shouting equally in the one place the reader
-	     is choosing *between* them, and the ranked lead fix lost the precedence
-	     the ordering had just given it. Only the first takes the tier; the rest
-	     are bordered alternatives beside it. -->
+	<!-- The label already reads as a command, so no "Apply" in front of it. -->
+	<!-- A surface has one contrast action: only the first fix takes that tier. -->
 	{#each diagnostic.fixes ?? [] as fix, index (`${fix.kind}:${fix.label}`)}
 		{@const batch = batchFor(fix)}
-		<!-- Only the leading fix names `Mod-.`, because it is the one that keystroke
-		     lands on; an alternate wearing the same caption would promise a key that
-		     reaches its sibling. -->
 		<button
 			type="button"
 			class="button diagnostic-actions__fix"

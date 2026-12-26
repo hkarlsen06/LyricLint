@@ -97,16 +97,9 @@ export function extractPerformers(
 }
 
 /**
- * A roster record this import path used to mint and no longer does.
- *
- * Extraction once answered a styled slot with no header entry by creating a
- * real performer named `Unresolved voice N`, the design the unknown-voice
- * model explicitly rejected, because it gave an identity to a voice whose
- * whole point is having none, and put a pressable stranger in every picker.
- * The state is derived now (`unaccountedStyledSlots`), but drafts saved while
- * the minting ran still carry the records; `importFromSnapshot` uses this to
- * retire them, and only them: a placeholder someone renamed no longer
- * matches, and one a header genuinely names stays referenced and kept.
+ * Matches the placeholder records (`Unresolved voice 2`-`4`) that older drafts
+ * still store; `importFromSnapshot` retires them. A renamed one no longer
+ * matches, and one a header names stays referenced and kept.
  */
 export function isRetiredUnresolvedVoiceName(displayName: string): boolean {
 	return /^Unresolved voice [2-4]$/u.test(displayName);

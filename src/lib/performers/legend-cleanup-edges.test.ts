@@ -47,9 +47,7 @@ function typeAt(state: EditorState, at: number, text: string): EditorState {
 }
 
 describe('legendCleanupFilter prunes only what the edit made unused', () => {
-	// Cleanup used to run over the whole document on every change, so the
-	// empty-body protection lasted one keystroke and any edit anywhere pruned
-	// every unused slot. A group now drops only when this edit stopped its use.
+	// A group drops only when this edit stopped its use.
 
 	it('keeps a just-typed legend group when the user starts the first lyric line', () => {
 		// A legend typed ahead of its lyrics survives the first lyric keystroke.

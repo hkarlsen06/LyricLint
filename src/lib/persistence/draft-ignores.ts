@@ -4,12 +4,9 @@ import type { DraftIgnoreStore } from './types.js';
 /**
  * Create the durable, draft-and-diagnostic keyed ignore store.
  *
- * Ignores used to live in `sessionStorage`, which made setting one aside a
- * decision the browser forgot with the tab, while the lyrics, the timings and
- * the links it was made about all came back. They live in the same database as
- * everything else now: a row per 'scribe, deleted inside the same transactions
- * that delete the 'scribe (`draft-repository.ts`), copied by the workspace
- * backup, and cleared by `Delete all local data`.
+ * One row per 'scribe, deleted in the same transactions that delete it
+ * (`draft-repository.ts`), included in the workspace backup and cleared by
+ * `Reset LyricLint…`.
  *
  * The interface stays synchronous because every reader is: the panel filters
  * findings against it on every snapshot. So the factory hydrates an in-memory

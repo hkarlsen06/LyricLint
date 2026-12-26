@@ -275,8 +275,7 @@ interface DetectedDiagnosticLanguage {
  * - `document`: the rule is a claim about the shape of the song, which is not
  *   finished until typing stops.
  *
- * `filterForEditorState` is where this is spent; `deferActiveLineTrailingWhitespace`
- * was the one hand-rolled instance of it.
+ * `filterForEditorState` is where this is spent.
  */
 type SettlesOn = 'character' | 'caret' | 'line' | 'document';
 
@@ -343,7 +342,6 @@ export interface Diagnostic extends TextRange {
 	fixes?: DiagnosticFix[];
 }
 
-/** Immutable inputs made available to framework-independent lint rules. */
 /** A currently eligible authored fact, mapped from validated model ownership to this text. */
 export interface ConfirmedRuleFact extends TextRange {
 	kind: 'quantity' | 'instrumental-interval';
@@ -353,6 +351,7 @@ export interface ConfirmedRuleFact extends TextRange {
 	decisionId: string;
 }
 
+/** Immutable inputs made available to framework-independent lint rules. */
 export interface RuleContext {
 	/** Omitted for legacy callers, whose transcription conventions remain Genius. */
 	profile?: 'genius' | 'musixmatch';
@@ -593,7 +592,6 @@ interface LinkWording {
 	after: string;
 }
 
-/** What the user answered in the Linking panel. */
 export interface LinkConnectionPreview {
 	text: string;
 	from: number;
@@ -602,6 +600,7 @@ export interface LinkConnectionPreview {
 	added: boolean;
 }
 
+/** What the user answered in the Linking panel. */
 export interface SectionLinkChoice {
 	/** The sections to tie together, the one the card was opened from first. */
 	headers: readonly number[];
@@ -935,20 +934,15 @@ export interface EditorSnapshot {
 	 * composition: a fix, a bulk fix, an inserted marker or header, a performer
 	 * assignment, a whole document replaced.
 	 *
-	 * The shell cannot infer this and used to guess at it from how much text
-	 * changed, which is wrong in both directions: `Fix all 2 · Replace with '`
-	 * rewrites two characters in different verses for a net delta of zero, and a
-	 * single-occurrence fix inserts one character at the caret exactly as typing
-	 * one there would. `dispatchAtomicEdit` has always annotated its transaction
-	 * `input.atomic`; this is that annotation reaching the shell, so `settlesOn`
-	 * can tell a press from a keystroke instead of estimating.
+	 * The shell cannot infer this from the size of the change: `dispatchAtomicEdit`
+	 * annotates `input.atomic`, and this carries it to the shell so `settlesOn` can
+	 * tell a press from a keystroke.
 	 *
 	 * Absent on a selection-only snapshot, which changes no text.
 	 */
 	atomic?: true;
 }
 
-/** Shell-safe control surface for the CodeMirror-owned editor. */
 /**
  * Where a performer edit stands among linked sections. Sections are named as
  * the Linking panel names them, so `Chorus 2` here is `Chorus 2` there.
@@ -962,6 +956,7 @@ export interface LinkedPerformerReach {
 	sectionOnly: boolean;
 }
 
+/** Shell-safe control surface for the CodeMirror-owned editor. */
 export interface EditorHandle {
 	applyClipboardReview?(): { ok: true } | { ok: false; message: string };
 	prepareInterpretation?(
@@ -1073,13 +1068,8 @@ export interface EditorHandle {
 	 */
 	requestSectionLink?(): void;
 	/**
-	 * Show or hide find and replace, as if the user pressed `Mod-F`.
-	 *
-	 * The keystroke is bound to the *window* rather than to the editor, because
-	 * the panel it opens is worth reaching from outside the document, so this is
-	 * the second way in rather than the only one, and both run the find bar's
-	 * own `openFind`. It focuses the find field itself, which is the one place
-	 * in the workbench where a command moving focus is the whole point of it.
+	 * Show or hide find and replace, as `Mod-F` does (bound to the window, so it
+	 * works outside the document), and focus the find field.
 	 */
 	toggleSearch?(): void;
 	/** Open the guided performer-legend assignment for an inline mismatch. */
@@ -1175,10 +1165,9 @@ export interface EditorHandle {
 	 * reading: with no audio there is nothing to show a time for and nothing to
 	 * anchor a line to.
 	 *
-	 * `playing` says whether the tape is running at that position. A pause that
-	 * lasts lets the wash across the marked line's text rest, with the line
-	 * number and timestamp keeping the color; omitted, it reads as running, so a
-	 * shell that only ever pushes positions keeps the wash it always had.
+	 * `playing` says whether the tape is running at that position. A lasting pause
+	 * rests the text wash while the line number and timestamp keep the color;
+	 * omitted means running.
 	 */
 	setMediaPlayhead?(time: number | undefined, playing?: boolean): void;
 	/**

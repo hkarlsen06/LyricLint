@@ -50,21 +50,10 @@ function now(): string {
 }
 
 /**
- * A field-by-field copy of a draft record.
- *
- * The three list-shaped fields tolerate a value that is not a list, and that is
- * a decision about what a row's absence costs rather than defensiveness. A
- * record read back off the disk may be a partial write, a hand edit, or a
- * schema slip, and for these three the honest answer is the one `backup.ts`
- * already gives a run whose numbers cannot be read: drop what cannot be read
- * and keep the draft. An absent roster is an empty roster (which is what every
- * new draft has), and absent timings or links cost a re-sync or a re-tick,
- * where refusing the record costs the whole transcription.
- *
- * The fields with no safe default are not answered here. `recovery.ts` decides
- * which records are readable at all; this copier keeps its field-list
- * discipline, and every field a `DraftRecord` gains still has to be added to it
- * by hand.
+ * A field-by-field copy of a draft record. A row may be a partial write, a hand
+ * edit or a schema slip, so an unreadable list field is dropped and the
+ * transcription survives. `isReadableDraft` decides readability. A new
+ * `DraftRecord` field must be added here by hand.
  */
 function copyDraft(record: DraftRecord): DraftRecord {
 	const copy: DraftRecord = {
@@ -513,15 +502,9 @@ export function createDraftRepository(database: LyricLintDatabase): DraftReposit
 		deleteIfUnchanged: deleteRecord,
 
 		async deleteAll() {
-			// This is the Preferences panel's "Reset LyricLint": a return to the
-			// initial state, so the whole metadata table goes: preferences, recent
-			// languages, assistant permissions and the current-draft pointer, along
-			// with the content. It used to sweep appMetadata selectively, which left
-			// `pref:` rows standing behind a control that promised all local data.
-			// The backup link is not this table's to clear: the controller unlinks
-			// it *before* calling here, which both severs it and stops the backup
-			// mirror from writing an empty workspace over the one file that could
-			// undo the press.
+			// Reset LyricLint returns to the initial state, so all of appMetadata goes too.
+			// The controller unlinks the backup before calling this, so the mirror cannot
+			// write an empty workspace over that file.
 			await database.transaction(
 				'rw',
 				[

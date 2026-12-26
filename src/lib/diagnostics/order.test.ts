@@ -81,11 +81,8 @@ describe('the panel reading order', () => {
 	});
 
 	/*
-	 * Harper answers about 250ms behind the rule engine, so every edit publishes
-	 * twice and the second publish re-sorts the union. Ranked below every native
-	 * finding, a late arrival can only ever be appended under the card the reader
-	 * is on, never inserted above the one `leadAfterFix` has just expanded, which
-	 * is what used to slide the open card down a row under the pointer.
+	 * Harper publishes late, so ranked below native findings it is only appended
+	 * and never inserted above the open card.
 	 */
 	it('puts every Harper finding under every reviewed one, whatever it says or where', () => {
 		const native = diagnostic('capitalization.line-start', 'suggestion', 500, 'native suggestion');

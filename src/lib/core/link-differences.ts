@@ -12,16 +12,9 @@ export function describeLinkDifferences(
 			const hole = member.holes[index];
 			const from = member.body.from + (hole?.from ?? 0);
 			const to = member.body.from + (hole?.to ?? 0);
-			// The **shared runs** either side, not the rest of the line.
-			//
-			// Clipped to the line, the context stopped at whatever line boundary each
-			// copy happened to have, and a run that spans lines ends on a different
-			// line in each copy, so the text drawn beside it was different text. On
-			// screen that put a word inside one copy's run and in another copy's
-			// context, with the insertion caret sitting in front of a word the other
-			// copy was showing as shared. A shared run is identical in every member
-			// by construction, which is the only thing that makes the versions line
-			// up under one another.
+			// The shared runs either side, not the rest of the line: a shared run is
+			// identical in every member, while line boundaries differ per copy and
+			// would put different text beside each wording.
 			const previous = index === 0 ? 0 : (member.holes[index - 1]?.to ?? 0);
 			const next = member.holes[index + 1]?.from ?? member.body.to - member.body.from;
 			return {

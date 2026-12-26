@@ -9,11 +9,9 @@ function isFilledString(value: unknown): value is string {
 }
 
 /**
- * Parse the stored recent-languages JSON into a deduplicated list.
- *
- * Shared by the draft repository and the backup restore path, which previously
- * spelled out the same `JSON.parse`/`isFilledString`/`Set` body twice. Callers
- * bound the length themselves with `MAX_RECENT_LANGUAGES` where they persist.
+ * Parse the stored recent-languages JSON into a deduplicated list, for the draft
+ * repository and backup restore. Callers bound the length with
+ * `MAX_RECENT_LANGUAGES` where they persist.
  */
 export function parseRecentLanguages(value: string | undefined): string[] {
 	if (!value) return [];

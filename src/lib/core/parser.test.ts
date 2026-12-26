@@ -56,11 +56,7 @@ describe('parseDocument', () => {
 	});
 
 	it('keeps a lone [?] line as a lyric of its section, never a header', () => {
-		// The unknown-lyric marker wears the header's brackets when a whole line
-		// could not be made out. Parsed as a header it opened a section named "?",
-		// which is what put the custom-header review on the marker the editor's
-		// own tray inserts, and took the line out of `section.lines`, where every
-		// unknown rule and sync mode's tap look for it.
+		// `[?]` is a lyric and never a header: unknown rules and sync mode need it.
 		const document = parseDocument('[Intro]\nEikeli\n[?]\nEikeli');
 
 		expect(document.sections).toHaveLength(1);
@@ -77,9 +73,7 @@ describe('parseDocument', () => {
 	});
 
 	it('keeps lyrics bookended by unknown markers out of the section-header parser', () => {
-		// A leading marker closes before the lyric does. Looking only at the last
-		// character made the second marker's `]` look like the close for one giant
-		// header named `?] toppet nå [?`.
+		// Bookending markers are not one header.
 		const lyric = '[?] toppet nå [?]';
 		const document = parseDocument(`[Vers]\n${lyric}\nNeste linje`);
 
@@ -93,12 +87,7 @@ describe('parseDocument', () => {
 	});
 
 	it('keeps an annotation-opening line as a lyric of its section, never a header', () => {
-		// A Genius annotation whose fragment crosses a line break opens with a `[`
-		// and no `]` on its own line, exactly the shape of a header still being
-		// typed. Read as one it split the verse in two, reported a missing
-		// bracket, and stranded the tail's styled spans in a legendless section
-		// as spurious unknown voices (in that era, minted "Unresolved voice"
-		// roster performers).
+		// An annotation crossing a line break opens with `[` and no `]`: a lyric.
 		const text = [
 			'[Vers 4: Amara]',
 			'Skal vi se (Nei)',
@@ -251,10 +240,7 @@ describe('parseDocument', () => {
 		}
 	);
 
-	// The trailing ordinal is scanned rather than matched: the regex that read it
-	// was polynomial on a line that never reaches a digit, 685ms at 32,000
-	// characters, on the hottest path in the application. These pin the split it
-	// replaced, ordinal by ordinal.
+	// These pin the trailing-ordinal split.
 	it.each([
 		['[Verse 12]', 'Verse', 12],
 		['[Verse 1]', 'Verse', 1],

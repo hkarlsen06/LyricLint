@@ -199,11 +199,7 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		]);
 	});
 
-	// A surface has one contrast action, and a diagnostic can carry several
-	// fixes. Harper offers up to three, and `ur` alone emits two. A tier each made
-	// three answers shout equally in the one place the reader is choosing
-	// *between* them, and erased the precedence the fix ordering had just given
-	// the lead.
+	// A surface has one contrast action, however many fixes it carries.
 	it('gives the contrast tier to the leading fix alone on both surfaces', async () => {
 		const diagnostic: Diagnostic = {
 			...contractionDiagnostic(),
@@ -233,15 +229,8 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 	});
 
 	/*
-	 * The row is where its keyboard twins are learned. This is the most-pressed
-	 * surface in the workbench and the pointer crosses a control here on every
-	 * press, so the shared box (the same one the tray and the transport use)
-	 * arrives with the keystroke at exactly the moment it is worth knowing.
-	 * `Mod-.` reaches the *leading* fix (it selects the nearest fixable finding
-	 * and lands focus on this row), so only that button names it: an alternate
-	 * wearing the same caption would promise a key that reaches its sibling.
-	 * Both surfaces render this row from one component, so the parity suite is
-	 * where the disclosure is pinned.
+	 * `Mod-.` reaches only the leading fix, so only that button names it. Both
+	 * surfaces render this row from one component.
 	 */
 	it('names the keyboard route to the leading fix, and only to the leading fix', async () => {
 		hideControlHint();
@@ -402,10 +391,8 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 	});
 
 	it('leads with acceptance, and steps the fix down, on both surfaces', async () => {
-		// A synthetic `presumedCorrect` finding: no catalog rule sets it today
-		// (the ad-lib wrap offer that did was retired), but the shell contract
-		// stays pinned: the likelier answer takes the row's one contrast tier
-		// and the fix follows it as an ordinary bordered button.
+		// `presumedCorrect` is synthetic here: no catalog rule sets it, but the
+		// shell contract stays pinned.
 		const diagnostic: Diagnostic = {
 			...contractionDiagnostic(),
 			ruleId: 'adlib.parentheses',
@@ -518,10 +505,8 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 	});
 
 	it('hands the one preview slot back when the other surface closes', async () => {
-		// Hovering an underline opens the popover over a card the panel already has
-		// expanded, so both surfaces want the same diff. The popover leaving used to
-		// clear it outright, and the still-expanded card was left describing a
-		// change the document no longer showed.
+		// The popover can open over an expanded card; closing one surface must not
+		// clear the other's preview.
 		const diagnostic = contractionDiagnostic();
 		const card = { onPreviewFix: vi.fn(), onCancelPreview: vi.fn() };
 		const popover = { onPreviewFix: vi.fn(), onCancelPreview: vi.fn() };
@@ -569,9 +554,7 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		expect(tag.querySelector('.severity-icon')).not.toBeNull();
 		expect(tag.querySelector('.sr-only')?.textContent).toBe('Warning');
 		expect(tag.getAttribute('title')).toBe('Warning');
-		// Styled from the shared stylesheet, not from a copy scoped to the
-		// overlay: a colored glyph with no box around it, where the badge that used to
-		// sit here spent a whole line on one word.
+		// Styled from the shared stylesheet: an unboxed, colored glyph.
 		const style = getComputedStyle(tag);
 		expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)');
 		expect(style.borderRadius).toBe('0px');

@@ -69,16 +69,10 @@ export function occurrenceAt(
  * nothing is a number the author got wrong, and falls back to context rather
  * than vetoing, the same rule context itself already follows.
  *
- * `pinned` outranks even the line, and it is what makes a batch of proposals
- * survive its own approvals. A line number is measured against the document
- * the author read; applying the first proposal in a batch moves every line
- * below it, so the second proposal's number narrows to nothing, falls back to
- * context, and (between repeated verses, whose neighbours are identical) is
- * refused as ambiguous. That refusal was the linter invalidating edits it had
- * itself just made correct. The k-th copy is still the k-th copy while there
- * are still the same number of them, so the pin is trusted exactly that far:
- * a changed total means copies were added or removed and the ordinal no
- * longer names the same place, which falls back to the line as before.
+ * `pinned` outranks even the line: approving one proposal in a batch moves the
+ * later lines, and repeated verses have identical neighbours, so context is
+ * ambiguous. The pin is trusted only while the occurrence total is unchanged,
+ * else it falls back to the line.
  */
 export function resolveAnchor(
 	document: string,

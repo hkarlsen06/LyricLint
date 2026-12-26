@@ -340,12 +340,7 @@ function parseMetadata(value: Json): AppMetadataRecord {
 
 const mediaSources = new Set<string>(['file', 'youtube', 'spotify', 'apple']);
 
-/**
- * One of the four kinds a remembered source can be.
- *
- * A set rather than a chain of inequalities: a fourth source made the chain
- * long enough to read wrong, and a fifth would make it longer.
- */
+/** One of the four kinds a remembered source can be. */
 function isMediaSource(value: string): value is NonNullable<SerializableMediaRecord['source']> {
 	return mediaSources.has(value);
 }

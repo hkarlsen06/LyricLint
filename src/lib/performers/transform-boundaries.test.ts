@@ -299,11 +299,9 @@ describe('destructive performer transform boundaries', () => {
 	});
 });
 
-// The cases above run through the transform, which only ever hands `narrowEdit`
-// a pair of strings that agree about their surrogates. A caller that does not
-// (the section-link mirror writes a peer's whole shared run against another
-// copy's text) can put the boundary between the halves of a pair in *one* of
-// them, and the guards used to read `insert` alone.
+// Transform callers hand `narrowEdit` strings that agree about their surrogates.
+// The section-link mirror does not, so the boundary can fall inside a pair in only
+// one of them, and both must be checked.
 describe('narrowEdit surrogate boundaries', () => {
 	/** Every index a pair straddles in a string, for the assertion below. */
 	function splitPoints(text: string): number[] {

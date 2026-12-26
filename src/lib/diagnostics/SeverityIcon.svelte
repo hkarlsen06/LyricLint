@@ -9,11 +9,8 @@
 	line, and the filter chip that hides or shows it. Sharing it is what ties a
 	chip to the rows it governs now that the row no longer spells the word out.
 
-	The four shapes have to separate at 12px *without* their color, because on the
-	meta line the glyph is the whole of the severity. Error used to be `!` in a
-	circle and suggestion `i` in one, the same ring with the bar and the dot
-	swapped, which is a coin flip at this size, so error is a cross now and the
-	interiors read as four different marks: ✕, !, i, ✓.
+	The four shapes have to separate at 12px without their color: on the meta line
+	the glyph is the whole of the severity.
 -->
 <svg
 	class="severity-icon"

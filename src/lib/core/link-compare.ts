@@ -11,13 +11,9 @@ import type { PassageBody, PassageMember } from './link-passages.js';
  * this only arranges the same text so a person can see where the copies part,
  * and turns "use this wording" into the smallest honest edit.
  *
- * Lines rather than the aligner's word runs, for two reasons the review surface
- * it replaced taught the hard way. A run is whatever every member happens to
- * share, so one short Intro among three choruses turned three chorus lines into
- * a single difference with a typo buried inside it; and a rewritten line with
- * one word left in common came out as two differences that could be answered
- * separately into a line nobody sang. A lyric line is the unit a transcriber
- * reads, compares and corrects.
+ * Lines, not the aligner's word runs: a short Intro among choruses would fold
+ * several chorus lines into one difference, and a rewritten line could be
+ * answered in halves into a line nobody sang.
  */
 
 /** One piece of a line, cut where it parts from the wording it is read against. */

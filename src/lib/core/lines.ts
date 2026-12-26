@@ -37,11 +37,9 @@ function isMalformedSupportedTagPrefix(value: string): boolean {
 }
 
 /**
- * The two probes above, anchored at an offset instead of at the start of a
- * fresh string. Sticky rather than sliced: a section dense in `<3` copied the
- * whole remaining body once per `<`, which is quadratic in the section's own
- * length on every keystroke. `$` still means the end of the text, which is what
- * the prefix probe was asking about when it read `remaining` to its end.
+ * Tag probes anchored at an offset. Sticky rather than sliced, because slicing
+ * at every `<` is quadratic on a `<3`-dense section on each keystroke. `$` means
+ * end of text.
  */
 const TAG_LIKE_AT = /<\/?[A-Za-z][^>]*>/uy;
 const MALFORMED_PREFIX_AT = /<\/?[ib](?:\s[^>]*)?$/iuy;

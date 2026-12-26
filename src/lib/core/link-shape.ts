@@ -3,28 +3,12 @@ import type { Section, TextRange } from '#lib/core/types.js';
 import { alignPassages, passageLexicon } from './link-passages.js';
 
 /**
- * The shape of a link group: which words its members keep in step, and which
- * they are each allowed to sing their own way.
+ * The shape of a link group: a member's body is a partition into alternating
+ * shared and divergent runs. Every member has the same number of divergent
+ * runs, and the shared text between two of them is identical in every member.
+ * The shared runs are the gaps between the divergent ones.
  *
- * A group used to be one body repeated, so a chorus that differed by a single
- * line could not be linked at all, and the only offer was to overwrite it. Here a
- * member's body is a partition into alternating **shared runs** and
- * **divergent runs**, and the two facts that make the whole feature work are:
- *
- * - every member has the same number of divergent runs, and
- * - the shared text between run `k-1` and run `k` is identical in every member.
- *
- * So a position in shared text is expressible in coordinates every member
- * agrees on ("so many characters into the shared run after hole 3"), which is
- * what lets an edit made in one copy be carried to the others without either
- * one being rewritten wholesale.
- *
- * Only the divergent runs are stored. The shared runs are the gaps between
- * them, which is what keeps the invariant true by construction rather than by
- * two lists agreeing.
- *
- * Everything here is in body-relative coordinates and touches no CodeMirror, so
- * it can be tested as arithmetic.
+ * Coordinates are body-relative and nothing here touches CodeMirror.
  */
 
 interface Token extends TextRange {
@@ -229,18 +213,10 @@ function spanFor(
 }
 
 /**
- * Hand the whitespace at a run's edges back to the shared text either side.
- *
- * A run begins where the last matched word ended, so `my love` against
- * `my friend` opens the difference at the space and reports ` love` against
- * ` friend`, a difference whose first character is the same in both copies,
- * which is the one thing a difference is not.
- *
- * Whitespace only, and never a letter. `love` against `lover` share four
- * characters, and trimming those would end the shared run in the middle of a
- * word, the coincidental anchor that tokenizing by word exists to prevent,
- * arriving through the back door. A run where one member has nothing is left
- * alone, because there is no character there to be shared.
+ * Hand the whitespace at a run's edges back to the shared text: a run starts
+ * where the last matched word ended. Whitespace only, since trimming shared
+ * letters would end a shared run mid-word. A run empty in any member is left
+ * alone.
  */
 function trimSharedWhitespace(
 	candidates: { from: number; to: number }[],
@@ -306,16 +282,8 @@ function wholeBodies(bodies: readonly string[]): TextRange[][] {
 }
 
 /**
- * Work out which parts of these bodies already say the same thing.
- *
- * This runs when a link is made, and never again on its own: an alignment
- * recomputed on every edit cannot tell a mistake from a decision. Fix a typo in
- * one copy and a live aligner has to guess whether the copies were meant to
- * converge or to diverge further: guess one way and it eats a difference the
- * user meant, guess the other and the typo stays in one copy for good. So this
- * decides the shape once and the shape is then kept as stored intent.
- *
- * Returns one list of divergent runs per body, all of the same length.
+ * Compare these bodies' current wording; returns one list of divergent runs per
+ * body, all of the same length. Stored passages, not this, govern mirroring.
  */
 export function alignBodies(bodies: readonly string[]): TextRange[][] {
 	if (bodies.length < 2) {

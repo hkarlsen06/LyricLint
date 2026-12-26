@@ -359,9 +359,7 @@ describe('draft repository', () => {
 		expect(await database.appMetadata.get(assistantDraftAccessKey('draft-b'))).toBeDefined();
 	});
 
-	// Every source's id has to survive the trip, and `trackId` is the field a
-	// hand-written copier drops in silence, which is exactly how it was lost from
-	// the in-memory double the day Spotify was added.
+	// `attach` hand-lists its fields, so every source's id has to be checked.
 	it('keeps each source and its id whole across a reopen', async () => {
 		const { database, repository } = await createRepository('media-sources');
 		const media = createMediaRepository(database);
@@ -561,10 +559,7 @@ describe('autosave and recovery', () => {
 				{ line: 2, time: 12.5 } satisfies Required<LineAnchor>,
 				{ line: 3, time: 30 } satisfies Required<LineAnchor>
 			],
-			// Holes and all: a link is two facts now, and the three hand-written
-			// copiers between a draft and the disk each list the fields they keep.
-			// Both of them spelled out `{ lines: [...link.lines] }`, so a link that
-			// gained a second field was dropped in silence by both.
+			// Holes too: `copySectionLinks` hand-lists each link field.
 			sectionLinks: [
 				{
 					lines: [1, 3],

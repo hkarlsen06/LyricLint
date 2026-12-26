@@ -67,12 +67,9 @@ export type DraftCreateInput = Partial<DraftRecord>;
  * may assume a handle is present.
  *
  * A YouTube source is none of that: it is an eleven-character id and nothing
- * else. `source` is the discriminant, and it is **optional on purpose**:
- * every record written before YouTube existed is a local file, so absence reads
- * as `'file'` and the live `version(2)` table needs no migration and no new
- * index. The union is spelled out here rather than imported from the transport,
- * because persistence does not depend on the shell; `MediaSourceKind` in
- * `media-player.svelte.ts` is the same two words.
+ * else. `source` is the discriminant, optional so older records read as `'file'`
+ * with no migration or index. The union is spelled here, mirroring
+ * `MediaSourceKind`, because persistence does not depend on the shell.
  */
 export interface MediaHandleRecord {
 	draftId: string;
@@ -228,7 +225,6 @@ export interface DraftIgnoreRecord {
 	updatedAt: string;
 }
 
-/** Minimal browser-compatible storage surface used by in-memory test stores. */
 export interface SessionStorageLike {
 	readonly length: number;
 	getItem(key: string): string | null;

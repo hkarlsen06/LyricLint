@@ -1,16 +1,8 @@
 /**
- * The one place a new id is minted.
- *
- * `crypto.randomUUID` is **secure-context only**, so it does not exist over
- * plain `http://` on a LAN address, which is exactly how the workbench is
- * opened on a phone during development. Unguarded, it threw inside the boot
- * sequence and the page came up as "Local storage is unavailable", naming the
- * wrong subsystem entirely.
- *
- * `crypto.getRandomValues` carries no such restriction, so the fallback is the
- * same v4 UUID built by hand rather than a weaker id from `Math.random()`.
- * There were four call sites with three different guards between them, two of
- * which had none; the guard belongs here and nowhere else.
+ * The one place a new id is minted. `crypto.randomUUID` is secure-context only
+ * (absent over plain http on a LAN address, as when testing on a phone);
+ * `getRandomValues` is not, so the fallback builds the same v4 UUID rather than
+ * using `Math.random()`.
  */
 export function randomId(): string {
 	if (globalThis.crypto?.randomUUID !== undefined) {

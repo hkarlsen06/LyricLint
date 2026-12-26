@@ -6,14 +6,6 @@
 	import { sourceFavicon } from './source-favicons.js';
 	import { safeExternalUrl } from './source-url.js';
 
-	/**
-	 * How the title is drawn, for a surface with something to say about it,
-	 * matching `SourceLink.svelte`'s own arrangement, for its reason: the guidance topic
-	 * pages search their citations along with everything else, so the page a
-	 * search opens has to be able to mark the words that matched, and this
-	 * component may not reach for the marker itself because the linter's popover
-	 * draws it too. The surfaces that know no query simply get the text.
-	 */
 	/** The five fields a citation draws. The assistant's corpus sources carry
 	 * exactly these, so its answers cite through this component too. */
 	type CitedSource = Pick<
@@ -21,7 +13,11 @@
 		'id' | 'url' | 'pageTitle' | 'sectionTitle' | 'lastVerifiedAt'
 	>;
 
-	let { source, text }: { source: CitedSource; text?: Snippet<[string]> | undefined } = $props();
+	let {
+		source,
+		/** Draws the title, so a search can mark matches; the popover draws this component too. */
+		text
+	}: { source: CitedSource; text?: Snippet<[string]> | undefined } = $props();
 
 	const safeUrl = $derived(safeExternalUrl(source.url));
 	const favicon = $derived(sourceFavicon(source.url));
@@ -35,14 +31,9 @@
 	let position = $state<string | undefined>();
 	let anchor = $state<HTMLElement>();
 
-	// Above the link, not below it. Below was where it began, and in the
-	// unfolded sources list, where citations stack one per row, a box under the
-	// hovered link landed exactly on the next citation, hiding the very link
-	// the pointer was travelling to. Above, it can only cover text already
-	// read. `translateY(-100%)` does the height arithmetic, so nothing has to
-	// measure a box that has not rendered yet; the one case with no room above
-	// is a link near the viewport's own top edge, which falls back to below,
-	// where by construction there is nothing stacked under it to hide.
+	// Above the link, so the box does not cover the next citation in a stacked
+	// list; `translateY(-100%)` avoids measuring an unrendered box. Near the
+	// viewport's top edge it falls back to below.
 	const clearanceAbove = 96;
 
 	// Where the box was asked to sit, in viewport coordinates: its left edge, and
@@ -90,11 +81,8 @@
 </script>
 
 <!--
-	The citation as it appears on a diagnostic's meta line: the source's title as a
-	link, and nothing else on the line. What used to sit under it in the card's
-	footer (which part of the page was cited, and when it was last verified) is
-	the tooltip, because it is what a reader checks before following the link, not
-	something they need in front of them on every card.
+	The citation on a diagnostic's meta line: the source's title as a link. Section
+	and verified date are in the tooltip.
 -->
 {#snippet plain(value: string)}{value}{/snippet}
 
@@ -189,11 +177,8 @@
 
 <style>
 	/*
-	 * The citation is a link and only a link: which part of the page was cited and
-	 * when it was last verified are its tooltip, because that is what a reader
-	 * checks before following it rather than something they need in front of them
-	 * on every card. The link sits above the stretched hit area of the card's
-	 * navigate button, which is what lets its own press reach it.
+	 * The link sits above the stretched hit area of the card's navigate button,
+	 * which is what lets its own press reach it.
 	 */
 	.source-citation {
 		position: relative;
@@ -203,12 +188,8 @@
 
 	/* The link and the unlinkable title it falls back to, and nothing else: the
 	   tooltip is a child of this element too, and it lays itself out. */
-	/* The citation is present but quiet: the message and the decision lead a
-	   finding, and a bold accent link with a colored logo outshouted both. It
-	   rests in the meta line's own muted tone with no underline; under the
-	   pointer or focus it takes the text color and its underline, and the logo
-	   its color. The external-link mark stays, so leaving the page is announced
-	   by shape as well as by the screen-reader note. */
+	/* The citation rests muted and gains color, underline and favicon color on
+	   hover or focus. The external-link mark stays. */
 	.source-citation a,
 	.source-citation__label {
 		display: inline-flex;

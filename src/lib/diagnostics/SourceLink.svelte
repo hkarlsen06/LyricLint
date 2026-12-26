@@ -6,20 +6,9 @@
 	import { safeExternalUrl } from './source-url.js';
 
 	/**
-	 * How the two strings on this block are drawn, for a surface that has
-	 * something to say about them.
-	 *
-	 * The rule reference searches its citations along with everything else on the
-	 * page, so the page a search opens has to be able to mark the words that
-	 * matched, and a citation reading `Song Headers in Different Languages`
-	 * against a query of `languages` with nothing marked on it is the failure that
-	 * widening the search was supposed to remove, arriving from the other side.
-	 *
-	 * A snippet rather than this component reaching for the marker itself, because
-	 * `src/lib/diagnostics/` sits outside `src/lib/ui/` on purpose: the editor may
-	 * not depend on the shell, and the linter's popover draws this same block. So
-	 * the surface that knows about a query passes one in, and the two that do not
-	 * (the popover and the tools panel) get the text.
+	 * `text` draws the two strings, so the rule reference can mark search matches.
+	 * A snippet, because `diagnostics/` sits outside `ui/`: the editor may not
+	 * depend on the shell.
 	 */
 	let { source, text }: { source: SourceReference; text?: Snippet<[string]> | undefined } =
 		$props();
@@ -61,11 +50,8 @@
 
 <style>
 	/*
-	 * The block citation, which is no longer how a diagnostic shows its provenance:
-	 * a diagnostic cites its source as a link on the meta line. What is left here
-	 * serves the tools panel's reviewed-source snapshot, which is an inventory of
-	 * every citation rather than one card's, and wants the verified date and the
-	 * section on the page.
+	 * The block citation, for the preferences panel and the rule reference, which
+	 * want the verified date and section on the page.
 	 */
 	.source-reference {
 		display: grid;

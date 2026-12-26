@@ -8,11 +8,8 @@ import { isSectionHeaderLine } from './parser.js';
  * user pasted them against the document as it stands. It lives in `core`
  * because it is arithmetic over two strings (no CodeMirror, no shell).
  *
- * The comparison itself is `charDiffSegments`, one flat character diff over
- * the whole text with newlines as ordinary characters, the shape Genius
- * draws, which is the diff transcribers already read. This module's job is
- * folding that flat stream into display rows and hunks, and writing the
- * sentences for what a row cannot show at reading size.
+ * This module folds `charDiffSegments` into display rows and hunks, and writes
+ * the sentences for what a row cannot show at reading size.
  *
  * Two consumers have to agree about what a difference *is*: the dialog that
  * draws a hunk, and the press that selects the hunk's range in the editor. So

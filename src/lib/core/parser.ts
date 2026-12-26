@@ -89,14 +89,9 @@ function trimmedRange(text: string, from: number, to: number): TextRange {
 }
 
 /**
- * A whole line that is nothing but a bracketed run of question marks: `[?]`,
- * and the `[??]` near-misses `unknown.marker` rewrites to it. It wears the
- * header's brackets, but it is the unknown-lyric marker standing where a line
- * nobody could make out was sung: sung text, not structure. Read as a header it
- * was `section.header-unrecognized`'s custom header “?” with
- * `section.header-spacing` piling on above it, while the unknown rules, which
- * walk `section.lines`, could never reach a line the parser had already taken
- * out of them. It also could not be timed, and sync mode skipped over it.
+ * A whole line of bracketed question marks (`[?]`, `[??]`) is the unknown-lyric
+ * marker: sung text, not a header, so the unknown rules and sync mode must find
+ * it in `section.lines`.
  */
 const unknownLyricLine = /^\[\s*\?+\s*\]$/u;
 
@@ -125,16 +120,10 @@ function opensAnnotation(text: string, context: LineDocumentContext | undefined)
 }
 
 /**
- * Whether a line of text opens a section rather than being sung.
- *
- * Exported because the editor needs the same answer and must not arrive at it
- * with a regex of its own: sync mode taps through lyric lines and skips the
- * structure between them, and a second definition of "structure" would drift
- * from this one the first time the parser learned about an unclosed bracket.
- * That first time arrived with annotations: a line whose leading `[` opens an
- * annotation span is sung text wearing Genius's own link markup, never a
- * header, which is why the predicate takes the document context and every
- * caller that holds a document must pass it.
+ * Whether a line of text opens a section rather than being sung. Exported so the
+ * editor shares one definition of structure. A leading `[` that opens an
+ * annotation is sung text, so every caller holding a document must pass
+ * `context`.
  */
 export function isSectionHeaderLine(text: string, context?: LineDocumentContext): boolean {
 	if (context?.profile === 'musixmatch') return false;

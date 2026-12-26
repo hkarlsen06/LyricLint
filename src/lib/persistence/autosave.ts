@@ -214,13 +214,9 @@ export function createAutosaveController(
 			pending.delete(saveDraftId);
 			clearDraftTimer(saveDraftId);
 
-			// A queued write may not outlive the draft it was scheduled for: a save
-			// whose generation has moved on belongs to a draft that has since been
-			// deleted or discarded, and putting it back recreates the row the
-			// delete removed. `cancelDraft` drops the pending entry as well, so
-			// today this is the second gate on one fact rather than the only one.
-			// It is what keeps the invariant true of any write picked up before it
-			// is issued, which is the shape a queue acquires by accident.
+			// A queued write may not outlive its draft: a save whose generation has moved on
+			// belongs to a deleted or discarded draft, and writing it would recreate the row.
+			// `cancelDraft` drops the pending entry too, so this is a second gate.
 			if (generationFor(saveDraftId) !== save.generation) {
 				continue;
 			}
@@ -482,20 +478,11 @@ export function createAutosaveController(
 		},
 
 		/**
-		 * Forget the revision high-water mark for a draft that has just been
-		 * loaded into the editor.
-		 *
-		 * Revisions count from zero within one editor session, and reopening a
-		 * draft mounts a fresh editor that starts over at zero, so a draft opened
-		 * twice in one session came back carrying the previous visit's mark, and
-		 * `schedule` dropped every save until the new session out-typed the old
-		 * one. A sync run never does: an anchor tap changes no text and therefore
-		 * never advances the revision, so a reopened draft's whole timing pass was
-		 * written nowhere.
-		 *
-		 * Deliberately not `cancelDraft`, which bumps the generation as well: that
-		 * would also discard a retained failed save whose text is newer than the
-		 * record being read back.
+		 * Forget the revision high-water mark of a draft just loaded into the editor.
+		 * Revisions restart at zero per editor session, so the old mark would make
+		 * `schedule` drop every save, and anchor taps never advance the revision.
+		 * Not `cancelDraft`: bumping the generation would also discard a retained
+		 * failed save that is newer than the record being read back.
 		 */
 		noteDraftLoaded(draftId) {
 			latestRevision.delete(draftId);

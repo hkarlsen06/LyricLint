@@ -596,12 +596,8 @@ function combineLineTransforms(
 	let selectedTo: number | undefined;
 
 	for (const [index, entry] of lineTransforms.entries()) {
-		// A line transform's edit is narrowed to the span that changed, so the
-		// rendered line has to be rebuilt around it: the offsets walked below are
-		// line-relative, and reading them against the narrowed insert made every
-		// line whose wrapper opens or closes mid-line (a selection ending
-		// mid-line, or the rest of a section starting there) fail the boundary
-		// check and drop the whole passage back to one wrapper per line.
+		// A transform's edit is narrowed, but the selection offsets are
+		// line-relative: rebuild the whole rendered line before reading them.
 		const edit = entry.transform.edit;
 		let rendered = edit
 			? entry.line.text.slice(0, edit.from - entry.line.from) +
@@ -898,14 +894,9 @@ export function canAssignVoiceGroup(
  * The range an assignment for this selection would actually rewrite, or
  * `undefined` where the selection names none.
  *
- * This is the range the picker's pre-selection is derived against, for the same
- * reason `canAssignVoiceGroup` above exists: the question of which voices
- * applying touches has to be the transform's own answer rather than a second
- * opinion read off the raw selection. Today the two readings agree on every
- * selection that can reach the picker, but only because the keyboard refuses a
- * collapsed selection and a voice group can only be overlapped through its own
- * non-whitespace characters, invariants that live in other files. The chips
- * lit on open are part of what Apply writes, so they ask the owner.
+ * The picker derives its pre-selected chips from this range: they are part of
+ * what Apply writes, so it must be the transform's own reading, not the raw
+ * selection.
  */
 export function assignmentSelectionRange(
 	document: ParsedDocument,
@@ -1445,19 +1436,11 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 		};
 	}
 
-	// Slots follow the order the voices are heard: the section's first voice is
-	// the plain one, and every voice after it is the styled one. The two-step
-	// flow always asked its questions about the selection first and the rest
-	// second, and writing the answers in that order is only honest while the
-	// rest is what the section opens with. Where the selection is the section's
-	// own opening lyrics, the selected voice sings first, so it keeps the plain
-	// slot, its text untouched, and the *rest* is the passage that gets wrapped
-	// and named second. Without this, selecting a verse's opening lines wrote
-	// `[Verse: Rest & <i>Selected</i>]` with the first-heard voice in italics.
-	// What may stand before a leading selection is anything nobody sings:
-	// selecting the first phrase inside `(La oss feste litt, …)` starts one
-	// character into the line, and the `(` must not demote the first voice to
-	// italics: only words before the selection mean somebody sang first.
+	// Slots follow the order voices are heard: the first is plain, later ones
+	// styled. When the selection is the section's opening lyrics, it keeps the
+	// plain slot untouched and the *rest* is wrapped and named second. Unsung text
+	// before it does not count as someone singing first: selecting the first
+	// phrase inside `(La oss feste litt, …)` still leads, despite the `(`.
 	const bounds = lyricBounds(section);
 	// The rest starts after the selection's own ad-lib parenthesis, if any.
 	const restFrom = selectionParenthetical(request.text, selection)?.to ?? selection.to;
@@ -1474,15 +1457,10 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 		!hasSungText(request.text.slice(bounds.from, selection.from));
 	const wrapRange = invert && trailing ? trailing : selection;
 
-	// A skipped second step on a leading selection writes the legend and
-	// nothing else: `[Verse: Selected]`, every lyric untouched. Skip is the
-	// user declining to make a claim about the rest (often because it is
-	// several voices singing different parts), and a wrapper with nobody named
-	// in it is that claim made anyway, seventeen lines of
-	// `performer.inline-mismatch` included. The plain name is incomplete rather
-	// than wrong: each remaining part is claimed by its own later selection,
-	// which takes the next styled slot and joins the legend, and nothing
-	// written here has to be unwound on the way.
+	// Second step skipped on a leading selection: write only `[Verse: Selected]`.
+	// The user made no claim about the rest (often several voices), so it gets no
+	// wrapper, which would raise `performer.inline-mismatch`. A later selection
+	// claims each part and takes the next styled slot.
 	if (invert && sectionPerformers.length === 0) {
 		const plainEdit = headerLegendEdit(section.header, [
 			{ styleSlot: 1, raw: serializeLegend([{ styleSlot: 1, members: selectedPerformers }]) }
