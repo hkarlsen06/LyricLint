@@ -13,7 +13,7 @@ export const BOOTSTRAP_RELEASE = {
 };
 const BOOTSTRAP_BUILD = '1789066083892';
 
-// oxlint-disable anti-slop/no-runtime-typeof -- This is the I/O parser for untrusted JSON. Regexes alone coerce non-string fields.
+// The I/O parser for untrusted JSON. Regexes alone coerce non-string fields.
 export function parseSiteRelease(value) {
 	if (
 		!value ||
@@ -59,7 +59,6 @@ export function parseSiteRelease(value) {
 	}
 	return value;
 }
-// oxlint-enable anti-slop/no-runtime-typeof
 
 export async function readSiteRelease(siteUrl, fetchSite = fetch) {
 	const response = await fetchReleaseMetadata(

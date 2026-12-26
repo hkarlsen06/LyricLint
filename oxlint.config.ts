@@ -30,13 +30,6 @@ export default defineConfig({
 		'anti-slop/no-object-parameters': 'error',
 		'anti-slop/no-reflect-apply': 'error',
 		'anti-slop/no-reflect-get': 'error',
-		// Parsers, capability checks, and rejection handlers need these types and operators.
-		// Enforce validation at the boundary without banning the syntax used to perform it.
-		'anti-slop/no-runtime-typeof': 'off',
-		'anti-slop/no-unknown-parameters': 'off',
-		// Off: "shape" is this codebase's documented domain term for the section-link merge
-		// structure (core/link-shape.ts), not slop naming for a plain interface.
-		'anti-slop/no-shape-in-symbol-names': 'off',
 		'anti-slop/no-unknown-returns': 'error',
 		'anti-slop/no-unknown-type-aliases': 'error',
 		'anti-slop/no-unsafe-dictionary-type': 'error',
