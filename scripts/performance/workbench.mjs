@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { installWorkbenchObserver, workbenchSettled } from './workbench-observer.mjs';
 import { startWorkbenchProfiler } from './workbench-profiler.mjs';
 
-export function workbenchFixture(revision) {
+function workbenchFixture(revision) {
 	return (
 		'[Verse]\n' +
 		'We keep on singing again\n'.repeat(revision) +
@@ -72,7 +72,6 @@ async function scenario(browser, baseURL, profileDirectory) {
 			await page.evaluate(
 				({ text }) =>
 					globalThis.workbenchAudit.begin(
-						text,
 						text.replace('[Verse]', '       '),
 						text.indexOf('tommorrow'),
 						text.indexOf('sentnce')
@@ -118,7 +117,7 @@ async function scenario(browser, baseURL, profileDirectory) {
 	}
 }
 
-export async function runWorkbenchAudit({ baseURL, directory, runs = 5 }) {
+async function runWorkbenchAudit({ baseURL, directory, runs = 5 }) {
 	assert(Number.isInteger(runs) && runs > 0, 'RUNS must be a positive integer');
 	await mkdir(directory, { recursive: true });
 	const report = {

@@ -87,9 +87,8 @@ export function installWorkbenchObserver() {
 		}
 	}).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
 	globalThis.workbenchAudit = {
-		begin(expectedText, projectedText, nativeOffset, harperOffset) {
+		begin(projectedText, nativeOffset, harperOffset) {
 			operation = {
-				expectedText,
 				projectedText,
 				nativeOffset,
 				harperOffset,

@@ -11,7 +11,7 @@
 import { performersTranscription } from './shot-lyrics.mjs';
 
 // Use the same opening verses and chorus as the performer demonstration.
-export const playerTranscription = performersTranscription.split('\n\n').slice(0, 3).join('\n\n');
+const playerTranscription = performersTranscription.split('\n\n').slice(0, 3).join('\n\n');
 
 export const playerLineTimes = [
 	[2, 4],
@@ -27,7 +27,7 @@ export const playerLineTimes = [
 	[16, 52]
 ];
 
-export const playerSong = {
+const playerSong = {
 	id: '9000000001',
 	type: 'songs',
 	attributes: {
@@ -150,11 +150,7 @@ export async function installPlayerScene(page) {
 				timeChanged();
 			}
 		};
-		window.__shotPlayback = () => ({
-			time: instance.currentPlaybackTime,
-			playing,
-			rate: instance.playbackRate
-		});
+		window.__shotPlayback = () => ({ time: instance.currentPlaybackTime, playing });
 	});
 }
 

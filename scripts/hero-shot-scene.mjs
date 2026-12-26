@@ -6,18 +6,18 @@
  */
 import { readFile } from 'node:fs/promises';
 
-export const heroSong = JSON.parse(
+const heroSong = JSON.parse(
 	await readFile(new URL('./fixtures/city-lights.json', import.meta.url), 'utf8')
 );
 const tutorial = JSON.parse(
 	await readFile(new URL('../src/lib/assets/hero-tutorial.json', import.meta.url), 'utf8')
 );
 
-export const heroVideoUrl = `https://www.youtube.com/watch?v=${heroSong.videoId}`;
+const heroVideoUrl = `https://www.youtube.com/watch?v=${heroSong.videoId}`;
 
 // Ordinary transcription mistakes, corrected on camera. The reference remains
 // verbatim; a spelling fix must never rewrite the second chorus's extra ad-libs.
-export const heroDraft = heroSong.lyrics
+const heroDraft = heroSong.lyrics
 	.replace('[Verse 1]', 'Verse 1:')
 	.replaceAll('heartbeat', 'heartbeet');
 

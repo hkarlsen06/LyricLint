@@ -5,7 +5,7 @@
  *     bun run render:all render:docs --scene audio      # one capture, same build and preview
  */
 import { spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -66,11 +66,7 @@ function runCommand(args, env, signal) {
 	});
 }
 
-export async function renderAll({
-	run = runCommand,
-	startPreview = preview,
-	only = captures
-} = {}) {
+async function renderAll(only = captures) {
 	const controller = new AbortController();
 	const interrupt = () => controller.abort(new Error('Rendering interrupted'));
 	process.once('SIGINT', interrupt);
@@ -87,7 +83,7 @@ export async function renderAll({
 			),
 			''
 		].join('.');
-		await run(
+		await runCommand(
 			['build', '--mode', 'capture'],
 			// Kit's prerender workers reload Vite config using MODE, not CLI args.
 			// A placeholder YouTube key draws the picker's search row, as production does.
@@ -101,7 +97,7 @@ export async function renderAll({
 			controller.signal
 		);
 		controller.signal.throwIfAborted();
-		server = await startPreview({
+		server = await preview({
 			root,
 			mode: 'capture',
 			// An ephemeral loopback port cannot take over an existing dev server.
@@ -114,7 +110,7 @@ export async function renderAll({
 		console.log(`Rendering against ${origin}`);
 		for (const args of only) {
 			controller.signal.throwIfAborted();
-			await run(args, { ...process.env, ORIGIN: origin }, controller.signal);
+			await runCommand(args, { ...process.env, ORIGIN: origin }, controller.signal);
 		}
 	} finally {
 		if (server) {
@@ -128,17 +124,15 @@ export async function renderAll({
 	}
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	try {
-		const [script, ...flags] = process.argv.slice(2);
-		if (script && !captures.some(([name]) => name === script)) {
-			throw new Error(
-				`unknown capture ${script}; one of ${[...new Set(captures.map(([name]) => name))].join(', ')}`
-			);
-		}
-		await renderAll(script ? { only: [[script, ...flags]] } : {});
-	} catch (error) {
-		console.error(error.message);
-		process.exitCode = 1;
+try {
+	const [script, ...flags] = process.argv.slice(2);
+	if (script && !captures.some(([name]) => name === script)) {
+		throw new Error(
+			`unknown capture ${script}; one of ${[...new Set(captures.map(([name]) => name))].join(', ')}`
+		);
 	}
+	await renderAll(script ? [[script, ...flags]] : undefined);
+} catch (error) {
+	console.error(error.message);
+	process.exitCode = 1;
 }

@@ -10,8 +10,8 @@
  * `section.unlinked-repeat` on the headers, which is a real finding and not
  * this picture's subject.
  *
- * Verse 2 is deliberately the one section with no legend, because it is the
- * section the shot assigns. The apostrophes are typewriter ones on purpose:
+ * The shot assigns within Verse 2, which carries no legend. The apostrophes are
+ * typewriter ones on purpose:
  * a curly `we'd` draws a finding whose fix the document-replacement lead then
  * previews as a diff, in a picture whose whole subject is the picker.
  */

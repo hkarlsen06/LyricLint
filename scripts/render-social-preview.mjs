@@ -7,8 +7,7 @@
  * canvas, text, border, border-strong, text-muted and the warning ramp the mark
  * is drawn in. Nothing enforces that copy the way `theme-color.test.ts` enforces
  * the meta tag's, so a palette retune means re-reading it here and re-running
- * `bun run render:social`. Copies that stayed behind are how the theme-color tag
- * spent months on a warm hue after the palette went cool.
+ * `bun run render:social`.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -105,10 +104,6 @@ try {
 				stroke-width: 2.2;
 			}
 
-			.wordmark__lint {
-				letter-spacing: 0;
-			}
-
 			.signal {
 				height: 38px;
 				flex: 1;
@@ -181,7 +176,7 @@ try {
 					<svg aria-hidden="true" viewBox="4.1 7.4 4.9 17.2" fill="none">
 						<path d="M9 8.5H5.2v15H9" />
 					</svg>
-					<span class="wordmark__lint">Lint</span>
+					<span>Lint</span>
 					<svg aria-hidden="true" viewBox="23 7.4 4.9 17.2" fill="none">
 						<path d="M23 8.5h3.8v15H23" />
 					</svg>

@@ -1,6 +1,6 @@
 /** Shared keyboard overlay for Playwright capture scripts. Rules: docs/subsystems/site.md.
  * Times are filmed seconds, independent of the browser clock or playback speed.
- * Call press() for real input, render() before each screenshot, and dispose() when done.
+ * Call press() for real input and render() before each screenshot.
  */
 export async function createKeyOverlay(page, { duration = 2 } = {}) {
 	const badge = await page.evaluateHandle(() => {
@@ -64,10 +64,6 @@ export async function createKeyOverlay(page, { duration = 2 } = {}) {
 				},
 				{ visible: at < until, label, action, count, showCount, x, y }
 			);
-		},
-		async dispose() {
-			await badge.evaluate((element) => element.remove());
-			await badge.dispose();
 		}
 	};
 }

@@ -36,7 +36,7 @@ export async function playerShotRegion(page, scene) {
 }
 
 /** The phrase the performer scene hands to Avery. */
-export const assignedPhrase = 'Somewhere past the bridge';
+const assignedPhrase = 'Somewhere past the bridge';
 
 /** The shared browser window for every still and motion scene. */
 export function shotViewport(scene) {
@@ -67,16 +67,9 @@ export function shotViewport(scene) {
  * the frame once it closes, and they are clean, because a column of unrelated
  * underlines would compete with the one finding this picture is about.
  *
- * **The scene's length is a regression the integration now owns.** Lyrics carry
- * no terminal punctuation, so a whole transcription reads to Harper as one
- * enormous run-on sentence. Past roughly 200 characters Harper adds a
- * document-wide Readability finding; its own overlap removal used to let that
- * prose-only result swallow the useful `I has` agreement before LyricLint
- * filtered Readability out. The provider removes inapplicable findings before
- * it removes overlaps now, and the real-WASM regression in `harper.test.ts`
- * crosses that threshold. `render-motion.mjs` still asserts that this document
- * produces **one** finding before it films, so a later change fails loudly
- * instead of recording a pointer hovering over text with nothing to say.
+ * Past about 200 characters Harper adds a document-wide Readability finding that the
+ * provider filters (see `harper.test.ts`). `render-motion.mjs` asserts this document
+ * yields exactly one finding before it films.
  */
 export const harperTranscription = `[Verse]
 I has counted every streetlight
@@ -105,7 +98,7 @@ export async function waitForWorkbench(page) {
  * performers instead of arriving as unresolved voices, the same order the
  * landing page's own copy tells a reader to work in.
  */
-export async function preparePerformerRoster(page) {
+async function preparePerformerRoster(page) {
 	await page.getByRole('tab', { name: 'Performers' }).click();
 	for (const name of performerNames) {
 		await page.locator('#new-performer').fill(name);

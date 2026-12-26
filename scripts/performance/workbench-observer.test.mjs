@@ -7,7 +7,6 @@ function rendered() {
 	return {
 		now: 1000,
 		operation: {
-			expectedText: 'current lyrics',
 			projectedText: 'current lyrics',
 			startedAt: 100,
 			nativeOffset: 20,
