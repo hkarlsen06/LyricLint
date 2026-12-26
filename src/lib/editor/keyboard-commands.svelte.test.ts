@@ -492,11 +492,15 @@ describe('LyricLint keyboard commands through CodeMirror', () => {
 	// stands down for a press landing on the claimant, so it stays one
 	// implementation.
 	it('applies the focused fix with a second Mod+.', async () => {
-		const { handle } = await mount({
+		let handle!: EditorHandle;
+		({ handle } = await mount({
 			text: 'bad word',
 			selection: { anchor: 1, head: 1 },
-			diagnostics: [diagnostic(0, 3, 'Fixable issue', true)]
-		});
+			diagnostics: [diagnostic(0, 3, 'Fixable issue', true)],
+			editorCallbacks: callbacks({
+				onApplyDiagnosticFix: (_diagnostic, fix) => handle.dispatchAtomic(fix.edit)
+			})
+		}));
 
 		handle.focus();
 		await pressMod('.');
