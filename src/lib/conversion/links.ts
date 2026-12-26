@@ -8,7 +8,7 @@ import type {
 	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
-import { projectOffset } from './projection.js';
+import { projectOffset, renderProfile } from './projection.js';
 import { applyTextEdits, reconcileEdit } from './reconcile.js';
 import { alignPassages, type PassageMember, type SharedPassage } from '#lib/core/link-passages.js';
 import { extendPassages } from '#lib/core/link-passage-extension.js';
@@ -22,7 +22,6 @@ import {
 	type Projection,
 	type ReconciledDocument
 } from './model.js';
-import { renderProfile } from './projection.js';
 import { conversionLinkRanges, conversionSectionRanges } from './link-ranges.js';
 
 /**

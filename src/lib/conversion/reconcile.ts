@@ -189,18 +189,14 @@ function sharedChanges(projection: Projection, changes: readonly TextEdit[]): Te
 		from: Math.min(
 			contentOffset(projection, group.from, -1),
 			...projection.hidden
-				.filter(
-					(entry) => entry.contentTo !== undefined && group.from <= entry.at && entry.at <= group.to
-				)
+				.filter((entry) => group.from <= entry.at && entry.at <= group.to)
 				.map((entry) => entry.contentAt)
 		),
 		to: Math.max(
 			contentOffset(projection, group.to, 1),
 			...projection.hidden
-				.filter(
-					(entry) => entry.contentTo !== undefined && group.from <= entry.at && entry.at <= group.to
-				)
-				.map((entry) => entry.contentTo!)
+				.filter((entry) => group.from <= entry.at && entry.at <= group.to)
+				.map((entry) => entry.contentTo)
 		),
 		insert: applyTextEdits(
 			projection.text.slice(group.from, group.to),
@@ -319,9 +315,8 @@ function mirrorPlanner(document: ConversionDocument, projection: Projection) {
 						) &&
 						!projection.hidden.some(
 							(entry) =>
-								entry.contentTo !== undefined &&
-								((entry.contentAt < target.from && target.from < entry.contentTo) ||
-									(entry.contentAt < target.to && target.to < entry.contentTo))
+								(entry.contentAt < target.from && target.from < entry.contentTo) ||
+								(entry.contentAt < target.to && target.to < entry.contentTo)
 						)
 				)
 			});
@@ -561,9 +556,11 @@ function retainOtherRecords(
 						to: segment.contentTo,
 						text: projection.value.text.slice(segment.from, segment.to)
 					})),
-				...projection.value.hidden
-					.filter((entry) => entry.contentTo !== undefined)
-					.map((entry) => ({ from: entry.contentAt, to: entry.contentTo!, text: '' }))
+				...projection.value.hidden.map((entry) => ({
+					from: entry.contentAt,
+					to: entry.contentTo,
+					text: ''
+				}))
 			];
 			for (const unit of units) {
 				if (changes.some((change) => overlaps(unit, change))) continue;

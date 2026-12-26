@@ -968,8 +968,7 @@ export function createWorkspaceBackup(
 		},
 		async requestPermission(beforeWrite) {
 			if (!handle) return false;
-			const permissionPromise = handle.requestPermission({ mode: 'readwrite' });
-			const permission = await permissionPromise;
+			const permission = await handle.requestPermission({ mode: 'readwrite' });
 			publish({ permission });
 			if (permission !== 'granted') return false;
 			await beforeWrite();

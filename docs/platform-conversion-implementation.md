@@ -204,7 +204,7 @@ record. Core modules cannot import CodeMirror, Svelte, network APIs, clocks, or 
 ### Mapping contract
 
 Visible segments partition the entire projection without gaps or overlaps. Their kind is
-`copied`, `transformed`, or `generated`; retained/hidden records have a separate anchored map
+`copied`, `transformed`, or `generated`; omitted forms have a separate anchored map
 entry rather than a fake nonempty lyric range. All offsets are UTF-16 code units.
 
 Copied segments map exactly. A transformed segment maps as a whole unit for editing. A caret

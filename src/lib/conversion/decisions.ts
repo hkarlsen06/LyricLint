@@ -262,9 +262,10 @@ function retainActiveRepresentation(
 		.filter((segment) => segment.kind === 'transformed')
 		.map((segment) => ({ from: segment.contentFrom, to: segment.contentTo }));
 	units.push(
-		...[...before.hidden, ...after.value.hidden]
-			.filter((entry) => entry.contentTo !== undefined)
-			.map((entry) => ({ from: entry.contentAt, to: entry.contentTo! }))
+		...[...before.hidden, ...after.value.hidden].map((entry) => ({
+			from: entry.contentAt,
+			to: entry.contentTo
+		}))
 	);
 	for (const unit of units) {
 		const text = before.text.slice(

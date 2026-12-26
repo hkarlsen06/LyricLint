@@ -1,10 +1,4 @@
-import type {
-	ParsedDocument,
-	PerformerRecord,
-	StyleSlot,
-	SupportedStyleSpan,
-	TextRange
-} from '#lib/core/types.js';
+import type { ParsedDocument, PerformerRecord } from '#lib/core/types.js';
 import { randomId } from '#lib/core/random-id.js';
 import {
 	findExactPerformer,
@@ -33,27 +27,8 @@ function createRosterAddition(
 	};
 }
 
-function supportedSpansForSlot(
-	document: ParsedDocument,
-	sectionFrom: number,
-	styleSlot: StyleSlot
-): TextRange[] {
-	const section = document.sections.find((candidate) => candidate.from === sectionFrom);
-	if (!section || styleSlot === 1) {
-		return [];
-	}
-
-	return section.lines.flatMap((line) =>
-		line.styleSpans
-			.filter(
-				(span): span is SupportedStyleSpan => !('unsupported' in span) && span.slot === styleSlot
-			)
-			.map((span) => ({ from: span.contentFrom, to: span.contentTo }))
-	);
-}
-
 /**
- * Correlate lossless header candidates with section-local inline style spans.
+ * Correlate lossless header candidates with the roster.
  *
  * Ambiguous ampersands are resolved as joint groups only when every member is
  * already an exact roster identity. Otherwise the complete header text remains
@@ -110,21 +85,13 @@ export function extractPerformers(
 			performerIds,
 			styleSlot: group.styleSlot,
 			rawNameText: group.rawNameText,
-			sourceRange: { from: group.from, to: group.to },
-			ambiguousAmpersands: group.ambiguousAmpersands,
-			inlineRanges: supportedSpansForSlot(document, section.from, group.styleSlot)
+			sourceRange: { from: group.from, to: group.to }
 		});
-	}
-
-	const uniqueSuggestions = new Map<string, ImportExtraction['suggestions'][number]>();
-	for (const suggestion of suggestions) {
-		const key = `${suggestion.importedRange.from}:${suggestion.importedRange.to}:${suggestion.performerId}`;
-		uniqueSuggestions.set(key, suggestion);
 	}
 
 	return {
 		rosterAdditions,
-		suggestions: [...uniqueSuggestions.values()],
+		suggestions,
 		voiceGroups
 	};
 }

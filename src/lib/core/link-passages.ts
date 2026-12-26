@@ -83,11 +83,6 @@ function lyricWords(text: string): (TextRange & { text: string })[] {
 	return result;
 }
 
-/** Discovery's ceiling counts the exact same lexical units as correspondence. */
-export function passageWordCount(text: string): number {
-	return text.length > MAX_BODY_LENGTH ? Infinity : lyricWords(text).length;
-}
-
 /**
  * Pure lexical facts for discovery, using correspondence's syntax and length guards.
  *

@@ -7,7 +7,6 @@ import type {
 	DraftRepository as CoreDraftRepository,
 	DraftSummary,
 	PerformerRecord,
-	SerializedSelection,
 	DraftIgnoreStore
 } from '#lib/core/types.js';
 
@@ -18,7 +17,6 @@ export type {
 	DraftRecord,
 	DraftSummary,
 	PerformerRecord,
-	SerializedSelection,
 	DraftIgnoreStore
 };
 

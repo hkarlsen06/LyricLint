@@ -458,11 +458,11 @@ export function pasteDocument(
 			: []
 	);
 	units.push(
-		...source.value.hidden.flatMap((entry) =>
-			entry.contentTo !== undefined
-				? [{ from: entry.contentAt + at, to: entry.contentTo + at, text: '' }]
-				: []
-		)
+		...source.value.hidden.map((entry) => ({
+			from: entry.contentAt + at,
+			to: entry.contentTo + at,
+			text: ''
+		}))
 	);
 	const receiving = renderProfile(next, profile);
 	if (!receiving.ok) return receiving;
@@ -481,8 +481,7 @@ export function pasteDocument(
 	};
 	for (const segment of receiving.value.segments)
 		if (segment.kind === 'transformed') retainReceivingUnit(segment.contentFrom, segment.contentTo);
-	for (const entry of receiving.value.hidden)
-		if (entry.contentTo !== undefined) retainReceivingUnit(entry.contentAt, entry.contentTo);
+	for (const entry of receiving.value.hidden) retainReceivingUnit(entry.contentAt, entry.contentTo);
 	const rendered = retainProjectionUnits(next, profile, units);
 	if (!rendered.ok) return rendered;
 	const expected =

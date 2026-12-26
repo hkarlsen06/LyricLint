@@ -59,23 +59,4 @@ describe('language packs', () => {
 		const missing = reviewedPackSourceIds.filter((id) => !rulesMd.includes(`\n| \`${id}\` |`));
 		expect(missing).toEqual([]);
 	});
-
-	it('retains every exact source-inventory mapping and policy exception', () => {
-		expect(languageSourceInventory).toHaveLength(66);
-		expect(
-			languageSourceInventory.find((entry) => entry.language === 'English')?.annotationId
-		).toBe(12744609);
-		expect(
-			languageSourceInventory.find((entry) => entry.language === 'Norwegian')?.annotationId
-		).toBe(13453292);
-		expect(languageSourceInventory.find((entry) => entry.language === 'Thai')?.policy).toBe(
-			'english-preferred'
-		);
-		expect(languageSourceInventory.find((entry) => entry.language === 'Korean')?.policy).toBe(
-			'contextual'
-		);
-		expect(
-			languageSourceInventory.find((entry) => entry.language === 'German')?.policyNote
-		).toMatch(/genre/u);
-	});
 });

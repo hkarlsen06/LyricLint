@@ -711,13 +711,6 @@ export interface LanguagePack {
 	reviewed: boolean;
 }
 
-/** Read-only operations required from a draft-local performer roster. */
-export interface PerformerRoster {
-	list(): readonly PerformerRecord[];
-	get(id: PerformerId): PerformerRecord | undefined;
-	findExact(displayNameOrAlias: string): PerformerRecord | undefined;
-}
-
 /** A non-destructive possible match discovered while importing performer names. */
 export interface ImportSuggestion {
 	importedName: string;
@@ -819,14 +812,6 @@ export interface InsertSectionHeaderRequest {
 	ordinal?: number;
 	/** Localized terms identifying later headers that share this numbered part. */
 	numberedHeaderTerms?: readonly string[];
-}
-
-/** Inputs for explicitly removing supported differentiation from one section. */
-export interface RemoveDifferentiationRequest {
-	revision: number;
-	text: string;
-	document: ParsedDocument;
-	sectionFrom: Offset;
 }
 
 /** Result of section-local style allocation without source mutation. */

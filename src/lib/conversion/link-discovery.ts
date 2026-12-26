@@ -29,8 +29,6 @@ export interface LinkStanza {
 	sectionId: string;
 	/** `Chorus 2`: its tag, numbered where the tag repeats. */
 	name: string;
-	/** The tag alone: `Chorus`, `Pre-Chorus`, or the section's own name. */
-	tag: string;
 	type?: SectionType;
 	/** What a count calls it: `chorus`, `prechorus`. */
 	kind: string;
@@ -95,7 +93,6 @@ export function linkStanzas(document: ConversionDocument, projection: Projection
 			id,
 			sectionId: section.id,
 			name: (counts.get(tag) ?? 0) > 1 ? `${tag} ${ordinal}` : tag,
-			tag,
 			kind: section.type
 				? section.type.toLowerCase()
 				: tag.replace(/\s+\d+$/u, '').toLocaleLowerCase(),

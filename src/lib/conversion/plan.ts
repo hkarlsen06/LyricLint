@@ -1,4 +1,4 @@
-import { mapSelection, renderProfile } from './projection.js';
+import { renderProfile } from './projection.js';
 import { CONVERTER_VERSION } from './model.js';
 import type { ConversionDocument, EngineResult, SwitchPlan, SwitchRequest } from './model.js';
 
@@ -17,8 +17,5 @@ export function planProfileSwitch(
 			: document;
 	const target = request.from === request.to ? source : renderProfile(next, request.to);
 	if (!target.ok) return target;
-	const value: SwitchPlan = { document: next, projection: target.value };
-	if (request.selection)
-		value.selection = mapSelection(source.value, target.value, request.selection);
-	return { ok: true, value };
+	return { ok: true, value: { document: next, projection: target.value } };
 }

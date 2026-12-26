@@ -32,17 +32,17 @@ interface Event {
 
 /** A shared boundary can have several syntax literals. Affinity selects its visible side. */
 export function projectOffset(projection: Projection, at: number, affinity: -1 | 1 = 1): number {
-	// Omitted forms are the ordered prefix of hidden; syntax-only records follow them.
+	// hidden holds the omitted forms in content order, which both binary searches rely on.
 	let omittedLower = 0;
 	let omittedUpper = projection.hidden.length;
 	while (omittedLower < omittedUpper) {
 		const middle = (omittedLower + omittedUpper) >>> 1;
 		const entry = projection.hidden[middle]!;
-		if (entry.contentTo !== undefined && entry.contentTo < at) omittedLower = middle + 1;
+		if (entry.contentTo < at) omittedLower = middle + 1;
 		else omittedUpper = middle;
 	}
 	const omitted = projection.hidden[omittedLower];
-	if (omitted?.contentTo !== undefined && omitted.contentAt <= at) return omitted.at;
+	if (omitted && omitted.contentAt <= at) return omitted.at;
 	let before: number | undefined;
 	let after: number | undefined;
 	let lower = 0;
@@ -94,12 +94,11 @@ export function contentOffset(projection: Projection, at: number, affinity: -1 |
 	while (omittedLower < omittedUpper) {
 		const middle = (omittedLower + omittedUpper) >>> 1;
 		const entry = projection.hidden[middle]!;
-		if (entry.contentTo !== undefined && entry.at < at) omittedLower = middle + 1;
+		if (entry.at < at) omittedLower = middle + 1;
 		else omittedUpper = middle;
 	}
 	const omitted = projection.hidden[omittedLower];
-	if (omitted?.contentTo !== undefined && omitted.at === at)
-		return affinity < 0 ? omitted.contentAt : omitted.contentTo;
+	if (omitted?.at === at) return affinity < 0 ? omitted.contentAt : omitted.contentTo;
 	let lower = 0;
 	let upper = projection.segments.length;
 	while (lower < upper) {
@@ -398,15 +397,7 @@ export function renderProfile(
 				recordId: section.id,
 				message: `Place the retained ${section.header.trim()} at a lyric line start in Song. Its heading is withheld until you choose its boundary; the lyrics stay exact.`
 			});
-		if (!segment) projection.hidden.push({ recordId: section.id, at, contentAt: section.at });
 	}
-	for (const wrapper of document.wrappers)
-		if (wrapper.profile !== profile)
-			projection.hidden.push({
-				recordId: wrapper.id,
-				at: projectOffset(projection, wrapper.from, 1),
-				contentAt: wrapper.from
-			});
 	if (profile === 'genius')
 		for (const voice of document.voices)
 			if (!voice.styleSlot)
@@ -461,12 +452,6 @@ export function renderProfile(
 		}
 	}
 	for (const marker of document.markers) {
-		if (marker.profile !== profile)
-			projection.hidden.push({
-				recordId: marker.id,
-				at: projectOffset(projection, marker.at, 1),
-				contentAt: marker.at
-			});
 		const decision = document.decisions.find((entry) => entry.id === marker.decisionId);
 		if (decision?.kind === 'instrumental-interval') {
 			const checked = decideInstrumentalRepresentation({

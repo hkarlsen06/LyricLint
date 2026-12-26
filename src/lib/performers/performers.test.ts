@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { AtomicDocumentEdit, PerformerRecord, Section, TextEdit } from '#lib/core/types.js';
 import { serializeLegend } from '#lib/serialization/genius-markup.js';
-import { allocateStyleSlot, analyzeSlotOrder } from './allocation.js';
+import { allocateStyleSlot } from './allocation.js';
 import { cleanupLegendSlots } from './legend-cleanup.js';
 import { extractPerformers, isRetiredUnresolvedVoiceName } from './import.js';
 import {
@@ -17,8 +17,7 @@ import {
 	assignmentNeedsSectionVoice,
 	assignVoiceGroup,
 	assignVoiceLegend,
-	insertSectionHeader,
-	removeDifferentiation
+	insertSectionHeader
 } from './transform.js';
 
 interface LyricFixture {
@@ -244,7 +243,7 @@ describe('section-local style allocation', () => {
 		});
 	});
 
-	it('counts a joint group as one slot and reports an unavailable fifth group', () => {
+	it('counts a joint group as one slot', () => {
 		const section: Section = {
 			from: 0,
 			to: 0,
@@ -262,10 +261,6 @@ describe('section-local style allocation', () => {
 		expect(allocateStyleSlot(section, makeVoiceGroupKey(['a', 'b']))).toEqual({
 			status: 'existing',
 			styleSlot: 1
-		});
-		expect(analyzeSlotOrder(section).at(-1)).toMatchObject({
-			kind: 'unavailable',
-			reason: 'unavailable-fifth-slot'
 		});
 	});
 });
@@ -358,11 +353,6 @@ describe('performer assignment transforms', () => {
 		expect(
 			parseDocument(output).sections[0]?.header?.legendGroups.map((group) => group.styleSlot)
 		).toEqual([1, 2]);
-		expect(
-			analyzeSlotOrder(parseDocument(output).sections[0]!).filter(
-				(issue) => issue.kind === 'style-order'
-			)
-		).toEqual([]);
 		expect(output.slice(result.edit.selectionAfter?.anchor, result.edit.selectionAfter?.head)).toBe(
 			selected
 		);
@@ -774,8 +764,7 @@ describe('performer assignment transforms', () => {
 		expect(result).toEqual({
 			status: 'blocked',
 			reason: 'too-many-groups',
-			blocked: 'too-many-groups',
-			options: ['merge', 'split', 'remove-differentiation', 'cancel']
+			blocked: 'too-many-groups'
 		});
 		expect('edit' in result).toBe(false);
 		expect(source.input).toBe(fixture('too-many-voice-groups').input);
@@ -1335,39 +1324,6 @@ describe('section transforms', () => {
 				headerName: 'Chorus'
 			}).status
 		).toBe('blocked');
-	});
-
-	it('removes only supported differentiation as one atomic edit set', () => {
-		const input = '[Chorus: A & <i>B</i>]\nA\n<i>B</i>\n<u>Unknown</u>';
-		const document = parseDocument(input);
-		const result = removeDifferentiation({
-			revision: 4,
-			text: input,
-			document,
-			sectionFrom: document.sections[0]?.from ?? -1
-		});
-
-		expect(result.status).toBe('applied');
-		if (result.status === 'applied') {
-			expect(result.edit.baseRevision).toBe(4);
-			expect(applyEdits(input, result.edit.edits)).toBe('[Chorus]\nA\nB\n<u>Unknown</u>');
-		}
-	});
-
-	it('removes supported differentiation spanning physical lyric lines', () => {
-		const input = '[Chorus: A & <i>B</i>]\nA\n<i>First\nMiddle\nLast</i>';
-		const document = parseDocument(input);
-		const result = removeDifferentiation({
-			revision: 5,
-			text: input,
-			document,
-			sectionFrom: document.sections[0]?.from ?? -1
-		});
-
-		expect(result.status).toBe('applied');
-		if (result.status === 'applied') {
-			expect(applyEdits(input, result.edit.edits)).toBe('[Chorus]\nA\nFirst\nMiddle\nLast');
-		}
 	});
 
 	it('uses the line ending nearest the insertion point in a mixed-EOL document', () => {

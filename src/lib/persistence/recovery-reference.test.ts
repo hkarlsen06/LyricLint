@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, expect, test } from 'vitest';
 import { openDatabase, closeDatabase, type LyricLintDatabase } from './database.js';
 import { createDraftRepository } from './draft-repository.js';
@@ -16,8 +15,6 @@ import {
 import { serializeScribe, parseScribe } from '../scribe/format.js';
 import type { DepartureSnapshot, DraftRecord } from './types.js';
 
-Dexie.dependencies.indexedDB = indexedDB;
-Dexie.dependencies.IDBKeyRange = IDBKeyRange;
 const databases: LyricLintDatabase[] = [];
 const backups: ReturnType<typeof createWorkspaceBackup>[] = [];
 async function database() {

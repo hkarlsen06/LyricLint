@@ -9,7 +9,6 @@ import type {
 	ParsedDocument,
 	PerformerId,
 	PerformerRecord,
-	RemoveDifferentiationRequest,
 	Section,
 	SectionHeader,
 	SerializedSelection,
@@ -19,18 +18,13 @@ import type {
 	TextRange,
 	UnknownVoiceRequest
 } from '#lib/core/types.js';
-import { legendRemovalRange } from '#lib/core/legend.js';
 import { headerNameIsEmpty } from '#lib/core/parser.js';
 import { joinLegendGroups, serializeLegend, styleTags } from '#lib/serialization/genius-markup.js';
 import { allocateStyleSlot } from './allocation.js';
 import { makeVoiceGroupKey } from './identity.js';
 import { extractPerformers } from './import.js';
 import { unaccountedStyledSlots, usedStyleSlots } from './legend-cleanup.js';
-import {
-	TOO_MANY_GROUP_OPTIONS,
-	type AssignmentResult,
-	type DocumentTransformResult
-} from './types.js';
+import type { AssignmentResult, DocumentTransformResult } from './types.js';
 
 interface StyledPiece {
 	text: string;
@@ -1450,9 +1444,7 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 		.map((group) => ({
 			id: group.groupKey,
 			performerIds: group.performerIds,
-			styleSlot: group.styleSlot,
-			rawNameText: group.rawNameText,
-			sourceRange: group.sourceRange
+			styleSlot: group.styleSlot
 		}));
 	const resolvedSection: Section = { ...section, voiceGroups: resolvedGroups };
 	const retainedSlots = retainedStyleSlots(request.text, section, selection);
@@ -1484,8 +1476,7 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 		return {
 			status: 'blocked',
 			reason: 'too-many-groups',
-			blocked: 'too-many-groups',
-			options: TOO_MANY_GROUP_OPTIONS
+			blocked: 'too-many-groups'
 		};
 	}
 
@@ -1783,8 +1774,7 @@ export function assignUnknownVoice(request: UnknownVoiceRequest): AssignmentResu
 			: {
 					status: 'blocked',
 					reason: 'too-many-groups',
-					blocked: 'too-many-groups',
-					options: TOO_MANY_GROUP_OPTIONS
+					blocked: 'too-many-groups'
 				};
 	}
 
@@ -2048,43 +2038,5 @@ export function insertSectionHeader(request: InsertSectionHeaderRequest): Docume
 			anchor: mapOriginalOffset(lyricLineFrom, edits),
 			head: mapOriginalOffset(lyricLineFrom, edits)
 		})
-	};
-}
-
-/** Remove supported header/body differentiation without touching malformed markup. */
-export function removeDifferentiation(
-	request: RemoveDifferentiationRequest
-): DocumentTransformResult {
-	if (request.document.text !== request.text) {
-		return { status: 'blocked', reason: 'invalid-range' };
-	}
-	const section = request.document.sections.find(
-		(candidate) => candidate.from === request.sectionFrom
-	);
-	if (!section) {
-		return { status: 'blocked', reason: 'invalid-range' };
-	}
-
-	const edits: TextEdit[] = [];
-	const header = section.header;
-	const removal = header && legendRemovalRange(header);
-	if (removal) {
-		edits.push({ ...removal, insert: '' });
-	}
-
-	for (const line of section.lines) {
-		for (const span of supportedSpans(line)) {
-			edits.push({
-				from: span.from,
-				to: span.to,
-				insert: request.text.slice(span.contentFrom, span.contentTo)
-			});
-		}
-	}
-	edits.sort(compareEdits);
-
-	return {
-		status: 'applied',
-		edit: makeAtomicEdit(request.revision, request.text.length, edits)
 	};
 }

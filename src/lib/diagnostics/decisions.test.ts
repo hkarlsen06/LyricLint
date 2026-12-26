@@ -5,13 +5,7 @@ import { runRules } from '#lib/rules/engine.js';
 import { ruleContext } from '#lib/rules/rule-test-utils.js';
 import { mixedFindingsText } from '#lib/rules/lint-fixture.js';
 import { cityLightsPasted } from './decision-test-utils.js';
-import {
-	countDecisions,
-	decisionKey,
-	groupDecisions,
-	keepOrder,
-	type Decision
-} from './decisions.js';
+import { decisionKey, groupDecisions, keepOrder, type Decision } from './decisions.js';
 import { orderDiagnostics } from './order.js';
 
 function finding(from: number, overrides: Partial<Diagnostic> = {}): Diagnostic {
@@ -114,10 +108,6 @@ describe('groupDecisions', () => {
 			'Use a straight " instead of the opening curly double quote.',
 			'Use a straight " instead of the closing curly double quote.'
 		]);
-	});
-
-	it('counts rows without needing the reading order', () => {
-		expect(countDecisions([finding(30), finding(10), finding(20, { severity: 'error' })])).toBe(2);
 	});
 });
 

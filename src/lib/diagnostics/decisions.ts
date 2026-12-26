@@ -90,8 +90,3 @@ export function keepOrder(ranked: readonly Decision[], remembered: readonly Deci
 	}
 	return { rows: order.filter(({ key }) => current.has(key)), remembered: order };
 }
-
-/** How many rows Review draws for these findings. Order does not matter. */
-export function countDecisions(diagnostics: readonly Diagnostic[]): number {
-	return groupDecisions(diagnostics).length;
-}

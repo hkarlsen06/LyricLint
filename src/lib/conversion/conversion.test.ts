@@ -38,7 +38,6 @@ describe('lossless shared conversion', () => {
 			document.sections.map((section) => section.id)
 		);
 		for (const hidden of projection.hidden) {
-			if (hidden.contentTo === undefined) continue;
 			expect(projectOffset(projection, hidden.contentAt)).toBe(hidden.at);
 			expect(contentOffset(projection, hidden.at, -1)).toBe(hidden.contentAt);
 			expect(contentOffset(projection, hidden.at, 1)).toBe(hidden.contentTo);

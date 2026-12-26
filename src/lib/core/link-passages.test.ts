@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	alignPassages,
 	coalescePassages,
-	passageWordCount,
+	passageLexicon,
 	type PassageBody,
 	type SharedPassage
 } from './link-passages.js';
@@ -172,7 +172,7 @@ describe('stored passage alignment', () => {
 				)
 			)
 		).toBe(false);
-		expect(passageWordCount(input[1].text)).toBe(5);
+		expect(passageLexicon(input[1].text).wordCount).toBe(5);
 	});
 
 	it('matches an entire one-word refrain across wrappers without splitting formatted words', () => {
@@ -194,7 +194,7 @@ describe('stored passage alignment', () => {
 		expect(recipients(passages, input[0], 'badekar')).toEqual([0, 1]);
 		expect(recipients(passages, input[0], '123')).toEqual([]);
 		expect(recipients(passages, input[1], '123')).toEqual([]);
-		expect(passageWordCount(input[0].text)).toBe(5);
+		expect(passageLexicon(input[0].text).wordCount).toBe(5);
 	});
 
 	it('does not assign arbitrary occurrences when an entire repeated line is inserted', () => {
@@ -240,7 +240,7 @@ describe('stored passage alignment', () => {
 		const input = bodies([malformed, `${malformed} changed`]);
 		const start = performance.now();
 		expect(alignPassages(input)).toEqual([]);
-		expect(passageWordCount(malformed)).toBe(Infinity);
+		expect(passageLexicon(malformed).wordCount).toBe(Infinity);
 		expect(performance.now() - start).toBeLessThan(500);
 	});
 

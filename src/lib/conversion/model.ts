@@ -2,7 +2,6 @@ import type {
 	LineAnchor,
 	PerformerRecord,
 	SectionLink,
-	SerializedSelection,
 	StyleSlot,
 	TextEdit,
 	TextRange
@@ -171,7 +170,7 @@ export interface HiddenRecord {
 	recordId: string;
 	at: number;
 	contentAt: number;
-	contentTo?: number;
+	contentTo: number;
 }
 export interface ProjectedSection {
 	id: string;
@@ -223,12 +222,10 @@ export interface ReconciledDocument {
 export interface SwitchRequest {
 	from: ProfileId;
 	to: ProfileId;
-	selection?: SerializedSelection;
 }
 export interface SwitchPlan {
 	document: ConversionDocument;
 	projection: Projection;
-	selection?: SerializedSelection;
 }
 
 export function hasConversionContent(document: ConversionDocument): boolean {

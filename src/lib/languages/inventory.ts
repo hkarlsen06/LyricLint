@@ -3,11 +3,7 @@ import type { HeaderPolicy, LanguageInventoryEntry } from './types.js';
 interface LanguageSourceInventoryEntry extends LanguageInventoryEntry {
 	tag: string;
 	policy: HeaderPolicy;
-	policyNote?: string;
 }
-
-const englishPreferred =
-	'The source policy prefers English section headers; the annotation vocabulary remains unreviewed.';
 
 /**
  * Exact untrusted language-to-annotation inventory from the multilingual source page
@@ -34,32 +30,30 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 	{ language: 'Burmese', tag: 'my', annotationId: 32119119, policy: 'unreviewed' },
 	{ language: 'Catalan', tag: 'ca', annotationId: 16579688, policy: 'unreviewed' },
 	{ language: 'Chinese', tag: 'zh', annotationId: 13406318, policy: 'unreviewed' },
+	// English headers are preferred; local alternatives may be used in context.
 	{
 		language: 'Czech',
 		tag: 'cs',
 		annotationId: 13806721,
-		policy: 'contextual',
-		policyNote: `${englishPreferred} Local alternatives may be used in context.`
+		policy: 'contextual'
 	},
 	{ language: 'Danish', tag: 'da', annotationId: 12816647, policy: 'localized' },
 	{
 		language: 'Dutch',
 		tag: 'nl',
 		annotationId: 13336060,
-		policy: 'english-preferred',
-		policyNote: englishPreferred
+		policy: 'english-preferred'
 	},
 	{ language: 'Dzongkha', tag: 'dz', annotationId: 41035298, policy: 'unreviewed' },
 	{ language: 'English', tag: 'en', annotationId: 12744609, policy: 'localized' },
 	{ language: 'Esperanto', tag: 'eo', annotationId: 39014118, policy: 'unreviewed' },
 	{ language: 'Estonian', tag: 'et', annotationId: 30987956, policy: 'unreviewed' },
+	// English headers are permitted and may be preferred; local alternatives are contextual.
 	{
 		language: 'Finnish',
 		tag: 'fi',
 		annotationId: 27025142,
-		policy: 'contextual',
-		policyNote:
-			'English headers are permitted and may be preferred; local alternatives are contextual.'
+		policy: 'contextual'
 	},
 	{ language: 'French', tag: 'fr', annotationId: 12745216, policy: 'localized' },
 	{ language: 'Galician', tag: 'gl', annotationId: 25754073, policy: 'unreviewed' },
@@ -67,8 +61,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		language: 'German',
 		tag: 'de',
 		annotationId: 12745292,
-		policy: 'contextual',
-		policyNote: 'Header choice varies between rap and other genres.'
+		policy: 'contextual'
 	},
 	{ language: 'Greek', tag: 'el', annotationId: 31069041, policy: 'unreviewed' },
 	{ language: 'Gujarati', tag: 'gu', annotationId: 13484140, policy: 'unreviewed' },
@@ -80,8 +73,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		language: 'Indonesian',
 		tag: 'id',
 		annotationId: 13627639,
-		policy: 'english-preferred',
-		policyNote: englishPreferred
+		policy: 'english-preferred'
 	},
 	{ language: 'Irish', tag: 'ga', annotationId: 15739760, policy: 'unreviewed' },
 	{ language: 'Italian', tag: 'it', annotationId: 12745215, policy: 'localized' },
@@ -89,8 +81,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		language: 'Japanese',
 		tag: 'ja',
 		annotationId: 13322994,
-		policy: 'english-preferred',
-		policyNote: englishPreferred
+		policy: 'english-preferred'
 	},
 	{ language: 'Kazakh', tag: 'kk', annotationId: 15834411, policy: 'unreviewed' },
 	{ language: 'Klingon', tag: 'tlh', annotationId: 39486993, policy: 'unreviewed' },
@@ -98,8 +89,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		language: 'Korean',
 		tag: 'ko',
 		annotationId: 20378931,
-		policy: 'contextual',
-		policyNote: 'Original Korean songs and Korean translations follow different header policies.'
+		policy: 'contextual'
 	},
 	{ language: 'Latin', tag: 'la', annotationId: 13336285, policy: 'unreviewed' },
 	{ language: 'Latvian', tag: 'lv', annotationId: 34900938, policy: 'unreviewed' },
@@ -130,12 +120,12 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		policy: 'unreviewed'
 	},
 	{ language: 'Sinhala', tag: 'si', annotationId: 35266023, policy: 'unreviewed' },
+	// English headers are preferred; local alternatives may be used in context.
 	{
 		language: 'Slovak',
 		tag: 'sk',
 		annotationId: 12801017,
-		policy: 'contextual',
-		policyNote: `${englishPreferred} Local alternatives may be used in context.`
+		policy: 'contextual'
 	},
 	{ language: 'Slovene', tag: 'sl', annotationId: 13068711, policy: 'unreviewed' },
 	{ language: 'Spanish', tag: 'es', annotationId: 12744618, policy: 'localized' },
@@ -144,8 +134,7 @@ export const languageSourceInventory: readonly LanguageSourceInventoryEntry[] = 
 		language: 'Thai',
 		tag: 'th',
 		annotationId: 37578624,
-		policy: 'english-preferred',
-		policyNote: englishPreferred
+		policy: 'english-preferred'
 	},
 	{ language: 'Turkish', tag: 'tr', annotationId: 23209389, policy: 'unreviewed' },
 	{ language: 'Ukrainian', tag: 'uk', annotationId: 18727989, policy: 'unreviewed' },

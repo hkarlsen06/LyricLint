@@ -29,7 +29,6 @@ export type ImportSuggestion = CoreImportSuggestion;
 export interface ImportedVoiceGroup extends VoiceGroup {
 	groupKey: VoiceGroupKey;
 	sectionFrom: number;
-	inlineRanges: TextRange[];
 }
 
 /**
@@ -55,15 +54,6 @@ export type AssignmentBlockReason =
 	| 'grapheme-boundary'
 	| 'too-many-groups';
 
-export const TOO_MANY_GROUP_OPTIONS = [
-	'merge',
-	'split',
-	'remove-differentiation',
-	'cancel'
-] as const;
-
-type TooManyGroupOption = (typeof TOO_MANY_GROUP_OPTIONS)[number];
-
 interface AppliedAssignmentResult {
 	status: 'applied';
 	edit: AtomicDocumentEdit;
@@ -74,7 +64,6 @@ interface BlockedAssignmentResult {
 	status: 'blocked';
 	reason: AssignmentBlockReason;
 	blocked?: AssignmentBlockReason;
-	options?: readonly TooManyGroupOption[];
 }
 
 export type AssignmentResult = AppliedAssignmentResult | BlockedAssignmentResult;
@@ -82,22 +71,3 @@ export type AssignmentResult = AppliedAssignmentResult | BlockedAssignmentResult
 export type DocumentTransformResult =
 	| { status: 'applied'; edit: AtomicDocumentEdit }
 	| { status: 'blocked'; reason: Exclude<AssignmentBlockReason, 'too-many-groups'> };
-
-interface SlotOrderDeviation {
-	kind: 'style-order';
-	groupId: string;
-	actual: StyleSlot;
-	expected: StyleSlot;
-	range?: TextRange;
-}
-
-interface UnavailableSlotIssue {
-	kind: 'unavailable';
-	groupId: string;
-	actual: StyleSlot;
-	expected: StyleSlot;
-	range?: TextRange;
-	reason: 'unavailable-fifth-slot';
-}
-
-export type SlotOrderIssue = SlotOrderDeviation | UnavailableSlotIssue;
