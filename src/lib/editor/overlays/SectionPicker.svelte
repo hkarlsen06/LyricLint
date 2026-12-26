@@ -121,12 +121,6 @@
 		}
 	}
 
-	// Pressing outside abandons the header the same way Cancel does, minus the
-	// focus handoff: the press has already chosen where the user is working next.
-	function dismiss(): void {
-		onCancel();
-	}
-
 	/**
 	 * Escape belongs to the card, not to the field inside it.
 	 *
@@ -173,6 +167,8 @@
 	});
 </script>
 
+<!-- Pressing outside abandons the header the same way Cancel does, minus the
+     focus handoff: the press has already chosen where the user is working next. -->
 <div
 	class="picker"
 	class:anchored={anchor}
@@ -181,7 +177,7 @@
 	tabindex="-1"
 	aria-label="Add section header"
 	onkeydown={handleKeydown}
-	{@attach dismissOnOutside(dismiss)}
+	{@attach dismissOnOutside(onCancel)}
 >
 	<label for="ll-section-search">Section header</label>
 	<input

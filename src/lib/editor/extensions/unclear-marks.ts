@@ -3,7 +3,6 @@ import { invertedEffects } from '@codemirror/commands';
 import {
 	StateEffect,
 	StateField,
-	type ChangeDesc,
 	type ChangeSet,
 	type EditorState,
 	type Extension,
@@ -18,17 +17,13 @@ import { anchorTimeAt } from './line-anchors.js';
  * dispatches to return a set an edit changed.
  */
 export const setUnclearMarksEffect = StateEffect.define<readonly UnclearMark[]>({
-	map: (marks, changes) => mapMarks(marks, changes)
+	map: (marks, changes) => marks.map((mark) => ({ ...mark, from: changes.mapPos(mark.from, 1) }))
 });
 
 /** The `[?]` this transaction wrote at `from` was written with the audio at `time`. */
 export const markUnclearEffect = StateEffect.define<UnclearMark>({
 	map: (mark, changes) => ({ ...mark, from: changes.mapPos(mark.from, 1) })
 });
-
-function mapMarks(marks: readonly UnclearMark[], changes: ChangeDesc): UnclearMark[] {
-	return marks.map((mark) => ({ ...mark, from: changes.mapPos(mark.from, 1) }));
-}
 
 function markerAt(doc: Text, from: number): boolean {
 	return doc.sliceString(from, from + unclearMarker.length) === unclearMarker;

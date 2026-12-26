@@ -30,7 +30,13 @@ import {
 	parsedDocumentForState,
 	setComposingEffect
 } from './editor-state.js';
-import { ownsChange, type LinkedRun, type LinkedSource, type OwnedSpan } from './linked-scope.js';
+import {
+	ownsChange,
+	type LinkedRun,
+	type LinkedScope,
+	type LinkedSource,
+	type OwnedSpan
+} from './linked-scope.js';
 import { renderLinkScope } from './section-link-marker.js';
 import {
 	changesSectionLinks,
@@ -45,8 +51,7 @@ import {
 	sectionLinkCompositionField,
 	sectionLinkScope,
 	sectionPassageField,
-	typeOnlyHere,
-	type LinkedScope
+	typeOnlyHere
 } from './section-links.js';
 
 /**

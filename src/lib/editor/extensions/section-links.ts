@@ -66,7 +66,6 @@ import { SectionLinkMarker } from './section-link-marker.js';
 import { conversionLinkScope } from './conversion-linked.js';
 import { describeLinkedScope, ownWordMarks, type LinkedScope } from './linked-scope.js';
 export { sectionLinkTheme } from './section-link-marker.js';
-export type { LinkedScope } from './linked-scope.js';
 
 /**
  * Membership in one link group, carried on a range over the header's own line.

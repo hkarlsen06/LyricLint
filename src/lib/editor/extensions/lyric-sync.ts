@@ -1578,16 +1578,6 @@ function firstUntimed(state: EditorState): Line | undefined {
 }
 
 /**
- * Where a run begins, and whether that line is already timed: `armed`, so the
- * first tap advances off it rather than rewriting it. No line at all is a
- * document with nothing stampable in it.
- */
-interface LyricSyncRunStart {
-	line: Line | undefined;
-	armed: boolean;
-}
-
-/**
  * Where a run begins, and whether it begins mid-song.
  *
  * A half-timed song picks up where it was left rather than starting over: the run
@@ -1604,7 +1594,7 @@ interface LyricSyncRunStart {
  * The line is the first *stampable* one rather than line 1: the top of a lyric is
  * usually a section header, and a tap spent on one is a tap thrown away.
  */
-function runStart(state: EditorState): LyricSyncRunStart {
+function runStart(state: EditorState): { line: Line | undefined; armed: boolean } {
 	const untimed = firstUntimed(state);
 	if (!untimed) return { line: stampableFrom(state, 1), armed: false };
 	const resume = stampableBefore(state, untimed.number - 1);

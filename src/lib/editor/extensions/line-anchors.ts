@@ -757,8 +757,8 @@ function anchorsFromLines(
 	return rangesForLines(state.doc, times);
 }
 
-/** The set a history step remembered, re-seated on the lines its positions now sit in. */
-function anchorsFromPositions(
+/** A held set seated again from the positions `lineAnchorSetLostBy` or a history step gave. */
+export function lineAnchorSetAt(
 	state: EditorState,
 	anchors: readonly { pos: number; time: number }[]
 ): RangeSet<AnchorValue> {
@@ -1044,23 +1044,6 @@ function currentAnchorFrom(
 	return best?.from;
 }
 
-function derive(
-	anchors: RangeSet<AnchorValue>,
-	playhead: number | undefined,
-	adjusting: number | undefined
-): LineAnchorState {
-	return {
-		anchors,
-		playhead,
-		playing: true,
-		washRested: false,
-		currentFrom: currentAnchorFrom(anchors, playhead),
-		derived: RangeSet.empty,
-		listening: undefined,
-		adjusting
-	};
-}
-
 /**
  * Whether a whole set carried by this transaction (`setLineAnchorsEffect`) is
  * a set arriving from somewhere else: the draft being read back, which stays
@@ -1074,7 +1057,16 @@ function setArrives(transaction: Transaction): boolean {
 }
 
 export const lineAnchorField = StateField.define<LineAnchorState>({
-	create: () => derive(RangeSet.empty, undefined, undefined),
+	create: () => ({
+		anchors: RangeSet.empty,
+		playhead: undefined,
+		playing: true,
+		washRested: false,
+		currentFrom: undefined,
+		derived: RangeSet.empty,
+		listening: undefined,
+		adjusting: undefined
+	}),
 	update(value, transaction) {
 		let anchors = transaction.docChanged
 			? carryThrough(value.anchors, editOf(transaction))
@@ -1154,7 +1146,7 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 				anchors = RangeSet.empty;
 				adjusting = undefined;
 			} else if (effect.is(restoreLineAnchorsEffect)) {
-				anchors = anchorsFromPositions(transaction.state, effect.value);
+				anchors = lineAnchorSetAt(transaction.state, effect.value);
 				// The pair is a question about one time. It stays open through an
 				// undone nudge, whose line is still timed, and closes when the step
 				// taken back was the stamp itself.
@@ -1362,14 +1354,6 @@ export function lineAnchorSetLostBy(
 	transaction: Transaction
 ): readonly { pos: number; time: number }[] | undefined {
 	return undoCarriesBack(before, after, transaction) ? undefined : anchorPositions(before);
-}
-
-/** A held set seated again from the positions `lineAnchorSetLostBy` gave. */
-export function lineAnchorSetAt(
-	state: EditorState,
-	anchors: readonly { pos: number; time: number }[]
-): LineAnchorSet {
-	return anchorsFromPositions(state, anchors);
 }
 
 /**

@@ -407,12 +407,6 @@
 		}
 	}
 
-	// Pressing outside drops the assignment the same way Escape does, minus the
-	// focus handoff: the press has already chosen where the user is working next.
-	function dismiss(): void {
-		onCancel();
-	}
-
 	/**
 	 * A whole answer on one press, exactly as the named-voice action acts on press:
 	 * an unknown voice cannot be combined with a named one (a joint group with
@@ -614,12 +608,14 @@
 	});
 </script>
 
+<!-- Pressing outside drops the assignment the same way Escape does, minus the
+     focus handoff: the press has already chosen where the user is working next. -->
 <div
 	class="picker-layer"
 	class:anchored={anchor}
 	class:below={anchor && resolvedPlacement === 'below'}
 	style={position}
-	{@attach dismissOnOutside(dismiss)}
+	{@attach dismissOnOutside(onCancel)}
 >
 	<div
 		bind:this={root}
