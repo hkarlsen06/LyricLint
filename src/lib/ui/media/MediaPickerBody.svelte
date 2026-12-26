@@ -77,16 +77,8 @@
 	let songSearched = $state(false);
 
 	/**
-	 * Two waits with nothing on screen, and they are the two slowest things here.
-	 *
-	 * A search is a round trip to a catalogue and an attach is a script, a
-	 * sign-in and a queue, and both used to leave the dialog looking exactly as
-	 * it did before the press. `media.busy` covers the attach but is not enough on
-	 * its own: it disables controls, which reads as the dialog having gone dead
-	 * rather than as work being done, and it says nothing about *which* row was
-	 * pressed. So the search holds its own flag and the attach remembers the id it
-	 * is attaching, which is what lets the loading mark appear on the row the user
-	 * actually aimed at.
+	 * `media.busy` disables controls but cannot show which row was pressed, so each
+	 * search has its own flag and the attach remembers the id it is attaching.
 	 */
 	let searching = $state(false);
 	let songSearching = $state(false);
@@ -260,6 +252,58 @@
 	}
 </script>
 
+<!--
+	One catalogue's answer to a search. Result rows sit on the dialog, not in a
+	boxed list, since the dialog is already the surface.
+
+	Every outcome is announced from one `aria-live` region with exclusive
+	branches, so an error and a count cannot talk over each other. It sits above
+	the facts line so the no-matches message stays under its field.
+-->
+{#snippet catalogueResults(
+	rows: { id: string; name: string; durationSeconds: number; pick: () => void }[],
+	failure: string | undefined,
+	noMatches: boolean,
+	service: string
+)}
+	{#if rows.length > 0}
+		<ul class="media-dialog__results">
+			{#each rows as row (row.id)}
+				<li>
+					<button
+						type="button"
+						class="media-dialog__result"
+						disabled={media.busy}
+						aria-busy={attachingId === row.id}
+						onclick={row.pick}
+					>
+						<span class="media-dialog__result-name">{row.name}</span>
+						<!-- The wait takes the duration's slot, so the row keeps its shape. -->
+						<span class="media-dialog__result-time">
+							{#if attachingId === row.id}
+								<LoadingMark />
+							{:else}
+								{formatTime(row.durationSeconds)}
+							{/if}
+						</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<div aria-live="polite">
+		{#if failure}
+			<p class="media-dialog__error">{failure}</p>
+		{:else if rows.length > 0}
+			<p class="sr-only">
+				{rows.length === 1 ? `1 match on ${service}.` : `${rows.length} matches on ${service}.`}
+			</p>
+		{:else if noMatches}
+			<p class="media-dialog__meta">No matches on {service}.</p>
+		{/if}
+	</div>
+{/snippet}
+
 <div class="media-dialog__body">
 	{#if media.player.attached || media.pendingName}
 		<section class="media-dialog__attached">
@@ -428,62 +472,16 @@
 				</button>
 			</form>
 
-			{#if songResults.length > 0}
-				<ul class="media-dialog__results">
-					{#each songResults as song (song.songId)}
-						<li>
-							<button
-								type="button"
-								class="media-dialog__result"
-								disabled={media.busy}
-								aria-busy={attachingId === song.songId}
-								onclick={() => void useSong(song)}
-							>
-								<span class="media-dialog__result-name">{song.name}</span>
-								<!-- The wait takes the duration's slot rather than adding
-										     anything, so the row keeps its shape, and it is on the
-										     row the user aimed at, which is the thing `media.busy`
-										     alone could never say. -->
-								<span class="media-dialog__result-time">
-									{#if attachingId === song.songId}
-										<LoadingMark />
-									{:else}
-										{formatTime(song.durationSeconds)}
-									{/if}
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<!--
-						Every outcome of a search, in one region and one at a time.
-
-						The results are an ordinary list and `No matches` was ordinary
-						prose, so the only thing this section ever announced was an error:
-						a search that answered, or answered with nothing, was silent to a
-						screen reader and the field simply sat there. Both are now what the
-						region says, and the count is `sr-only` because the rows underneath
-						are the sighted answer to it.
-
-						One region rather than two, or an error and a count can speak over
-						each other; the branches are exclusive for the same reason. It sits
-						above the facts line so the no-matches message keeps the place it
-						had, directly under the field it answers.
-					-->
-			<div aria-live="polite">
-				{#if songError}
-					<p class="media-dialog__error">{songError}</p>
-				{:else if songResults.length > 0}
-					<p class="sr-only">
-						{songResults.length === 1
-							? '1 match on Apple Music.'
-							: `${songResults.length} matches on Apple Music.`}
-					</p>
-				{:else if songSearched && queries.apple.trim() !== ''}
-					<p class="media-dialog__meta">No matches on Apple Music.</p>
-				{/if}
-			</div>
+			{@render catalogueResults(
+				songResults.map((song) => ({
+					...song,
+					id: song.songId,
+					pick: () => void useSong(song)
+				})),
+				songError,
+				songSearched && queries.apple.trim() !== '',
+				'Apple Music'
+			)}
 			<!-- Two facts, and no third about the speed control: this source keeps
 					     it, so there is nothing to warn about, for the same reason the file
 					     row says nothing about rates either. -->
@@ -531,49 +529,16 @@
 				</button>
 			</form>
 
-			<!--
-						Results are rows on the dialog, not a boxed list inside it: the
-						dialog is already the surface, and a bordered panel here would be
-						the card-inside-a-card the design rules exist to prevent. Each row
-						carries something at both ends, the track at one and its length at
-						the other, so no row is a label alone in half a gutter.
-					-->
-			{#if results.length > 0}
-				<ul class="media-dialog__results">
-					{#each results as track (track.trackId)}
-						<li>
-							<button
-								type="button"
-								class="media-dialog__result"
-								disabled={media.busy}
-								aria-busy={attachingId === track.trackId}
-								onclick={() => void useResult(track)}
-							>
-								<span class="media-dialog__result-name">{track.name}</span>
-								<span class="media-dialog__result-time">
-									{#if attachingId === track.trackId}
-										<LoadingMark />
-									{:else}
-										{formatTime(track.durationSeconds)}
-									{/if}
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<!-- The same one region, on the same rule as Apple's above. -->
-			<div aria-live="polite">
-				{#if trackError}
-					<p class="media-dialog__error">{trackError}</p>
-				{:else if results.length > 0}
-					<p class="sr-only">
-						{results.length === 1 ? '1 match on Spotify.' : `${results.length} matches on Spotify.`}
-					</p>
-				{:else if searched && queries.spotify.trim() !== ''}
-					<p class="media-dialog__meta">No matches on Spotify.</p>
-				{/if}
-			</div>
+			{@render catalogueResults(
+				results.map((track) => ({
+					...track,
+					id: track.trackId,
+					pick: () => void useResult(track)
+				})),
+				trackError,
+				searched && queries.spotify.trim() !== '',
+				'Spotify'
+			)}
 			<!-- The three facts a press here actually costs. The rate one is not
 					     a caveat buried in a sentence: Spotify exposes no playback-rate
 					     control at any layer, so the transport's speed menu collapses to
@@ -753,14 +718,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/*
-	 * The search control, which is a word and sometimes a loading mark beside it.
-	 *
-	 * The label does not change under the press. `Search` becoming `Searching…` is
-	 * the obvious version and it reflows the row every time. This one sits
-	 * directly beside a field the user may still be typing into, and a control
-	 * that resizes under the caret is worse than one that says less.
-	 */
 	.media-dialog__search {
 		display: inline-flex;
 		gap: var(--space-1-5);
