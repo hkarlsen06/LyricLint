@@ -502,6 +502,8 @@
 	});
 
 	function handleAddInputKeydown(event: KeyboardEvent): void {
+		// Safari sends the Enter that accepts a candidate after compositionend, as 229.
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Enter') {
 			event.preventDefault();
 			event.stopPropagation();

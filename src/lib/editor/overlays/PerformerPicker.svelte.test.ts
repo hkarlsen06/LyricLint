@@ -461,6 +461,19 @@ describe('PerformerPicker presses', () => {
 		await view.rerender({ performers: [...roster, added('Kito', 2), added('Jun', 3)] });
 		await vi.waitFor(() => expect(pressed()).toEqual(['kito', 'jun']));
 	});
+
+	it('does not add a name on the Enter that accepts an IME candidate', async () => {
+		const onAddPerformer = vi.fn();
+		await open({ performers: crowdedRoster().slice(0, 2), onAddPerformer });
+		await userEvent.click(page.getByRole('button', { name: 'Add voice' }));
+		await userEvent.keyboard('Kito');
+
+		document.activeElement?.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+		);
+
+		expect(onAddPerformer).not.toHaveBeenCalled();
+	});
 });
 
 describe('PerformerPicker action width', () => {
