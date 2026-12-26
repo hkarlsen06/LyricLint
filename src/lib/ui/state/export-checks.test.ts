@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
-import {
-	applyFixes,
-	exportFindingKeys,
-	exportFindings,
-	lineOfOffset,
-	outputSegments
-} from './export-checks.js';
+import { applyFixes, exportFindingKeys, exportFindings, outputSegments } from './export-checks.js';
 
 function finding(from: number, to: number, overrides: Partial<Diagnostic> = {}): Diagnostic {
 	return {
@@ -71,12 +65,6 @@ describe('applying fixes to the output', () => {
 });
 
 describe('marking the output', () => {
-	it('numbers lines from one', () => {
-		expect(lineOfOffset('a\nb\nc', 0)).toBe(1);
-		expect(lineOfOffset('a\nb\nc', 2)).toBe(2);
-		expect(lineOfOffset('a\nb\nc', 4)).toBe(3);
-	});
-
 	it('returns the whole text, cut where a finding starts and ends', () => {
 		const text = 'Hold on.\nstay';
 		const segments = outputSegments(text, [

@@ -6,9 +6,9 @@ import {
 	findHeaderRenameTargets,
 	headerNameAtoms,
 	isMirrorableHeaderName,
-	jointMembers,
 	nameBreaksHeaderStructure
 } from './header-rename.js';
+import { jointMembers } from './legend-groups.js';
 
 function roster(...names: string[]): PerformerRecord[] {
 	return names.map((displayName, order) => ({

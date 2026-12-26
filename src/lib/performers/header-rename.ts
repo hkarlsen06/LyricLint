@@ -7,7 +7,7 @@ import type {
 } from '#lib/core/types.js';
 import { findExactPerformer } from './identity.js';
 import { decodeLegendText } from '#lib/core/legend.js';
-import { logicalHeaderGroups } from './legend-groups.js';
+import { jointMembers, logicalHeaderGroups } from './legend-groups.js';
 
 /** Characters that would change how another header parses if mirrored into it. */
 const STRUCTURAL_NAME_PATTERN = /[[\]<>,\n\r]/u;
@@ -93,26 +93,6 @@ function atomsForGroup(
 	return members
 		? jointPieces(whole).map((piece, index) => ({ ...piece, performerId: members[index]?.id }))
 		: [whole];
-}
-
-/**
- * The performers a name names together, when it is a joint (`Kito & June`)
- * whose every member is already an exact roster identity. Anything else is one
- * name, so `Echo & The Glass` is never split. A typed header name is read by
- * this rule too: such a joint is singers taking the header, not a new name.
- */
-export function jointMembers(
-	name: string,
-	roster: readonly PerformerRecord[]
-): PerformerRecord[] | undefined {
-	const pieces = jointPieces({ from: 0, to: name.length, text: name });
-	if (pieces.length < 2) {
-		return undefined;
-	}
-	const members = pieces.map((piece) => findExactPerformer(decodeLegendText(piece.text), roster));
-	return members.every((member): member is PerformerRecord => member !== undefined)
-		? members
-		: undefined;
 }
 
 /**

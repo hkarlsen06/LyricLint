@@ -13,15 +13,23 @@ export function exactMembers(
 ): PerformerRecord[] | undefined {
 	const name = decodeLegendText(rawNameText);
 	const whole = findExactPerformer(name, roster);
-	if (whole) {
-		return [whole];
-	}
+	return whole ? [whole] : jointMembers(rawNameText, roster);
+}
 
-	const pieces = rawNameText.split(/\s+&\s+/u);
+/**
+ * The performers a name names together, when it is a joint (`Kito & June`)
+ * whose every member is already an exact roster identity. Anything else is one
+ * name, so `Echo & The Glass` is never split. A typed header name is read by
+ * this rule too: such a joint is singers taking the header, not a new name.
+ */
+export function jointMembers(
+	name: string,
+	roster: readonly PerformerRecord[]
+): PerformerRecord[] | undefined {
+	const pieces = name.split(/\s+&\s+/u);
 	if (pieces.length < 2) {
 		return undefined;
 	}
-
 	const members = pieces.map((piece) => findExactPerformer(decodeLegendText(piece), roster));
 	return members.every((member): member is PerformerRecord => member !== undefined)
 		? members

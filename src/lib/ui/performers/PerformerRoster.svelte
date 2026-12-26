@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import { orderPerformersByAppearance } from '../state/wiring.js';
 	import PerformerEditor from './PerformerEditor.svelte';
@@ -13,7 +13,7 @@
 	let removingId = $state<string | undefined>();
 	// The hint names only ways in this layout draws: `Assign voices` is the
 	// phone tray's button, and a desktop assigns from a pointer selection or the chord.
-	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	const phone = new MediaQuery(PHONE_LAYOUT_QUERY);
 	const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
 
 	// The roster lists performers in the order they first appear in the lyrics;

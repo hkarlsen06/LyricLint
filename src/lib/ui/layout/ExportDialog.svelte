@@ -18,12 +18,12 @@
 		followConflicts,
 		type ExportConflict
 	} from '#lib/core/export-merge.js';
+	import { lineNumberAt } from '#lib/core/line-numbers.js';
 	import { diagnosticKey } from '#lib/diagnostics/order.js';
 	import {
 		applyFixes,
 		exportFindingKeys,
 		exportFindings,
-		lineOfOffset,
 		outputSegments,
 		rangeOfLine
 	} from '../state/export-checks.js';
@@ -542,7 +542,7 @@
 					openKey={openFinding && diagnosticKey(openFinding)}
 					{automatic}
 					{sections}
-					lineFor={(offset) => lineOfOffset(checkedText, offset)}
+					lineFor={(offset) => lineNumberAt(checkedText, offset)}
 					onOpen={(finding) => {
 						openFinding = finding;
 						shownLine = undefined;

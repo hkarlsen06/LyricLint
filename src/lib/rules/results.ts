@@ -20,7 +20,7 @@ export function sortDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[
  * the same offset, and the latter produce order-dependent output, so neither can
  * claim the point.
  */
-function editsCollide(left: TextEdit, right: TextEdit): boolean {
+export function editsCollide(left: TextEdit, right: TextEdit): boolean {
 	if (left.from === left.to && right.from === right.to) {
 		return left.from === right.from;
 	}

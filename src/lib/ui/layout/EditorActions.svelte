@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PassageLanguage from '../tools/PassageLanguage.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import { assignmentEntry } from '#lib/performers/transform.js';
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
 	import MusicNotesPlusIcon from 'phosphor-svelte/lib/MusicNotesPlusIcon';
@@ -26,7 +26,7 @@
 		height?: number;
 	} = $props();
 
-	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	const phone = new MediaQuery(PHONE_LAYOUT_QUERY);
 	const reviewCount = $derived(controller.reviewDecisions.length);
 	const canAssign = $derived(
 		!controller.snapshot.composing &&

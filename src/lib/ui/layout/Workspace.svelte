@@ -60,7 +60,7 @@
 	type NativeRules = typeof import('#lib/rules/engine.js').runRules;
 	import MediaVideo from '../media/MediaVideo.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import type { RightPanelTab } from '../state/panel-view.svelte.js';
 	import type { Diagnostic } from '#lib/core/types.js';
 
@@ -96,7 +96,7 @@
 	let editorActionsHeight = $state(0);
 	let workspaceElement = $state<HTMLElement>();
 	let entranceReadySession = $state<number>();
-	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	const phone = new MediaQuery(PHONE_LAYOUT_QUERY);
 	// The phone's Review badge counts what Review draws: one row per decision.
 	const reviewCount = $derived(controller.reviewDecisions.length);
 	let navigationHeight = $state(0);
@@ -2077,7 +2077,7 @@
 	}
 
 	/* Task views use one scroll region until a finding is explicitly opened.
-	   Keep this query aligned with PHONE_WORKSPACE_QUERY. */
+	   Keep this query aligned with PHONE_LAYOUT_QUERY. */
 	@media (pointer: coarse) and (max-width: 68rem) {
 		.workspace,
 		.workspace.workspace--expanded {

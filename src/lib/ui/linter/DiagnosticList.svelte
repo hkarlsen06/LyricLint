@@ -1404,7 +1404,7 @@
 		z-index: 1;
 	}
 
-	/* Keep this query aligned with PHONE_WORKSPACE_QUERY. An opened finding is
+	/* Keep this query aligned with PHONE_LAYOUT_QUERY. An opened finding is
 	   the task view's whole content, so it sheds the card's depth. */
 	@media (pointer: coarse) and (max-width: 68rem) {
 		:global(.linter-panel--focused) .diagnostic-list > li {

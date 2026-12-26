@@ -9,7 +9,7 @@
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import { onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import { describeControl } from '../state/control-tooltip.svelte.js';
 	import { matchDraftKey } from '../state/draft-keys.js';
 	import { dismissOnOutside, modalOwnsEscape } from '#lib/interaction/dismiss.js';
@@ -29,7 +29,7 @@
 		controller: WorkbenchController;
 		brandRevealed?: boolean;
 	} = $props();
-	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	const phone = new MediaQuery(PHONE_LAYOUT_QUERY);
 	// One row holds the whole bar down to 78rem. Under that a draft whose export
 	// draws has more outputs than a laptop or split-screen window has room for,
 	// so the commands that act on the document fold into the phone's `Document`

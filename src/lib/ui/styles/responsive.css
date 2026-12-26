@@ -71,7 +71,7 @@
 }
 
 /* Task views use one scroll region until a finding is explicitly opened.
-   Keep this query aligned with PHONE_WORKSPACE_QUERY. */
+   Keep this query aligned with PHONE_LAYOUT_QUERY. */
 @media (pointer: coarse) and (max-width: 68rem) {
 	.workspace .right-panel {
 		grid-column: 1;

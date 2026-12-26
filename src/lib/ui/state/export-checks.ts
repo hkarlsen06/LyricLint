@@ -66,18 +66,6 @@ export function rangeOfLine(text: string, line: number): TextRange {
 	return { from, to: end === -1 ? text.length : end };
 }
 
-/** One-based line of an offset in plain text. */
-export function lineOfOffset(text: string, offset: number): number {
-	let line = 1;
-	for (
-		let index = text.indexOf('\n');
-		index !== -1 && index < offset;
-		index = text.indexOf('\n', index + 1)
-	)
-		line++;
-	return line;
-}
-
 interface OutputSegment {
 	text: string;
 	severity?: Severity;

@@ -715,7 +715,7 @@
 	/* The tile itself is `.filter-chip` in `controls.css`. Nothing about it
 	   needs overriding here; this row only decides where the tiles sit. */
 
-	/* Keep this query aligned with PHONE_WORKSPACE_QUERY. An opened finding is
+	/* Keep this query aligned with PHONE_LAYOUT_QUERY. An opened finding is
 	   the whole task view, so the list's chrome steps aside for it. */
 	@media (pointer: coarse) and (max-width: 68rem) {
 		.linter-panel--focused > .linter-panel__heading,

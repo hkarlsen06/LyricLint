@@ -11,10 +11,10 @@ import {
 	findHeaderRenameTargets,
 	headerNameAtoms,
 	isMirrorableHeaderName,
-	jointMembers,
 	nameBreaksHeaderStructure,
 	type MirroredName
 } from '#lib/performers/header-rename.js';
+import { jointMembers } from '#lib/performers/legend-groups.js';
 import { decodeLegendText } from '#lib/core/legend.js';
 import { findExactPerformer, renamedPerformer } from '#lib/performers/identity.js';
 import { conversionRosterEffect, validPerformerRecordDelta } from './conversion-roster.js';

@@ -1,7 +1,7 @@
 # Mobile workbench: writing, reviewing, and tools
 
 Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-shared.css`,
-`src/lib/ui/state/phone-layout.ts`,
+`src/lib/interaction/phone-layout.ts`,
 `src/lib/ui/layout/Workspace.svelte`, `src/lib/ui/layout/RightPanel.svelte`,
 `src/lib/ui/layout/EditorActions.svelte`, `src/lib/ui/layout/DocumentToolbar.svelte`,
 `src/lib/editor/extensions/linked-edit.ts`,
@@ -22,9 +22,8 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   focus goes to the showing view's control, never to the lyrics. Linking line buttons return to
   Write and reveal the header, focusing the Write control instead of opening the typing keyboard.
   `e2e/mobile-workbench.spec.ts` pins the writing, tools, rotation, and recovery flow.
-- `PHONE_WORKSPACE_QUERY` selects task views only on primary coarse pointers at or below
-  `68rem`. It aliases the shared interaction query used by the editor. The matching CSS
-  query must move with it. Fine-pointer windows retain the split and the explicit Expand
+- `PHONE_LAYOUT_QUERY`, shared with the editor, selects task views only on primary coarse
+  pointers at or below `68rem`. The matching CSS query must move with it. Fine-pointer windows retain the split and the explicit Expand
   editor control at every width. Their document commands stay in the toolbar too, except
   between 56rem and 78rem on a draft whose Export draws, where they fold into `Document`
   so the outputs stay in the window (`docs/subsystems/shell.md`, the toolbar rule); under

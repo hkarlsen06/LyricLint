@@ -9,7 +9,7 @@
 	import TextAlignLeftIcon from 'phosphor-svelte/lib/TextAlignLeftIcon';
 	import TimerIcon from 'phosphor-svelte/lib/TimerIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
-	import { PHONE_WORKSPACE_QUERY } from '../state/phone-layout.js';
+	import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { dismissOnOutside, openListOwnsEscape } from '#lib/interaction/dismiss.js';
 	import { Select } from '../primitives/select/index.js';
@@ -99,7 +99,7 @@
 	} = $props();
 
 	const player = $derived(media.player);
-	const phone = new MediaQuery(PHONE_WORKSPACE_QUERY);
+	const phone = new MediaQuery(PHONE_LAYOUT_QUERY);
 	const detailsId = $props.id();
 	let detailsOpen = $state(false);
 	let disclosure = $state<HTMLButtonElement>();

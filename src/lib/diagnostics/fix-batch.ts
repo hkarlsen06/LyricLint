@@ -1,5 +1,6 @@
 // Rules: docs/subsystems/diagnostics.md (*A fix that repeats offers its batch*).
 import type { AtomicDocumentEdit, Diagnostic, DiagnosticFix, TextEdit } from '#lib/core/types.js';
+import { editsCollide } from '#lib/rules/results.js';
 
 /**
  * What a batch reached from Review's open row covers. `places` are the row's
@@ -68,12 +69,6 @@ export interface LinkedPlaces {
 
 const sameEdit = (left: TextEdit, right: TextEdit) =>
 	left.from === right.from && left.to === right.to && left.insert === right.insert;
-// As `collectFixes` arbitrates: overlapping ranges, or two insertions at one offset.
-const editsCollide = (left: TextEdit, right: TextEdit) =>
-	left.from === left.to && right.from === right.to
-		? left.from === right.from
-		: left.from < right.to && right.from < left.to;
-
 /** The fix a place carries for this change: same kind, same label. */
 const fixAt = (place: Diagnostic, fix: DiagnosticFix) =>
 	place.fixes?.find((candidate) => candidate.kind === fix.kind && candidate.label === fix.label);

@@ -573,7 +573,7 @@
 		}
 	}
 
-	/* Phone task views: keep this query aligned with PHONE_WORKSPACE_QUERY. */
+	/* Phone task views: keep this query aligned with PHONE_LAYOUT_QUERY. */
 	@media (pointer: coarse) and (max-width: 68rem) {
 		:global(.workspace) .right-panel :global(.right-panel__tabs-root) {
 			overflow: hidden;

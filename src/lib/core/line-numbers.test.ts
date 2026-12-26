@@ -11,3 +11,9 @@ test('indexed line lookup matches the shared line convention at every boundary',
 		}
 	}
 });
+
+test('numbers lines from one', () => {
+	expect(lineNumberAt('a\nb\nc', 0)).toBe(1);
+	expect(lineNumberAt('a\nb\nc', 2)).toBe(2);
+	expect(lineNumberAt('a\nb\nc', 4)).toBe(3);
+});
