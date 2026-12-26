@@ -7,7 +7,6 @@ import { editorComposingField, setComposingEffect } from './extensions/editor-st
 import {
 	applyOnlyHereAnnotation,
 	linkConnectionsFor,
-	linkHolesField,
 	sectionLinkCompositionField,
 	sectionLinkField,
 	sectionLinkHistory,
@@ -30,7 +29,6 @@ function createState(local = false, text = SONG): EditorState {
 		editorComposingField,
 		sectionLinkCompositionField,
 		sectionLinkField,
-		linkHolesField,
 		sectionPassageField,
 		sectionLinkHistory,
 		sectionLinkMirror()
@@ -49,7 +47,6 @@ function createState(local = false, text = SONG): EditorState {
 		extensions: [
 			...extensions,
 			sectionLinkField.init(() => linked.field(sectionLinkField)),
-			linkHolesField.init(() => linked.field(linkHolesField)),
 			sectionPassageField.init(() => linked.field(sectionPassageField)),
 			typeOnlyHereField.init(() => (local ? { header: 0 } : undefined))
 		]

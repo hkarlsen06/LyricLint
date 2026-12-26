@@ -372,7 +372,7 @@ describe('linking sections that do not agree throughout', () => {
 	});
 
 	// Tagging must report a narrow edit. `transformLine` renders the whole line, and
-	// a whole-line edit makes `carryHoles` end the difference and copy the ad-lib
+	// a whole-line edit would end the difference and copy the ad-lib
 	// into every copy, wherever in the line it sits.
 	it.each([
 		['at the end of the line', 'The night is young (ayy)'],

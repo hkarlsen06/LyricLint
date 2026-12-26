@@ -26,7 +26,6 @@ import {
 } from './extensions/linked-edit.js';
 import {
 	keepOnlyHereAnnotation,
-	linkHolesField,
 	linkSections,
 	sectionLinkCompositionField,
 	sectionLinkField,
@@ -77,7 +76,7 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 	];
 	let state = EditorState.create({
 		doc: text,
-		extensions: [...extensions, sectionLinkField, linkHolesField, sectionPassageField]
+		extensions: [...extensions, sectionLinkField, sectionPassageField]
 	});
 	const view = {
 		get state() {
@@ -97,7 +96,6 @@ function draft(text: string, links: (text: string) => number[][], extra: Extensi
 		extensions: [
 			...extensions,
 			sectionLinkField.init(() => linked.field(sectionLinkField)),
-			linkHolesField.init(() => linked.field(linkHolesField)),
 			sectionPassageField.init(() => linked.field(sectionPassageField))
 		]
 	});

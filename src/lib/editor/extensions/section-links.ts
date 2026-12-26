@@ -160,23 +160,12 @@ export function changesSectionLinks(transaction: Transaction): boolean {
 			(effect) =>
 				effect.is(setSectionLinkEffect) ||
 				effect.is(setSectionLinksEffect) ||
-				effect.is(setLinkHolesEffect) ||
 				effect.is(reconnectPassageEffect) ||
 				effect.is(detachPassageEffect) ||
 				effect.is(restoreSectionLinksEffect)
 		)
 	);
 }
-
-/**
- * Replace every divergent run in the document, in pre-change coordinates.
- *
- * The whole list rather than one group's, because the caller already holds the
- * state it needs to compute it and a field that had to work out which runs
- * belonged to the group being changed would have to parse the document to find
- * out, twice, once here and once in the caller.
- */
-const setLinkHolesEffect = StateEffect.define<readonly TextRange[]>();
 
 /**
  * Keep this programmatic edit in the addressed linked copy. Unlike the
@@ -204,13 +193,13 @@ const typeOnlyHereAppliedEffect = StateEffect.define<null>();
 export const pastedSectionMetadata = Annotation.define<boolean>();
 
 /**
- * Put the groups and their divergent runs back exactly as they were, in the
+ * Put the groups and their passages back exactly as they were, in the
  * coordinates of the document the effect lands in.
  *
  * This is the history's, not the picker's. Undo restores the *words* by
  * reversing changes, and a `StateField` reversed nothing, so deleting a linked
  * section and pressing undo brought the section back with the link silently
- * gone, which is a half-reversal and the worst kind. The runs travel with the
+ * gone, which is a half-reversal and the worst kind. The passages travel with the
  * membership for the same reason: undoing the press that made two lines agree
  * has to bring back the difference it closed.
  *
@@ -220,15 +209,10 @@ export const pastedSectionMetadata = Annotation.define<boolean>();
  */
 const restoreSectionLinksEffect = StateEffect.define<{
 	groups: readonly (readonly number[])[];
-	holes: readonly TextRange[];
 	passages: PassageState;
 }>({
 	map: (value, changes) => ({
 		groups: value.groups.map((group) => group.map((pos) => changes.mapPos(pos, 1))),
-		holes: value.holes.map((hole) => ({
-			from: changes.mapPos(hole.from, -1),
-			to: changes.mapPos(hole.to, 1)
-		})),
 		// No `run`: it was read in coordinates this mapping leaves behind.
 		passages: mapPassages(value.passages, changes)
 	})
@@ -348,71 +332,9 @@ export const sectionLinkField = StateField.define<RangeSet<LinkValue>>({
 	}
 });
 
-/**
- * Carry the divergent runs through an edit, dropping the ones the edit wrote
- * over.
- *
- * The rule is one line and it is the whole invariant: a run survives a change
- * that is **contained** in it and dies to a change that merely **overlaps** it.
- *
- * Contained is the user editing the words they had already set aside: the run
- * absorbs it and nothing is carried to the peers. Overlapping is an edit that
- * reached across the run's edge, which is the user writing over a difference,
- * so the run goes.
- *
- * The ends map outwards, `from` backwards and `to` forwards, so a run is greedy
- * at its edges: typing at the end of a word that was deliberately this copy's
- * own leaves it this copy's own.
- */
-function carryHoles(holes: readonly TextRange[], changes: ChangeDesc): TextRange[] {
-	if (holes.length === 0) {
-		return [];
-	}
-	const doomed = new Set<number>();
-	changes.iterChangedRanges((fromA, toA) => {
-		holes.forEach((hole, index) => {
-			const overlaps = fromA < hole.to && hole.from < toA;
-			const contained = hole.from <= fromA && toA <= hole.to;
-			if (overlaps && !contained) {
-				doomed.add(index);
-			}
-		});
-	});
-	return holes
-		.filter((_, index) => !doomed.has(index))
-		.map((hole) => ({
-			from: changes.mapPos(hole.from, -1),
-			to: changes.mapPos(hole.to, 1)
-		}))
-		.filter((hole) => hole.from <= hole.to);
-}
-
 function sortHoles(holes: readonly TextRange[]): TextRange[] {
 	return [...holes].sort((left, right) => left.from - right.from || left.to - right.to);
 }
-
-/** Every run this document's linked sections do not keep in step, in document order. */
-export const linkHolesField = StateField.define<readonly TextRange[]>({
-	create: () => [],
-	update(value, transaction) {
-		let holes = transaction.docChanged ? carryHoles(value, transaction.changes) : value;
-		for (const effect of transaction.effects) {
-			if (effect.is(setSectionLinksEffect)) {
-				holes = holesFromRecords(transaction.state, effect.value);
-			} else if (effect.is(restoreSectionLinksEffect)) {
-				holes = sortHoles(effect.value.holes);
-			} else if (effect.is(setLinkHolesEffect)) {
-				holes = sortHoles(
-					effect.value.map((hole) => ({
-						from: transaction.changes.mapPos(hole.from, -1),
-						to: transaction.changes.mapPos(hole.to, 1)
-					}))
-				);
-			}
-		}
-		return holes;
-	}
-});
 
 function emptyPassages(): PassageState {
 	return { passages: [], detached: [] };
@@ -585,7 +507,7 @@ function typingRun(
 		: undefined;
 }
 
-/** The editing model; the legacy holes remain only a wording-comparison adapter. */
+/** The editing model. The holes a saved record carries are only read into it. */
 export const sectionPassageField = StateField.define<PassageState>({
 	create: emptyPassages,
 	update(value, transaction) {
@@ -759,7 +681,7 @@ export const typeOnlyHereField = StateField.define<TypeOnlyHereState | undefined
 /**
  * Make undo reverse the links along with the words.
  *
- * Every history event carries the groups and their runs as they stood before
+ * Every history event carries the groups and their passages as they stood before
  * it, so undoing anything (a deleted section, a difference closed, an unlink
  * that moved no text at all) puts the shape back with the text. Redo works out
  * of the same machinery: the undo transaction records its own before-state on
@@ -772,12 +694,10 @@ export const typeOnlyHereField = StateField.define<TypeOnlyHereState | undefined
  */
 export const sectionLinkHistory = invertedEffects.of((transaction) => {
 	const before = transaction.startState.field(sectionLinkField, false);
-	const holes = transaction.startState.field(linkHolesField, false) ?? [];
 	const passages = transaction.startState.field(sectionPassageField, false) ?? emptyPassages();
 	const linkEffect = transaction.effects.some(
 		(effect) =>
 			effect.is(setSectionLinkEffect) ||
-			effect.is(setLinkHolesEffect) ||
 			effect.is(replacePassageStateEffect) ||
 			effect.is(restoreSectionLinksEffect)
 	);
@@ -787,9 +707,7 @@ export const sectionLinkHistory = invertedEffects.of((transaction) => {
 	if (!transaction.docChanged && !linkEffect) {
 		return [];
 	}
-	return [
-		restoreSectionLinksEffect.of({ groups: [...groupsOf(before).values()], holes, passages })
-	];
+	return [restoreSectionLinksEffect.of({ groups: [...groupsOf(before).values()], passages })];
 });
 
 /** One member of a group: where its body is, and which parts of it are its own. */
@@ -955,7 +873,7 @@ function groupShape(
 			const source = members.find((member) => member.header === detached.header);
 			if (!source) continue;
 			const ordered = [source, ...members.filter((member) => member !== source)];
-			addDifference(ordered, ordered, detached, true);
+			addDifference(ordered, detached);
 		}
 	}
 	return members;
@@ -1248,26 +1166,6 @@ export function expandLinkedPerformerEdit(
 	return { edit: expanded, peersSkipped: skippedPeer, reached: reached.sort((a, b) => a - b) };
 }
 
-/** Body-relative runs put back into document coordinates. */
-function absoluteHoles(members: readonly MemberShape[]): TextRange[] {
-	return sortHoles(
-		members.flatMap((member) =>
-			member.holes.map((hole) => ({
-				from: member.body.from + hole.from,
-				to: member.body.from + hole.to
-			}))
-		)
-	);
-}
-
-/** Every hole outside these members, which another group's shape may still need. */
-function holesOutside(state: EditorState, members: readonly MemberShape[]): TextRange[] {
-	const holes = state.field(linkHolesField, false) ?? [];
-	return holes.filter(
-		(hole) => !members.some((member) => member.body.from <= hole.from && hole.to <= member.body.to)
-	);
-}
-
 /** What the mode says when it is switched, by its key or by the phone's scope bar. */
 export const SECTION_ONLY_ON =
 	'Editing only this section. Changes anywhere in it stay here until you turn this off.';
@@ -1488,10 +1386,7 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 				...leaving,
 				...(headers.length > 0 || leaving.length === 0
 					? [setSectionLinkEffect.of({ headers: [...headers] })]
-					: []),
-				setLinkHolesEffect.of(
-					holesOutside(view.state, groupShape(view.state, parsed, headers) ?? [])
-				)
+					: [])
 			]
 		});
 		return headers.length;
@@ -1500,31 +1395,17 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 	// `groupShape` decides for itself whether this set already has a shape worth
 	// honouring: a membership that is changing is aligned afresh, while a group
 	// answering only for its own differences keeps the intent it carries.
-	const members = groupShape(view.state, parsed, headers);
-	if (!members) {
+	const shaped = groupShape(view.state, parsed, headers);
+	if (!shaped) {
 		return 0;
 	}
 
-	const shaped = members.map((member) => ({ ...member, holes: [...member.holes] }));
-
-	// The answer about existing differences is resolved against the shape the
-	// card was showing, *before* a new one is added: inserting first would shift
-	// every index the user's ticks were given against, silently, and collapse the
-	// wrong difference.
 	const changes: TextEdit[] = [];
 	const reconnected: PassageMember[][] = [];
 	const keep = choice.keepDifferent;
-	const surviving: MemberShape[] = shaped.map((member) => ({ ...member, holes: [] }));
 	const count = shaped[0]?.holes.length ?? 0;
 	for (let index = 0; index < count; index += 1) {
-		const kept = keep?.[index] ?? true;
-		if (kept) {
-			shaped.forEach((member, position) => {
-				const hole = member.holes[index];
-				if (hole) surviving[position]?.holes.push(hole);
-			});
-			continue;
-		}
+		if (keep?.[index] ?? true) continue;
 		const text = winningWording(
 			view.state,
 			shaped,
@@ -1601,14 +1482,6 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 	changes.push(...fills);
 	changes.sort((left, right) => left.from - right.from);
 
-	// Translated against the shape as it stood, because that is the layout the
-	// selection's offsets were measured in; the run then joins the survivors and
-	// the effect carries it in the same pre-change coordinates every other run is
-	// carried in, so closing a neighbouring difference shifts it correctly.
-	if (choice.makeDifferent) {
-		addDifference(shaped, surviving, choice.makeDifferent);
-	}
-
 	// The header stops being selected, and that is load-bearing rather than
 	// tidiness: the card opened *because* the header was selected whole, and the
 	// selection survives the edit, so leaving it there would reopen the card the
@@ -1626,7 +1499,6 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
 		effects: [
 			...leaving,
 			setSectionLinkEffect.of({ headers: [...headers], refresh: choice.refreshConnections }),
-			setLinkHolesEffect.of([...holesOutside(view.state, shaped), ...absoluteHoles(surviving)]),
 			...reconnected.map((members) => reconnectPassageEffect.of(members)),
 			...(choice.makeDifferent
 				? [detachPassageEffect.of({ header: headers[0]!, ...choice.makeDifferent })]
@@ -1647,12 +1519,7 @@ export function linkSections(view: EditorView, choice: SectionLinkChoice): numbe
  * nearest difference in every copy, so "these five characters" means the same
  * five characters everywhere without a word of either copy being compared.
  */
-function addDifference(
-	members: MemberShape[],
-	into: MemberShape[],
-	span: TextRange,
-	allowEmpty = false
-): boolean {
+function addDifference(members: MemberShape[], span: TextRange): boolean {
 	const source = members[0];
 	if (!source) {
 		return false;
@@ -1661,7 +1528,7 @@ function addDifference(
 	if (
 		relative.from < 0 ||
 		relative.to > source.body.to - source.body.from ||
-		(allowEmpty ? relative.from > relative.to : relative.from >= relative.to) ||
+		relative.from > relative.to ||
 		holeContaining(source.holes, relative.from, relative.to) !== undefined
 	) {
 		return false;
@@ -1705,7 +1572,7 @@ function addDifference(
 		return false;
 	}
 	added.forEach((range, position) => {
-		const member = into[position];
+		const member = members[position];
 		if (!range || !member) return;
 		member.holes.push(range);
 		member.holes.sort((left, right) => left.from - right.from || left.to - right.to);
@@ -1918,7 +1785,7 @@ export function sectionLinkMirror(): Extension {
 					return [
 						transaction,
 						{
-							effects: restoreSectionLinksEffect.of({ ...recovered, holes: [] }),
+							effects: restoreSectionLinksEffect.of(recovered),
 							sequential: true
 						}
 					];

@@ -460,9 +460,9 @@ function renderPieces(pieces: readonly StyledPiece[]): RenderedLine {
  * so the naive edit replaces the physical line even where the only difference is
  * an opening and a closing tag around five characters in the middle of it. That
  * is not merely wasteful: an edit's range is read as a claim about what the user
- * wrote over, and two features downstream act on it. `carryHoles` in
- * `extensions/section-links.ts` keeps a divergent run that a change is
- * *contained* in and destroys one a change merely *overlaps*, so a whole-line
+ * wrote over, and two features downstream act on it. The section links keep a
+ * difference that a change is *contained* in and end one a change merely
+ * *overlaps*, so a whole-line
  * claim ends the difference and mirrors an ad-lib that exists in one chorus
  * only into every other copy. Line anchors map the same way.
  *

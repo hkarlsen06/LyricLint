@@ -24,7 +24,6 @@ import {
 	linkedEditSummary
 } from './extensions/linked-edit.js';
 import {
-	linkHolesField,
 	sectionLinkCompositionField,
 	sectionLinkField,
 	sectionLinkHistory,
@@ -69,7 +68,6 @@ function draft(text: string, verses = false) {
 			conversionState(envelope),
 			conversionScopeField,
 			sectionLinkField,
-			linkHolesField,
 			sectionPassageField,
 			sectionLinkCompositionField,
 			typeOnlyHereField,

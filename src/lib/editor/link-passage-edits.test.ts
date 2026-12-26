@@ -5,7 +5,6 @@ import { alignPassages, type PassageMember } from '#lib/core/link-passages.js';
 import type { TextEdit, TextRange } from '#lib/core/types.js';
 import {
 	applyOnlyHereAnnotation,
-	linkHolesField,
 	sectionLinkCompositionField,
 	sectionLinkField,
 	sectionLinkHistory,
@@ -767,7 +766,6 @@ function linkedChoruses(lines: string[]) {
 			history({ newGroupDelay: 0 }),
 			sectionLinkCompositionField,
 			sectionLinkField,
-			linkHolesField,
 			sectionPassageField,
 			typeOnlyHereField,
 			sectionLinkHistory,

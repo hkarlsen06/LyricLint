@@ -115,7 +115,6 @@ import {
 	isTypeOnlyHere,
 	linkDifferencesFor,
 	linkConnectionsFor,
-	linkHolesField,
 	linkSections as linkSectionsCommand,
 	sectionLinkDecorations,
 	sectionLinkField,
@@ -847,7 +846,6 @@ export function createLyricEditor(
 		// rename it needs the user's own edit, and the two cannot collide because
 		// one only ever reads a header and the other only ever reads a body.
 		sectionLinkField,
-		linkHolesField,
 		sectionPassageField,
 		sectionLinkCompositionField,
 		typeOnlyHereField,

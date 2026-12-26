@@ -64,9 +64,8 @@ interface BoundaryCase {
 	 * it was computed over.
 	 *
 	 * An edit's range is read downstream as a claim about what the user wrote
-	 * over: `carryHoles` in `extensions/section-links.ts` keeps a divergent run a
-	 * change is contained in and destroys one it merely overlaps, and line
-	 * anchors map the same way. A whole-line claim for two inserted tags
+	 * over: the section links keep a difference a change is contained in and end
+	 * one it merely overlaps, and line anchors map the same way. A whole-line claim for two inserted tags
 	 * therefore mirrored a one-copy ad-lib into every linked chorus. These are
 	 * the seeds `narrowEdit` leaves, and each is clamped so the selection stays
 	 * inside its own edit, which is why case three keeps the tail it does.
