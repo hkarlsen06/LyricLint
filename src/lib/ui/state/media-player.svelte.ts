@@ -38,21 +38,10 @@ export const nudgeSeconds = 2;
 
 /**
  * How far a cue may sit from the playhead and still be a step target, in
- * seconds.
- *
- * Stepping back to a cue replays the line it starts, which is exactly what a
- * transcriber wants while they are inside that line. But the nearest cue is not
- * always the current line's start: past the last timed line, or across an
- * untimed stretch between two timed ones, it can be twenty seconds off, and a
- * "previous line" that leaps that far is worse than the plain two-second nudge it
- * was meant to improve on. So a cue only counts as a step when the playhead is
- * within this reach of it; beyond that it is a distant marker rather than a line
- * the user is in, and the nudge is what is left, the same behaviour the timed
- * navigation already falls back to before the first cue and after the last.
- *
- * Ten seconds clears any sung line while staying well under the leap that
- * prompted this. A held phrase longer than that costs a couple of nudges to walk
- * back over, which is the safe direction to be wrong in.
+ * seconds. Stepping to a cue replays its line, but past the last timed line or
+ * across an untimed stretch the nearest cue can be 20s off, so beyond this reach
+ * the plain nudge applies, as it does before the first and after the last cue.
+ * 10s clears any sung line, and a longer held phrase costs extra nudges.
  */
 export const cueStepReach = 10;
 
@@ -79,23 +68,10 @@ export type MediaSourceKind = 'file' | 'youtube' | 'spotify' | 'apple';
 
 /**
  * Whether this source gets the panel's cover band, which carries the song's name
- * and its attribution.
- *
- * One answer for the two surfaces that would otherwise disagree: the panel
- * decides whether to draw the band, and the strip decides whether to name the
- * song itself. Two conditions for one hand-off is how a title ends up in both
- * rows or in neither.
- *
- * It is the *kind* rather than `player.artwork`, deliberately, and the two are
- * not the same question. This one is about ownership: a catalogue song's name
- * and mark belong to the band, so the strip must not draw them even while the
- * cover is still on its way; keyed on the picture, the strip would show both
- * for the length of the read and then hand them down, which reads as a glitch.
- * Whether the band has anything to draw *yet* is the band's own business, and
- * it draws nothing until its picture lands. Between the two, a song that has
- * just attached says nothing anywhere, which is the shorter wait.
- *
- * A file has no catalogue behind it, and a video has its own player in that slot.
+ * and its attribution. The panel and the strip share this answer. It keys on the
+ * kind, not `player.artwork`, so the strip never shows a catalogue song's name
+ * and then hands it to the band when the cover lands. A file has no catalogue
+ * behind it, and a video has its own player in that slot.
  */
 export function drawsCoverBand(kind: MediaSourceKind | undefined): boolean {
 	return kind === 'apple' || kind === 'spotify';
@@ -159,21 +135,17 @@ export interface MediaSourceEvents {
 	/**
 	 * Cover art for what is playing, where the source has any.
 	 *
-	 * Optional in practice rather than in the type: a source that has no picture
-	 * to offer simply never calls it, which is every source but Apple Music today.
-	 * It is on the transport rather than on that one source because a cover is a
-	 * fact about what is playing, and the panel that draws it should not have to
-	 * know which of four things is playing it.
+	 * Optional in practice rather than in the type: a source with no picture never
+	 * calls it. It is on the transport because a cover is a fact about what is
+	 * playing, and the panel that draws it should not have to know which of four
+	 * things is playing it.
 	 */
 	artworkChanged(url: string | undefined): void;
 	/**
 	 * What the catalogue knows about the song beyond its name, where it knows any.
 	 *
-	 * On the transport for the same reason the cover is: these are facts about
-	 * what is playing, and the panel listing them should not have to know which of
-	 * four things is playing it. Only Apple Music reports them today (YouTube has
-	 * no catalogue behind it, and Spotify's track read carries no writers or
-	 * label), so every other source simply never calls this.
+	 * On the transport for the same reason the cover is. A source with no catalogue
+	 * never calls this.
 	 */
 	detailsChanged(details: SongDetails | undefined): void;
 	started(): void;
@@ -340,7 +312,7 @@ export interface MediaPlayer {
 	/**
 	 * A cover for what is playing, where the source has one to give.
 	 *
-	 * Undefined for a local file, a video and a track, which is the honest answer
+	 * Undefined for a local file, which is the honest answer
 	 * rather than a placeholder: a band that drew an empty square whenever there
 	 * was no picture would cost the panel a third of its height to say nothing.
 	 */
@@ -348,7 +320,7 @@ export interface MediaPlayer {
 	/**
 	 * What the catalogue says about the song, where the source has a catalogue.
 	 *
-	 * Undefined for a file, a video and a track, on the same reasoning as the
+	 * Undefined for a file and a video, on the same reasoning as the
 	 * cover: a list of empty fields says less than no list at all.
 	 */
 	readonly songDetails: SongDetails | undefined;
@@ -640,17 +612,8 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	 * script, a sign-in and a queue), and even once it is, `play()` is a request
 	 * that buffers before it becomes sound.
 	 *
-	 * Every press in that gap used to be dropped: press play, get silence, press
-	 * again, and eventually one lands by luck. Holding the intent separately is
-	 * what fixes it, and one flag covers the whole gap rather than one per half;
-	 * an earlier version cleared as soon as `play()` was *issued*, which put the
-	 * Play glyph back on screen for the buffer and made a single press look like
-	 * three states.
-	 *
-	 * The YouTube bridge already solved its own half with a flag of this name that
-	 * it replays when its player arrives. Right behaviour, wrong place: it left
-	 * the identical gap open in the two sources written after it. Here it is once,
-	 * above all four.
+	 * So one intent flag covers both the attach and the buffer. Issuing `play()`
+	 * does not clear it; only `started`, `stopped` or a failure does.
 	 */
 	let wantPlaying = $state(false);
 	/** Whether a source is still being handed what it was told to load. */
@@ -671,14 +634,8 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 	let rewindOnResume = false;
 
 	/**
-	 * Tell the OS what is playing, so the lock screen is not the one surface here
-	 * that is wrong about it.
-	 *
-	 * `media-shortcuts.ts` registers the action handlers, which is why the media
-	 * buttons already work; nothing said what they were operating, so the notification
-	 * shade drew the page's title over a play state left wherever the last session
-	 * put it. The two halves are deliberately apart: a handler is a press, and
-	 * this is a fact that changes.
+	 * Tell the OS what is playing. `media-shortcuts.ts` registers the action
+	 * handlers, and the playing fact is published here.
 	 *
 	 * The metadata is rebuilt rather than patched, because `MediaMetadata` is a
 	 * snapshot rather than a live object. Everything is feature-detected and the
@@ -762,13 +719,8 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 				if (!live()) return;
 				playing = true;
 				heard = true;
-				// A source that is playing has outlived whatever it failed at. The
-				// error was only ever cleared by an attach or a detach, so one refused
-				// press (an expired token since refreshed, a device that came back)
-				// left the strip printing it over a track that was audibly running,
-				// with the scrubber replaced by that sentence for as long as the
-				// attachment lasted. It also armed `playIfAsked` to refuse the next
-				// queued press.
+				// A playing source has outlived its error. A stale one would replace the
+				// scrubber and make `playIfAsked` refuse the next press.
 				error = undefined;
 				publishSession();
 			},

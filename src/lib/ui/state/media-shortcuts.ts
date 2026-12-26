@@ -3,18 +3,11 @@ import { modalOwnsEscape } from '#lib/interaction/dismiss.js';
 import type { TransportAction } from './media-player.svelte.js';
 
 /**
- * The transport triad, bound to the window rather than to the editor.
+ * The transport triad, bound to the window rather than to the editor, so the
+ * tape can be paused wherever focus is (the scrubber, a chip, the draft name).
  *
- * It began as a CodeMirror keymap, which meant it only answered while the caret
- * was in the document, and the moment anything else had focus, a scrubber, a
- * severity chip, the draft's name, the tape could not be stopped. That is the
- * wrong half of the loop to serve. Transcribing is listen, pause, type, back up,
- * replay, and the pause is wanted most at exactly the moments the user has
- * stepped out of the text to deal with a finding.
- *
- * So there is one implementation and it lives here, and the editor no longer
- * knows these keys exist. Two implementations of one keystroke would double every
- * nudge the moment CodeMirror let the event bubble.
+ * This is the one implementation and the editor does not bind these keys: a
+ * second would double every nudge when CodeMirror let the event bubble.
  */
 
 /**
@@ -132,11 +125,8 @@ export function matchEscapeAction(event: TransportKeyEvent): TransportAction | u
 /**
  * The chord that starts a sync run and stops one: `Ctrl+Alt+S`.
  *
- * A run is driven from the keyboard (tap, take back, pause), and `Escape`,
- * which once ended one, plays and pauses there as it does everywhere else. So
- * leaving needs a key of its own, or the one thing a run cannot do without the
- * pointer is stop. It is the same chord both ways: the press that starts a run
- * is the press that ends it, like the strip's control it stands for.
+ * `Escape` plays and pauses in a run as everywhere else, so without a key of its
+ * own, stopping would need the pointer. The same chord starts and stops a run.
  *
  * In the `Ctrl+Alt` family beside the transport's universal fallback and the
  * editor's anchor pair, and bound here for the transport's own reason: a run
@@ -210,7 +200,7 @@ interface TransportShortcutOptions {
 	/**
 	 * Run the action, and say whether there was anything to run it on. False
 	 * leaves the keystroke alone: a control that is not on screen must not eat a
-	 * key press, which is the same rule the editor's own hook followed.
+	 * key press.
 	 */
 	transport: (action: TransportAction) => boolean;
 	/**

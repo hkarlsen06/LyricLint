@@ -6,28 +6,6 @@ import {
 	remoteSeekSettled
 } from './media-remote-policy.js';
 
-/**
- * How often a running YouTube playhead is read, in milliseconds.
- *
- * The IFrame API has no `timeupdate`. `getCurrentTime()` is a number the player
- * keeps up to date on its own side of the bridge, so the only way to watch a
- * playhead is to ask for it, four times a second, which is what a media
- * element's own `timeupdate` works out at and therefore what the write throttle
- * downstream was tuned against. Anything faster is a postMessage round trip per
- * frame for a readout nobody can read that fast.
- */
-/**
- * How far the player may be from where it was told to go before the transport
- * believes it, and how many polls it will wait for that.
- *
- * A seek across the bridge does not land by the time the next read happens, so
- * `getCurrentTime()` answers with the position the user just left. The source
- * therefore reports the *target* until the player catches up, because otherwise a
- * back-2 followed by a resume reads the pre-nudge time and moves four seconds,
- * which is the exact failure the local-file transport is written to avoid. The
- * poll cap is there so a seek the player ignored outright cannot leave the
- * readout stuck on a position nothing is playing from.
- */
 /** Google's IFrame API, narrowed to what the transport actually calls. */
 export interface YouTubePlayerLike {
 	playVideo(): void;

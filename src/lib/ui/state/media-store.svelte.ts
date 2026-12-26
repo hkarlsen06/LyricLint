@@ -280,9 +280,8 @@ export interface MediaStore {
 	 * Attach a track the user picked out of those results.
 	 *
 	 * Resolves to a message when the press was refused and to nothing when it
-	 * landed, exactly as `attachYouTube` does. It used to answer `undefined`
-	 * either way, so a press arriving while something else was still attaching
-	 * told the picker the track had been taken and let it close over nothing.
+	 * landed, exactly as `attachYouTube` does. A refusal must return its message,
+	 * or the picker closes over nothing.
 	 */
 	attachSpotifyTrack(trackId: string, name: string): Promise<string | undefined>;
 	/**
@@ -299,22 +298,11 @@ export interface MediaStore {
 	/**
 	 * Load and configure MusicKit ahead of the press that will sign in.
 	 *
-	 * A sign-in opens a pop-up, and a browser only allows one from a press it can
-	 * still see: Safari counts the activation from the press *itself*, so anything
-	 * awaited in front of `authorize()` spends it. Attaching used to await Apple's
-	 * ~600KB SDK and its `configure()` round trips first, which is several seconds
-	 * on a cold load, so by the time the sign-in was asked for, the press it
-	 * belonged to was long gone and the window was blocked every time.
-	 *
-	 * So the script is bought with an *earlier* press than the one that needs it.
-	 * Opening the audio dialog is that press, and it is still a press: this is
-	 * not the module-scope load that `youtubeAllowed` exists to prevent, and it is
-	 * not on a page the user has not touched. By the time a result is pressed the
-	 * instance is already there, `authorize()` runs in the same tick, and the
-	 * pop-up opens.
-	 *
-	 * Fire and forget, and deliberately silent: nothing is being attached yet, so
-	 * a failure here has nothing to report and the real press will report its own.
+	 * Safari needs `authorize()` in the press's own tick, so anything awaited in
+	 * front of it blocks the sign-in window. Opening the audio dialog is the
+	 * earlier press that loads MusicKit, and still a press: this is not the
+	 * module-scope load that `youtubeAllowed` exists to prevent. Fire and forget: the
+	 * real press reports any failure.
 	 */
 	prepareAppleMusic(): void;
 	/**
@@ -465,18 +453,8 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 	};
 
 	/**
-	 * A refusal, on both channels.
-	 *
-	 * `announce` reaches an `sr-only` live region and nothing else, so a sign-in
-	 * that could not start, a permission that was declined and a file that has
-	 * moved were all reported to a screen reader and to nobody else: the press
-	 * landed, the row did not change, and there was no sign anywhere that the
-	 * workbench had answered. The toast region is not a live region, so it is the
-	 * other half rather than a replacement, and either alone loses an audience, which
-	 * is the split `report` in `editor-session.svelte.ts` already makes.
-	 *
-	 * `NOTICE_TOAST_DURATION` because every one of these is a sentence the user has
-	 * never read, as against a confirmation of something they just did.
+	 * A refusal, on both channels: toasts are not a live region and `announce` is
+	 * `sr-only`, so either alone loses an audience.
 	 */
 	function report(message: string): void {
 		feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
@@ -597,16 +575,9 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 	/**
 	 * Write the file down, and the playhead it is being reopened at.
 	 *
-	 * The position is a **parameter** rather than a read of `pendingPosition`, and
-	 * that is the whole of a data-loss bug rather than a preference. Every caller
-	 * runs `adopt()` first, which claims the attachment and clears the pending
-	 * fields, so by the time this ran, the position a restored record had just
-	 * handed over was already gone and the record was rewritten without it. The
-	 * dedup in `flushPosition` then made sure nothing put it back, because `claim`
-	 * had recorded that number as the last one written. On Firefox and Safari
-	 * there is no picker API, so *every* reconnect takes the re-pick path: attach
-	 * the file again, close the tab without pressing play, and the playhead was
-	 * gone. The caller reads it before it adopts.
+	 * The position is a parameter because `adopt()` claims and clears the pending
+	 * fields first, so the caller reads it before adopting. Browsers with no file
+	 * picker always reconnect by picking again, through here.
 	 */
 	async function remember(
 		file: File,
@@ -632,13 +603,8 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 	}
 
 	/**
-	 * Drop every trace of what this draft was pointing at.
-	 *
-	 * One function rather than the same run of assignments written out at each of
-	 * the three call sites, because a source added later is a field added here,
-	 * and a field added to one of three hand-written copies and missed by the
-	 * other two is the failure mode that cost this codebase a whole synced song
-	 * once already.
+	 * Drop every trace of what this draft was pointing at. The one clearing list,
+	 * so a source added later cannot be missed at one call site.
 	 */
 	function forget(): void {
 		localRecord = null;
@@ -693,9 +659,6 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 
 	async function adoptTrack(trackId: string, name: string): Promise<void> {
 		const startAt = claim();
-		// A search result arrives already named; a pasted link arrives as its own
-		// URL, and that one waits for the catalogue rather than titling a draft
-		// after an address.
 		if (name !== provisionalTrackName(trackId)) deps.onTitleSuggestion?.(name);
 		currentTrackId = trackId;
 		const track: TrackAttachment = { trackId, name };
@@ -705,9 +668,6 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 
 	async function adoptSong(songId: string, name: string): Promise<void> {
 		const startAt = claim();
-		// A search result arrives already named; a pasted link arrives as its own
-		// URL, and that one waits for the catalogue rather than titling a draft
-		// after an address.
 		if (name !== provisionalSongName(songId)) deps.onTitleSuggestion?.(name);
 		currentSongId = songId;
 		const song: SongAttachment = { songId, name };
@@ -716,24 +676,12 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 	}
 
 	/**
-	 * What a re-attachment of the source this draft was already pointing at owes
-	 * the record it is about to overwrite.
+	 * What re-attaching the source this draft already has pending must keep: its
+	 * name and playhead (a sign-in round trip returns with only the link).
 	 *
-	 * Three paths land on a remote source the draft already has pending: a Spotify
-	 * sign-in round trip, which comes back through `attachSpotify` with only the
-	 * link in hand; the same link pasted into the picker over a pending row; and a
-	 * search result that happens to be the pending song. Each rewrote the record
-	 * with the provisional URL name and no position at all, so a sign-in that
-	 * landed cost the draft its title and its playhead, silently, and the next
-	 * session opened `open.spotify.com/track/…` at 0:00.
-	 *
-	 * Read **before** `adopt*`, which claims the attachment and clears both. That
-	 * is the same order (and the same data loss) `remember`'s position parameter
-	 * is documented for.
-	 *
-	 * Gated on the id rather than on the pending source alone: a pending file's
-	 * name is not this track's, and a different track's playhead is worse than
-	 * none.
+	 * Read before `adopt*`, which claims the attachment and clears both. Gated on
+	 * the id: a pending file's name is not this track's, and a different track's
+	 * playhead is worse than none.
 	 */
 	function resumedAttachment(pendingId: string | undefined, id: string): ResumedAttachment {
 		if (pendingId !== id) return {};
@@ -934,13 +882,8 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 
 			const parsed = parseSpotifyTrackId(trimmed);
 			if ('trackId' in parsed) {
-				// Which of `attachSpotify`'s two silent outcomes this was, decided
-				// before the call because afterwards there is nothing left to read: a
-				// press made while signed out leaves for the authorize screen, and
-				// `undefined` means "the link was taken" for the attach and "the page
-				// is departing" for the redirect. Mapped to an empty result set, the
-				// picker rendered `No matches on Spotify.` over a valid track link for
-				// the whole of the navigation.
+				// A redirect and an attach both answer `undefined`, so which one this is
+				// gets decided before the call.
 				const redirecting = !spotifyAuth.signedIn();
 				const message = await store.attachSpotify(trimmed);
 				if (message !== undefined) return { error: message };
@@ -1081,13 +1024,6 @@ export function createMediaStore(deps: MediaStoreDependencies): MediaStore {
 			if (message !== undefined) report(message);
 		},
 
-		/**
-		 * Spend the user's gesture on the remembered handle.
-		 *
-		 * `requestPermission` is why this may only be called from a real press: the
-		 * browser drops the prompt on the floor otherwise, and the draft would look
-		 * as though its audio had simply vanished.
-		 */
 		clipboardSource() {
 			const name = (player.attached ? player.name : undefined) ?? pendingName;
 			const carry = (kind: ClipboardMediaSource['kind'], id: string): ClipboardMediaSource =>
