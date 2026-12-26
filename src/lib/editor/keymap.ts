@@ -134,7 +134,7 @@ export function requestSectionLink(view: EditorView, callbacks: LyricEditorCallb
 	if (!target) {
 		return refuse(
 			callbacks,
-			'Put the cursor in a section with a header to link it to matching lyrics, or select words you want to change only there.'
+			'Put the cursor in a section with a header to link it to matching lyrics.'
 		);
 	}
 	callbacks.onSectionLinkRequest?.({

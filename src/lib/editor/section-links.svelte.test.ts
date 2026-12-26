@@ -1427,7 +1427,7 @@ describe('opening Linking from the editor', () => {
 		handle.requestSectionLink?.();
 
 		expect(announcements).toEqual([
-			'Put the cursor in a section with a header to link it to matching lyrics, or select words you want to change only there.'
+			'Put the cursor in a section with a header to link it to matching lyrics.'
 		]);
 		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 	});
