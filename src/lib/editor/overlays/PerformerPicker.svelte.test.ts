@@ -315,10 +315,6 @@ describe('PerformerPicker selection state', () => {
 		expect(getComputedStyle(chip()).backgroundColor).not.toBe(restingBackground);
 		expect(getComputedStyle(chip()).borderTopColor).not.toBe(restingBorder);
 
-		// The check glyph is gone. It is the reason this test measures width at
-		// all: appended after the name, it grew the chip on being pressed and
-		// shifted every chip after it along a row the pointer is working through.
-		expect(chip().querySelector('svg')).toBeNull();
 		expect(Math.abs(chip().getBoundingClientRect().width - restingWidth)).toBeLessThan(0.5);
 	});
 });

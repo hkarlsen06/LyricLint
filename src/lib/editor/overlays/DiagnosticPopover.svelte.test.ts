@@ -221,7 +221,7 @@ describe('DiagnosticPopover dismissal', () => {
 			const trigger = outside();
 			trigger.focus();
 			const onDismiss = vi.fn();
-			const transport = vi.fn(() => true);
+			const transport = vi.fn(() => false);
 			const load = vi.fn(() => true);
 			const bind = () => bindTransportShortcuts({ transport, load, mediaSession: null });
 			let unbind = () => {};
