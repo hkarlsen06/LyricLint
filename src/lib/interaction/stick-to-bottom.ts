@@ -58,8 +58,6 @@ const TOUCH_DEADZONE = 4;
 interface StickToBottom {
 	/** Attach to the scrolling element itself, not to its content. */
 	readonly attach: Attachment<HTMLElement>;
-	/** Whether the transcript is currently following its own foot. */
-	readonly pinned: boolean;
 	/** Re-pin and go to the foot now, for a gesture that asked to be there. */
 	pin(): void;
 }
@@ -144,9 +142,6 @@ export function stickToBottom(): StickToBottom {
 
 	return {
 		attach,
-		get pinned() {
-			return pinned;
-		},
 		pin(): void {
 			pinned = true;
 			if (port) toBottom(port);

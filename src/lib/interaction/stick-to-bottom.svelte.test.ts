@@ -64,9 +64,8 @@ async function pinnedPort(lines = 20) {
 
 describe('stickToBottom', () => {
 	it('follows the foot as the transcript grows', async () => {
-		const { node, follow } = await pinnedPort();
+		const { node } = await pinnedPort();
 
-		expect(follow.pinned).toBe(true);
 		expect(distanceFromBottom(node)).toBe(0);
 
 		grow(node, 10);
@@ -76,20 +75,17 @@ describe('stickToBottom', () => {
 	});
 
 	it('stops following once the reader scrolls up, and does not haul them back', async () => {
-		const { node, follow } = await pinnedPort();
+		const { node } = await pinnedPort();
 		const port = node;
 
 		wheelUp(port, 300);
 		port.dispatchEvent(new Event('scroll'));
 		const readingAt = port.scrollTop;
 
-		expect(follow.pinned).toBe(false);
-
 		// The stream carries on underneath them.
 		grow(port, 10);
 		await frames();
 
-		expect(follow.pinned).toBe(false);
 		expect(port.scrollTop).toBe(readingAt);
 	});
 
@@ -100,27 +96,24 @@ describe('stickToBottom', () => {
 	 * was pinned, eating the reader's scroll with nothing to show for it.
 	 */
 	it('gives up the pin on the wheel itself, before the scroll event arrives', async () => {
-		const { node, follow } = await pinnedPort();
+		const { node } = await pinnedPort();
 
 		wheelUp(node, 300);
 		const readingAt = node.scrollTop;
 		grow(node, 10);
 		await frames();
 
-		expect(follow.pinned).toBe(false);
 		expect(node.scrollTop).toBe(readingAt);
 	});
 
 	it('takes the pin back when the reader returns to the foot', async () => {
-		const { node, follow } = await pinnedPort();
+		const { node } = await pinnedPort();
 
 		wheelUp(node, 300);
 		node.dispatchEvent(new Event('scroll'));
-		expect(follow.pinned).toBe(false);
 
 		node.scrollTop = node.scrollHeight;
 		node.dispatchEvent(new Event('scroll'));
-		expect(follow.pinned).toBe(true);
 
 		grow(node, 10);
 		await frames();
@@ -134,13 +127,12 @@ describe('stickToBottom', () => {
 	 * the threshold would unpin the follow in the middle of its own answer.
 	 */
 	it('is not unpinned by an answer that outgrows the threshold in one chunk', async () => {
-		const { node, follow } = await pinnedPort();
+		const { node } = await pinnedPort();
 
 		grow(node, 20);
 		node.dispatchEvent(new Event('scroll'));
 		await frames();
 
-		expect(follow.pinned).toBe(true);
 		expect(distanceFromBottom(node)).toBe(0);
 	});
 
@@ -149,11 +141,12 @@ describe('stickToBottom', () => {
 
 		wheelUp(node, 300);
 		node.dispatchEvent(new Event('scroll'));
-		expect(follow.pinned).toBe(false);
 
 		follow.pin();
 
-		expect(follow.pinned).toBe(true);
+		expect(distanceFromBottom(node)).toBe(0);
+		grow(node, 10);
+		await frames();
 		expect(distanceFromBottom(node)).toBe(0);
 	});
 

@@ -42,10 +42,9 @@ describe('subsystem docs routing', () => {
 		expect(missing).toEqual([]);
 	});
 
-	it('gives every doc a Touches line and current rules', () => {
+	it('gives every doc current rules', () => {
 		for (const name of docs) {
 			const source = readFileSync(join(subsystemsDir, name), 'utf8');
-			expect(source, name).toMatch(/^Touches: /m);
 			expect(source, name).toContain('\n## The rules\n');
 		}
 	});

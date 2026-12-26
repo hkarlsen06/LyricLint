@@ -31,14 +31,6 @@ declare global {
 		/** Public Turnstile widget key used by the rules assistant. */
 		readonly PUBLIC_TURNSTILE_SITE_KEY?: string;
 	}
-
-	namespace App {
-		// interface Error {}
-		// interface Locals {}
-		// interface PageData {}
-		// interface PageState {}
-		// interface Platform {}
-	}
 }
 
 export {};
