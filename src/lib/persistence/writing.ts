@@ -42,22 +42,11 @@ export function newWriting(profile: ProfileId): DraftWriting {
 }
 
 function authored(profile: ProfileId, text?: string, base?: string): AuthoredWriting {
-	const copy = <Profile extends ProfileId>(target: Profile): ExportCopy<Profile> | undefined =>
-		text === undefined
-			? undefined
-			: base === undefined
-				? { profile: target, text }
-				: { profile: target, text, base };
-	if (profile === 'genius') {
-		const state: AuthoredWriting = { schema: 1, phase: 'writing', profile };
-		const output = copy('musixmatch');
-		if (output) state.export = output;
-		return state;
-	}
-	const state: AuthoredWriting = { schema: 1, phase: 'writing', profile };
-	const output = copy('genius');
-	if (output) state.export = output;
-	return state;
+	if (text === undefined) return { schema: 1, phase: 'writing', profile };
+	const edited: Omit<ExportCopy, 'profile'> = base === undefined ? { text } : { text, base };
+	return profile === 'genius'
+		? { schema: 1, phase: 'writing', profile, export: { profile: 'musixmatch', ...edited } }
+		: { schema: 1, phase: 'writing', profile, export: { profile: 'genius', ...edited } };
 }
 
 /** Legacy drafts keep the representation that was saved, never a creation preference. */
