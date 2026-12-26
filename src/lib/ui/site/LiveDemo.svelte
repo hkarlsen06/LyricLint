@@ -371,9 +371,8 @@
 		// travel to and no live region to speak into.
 		onDiagnosticActivate: () => {},
 		onAnnouncement: () => {},
-		// The ghost row is off in this pane (see `sectionGhosts` below), but the
-		// keyboard path to the picker is not, and a control that does nothing when
-		// pressed is worse than a screenshot. It stays wired.
+		// The keyboard path reaches the picker, and a control that does nothing
+		// when pressed is worse than a screenshot, so it stays wired.
 		createSectionHeaderEdit: ({ range, headerName, ordinal, numberedHeaderTerms }) => {
 			const result = insertSectionHeader({
 				revision: snapshot.revision,
@@ -493,14 +492,7 @@
 		{#if !editorReady}
 			<pre class="site-demo__fallback">{text}</pre>
 		{/if}
-		<!-- No `+ Add section header` row. In the workbench it costs one row of a
-		     document the reader can scroll; here the editor is a fixed box a few
-		     lines tall and the row was a quarter of it, above the verse it was
-		     meant to introduce. The sample loses nothing by it: what is wrong with
-		     its header is `section.header-prose`, and that fix rewrites the line
-		     itself, on the line, where the reader is already looking.
-
-		     And no window-level `Mod-F`. The workbench claims that press because
+		<!-- No window-level `Mod-F`. The workbench claims that press because
 		     the editor is what the window is for; here it is one figure in an
 		     article, and claiming it would take find-in-page away from the whole
 		     page for a four-line verse. -->
@@ -511,7 +503,6 @@
 			{context}
 			{callbacks}
 			bind:handle
-			sectionGhosts={false}
 			autoHeight
 			windowFind={false}
 			onready={() => (editorReady = true)}

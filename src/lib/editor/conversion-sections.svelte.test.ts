@@ -25,7 +25,6 @@ function mount(text: string, width: number, switchToMusixmatch = true) {
 	const announce = vi.fn();
 	const editor = createLyricEditor(host, {
 		initialText: text,
-		sectionGhosts: false,
 		context: { language: 'en', performers: [], ruleSetVersion: 'test' },
 		callbacks: {
 			onSnapshot: vi.fn(),
@@ -504,7 +503,6 @@ describe('link controls on a section rule', () => {
 		document.body.append(host);
 		const editor = createLyricEditor(host, {
 			initialText: SONG,
-			sectionGhosts: false,
 			context: { language: 'en', performers: [], ruleSetVersion: 'test' },
 			callbacks: {
 				onSnapshot: vi.fn(),

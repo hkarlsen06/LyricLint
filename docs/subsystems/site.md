@@ -106,7 +106,7 @@ Touches: `src/routes/(site)/+page.svelte`, `src/routes/(site)/+layout.svelte`,
   chrome whose height must equal the workbench toolbar's (pinned in `e2e/lyriclint.spec.ts`)
   and whose gutter is the prose gutter. The nav is chrome and does not underline.
   `theme-color` and the top of the page are one decision (`theme-color.test.ts`).
-- The demo editor is as tall as its verse: `autoHeight` + `sectionGhosts={false}`; the host
+- The demo editor is as tall as its verse: `autoHeight`; the host
   owns no size and paints nothing; the prerendered stand-in must be the shape the editor
   will be; `autoHeightTheme` wins specificity via `&.cm-editor`.
 - The wordmark is one rig driven by `--wm-open` alone (a registered `@property`); nothing

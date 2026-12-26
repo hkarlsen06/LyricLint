@@ -60,13 +60,9 @@
 	<code>[Chorus]</code>. A blank line ends one section and starts the next.
 </p>
 
-<p>There are three ways to add a header:</p>
+<p>There are two ways to add a header:</p>
 
 <ul>
-	<li>
-		After a blank line, the new section shows a <strong>+ Add section header</strong> row above its first
-		line. Press it.
-	</li>
 	<li>
 		Put the cursor in the section and press <Keys combo="Mod-Shift-h" />, or press the
 		<code>[+]</code> <strong>Section header</strong> button in the editor's action bar.

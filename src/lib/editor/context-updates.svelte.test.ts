@@ -12,7 +12,6 @@ import { editorRevisionField, setComposingEffect } from './extensions/editor-sta
 import { lintDecorationField } from './extensions/lint-decorations.js';
 import { markupDimField } from './extensions/markup-dim.js';
 import { performerDecorationField } from './extensions/performer-decorations.js';
-import { sectionGhostField } from './extensions/section-ghosts.js';
 
 const text = '[Verse: Avery, <i>Blair</i>]\nA <i>song</i>\n\nChorus\nAnother line';
 const cleanups: (() => void)[] = [];
@@ -79,8 +78,7 @@ function shown(state: EditorState) {
 	const sets = {
 		lint: state.field(lintDecorationField).decorations,
 		performer: state.field(performerDecorationField).decorations,
-		dim: state.field(markupDimField),
-		ghost: state.field(sectionGhostField)
+		dim: state.field(markupDimField)
 	};
 	for (const [kind, set] of Object.entries(sets)) {
 		set.between(0, state.doc.length, (from, to, { spec }) => {
@@ -97,7 +95,7 @@ function shown(state: EditorState) {
 function drawn(view: EditorView) {
 	return [
 		...view.contentDOM.querySelectorAll(
-			'.ll-diagnostic-range, .ll-diagnostic-badge, .ll-performer-highlight, .ll-syntax-dim, .ll-section-ghost'
+			'.ll-diagnostic-range, .ll-diagnostic-badge, .ll-performer-highlight, .ll-syntax-dim'
 		)
 	].map(
 		(element) => `${element.className}|${element.getAttribute('style')}|${element.textContent}`
@@ -124,20 +122,6 @@ afterEach(() => {
 });
 
 describe('editor context updates', () => {
-	it('keeps performer and syntax decoration when an ignored finding reveals a section helper', () => {
-		const { instance, context } = mount();
-		const previous = instance.view.state;
-		expect(previous.field(sectionGhostField).size).toBe(0);
-		instance.updateContext({ ...context, diagnostics: { revision: 0, items: [] } });
-		const current = instance.view.state;
-
-		expect(current.field(performerDecorationField)).toBe(previous.field(performerDecorationField));
-		expect(current.field(markupDimField)).toBe(previous.field(markupDimField));
-		expect(current.field(lintDecorationField).diagnostics).toEqual([]);
-		expect(current.field(sectionGhostField).size).toBe(1);
-		expect(current.doc.toString()).toBe(text);
-	});
-
 	it('updates performer colors without rebuilding syntax or diagnostic decoration', () => {
 		const { instance, context } = mount();
 		const previous = instance.view.state;
@@ -250,13 +234,11 @@ describe('editor context updates', () => {
 			underline.dispatchEvent(new MouseEvent('mousemove', rest));
 			underline.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		}
-		view.dom.querySelector<HTMLElement>('.ll-section-ghost-button')!.click();
 		await new Promise((resolve) => setTimeout(resolve, 200));
 
 		expect(callbacks.onDiagnosticActivate).not.toHaveBeenCalled();
 		expect(callbacks.onDiagnosticHover).not.toHaveBeenCalled();
 		expect(callbacks.onDiagnosticReviewRequest).not.toHaveBeenCalled();
-		expect(callbacks.onSectionHeaderRequest).not.toHaveBeenCalled();
 	});
 
 	it('drops a rest on an underline that an edit interrupts', async () => {

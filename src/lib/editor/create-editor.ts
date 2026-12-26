@@ -104,11 +104,6 @@ import {
 	setVoiceGroupsEffect
 } from './extensions/performer-decorations.js';
 import {
-	sectionGhostField,
-	sectionGhostTheme,
-	setHeaderlessSectionsEffect
-} from './extensions/section-ghosts.js';
-import {
 	applyOnlyHereAnnotation,
 	canTypeOnlyHere,
 	expandLinkedPerformerEdit,
@@ -197,13 +192,6 @@ export interface CreateLyricEditorOptions {
 	context: EditorDisplayContext;
 	callbacks: LyricEditorCallbacks;
 	onSelectionAnchor?: (anchor: SelectionAnchor | undefined) => void;
-	/**
-	 * Whether a headerless section offers its `+ Add section header` row. On by
-	 * default for standalone editors. The workbench uses its persistent Section
-	 * action instead.
-	 * The fixed-height landing demo also omits these rows.
-	 */
-	sectionGhosts?: boolean;
 	/**
 	 * Whether the pane is as tall as its document and grows as the document does.
 	 * Off by default: the workbench's editor fills the column it was given and
@@ -733,11 +721,6 @@ export function createLyricEditor(
 		preparedText
 	);
 
-	// The field and its theme are one decision, so they are gated by one value:
-	// a pane that does not draw the row has nothing to style, and leaving half
-	// the pair behind is how a "disabled" feature keeps a foothold in the DOM.
-	const sectionGhosts = options.sectionGhosts ?? true;
-
 	// Held rather than passed inline, because the tap is reachable two ways (the
 	// `Space` binding inside the extension, and the transport's control through
 	// the handle below), and both have to be the same command over the same
@@ -889,14 +872,12 @@ export function createLyricEditor(
 		performerDecorationField,
 		lintDecorationField,
 		diagnosticRangeHoverHandler(),
-		...(sectionGhosts ? [sectionGhostField] : []),
 		markupDimField,
 		highlightActiveLine(),
 		highlightActiveLineGutter(),
 		caretLayer(),
 		performerDecorationTheme,
 		lintDecorationTheme,
-		...(sectionGhosts ? [sectionGhostTheme] : []),
 		markupDimTheme,
 		invisibleMarksTheme,
 		fixPreviewTheme,
@@ -1175,16 +1156,6 @@ export function createLyricEditor(
 			);
 		}
 		if (parsedChanged) effects.push(setMarkupDocumentEffect.of(parsed));
-		// Ignoring a prose-header finding can reveal the headerless helper without
-		// changing any source markup, so these two displays have separate inputs.
-		if (parsedChanged || diagnosticsChanged) {
-			effects.push(
-				setHeaderlessSectionsEffect.of({
-					parsed,
-					diagnostics: context.diagnostics?.items ?? []
-				})
-			);
-		}
 		return effects;
 	}
 

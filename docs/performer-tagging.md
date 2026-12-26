@@ -14,13 +14,7 @@ A joint group counts as one differentiation. For example, `A`, `B`, and `A & B` 
 
 One Enter creates a lyric line. An empty line creates a section boundary.
 
-When a blank line creates a headerless section, show a non-document ghost row above its first lyric line:
-
-```text
-+ Add section header
-```
-
-Activating it opens a searchable section picker:
+The Section command opens a searchable section picker:
 
 - Results come from the draft's selected lyric language.
 - Headers follow a fixed typical song progression, with more common section types first when

@@ -402,8 +402,6 @@ export interface EditorPaneProps {
 	/** Startup import or construction failed; the parent can replace its loading surface. */
 	onerror?: (error: Error) => void;
 	ondestroyed?: () => void;
-	/** See `CreateLyricEditorOptions.sectionGhosts`. Defaults to on. */
-	sectionGhosts?: boolean;
 	/** See `CreateLyricEditorOptions.autoHeight`. Defaults to off. */
 	autoHeight?: boolean;
 	/** See `CreateLyricEditorOptions.windowFind`. Defaults to on. */

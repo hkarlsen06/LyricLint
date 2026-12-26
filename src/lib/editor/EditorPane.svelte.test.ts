@@ -52,7 +52,6 @@ async function mountEditor(options?: {
 	revision?: number;
 	displayContext?: EditorDisplayContext;
 	editorCallbacks?: LyricEditorCallbacks;
-	sectionGhosts?: boolean;
 	autoHeight?: boolean;
 	windowFind?: boolean;
 }): Promise<{ handle: EditorHandle; editorCallbacks: LyricEditorCallbacks }> {
@@ -65,7 +64,6 @@ async function mountEditor(options?: {
 			initialRevision: options?.revision,
 			context: options?.displayContext ?? context(),
 			callbacks: editorCallbacks,
-			sectionGhosts: options?.sectionGhosts,
 			autoHeight: options?.autoHeight,
 			windowFind: options?.windowFind,
 			onready: (readyHandle: EditorHandle) => {
@@ -529,9 +527,6 @@ describe('EditorPane', () => {
 		await new Promise((resolve) => window.setTimeout(resolve, 50));
 		expect(handle.getSnapshot()).toMatchObject({ text: nextText, composing: true });
 		expect(document.querySelector('.ll-performer-gutter-marker')).not.toBeNull();
-		await expect
-			.element(page.getByRole('button', { name: '+ Add section header' }))
-			.not.toBeInTheDocument();
 
 		textbox.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '´' }));
 		await new Promise((resolve) => window.setTimeout(resolve, 20));
@@ -539,7 +534,6 @@ describe('EditorPane', () => {
 		await new Promise((resolve) => window.setTimeout(resolve, 50));
 
 		expect(document.querySelector('.ll-performer-gutter-marker')).not.toBeNull();
-		await expect.element(page.getByRole('button', { name: '+ Add section header' })).toBeVisible();
 		expect(handle.getSnapshot().text).toBe(nextText);
 	});
 
@@ -580,8 +574,7 @@ describe('EditorPane', () => {
 				'.ll-fix-preview-insert',
 				'.ll-diagnostic-range',
 				'.ll-performer-gutter-marker',
-				'.ll-syntax-dim',
-				'.ll-section-ghost-button'
+				'.ll-syntax-dim'
 			]) {
 				expect(
 					host.querySelector(selector),
@@ -604,8 +597,7 @@ describe('EditorPane', () => {
 				'.ll-fix-preview-insert',
 				'.ll-diagnostic-range',
 				'.ll-performer-gutter-marker',
-				'.ll-syntax-dim',
-				'.ll-section-ghost-button'
+				'.ll-syntax-dim'
 			]) {
 				expect(host.querySelector(selector), `lost ${selector} during composition`).not.toBeNull();
 			}
@@ -2572,32 +2564,6 @@ describe('EditorPane', () => {
 		});
 	});
 
-	it('does not offer a second header above a prose header awaiting its formatting fix', async () => {
-		const text = 'Verse 1:\nA lyric line';
-		const parsed = parseDocument(text);
-		await mountEditor({
-			text,
-			displayContext: context({
-				parsed,
-				diagnostics: {
-					revision: 0,
-					items: [
-						testDiagnostic({
-							ruleId: 'section.header-prose',
-							from: 0,
-							to: 'Verse 1:'.length,
-							message: 'Write this section header as [Verse 1].'
-						})
-					]
-				}
-			})
-		});
-
-		await expect
-			.element(page.getByRole('button', { name: '+ Add section header' }))
-			.not.toBeInTheDocument();
-	});
-
 	// Also the landing page's demo: a pane in an article rather than a column to
 	// fill, so it is as tall as its verse and grows when one is typed into it. The
 	// assertions are computed styles because that is where the whole feature lives:
@@ -2672,22 +2638,6 @@ describe('EditorPane', () => {
 		expect(page.getByRole('dialog', { name: 'Diagnostic details' }).query()).toBeNull();
 	});
 
-	// The landing page's demo mounts this way: a fixed box a few lines tall, where
-	// the row costs a quarter of what there is to show. Absent from the document,
-	// not painted over: a hidden control is still a control.
-	it('omits the ghost row when the pane does not offer section ghosts', async () => {
-		const { handle } = await mountEditor({ text: 'A lyric line', sectionGhosts: false });
-
-		await expect
-			.element(page.getByRole('button', { name: '+ Add section header' }))
-			.not.toBeInTheDocument();
-		expect(document.querySelector('.ll-section-ghost')).toBeNull();
-		// The keyboard path is untouched, so the picker is still reachable.
-		handle.focus();
-		handle.requestSectionHeader?.();
-		await expect.element(page.getByRole('dialog', { name: 'Add section header' })).toBeVisible();
-	});
-
 	it('keeps song order and positional numbering between a verse and refrain', async () => {
 		const createSectionHeaderEdit = vi.fn();
 		const languagePack = {
@@ -2705,13 +2655,17 @@ describe('EditorPane', () => {
 			sourceIds: [],
 			reviewed: true
 		};
-		await mountEditor({
-			text: '[Vers 1]\nVerse line\n\nBuild line\n\n[Refreng]\nChorus line\n\n[Vers 2]\nLater verse',
+		const text =
+			'[Vers 1]\nVerse line\n\nBuild line\n\n[Refreng]\nChorus line\n\n[Vers 2]\nLater verse';
+		const { handle } = await mountEditor({
+			text,
 			displayContext: context({ language: 'no', languagePack }),
 			editorCallbacks: { ...callbacks(), createSectionHeaderEdit }
 		});
 
-		await userEvent.click(page.getByRole('button', { name: '+ Add section header' }));
+		const caret = text.indexOf('Build line');
+		handle.setSelection({ anchor: caret, head: caret });
+		handle.requestSectionHeader?.();
 		await expect.element(page.getByRole('dialog', { name: 'Add section header' })).toBeVisible();
 
 		expect(
@@ -2734,13 +2688,17 @@ describe('EditorPane', () => {
 
 	it('opens the header picker on the header of an identically worded section', async () => {
 		const createSectionHeaderEdit = vi.fn(() => undefined);
-		await mountEditor({
-			text: '[Verse 1]\nVerse line\n\n[Chorus]\nHold on tight\nCarry me home\n\n[Verse 2]\nLater verse\n\nHold on tight\nCarry me home',
+		const text =
+			'[Verse 1]\nVerse line\n\n[Chorus]\nHold on tight\nCarry me home\n\n[Verse 2]\nLater verse\n\nHold on tight\nCarry me home';
+		const { handle } = await mountEditor({
+			text,
 			displayContext: context({ languagePack: englishLanguagePack }),
 			editorCallbacks: { ...callbacks(), createSectionHeaderEdit }
 		});
 
-		await userEvent.click(page.getByRole('button', { name: '+ Add section header' }));
+		const caret = text.lastIndexOf('Hold on tight');
+		handle.setSelection({ anchor: caret, head: caret });
+		handle.requestSectionHeader?.();
 		await expect.element(page.getByRole('dialog', { name: 'Add section header' })).toBeVisible();
 
 		await expect

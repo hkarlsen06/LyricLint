@@ -79,9 +79,7 @@ Touches: `src/lib/editor/clipboard-metadata.ts`,
   empty section.
   Literal bracket lines, including nameless headers and headers authored as Musixmatch lyrics,
   keep ordinary lyric-row geometry; their brackets inherit the lyric face.
-  Coarse-pointer rows retain the control touch floor. The workbench's persistent Section action
-  replaces in-document headerless helper rows, which would otherwise appear only in Genius.
-  `conversion.svelte.test.ts`, `conversion-identities.svelte.test.ts`,
+  Coarse-pointer rows retain the control touch floor.   `conversion.svelte.test.ts`, `conversion-identities.svelte.test.ts`,
   `conversion-history.svelte.test.ts` cover internal switching, undo, native typing, selection
   and scrolled passage continuity. `e2e/profile-workbench.spec.ts` covers fixed primaries,
   independent export, source history, reload and native typing through the application UI.

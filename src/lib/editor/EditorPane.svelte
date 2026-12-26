@@ -84,7 +84,6 @@
 		onready,
 		onerror,
 		ondestroyed,
-		sectionGhosts = true,
 		autoHeight = false,
 		windowFind = true,
 		diagnosticsInPanel = false
@@ -1004,7 +1003,6 @@
 					// is built when the view is created, and the window listener is bound
 					// with it, so none of these is something a pane can change without
 					// remounting.
-					sectionGhosts,
 					autoHeight,
 					windowFind,
 					onSelectionAnchor(anchor) {
