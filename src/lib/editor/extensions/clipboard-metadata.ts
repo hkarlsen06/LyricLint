@@ -1,5 +1,5 @@
 // Rules: docs/subsystems/editor.md. Read it before changing this file, and update it with any behavior change.
-import type { EditorState, Extension } from '@codemirror/state';
+import type { EditorState, Extension, StateEffect } from '@codemirror/state';
 import { isolateHistory } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { isSectionHeaderLine, parseDocument } from '#lib/core/parser.js';
@@ -37,6 +37,7 @@ import {
 	setConversionStateEffect,
 	type ConversionState
 } from './conversion-effects.js';
+import type { ReconciledDocument } from '#lib/conversion/model.js';
 import { sliceDocument, pasteDocument } from '#lib/conversion/clipboard.js';
 import { importDocument } from '#lib/conversion/import.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
@@ -630,6 +631,21 @@ export function applyClipboardReview(view: EditorView): Outcome {
 	return applyPendingReview(view, pending);
 }
 
+/** The document state and records a paste leaves behind, as one set of effects. */
+function projectionEffects(
+	current: ConversionState,
+	{ document, projection }: ReconciledDocument
+): StateEffect<unknown>[] {
+	return [
+		setConversionStateEffect.of({
+			envelope: { ...current.envelope, model: document, projectionText: projection.text },
+			projection
+		}),
+		setLineAnchorsEffect.of(projection.lineAnchors),
+		setSectionLinksEffect.of(projection.sectionLinks)
+	];
+}
+
 function applyPendingReview(view: EditorView, pending: PendingClipboardReview): Outcome {
 	if (view.state.readOnly || view.composing)
 		return { ok: false, message: 'Finish the current edit before applying copied details.' };
@@ -655,19 +671,7 @@ function applyPendingReview(view: EditorView, pending: PendingClipboardReview): 
 	view.dispatch({
 		changes: pasted.value.changes,
 		selection: { anchor: pending.from + insert.length },
-		effects: [
-			setConversionStateEffect.of({
-				envelope: {
-					...current.envelope,
-					model: pasted.value.document,
-					projectionText: pasted.value.projection.text
-				},
-				projection: pasted.value.projection
-			}),
-			setLineAnchorsEffect.of(pasted.value.projection.lineAnchors),
-			setSectionLinksEffect.of(pasted.value.projection.sectionLinks),
-			setClipboardReviewEffect.of(undefined)
-		],
+		effects: [...projectionEffects(current, pasted.value), setClipboardReviewEffect.of(undefined)],
 		annotations: [
 			profileProjection.of(true),
 			pastedSectionMetadata.of(true),
@@ -784,18 +788,7 @@ function claimPaste(event: ClipboardEvent, view: EditorView): boolean {
 				view.dispatch({
 					changes: pasted.value.changes,
 					selection: { anchor: from + text.length },
-					effects: [
-						setConversionStateEffect.of({
-							envelope: {
-								...current.envelope,
-								model: pasted.value.document,
-								projectionText: pasted.value.projection.text
-							},
-							projection: pasted.value.projection
-						}),
-						setLineAnchorsEffect.of(pasted.value.projection.lineAnchors),
-						setSectionLinksEffect.of(pasted.value.projection.sectionLinks)
-					],
+					effects: projectionEffects(current, pasted.value),
 					annotations: [profileProjection.of(true), pastedSectionMetadata.of(true)],
 					scrollIntoView: true,
 					userEvent: 'input.paste'
