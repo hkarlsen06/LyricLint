@@ -8,28 +8,6 @@ import {
 	remoteSeekSettled
 } from './media-remote-policy.js';
 
-/**
- * How often a running Spotify playhead is read, in milliseconds.
- *
- * The same 250ms the YouTube source polls at, and for the same reason: there is
- * no `timeupdate`, but with one difference worth knowing: `getCurrentState()`
- * is answered by the SDK inside this tab, not by Spotify's servers. It is not a
- * Web API call and it is not rate limited, so this poll costs nothing on the
- * network. That is the whole argument for driving playback through the Web
- * Playback SDK rather than the Connect API, whose `GET /me/player` would cap out
- * at around one read a second and make every line anchor sloppier than the file
- * source's.
- */
-
-/**
- * How long the SDK script has to answer before the load is called a failure.
- *
- * The same twenty seconds the YouTube loader allows, and for the same reason:
- * a script that never runs (an extension blocking it, a content policy, a
- * stalled CDN) otherwise leaves this promise pending for the life of the page,
- * and every `finally` behind it with it. `attachSpotifyTrack` clears `busy` in
- * one of those, so a hung script does not cost a track, it costs the picker.
- */
 const webApi = 'https://api.spotify.com/v1';
 const sdkScriptUrl = 'https://sdk.scdn.co/spotify-player.js';
 
@@ -66,9 +44,6 @@ export interface SpotifyPlayerEventMap {
 	account_error: { message?: string };
 	playback_error: { message?: string };
 }
-
-/** Whatever one of those events carries, for a stub that emits any of them. */
-export type SpotifyPlayerEvent = SpotifyPlayerEventMap[keyof SpotifyPlayerEventMap];
 
 /** Spotify's player, narrowed to what the transport actually calls. */
 export interface SpotifyPlayerLike {
@@ -263,18 +238,6 @@ export type SpotifySearchOutcome =
 	| { error: string }
 	/** The page is on its way to Spotify's authorize screen; render nothing. */
 	| { signingIn: true };
-
-/**
- * How many results a dialog can show without becoming a list to scroll.
- *
- * A transcriber knows which song they are transcribing, so the right answer is
- * near the top or the query was wrong. Twenty rows would turn one question into
- * a browsing session inside a modal.
- *
- * It is also under a ceiling now: the February 2026 changes capped `limit` at
- * **10** for development-mode apps, down from 50, and dropped the default to 5.
- * Raising this past 10 is a 400, not a longer list.
- */
 
 /**
  * Find a track by name, so nobody has to go and fetch a link.
