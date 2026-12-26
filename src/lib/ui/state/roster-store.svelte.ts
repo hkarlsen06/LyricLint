@@ -25,7 +25,6 @@ export interface RosterMergeSuggestion {
 	targetId: string;
 	sourceName: string;
 	targetName: string;
-	reason: 'case' | 'normalized-key' | 'alias';
 }
 
 export function cloneRoster(roster: readonly PerformerRecord[]): PerformerRecord[] {
@@ -164,11 +163,7 @@ export function createRosterStore(deps: RosterStoreDependencies): RosterStore {
 						sourceId: source.id,
 						targetId: target.id,
 						sourceName: source.displayName,
-						targetName: target.displayName,
-						reason:
-							source.displayName.toLocaleLowerCase() === target.displayName.toLocaleLowerCase()
-								? 'case'
-								: 'normalized-key'
+						targetName: target.displayName
 					};
 					suggestions.set(`${suggestion.sourceId}:${suggestion.targetId}`, suggestion);
 				}
@@ -184,8 +179,7 @@ export function createRosterStore(deps: RosterStoreDependencies): RosterStore {
 					sourceId: source.id,
 					targetId: target.id,
 					sourceName: source.displayName,
-					targetName: target.displayName,
-					reason: imported.reason
+					targetName: target.displayName
 				};
 				suggestions.set(`${suggestion.sourceId}:${suggestion.targetId}`, suggestion);
 			}
@@ -197,20 +191,11 @@ export function createRosterStore(deps: RosterStoreDependencies): RosterStore {
 		},
 		importFromSnapshot(snapshot) {
 			const extraction = extractCompletePerformers(snapshot.parsed, performers);
-			importSuggestions = extraction.suggestions.map((suggestion) => ({
-				...suggestion,
-				importedRange: { ...suggestion.importedRange }
-			}));
+			importSuggestions = extraction.suggestions;
 
-			// Extraction used to answer a styled slot with no header entry by
-			// minting a real `Unresolved voice N` performer, an identity for a
-			// voice whose whole point is having none, and a pressable stranger in
-			// every picker. The state is derived now, but drafts saved while the
-			// minting ran still carry the records, so the same moment that created
-			// them retires them: an exact-named placeholder no existing header
-			// references is the artifact and nothing else. One a header genuinely
-			// names stays referenced even beside incomplete legend markup,
-			// and one the user renamed no longer matches the name.
+			// Older drafts can still carry minted `Unresolved voice N` performers.
+			// Retire exact-named ones no header references, even one with incomplete
+			// legend markup (so the whole parse is read). A renamed one no longer matches.
 			const referencedIds = new SvelteSet(
 				headerNameAtoms(snapshot.parsed, [...performers, ...extraction.rosterAdditions]).flatMap(
 					(atom) => (atom.performerId ? [atom.performerId] : [])

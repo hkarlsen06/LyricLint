@@ -2831,7 +2831,7 @@ describe('workbench performer imports', () => {
 
 		expect(controller.performers.map((entry) => entry.displayName)).toEqual(['Avery', 'avery']);
 		expect(controller.rosterSuggestions).toEqual([
-			expect.objectContaining({ sourceName: 'avery', targetName: 'Avery', reason: 'case' })
+			expect.objectContaining({ sourceName: 'avery', targetName: 'Avery' })
 		]);
 		// One user action (the paste) coalesces into exactly one toast whose
 		// single Undo reverts the whole imported batch.

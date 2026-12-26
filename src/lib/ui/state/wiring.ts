@@ -104,10 +104,6 @@ export function projectionPolicyContext(
 	return context;
 }
 
-export function projectionLanguageRanges(snapshot: EditorSnapshot): RuleContext['languageRanges'] {
-	return projectionPolicyContext(snapshot).languageRanges;
-}
-
 /**
  * Whether a sync run has anything left to time.
  *
@@ -131,22 +127,6 @@ export function everyLyricLineTimed(
 	return stampable > 0;
 }
 
-/**
- * Whether a sync run has timed lines to skip past.
- *
- * The song this is for was synced once and then edited (a long line split in
- * two, in several places), so it is timed everywhere except the new lines, and
- * a run walking towards the next one re-listens through whole verses that are
- * already right. The skip is meaningful exactly when the first untimed lyric
- * line at or after the caret has a *timed* lyric line between it and the caret:
- * that predecessor is where the jump lands, and if it is the caret's own line
- * the next tap is already aimed at the gap and there is nothing to skip.
- *
- * This mirrors the editor's own `lyricSyncSkipTarget` off values the shell
- * already holds, the same arrangement `everyLyricLineTimed` has with
- * `runStart`, because the strip draws the control from the shell's state, and
- * a handle asked inside a derived would never be re-asked.
- */
 /**
  * Whether the selection names lines a sync run could be scoped to.
  *
@@ -176,6 +156,12 @@ export function selectionCoversLyricLine(
 	return false;
 }
 
+/**
+ * Whether a sync run has timed lines to skip past: only when a timed lyric line
+ * lies strictly after the caret's line and before the first untimed one. Mirrors
+ * the editor's `lyricSyncSkipTarget` from values the shell holds, because a
+ * handle asked inside a derived is never re-asked.
+ */
 export function timedLinesSkippable(
 	text: string,
 	anchors: readonly LineAnchor[],
@@ -228,36 +214,13 @@ export function buildRuleContext(
 }
 
 /**
- * Whether one document change is somebody typing, as opposed to text arriving
- * whole.
+ * Whether one change is somebody typing, as against text arriving whole, which
+ * is what holds a `document`-tier finding back.
  *
- * This is what holds a `document`-tier finding back, and it has to separate two
- * things a snapshot cannot tell apart on its own. Opening a draft, pasting a
- * transcription, and applying a bulk fix all deliver a
- * finished document in one change: the shape findings are right immediately and
- * waiting on them would read as the linter being slow. Typing delivers it a
- * character at a time, and the shape is wrong the whole way down.
- *
- * The signal is the size of the *changed span*, not the length delta, and that
- * distinction is the bug it was written to fix. `Fix all 2 · Replace with '`
- * over two curly apostrophes rewrites two characters in different verses for a
- * net delta of zero, so a length comparison called the loudest bulk press in the
- * application "typing" and blinked every shape finding off the panel for a
- * second and a half, the exact churn this whole mechanism exists to remove.
- * Comparing from both ends catches it: the span between the common prefix and
- * the common suffix covers both edits.
- *
- * Two characters rather than one, so an IME commit, a bracket auto-close and a
- * `\r\n` all count as typing.
- *
- * **It is the fallback, not the whole answer.** A change dispatched as one
- * complete edit says so on the snapshot (`EditorSnapshot.atomic`, off
- * `dispatchAtomicEdit`'s own `input.atomic` annotation), because the case this
- * function cannot ever get right is a single-occurrence fix: `Dont` → `Don't`
- * inserts one character at the caret and is indistinguishable from typing one
- * there. What is left for this to judge is the changes nobody dispatched
- * (keystrokes, pastes, drops), where the size of the change is genuinely all
- * there is to go on.
+ * It measures the changed span, not the length delta: a two-place replace has a
+ * delta of zero. Two characters covers an IME commit, auto-close and `\r\n`.
+ * Only for changes nobody dispatched: a single-character fix looks like typing,
+ * so dispatched ones say so on `EditorSnapshot.atomic`.
  */
 export function isTypingChange(previousText: string, nextText: string): boolean {
 	if (previousText === nextText) return false;
@@ -288,33 +251,14 @@ interface EditorStateFilter {
 }
 
 /**
- * Adjust one revision's findings for editor state the rules cannot see.
+ * Adjust one revision's findings for editor state the rules cannot see: where the
+ * caret is, which sections are linked, and whether the document is still being
+ * typed. Applied here rather than in `RuleContext` because the lint is memoized
+ * on the document, and linking changes no text.
  *
- * Rules run against a parsed document and nothing else, so three facts never
- * reach them: where the caret is, which sections are linked, and whether the
- * document is still being typed. All three are applied here rather than passed
- * into `RuleContext`, because this runs on every snapshot while the lint itself
- * is memoized on the document, and a link made or taken off changes no text, so a
- * suggestion that outlived the press that answered it would sit there until the
- * next keystroke.
- *
- * The last of the three is `settlesOn`, and it is the reason this function is
- * worth its cost. A rule sees a document mid-composition as a finished one, so
- * most of the catalog spends the keystrokes between two words asserting things
- * the next keystroke refutes. Measured over one short verse typed a character at
- * a time, 21 cards appeared and 16 of them were doomed: `[` is an unbalanced
- * bracket for eight keystrokes, `thoug` is one edit from `though`, and a song
- * has one distinct verse until the second one is written.
- *
- * **Deferral is a statement about a document being written, not about where the
- * caret is parked.** Only `caret` waits on the caret alone; `line` wants the
- * caret *and* live typing, because a caret at rest is not a line being composed.
- * Reading it the other way cost two real findings: the landing page's demo seeds
- * a collapsed caret at offset 0 and never moves it, so the `section.header-prose`
- * the page's own copy names went permanently undrawn; and a transcriber who
- * types the last line of a song and stops leaves the caret there forever, which
- * hid that line's findings from the panel *and* from the `Fix N automatically`
- * batch, which plans over what is visible.
+ * Rules see half-typed text as finished, hence `settlesOn`. Only `caret` waits on
+ * a resting caret alone. `line` also needs live typing, or a parked caret hides
+ * findings from the panel and the fix batch.
  */
 export function filterForEditorState(
 	snapshot: EditorSnapshot,
@@ -323,9 +267,7 @@ export function filterForEditorState(
 	options: EditorStateFilter = {}
 ): Diagnostic[] {
 	const settled = options.settled ?? true;
-	// One left-to-right pass rather than `lineNumberAt` per position, which is an
-	// O(offset) walk: this asks about nearly every finding and every linked
-	// section, on every keystroke and every caret move.
+	// One pass: `lineNumberAt` per diagnostic is O(offset) on every keystroke.
 	const lineAt = lineNumberLookup(snapshot.text);
 	const kept = dropLinkedRepeats(diagnostics, sectionLinks, lineAt);
 	if (settled && kept.every((diagnostic) => (diagnostic.settlesOn ?? 'line') !== 'caret')) {
@@ -609,8 +551,7 @@ export function orderPerformersByAppearance(
 	return [...performers].sort((left, right) => {
 		const leftSeen = firstSeen.get(left.id) ?? Number.POSITIVE_INFINITY;
 		const rightSeen = firstSeen.get(right.id) ?? Number.POSITIVE_INFINITY;
-		if (leftSeen !== rightSeen) return leftSeen - rightSeen;
-		return performers.indexOf(left) - performers.indexOf(right);
+		return leftSeen === rightSeen ? 0 : leftSeen - rightSeen;
 	});
 }
 
