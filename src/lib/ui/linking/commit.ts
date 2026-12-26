@@ -1,4 +1,5 @@
 // Rules: docs/subsystems/section-links.md.
+import { compareLines } from '#lib/diagnostics/fix-receipt.js';
 import type { WorkbenchController } from '../state/workbench.svelte.js';
 import type { ReviewPlan } from './review.js';
 
@@ -9,33 +10,9 @@ import type { ReviewPlan } from './review.js';
  * the line it starts on, which is where the writer goes to look at it.
  */
 export function changedLineStarts(before: string, after: string): number[] {
-	const left = before.split('\n');
-	const right = after.split('\n');
-	let head = 0;
-	while (head < left.length && head < right.length && left[head] === right[head]) head += 1;
-	let tail = 0;
-	while (
-		tail < left.length - head &&
-		tail < right.length - head &&
-		left[left.length - 1 - tail] === right[right.length - 1 - tail]
-	) {
-		tail += 1;
-	}
-	const a = left.slice(head, left.length - tail);
-	const b = right.slice(head, right.length - tail);
+	const { head, a, b, drops } = compareLines(before, after);
 	if (b.length === 0) return [];
-	// Lyrics are a few hundred lines at most; past that, one run is still true.
-	if (a.length * b.length > 250_000) return [head + 1];
-	const width = b.length + 1;
-	const table = new Uint16Array((a.length + 1) * width);
-	for (let i = a.length - 1; i >= 0; i -= 1) {
-		for (let j = b.length - 1; j >= 0; j -= 1) {
-			table[i * width + j] =
-				a[i] === b[j]
-					? table[(i + 1) * width + j + 1]! + 1
-					: Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
-		}
-	}
+	if (!drops) return [head + 1];
 	const starts: number[] = [];
 	let i = 0;
 	let j = 0;
@@ -45,7 +22,7 @@ export function changedLineStarts(before: string, after: string): number[] {
 			i += 1;
 			j += 1;
 			inRun = false;
-		} else if (i < a.length && table[(i + 1) * width + j]! >= table[i * width + j + 1]!) {
+		} else if (i < a.length && drops(i, j)) {
 			i += 1;
 		} else {
 			if (!inRun) starts.push(head + j + 1);

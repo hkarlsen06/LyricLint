@@ -15,14 +15,18 @@ export interface FixReceipt {
 	from: FixOrigin;
 }
 
-/**
- * Every 1-based line of `after` that reads differently from `before`.
- *
- * Read from the two texts and not from the edit, because a fix inside a linked
- * section is mirrored into its copies, and those lines changed too. A line
- * that was removed is reported as the line now standing where it was.
- */
-export function changedLines(before: string, after: string): number[] {
+interface LineComparison {
+	/** How many lines the two texts start with in common. */
+	head: number;
+	/** The differing middle of each text. */
+	a: string[];
+	b: string[];
+	/** Whether the shortest rewrite drops `a[i]` before it adds `b[j]`. */
+	drops: ((i: number, j: number) => boolean) | undefined;
+}
+
+/** Trim what two texts share at both ends, and align what is left line by line. */
+export function compareLines(before: string, after: string): LineComparison {
 	const left = before.split('\n');
 	const right = after.split('\n');
 	let head = 0;
@@ -37,10 +41,8 @@ export function changedLines(before: string, after: string): number[] {
 	}
 	const a = left.slice(head, left.length - tail);
 	const b = right.slice(head, right.length - tail);
-	if (a.length === 0 && b.length === 0) return [];
-	const at = (index: number) => Math.min(head + index + 1, right.length);
-	// Lyrics are a few hundred lines at most; past that, where it starts is still true.
-	if (a.length * b.length > 250_000) return [at(0)];
+	// Lyrics are a few hundred lines at most; past that, only where the change starts is told.
+	if (a.length * b.length > 250_000) return { head, a, b, drops: undefined };
 	const width = b.length + 1;
 	const table = new Uint16Array((a.length + 1) * width);
 	for (let i = a.length - 1; i >= 0; i -= 1) {
@@ -51,6 +53,27 @@ export function changedLines(before: string, after: string): number[] {
 					: Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
 		}
 	}
+	return {
+		head,
+		a,
+		b,
+		drops: (i, j) => table[(i + 1) * width + j]! >= table[i * width + j + 1]!
+	};
+}
+
+/**
+ * Every 1-based line of `after` that reads differently from `before`.
+ *
+ * Read from the two texts and not from the edit, because a fix inside a linked
+ * section is mirrored into its copies, and those lines changed too. A line
+ * that was removed is reported as the line now standing where it was.
+ */
+export function changedLines(before: string, after: string): number[] {
+	const { head, a, b, drops } = compareLines(before, after);
+	if (a.length === 0 && b.length === 0) return [];
+	const lineCount = after.split('\n').length;
+	const at = (index: number) => Math.min(head + index + 1, lineCount);
+	if (!drops) return [at(0)];
 	const lines = new Set<number>();
 	let i = 0;
 	let j = 0;
@@ -58,10 +81,7 @@ export function changedLines(before: string, after: string): number[] {
 		if (i < a.length && j < b.length && a[i] === b[j]) {
 			i += 1;
 			j += 1;
-		} else if (
-			i < a.length &&
-			(j >= b.length || table[(i + 1) * width + j]! >= table[i * width + j + 1]!)
-		) {
+		} else if (i < a.length && (j >= b.length || drops(i, j))) {
 			// A line that left. If one arrives in its place, that is the same line
 			// rewritten and is counted once.
 			lines.add(at(j));
