@@ -12,29 +12,10 @@ import { legacyReferenceDestination } from './src/lib/reference/legacy-redirects
 import { legacyWorkbenchDestination } from './src/lib/workbench-redirect.js';
 
 /**
- * The port both local servers listen on.
- *
- * `vite dev` defaults to 5173 and `vite preview` to 4173, which makes the built
- * site a different origin than the one it was developed on, and this
- * application has two things registered against an exact origin. Spotify
- * matches a redirect URI as a whole string, so a sign-in from the preview
- * server comes back `INVALID_CLIENT: Invalid redirect URI`; MusicKit keeps its
- * user token per origin, so checking a build means signing into Apple Music
- * again. Neither is a failure the port is an obvious suspect for.
- *
- * The port is the only half that needs settling. The scheme follows on its own,
- * because Vite resolves every preview option it shares with the dev server as
- * `preview?.x ?? server.x`, so a `bun run certs` pair reaches `preview` without
- * being named there, and the two are genuinely one origin rather than two that
- * merely agree about a number.
- *
- * Which is worth knowing before trusting a green e2e run on a machine that has
- * made certs: `playwright.config.ts` drives `bun run preview` with an
- * `http://127.0.0.1` base URL, and inherited TLS is what that would run into.
- *
- * One constant rather than a number in each block, so the two cannot drift
- * apart the next time either is touched. Vite falls forward to the next free
- * port when one server is already up, since `strictPort` is left off.
+ * One port for dev and preview: the Spotify redirect URI is matched as a whole
+ * string and MusicKit tokens are kept per origin. Preview also inherits
+ * `server.https`, which breaks Playwright's `http://127.0.0.1` base URL on a
+ * machine with certs. Only dev falls forward when the port is taken.
  */
 const DEV_PORT = 5173;
 
@@ -201,22 +182,9 @@ export default defineConfig(({ mode }) => ({
 		fs: { allow: ['services/rules-assistant/generated'] }
 	},
 	/**
-	 * Serve the built site the way the dev server serves the source: on the dev
-	 * port, on every interface.
-	 *
-	 * `vite preview` binds loopback alone and says so (`Network: use --host to
-	 * expose`), so Caddy on the VPS, which forwards `dev.lyriclint.com` over the
-	 * tailnet address, met a refused connection and a preview build could only be
-	 * opened on the machine that ran it. `host: true` is what the dev script's own
-	 * `--host` flag does, and it belongs here rather than in that script because a
-	 * flag on one command cannot reach the other: Vite resolves `preview.host` as
-	 * `preview?.host ?? server.host`, and `server.host` is unset in this file
-	 * precisely because dev takes it from the CLI.
-	 *
-	 * `allowedHosts` and `https` are deliberately *not* repeated. That same `??`
-	 * fallback already hands preview both, so the proxied Host header is accepted
-	 * and a `bun run certs` pair is picked up without either being named twice,
-	 * and a second copy is one that drifts.
+	 * `host: true` because Caddy reaches preview over the tailnet, and the dev
+	 * script's `--host` flag does not carry over. `allowedHosts` and `https` are
+	 * inherited from `server`; do not copy them here.
 	 */
 	preview: {
 		port: DEV_PORT,
@@ -477,17 +445,8 @@ export default defineConfig(({ mode }) => ({
 	test: {
 		expect: { requireAssertions: true },
 		/**
-		 * Pin the Spotify client id for the suite, so the tests never depend on an
-		 * untracked file.
-		 *
-		 * The deployed build leaves `PUBLIC_SPOTIFY_CLIENT_ID` unset, since Spotify's
-		 * allowlist makes the feature unofferable to strangers, see
-		 * `spotifyClientId`, and a developer on that allowlist sets it in
-		 * `.env.local`. Vitest loads `.env.local` too, which meant the picker's
-		 * tests quietly passed on the machine that had one and failed on a fresh
-		 * checkout. What the suite is testing is the section's behaviour when it is
-		 * configured, so it says so here rather than inheriting whatever the
-		 * developer happens to have.
+		 * Pin the Spotify client id so picker tests exercise the configured section and
+		 * never depend on a developer's untracked env files.
 		 */
 		env: {
 			PUBLIC_SPOTIFY_CLIENT_ID: 'test-client-id',
@@ -540,44 +499,14 @@ export default defineConfig(({ mode }) => ({
 						]
 					},
 					/**
-					 * A ceiling on how many test files are in a browser at once. It is a
-					 * ceiling rather than a repair, and the measurements are recorded here
-					 * because the reasoning that first proposed it was wrong twice.
-					 *
-					 * The guess was that Vitest sizes its pool from the CPU count, so eight
-					 * cores would mean eight Chromium instances at a few hundred MB each, and
-					 * that an 8-core / 15GiB box would swap and report it as a timeout on a
-					 * different file each run, a memory ceiling wearing the costume of a
-					 * race. Both halves were wrong. The original browser project launched
-					 * one Chromium and reused a bounded pool of pages across test files.
-					 * Input isolation now adds separate browser instances above; this cap
-					 * applies within each instance, not across all of them.
-					 *
-					 * Measured on this repo, 122 files and 1520 tests: the whole suite runs
-					 * in ~30s and peaks at 6.8GB of 15GiB with zero swap, capped or not.
-					 * So the cap currently costs nothing and prevents nothing.
-					 *
-					 * It stays because the file count only goes up and the failure it guards
-					 * against is the expensive kind to diagnose, but re-measure before
-					 * believing any of the above. These are one machine's numbers, and a
-					 * suite with slower individual files would saturate a pool this one
-					 * leaves idle.
-					 *
-					 * The `server` project is uncapped in CI: its 85 files are the bulk of the
-					 * run and a node worker is cheap enough to have one per core.
+					 * A safeguard on test files per browser instance, each of which reuses a pool of
+					 * pages. When measured it cost and prevented nothing, so re-measure before
+					 * trusting it.
 					 */
 					maxWorkers: 4,
 					/**
-					 * Vitest refuses two projects that disagree about `maxWorkers` while
-					 * sharing a group, because a group is what it sizes a pool for, so the
-					 * cap above is only expressible if these two run in separate groups.
-					 * The node project takes group 0 and this one group 1.
-					 *
-					 * Running second is the right half of that anyway: the 85 node files
-					 * finish in about six seconds and are where a broken rule or transform
-					 * shows up, so putting them first is the faster failure. It also hands
-					 * the browsers a machine the node pool has already let go of, which is
-					 * the memory argument the cap is making, for free.
+					 * Vitest refuses differing `maxWorkers` within one group. The node project is
+					 * group 0, so it fails faster and frees its memory before the browsers start.
 					 */
 					sequence: { groupOrder: 1 },
 					// Loads the token stylesheet so computed-style assertions see the
@@ -591,7 +520,6 @@ export default defineConfig(({ mode }) => ({
 				extends: './vite.config.ts',
 				test: {
 					name: 'server',
-					environment: 'node',
 					// Group 0, so these run before the browser project; see the note on
 					// `sequence.groupOrder` there. CI gets one worker per core, because a node
 					// worker is cheap and these files are the bulk of the run. A developer's
