@@ -746,6 +746,27 @@ export function createAssistantState(deps: AssistantDeps) {
 			.find((action) => action.id === id && action.status === 'pending');
 	}
 
+	async function decideDraftRead(decision: DraftAccessDecision): Promise<void> {
+		const bridge = draftBridge;
+		const assistantMessageId = toolSession?.assistantMessageId;
+		if (!bridge || !assistantMessageId || toolSession?.phase !== 'awaiting-permission') return;
+		if (!scopeMatches(currentMessage(assistantMessageId))) {
+			interruptToolSessionForDraftChange();
+			return;
+		}
+		const scope = scopeFor(bridge);
+		await writeAccess(bridge.draftId(), decision);
+		if (draftBridge !== bridge || scope !== scopeFor(draftBridge)) return;
+		if (decision === 'granted') await patchMessage(assistantMessageId, { draftScope: scope });
+		bridgeGeneration += 1;
+		draftAccessState = decision;
+		await updateLatestTurn(assistantMessageId, (calls) =>
+			calls.map((call) =>
+				call.name === 'read_scribe' && !call.outcome ? { ...call, outcome: decision } : call
+			)
+		);
+	}
+
 	async function settleProposal(
 		id: string,
 		status: 'applied' | 'rejected' | 'failed',
@@ -1035,46 +1056,9 @@ export function createAssistantState(deps: AssistantDeps) {
 			};
 		},
 
-		async allowDraftRead(): Promise<void> {
-			const bridge = draftBridge;
-			const assistantMessageId = toolSession?.assistantMessageId;
-			if (!bridge || !assistantMessageId || toolSession?.phase !== 'awaiting-permission') return;
-			if (!scopeMatches(currentMessage(assistantMessageId))) {
-				interruptToolSessionForDraftChange();
-				return;
-			}
-			const scope = scopeFor(bridge);
-			await writeAccess(bridge.draftId(), 'granted');
-			if (draftBridge !== bridge || scope !== scopeFor(draftBridge)) return;
-			await patchMessage(assistantMessageId, { draftScope: scope });
-			bridgeGeneration += 1;
-			draftAccessState = 'granted';
-			await updateLatestTurn(assistantMessageId, (calls) =>
-				calls.map((call) =>
-					call.name === 'read_scribe' && !call.outcome ? { ...call, outcome: 'granted' } : call
-				)
-			);
-		},
+		allowDraftRead: () => decideDraftRead('granted'),
 
-		async denyDraftRead(): Promise<void> {
-			const bridge = draftBridge;
-			const assistantMessageId = toolSession?.assistantMessageId;
-			if (!bridge || !assistantMessageId || toolSession?.phase !== 'awaiting-permission') return;
-			if (!scopeMatches(currentMessage(assistantMessageId))) {
-				interruptToolSessionForDraftChange();
-				return;
-			}
-			const scope = scopeFor(bridge);
-			await writeAccess(bridge.draftId(), 'denied');
-			if (draftBridge !== bridge || scope !== scopeFor(draftBridge)) return;
-			bridgeGeneration += 1;
-			draftAccessState = 'denied';
-			await updateLatestTurn(assistantMessageId, (calls) =>
-				calls.map((call) =>
-					call.name === 'read_scribe' && !call.outcome ? { ...call, outcome: 'denied' } : call
-				)
-			);
-		},
+		denyDraftRead: () => decideDraftRead('denied'),
 
 		async approveProposal(id: string): Promise<void> {
 			const bridge = draftBridge;
