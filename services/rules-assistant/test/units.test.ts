@@ -110,14 +110,12 @@ describe('proposal validation', () => {
 					id: 'insert-practice-lyrics',
 					anchor: { exact: '', before: '', after: '', line: 1 },
 					replacement: '[Verse]\nAn original lyric',
-					note: 'Insert the practice lyrics.'
+					note: 'Insert the practice lyrics.',
+					applyTo: 'linked_sections'
 				}
 			]
 		});
 		expect(parsed.success).toBe(true);
-		if (parsed.success) {
-			expect(parsed.data.proposals[0]?.applyTo).toBe('linked_sections');
-		}
 	});
 
 	it('accepts an explicit edit confined to the addressed linked copy', () => {
@@ -1120,7 +1118,8 @@ describe('provider response extraction', () => {
 						id: 'p',
 						anchor: { exact: 'a', before: '', after: '', line: 1 },
 						replacement: 'x'.repeat(MAX_TOOL_ARGUMENT_CHARS + 1),
-						note: ''
+						note: '',
+						applyTo: 'linked_sections'
 					}
 				]
 			}
