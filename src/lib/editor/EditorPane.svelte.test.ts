@@ -440,51 +440,55 @@ describe('EditorPane', () => {
 
 	it('suppresses selection UI and diagnostic refresh during IME composition', async () => {
 		const editorCallbacks = callbacks();
-		const screen = await render(EditorPane, {
-			props: {
-				initialText: '日本語',
-				initialSelection: { anchor: 0, head: 3 },
-				context: context({ performers: performers() }),
-				callbacks: editorCallbacks
-			}
-		});
+		const props = {
+			initialText: '[Verse]\n日本語',
+			context: context({ performers: performers() }),
+			callbacks: editorCallbacks
+		};
+		const screen = await render(EditorPane, { props });
 		await expect.element(page.getByRole('textbox', { name: 'Lyrics editor' })).toBeVisible();
 		const content = document.querySelector<HTMLElement>('.cm-content');
-		if (!content) {
+		const view = content && EditorView.findFromDOM(content);
+		if (!content || !view) {
 			throw new Error('Missing CodeMirror content element.');
 		}
+		// The selection a drag or double-click makes: the only kind that opens the picker.
+		const selectWithPointer = () =>
+			view.dispatch({ selection: { anchor: 8, head: 11 }, userEvent: 'select.pointer' });
 		content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: 'に' }));
+		selectWithPointer();
 
 		const pendingDiagnostic: Diagnostic = {
 			ruleId: 'ime-rule',
 			severity: 'error',
-			from: 0,
-			to: 1,
+			from: 8,
+			to: 9,
 			message: 'Incomplete composition',
 			explanation: 'Must not appear during composition.',
 			sourceIds: []
 		};
 		await screen.rerender({
-			initialText: '日本語',
-			initialSelection: { anchor: 0, head: 3 },
+			...props,
 			context: context({
 				performers: performers(),
 				diagnostics: { revision: 0, items: [pendingDiagnostic] }
-			}),
-			callbacks: editorCallbacks
+			})
 		});
 		await new Promise((resolve) => window.setTimeout(resolve, 100));
 
 		await expect
 			.element(page.getByRole('dialog', { name: 'Assign performers' }))
 			.not.toBeInTheDocument();
-		await expect
-			.element(page.getByRole('button', { name: /Incomplete composition/u }))
-			.not.toBeInTheDocument();
+		await expect.element(page.getByLabelText(/Incomplete composition/u)).not.toBeInTheDocument();
 
 		content.dispatchEvent(
 			new CompositionEvent('compositionend', { bubbles: true, data: '日本語' })
 		);
+
+		// Both appear once the preedit is over, so neither absence above was vacuous.
+		await expect.element(page.getByLabelText(/Incomplete composition/u)).toBeVisible();
+		selectWithPointer();
+		await expect.element(page.getByRole('dialog', { name: 'Assign performers' })).toBeVisible();
 	});
 
 	it('keeps settled performer decoration while a dead-key preedit is open', async () => {
