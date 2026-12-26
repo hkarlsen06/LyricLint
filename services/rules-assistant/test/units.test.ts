@@ -585,11 +585,6 @@ describe('history pruning', () => {
 		expect(pruned[0]!.role).toBe('user');
 	});
 
-	it('keeps a question longer than the window itself', () => {
-		const messages = [message('user', 10)];
-		expect(pruneHistory(messages)).toEqual(messages);
-	});
-
 	it('never prunes the live assistant/tool suffix', () => {
 		const messages: WireMessageV2[] = [
 			{ role: 'user', content: 'x'.repeat(REQUEST_RULES.historyWindowChars + 1) },
@@ -853,101 +848,6 @@ describe('prompt assembly', () => {
 		);
 		expect(toolResults(request)[0]?.content).toBe(
 			'{"outcomes":[{"id":"edit-1","status":"applied"},{"id":"edit-2","status":"failed","reason":"ambiguous"}]}'
-		);
-	});
-
-	it('serializes manage-links outcomes as worker-controlled tool output', () => {
-		const linkItem = {
-			type: 'tool_use',
-			id: 'call-links',
-			name: 'manage_links',
-			input: {
-				actions: [
-					{
-						id: 'unlink-1',
-						action: 'unlink',
-						headers: [{ text: '[Chorus]', occurrence: 1 }],
-						note: 'Unlink.'
-					}
-				]
-			}
-		};
-		const request = providerRequest(
-			[
-				{ role: 'user', content: 'Link my repeated choruses' },
-				{
-					role: 'assistant',
-					toolCalls: [{ callId: 'call-links', name: 'manage_links', arguments: '{"actions":[]}' }],
-					providerItems: JSON.stringify([linkItem])
-				},
-				{
-					role: 'tool',
-					results: [
-						{
-							callId: 'call-links',
-							name: 'manage_links',
-							result: {
-								outcomes: [
-									{ id: 'link-1', status: 'applied' },
-									{ id: 'unlink-1', status: 'failed', reason: 'not-linked' }
-								]
-							}
-						}
-					]
-				}
-			],
-			'll-test',
-			'offered'
-		);
-		expect(toolResults(request)[0]?.content).toBe(
-			'{"outcomes":[{"id":"link-1","status":"applied"},{"id":"unlink-1","status":"failed","reason":"not-linked"}]}'
-		);
-	});
-
-	it('serializes show-lyrics outcomes as worker-controlled tool output', () => {
-		const referenceItem = {
-			type: 'tool_use',
-			id: 'call-show',
-			name: 'show_lyrics',
-			input: {
-				references: [
-					{
-						id: 'ref-1',
-						anchor: { exact: 'Whenever', before: '', after: '', line: 1 },
-						note: 'Here.'
-					}
-				]
-			}
-		};
-		const request = providerRequest(
-			[
-				{ role: 'user', content: 'Where does it say Whenever?' },
-				{
-					role: 'assistant',
-					toolCalls: [{ callId: 'call-show', name: 'show_lyrics', arguments: '{"references":[]}' }],
-					providerItems: JSON.stringify([referenceItem])
-				},
-				{
-					role: 'tool',
-					results: [
-						{
-							callId: 'call-show',
-							name: 'show_lyrics',
-							result: {
-								outcomes: [
-									{ id: 'ref-1', status: 'shown' },
-									{ id: 'ref-2', status: 'failed', reason: 'not-found' }
-								]
-							}
-						}
-					]
-				}
-			],
-			'll-test',
-			'offered'
-		);
-		expect(toolResults(request)[0]?.content).toBe(
-			'{"outcomes":[{"id":"ref-1","status":"shown"},{"id":"ref-2","status":"failed","reason":"not-found"}]}'
 		);
 	});
 

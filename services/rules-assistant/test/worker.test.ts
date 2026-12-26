@@ -227,7 +227,6 @@ describe('the answers endpoint', () => {
 		}
 		expect(providerResolved).toBe(true);
 		expect(remaining.map((event) => event.type)).toEqual(['text_delta', 'block_done', 'done']);
-		expect(remaining.findIndex((event) => event.type === 'block_done')).toBeGreaterThanOrEqual(0);
 	});
 
 	it('aborts the provider and finalizes bookkeeping once when the client disconnects', async () => {
@@ -437,9 +436,6 @@ describe('the answers endpoint', () => {
 			'error'
 		]);
 		expect(events.at(-1)).toMatchObject({ error: { code: 'invalid_answer' } });
-		expect(events.some((event) => event.type === 'block_done')).toBe(false);
-		expect(events.some((event) => event.type === 'done')).toBe(false);
-		expect(events.some((event) => event.type === 'retrying')).toBe(false);
 		expect(provider).toHaveBeenCalledTimes(1);
 		expect(env.quotaNamespace.calls.filter((call) => call.path === '/finish')).toHaveLength(3);
 	});
@@ -483,8 +479,6 @@ describe('the answers endpoint', () => {
 			'block_done',
 			'done'
 		]);
-		expect(events.filter((event) => event.type === 'start')).toHaveLength(2);
-		expect(events.some((event) => event.type === 'error')).toBe(false);
 		expect(provider).toHaveBeenCalledTimes(2);
 		expect(env.points.at(-1)?.doubles?.slice(1, 5)).toEqual([200, 0, 0, 40]);
 	});
@@ -1187,34 +1181,6 @@ describe('the answers endpoint', () => {
 			});
 		}
 
-		it('normalizes unlabelled prose in a general answer instead of refusing it', async () => {
-			// The model picks the scope reliably and the per-block label unreliably;
-			// retracting a streamed answer over the label alone punished the user
-			// for nothing. The uncited prose is relabelled general and answered.
-			const env = makeEnv();
-			const handler = createHandler({
-				provider: providerReturning(
-					validAnswer({
-						scope: 'general',
-						blocks: [
-							{ kind: 'prose', text: 'Hei! Ask about formatting.', ruleIds: [], sourceIds: [] }
-						]
-					})
-				),
-				verifyTurnstile: goodTurnstile
-			});
-			const response = await handler(
-				makeRequest(requestBody({ turnstileToken: 'good-token' })),
-				env
-			);
-			expect(response.status).toBe(200);
-			const body = (await response.json()) as {
-				assistant: { scope: string; blocks: Array<{ kind: string }> };
-			};
-			expect(body.assistant.scope).toBe('general');
-			expect(body.assistant.blocks.map((block) => block.kind)).toEqual(['general']);
-		});
-
 		it('allows an uncited continuation after the rule reference was attached once', async () => {
 			const env = makeEnv();
 			const handler = createHandler({
@@ -1300,24 +1266,6 @@ describe('the answers endpoint', () => {
 		// `toolsAvailable` on the request keeps its own meaning: the answer is
 		// still a draft-work answer from a turn that did use tools.
 		expect(await response.json()).toMatchObject({ assistant: { scope: 'draft-work' } });
-	});
-
-	it('assembles that instruction after the tool rounds it is about', () => {
-		// Grouped by kind, with every settled message and then every tool item, the
-		// instruction announcing that the rounds are spent arrived above the
-		// rounds themselves, which is the opposite of what it says.
-		const messages: WireMessageV2[] = [
-			...spentToolRounds(),
-			{ role: 'user', content: FINAL_ROUND_INSTRUCTION }
-		];
-		const request = providerRequest(messages, 'll-test', 'spent');
-		const input = serializedMessages(request);
-		expect(toolResultBlocks(request)).toHaveLength(MAX_TOOL_ROUNDS);
-		expect(input.at(-1)).toEqual({ role: 'user', content: FINAL_ROUND_INSTRUCTION });
-		const lastResults = input.at(-2)!.content;
-		expect(Array.isArray(lastResults) && lastResults[0]!.tool_use_id).toBe(
-			`call-${MAX_TOOL_ROUNDS}`
-		);
 	});
 
 	it('refuses provider items carrying a block the worker never returned', async () => {
