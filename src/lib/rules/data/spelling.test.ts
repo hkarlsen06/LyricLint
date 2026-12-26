@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lookupSpellingCandidates, standardizedSpellings } from './spelling.js';
+import { lookupSpellingCandidates } from './spelling.js';
 
 function replacements(text: string, language = 'en-US'): string[] {
 	return lookupSpellingCandidates(text, { language }).map((candidate) => candidate.replacement);

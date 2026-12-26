@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { harperRuleIds } from '../harper.js';
+import { harperRuleIds } from '../harper-ids.js';
 import { enabledRules } from '../registry.js';
 import { currentRuleSet } from './rule-set.js';
 import { sourceRegistry } from './sources.js';

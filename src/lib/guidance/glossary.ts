@@ -5,7 +5,7 @@ export interface GuideTerm {
 }
 
 // Reading help, not additional transcription rules or source-authority claims.
-export const guideTerms: readonly GuideTerm[] = [
+const guideTerms: readonly GuideTerm[] = [
 	{
 		name: 'Linter',
 		forms: ['linter', 'linters'],

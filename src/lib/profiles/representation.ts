@@ -111,11 +111,9 @@ export function representationEdits(text: string, context: RepresentationContext
 	if (context.profile !== 'musixmatch' || context.sourceProfile !== 'genius') return [];
 	const language = profileLanguage(context.language);
 	if (language === 'en')
-		return context.converterVersion === '1'
-			? []
-			: scanPhysicalLines(text).flatMap((line) =>
-					englishBackingVocalCaseEdits(line.text, line.from, context.converterVersion)
-				);
+		return scanPhysicalLines(text).flatMap((line) =>
+			englishBackingVocalCaseEdits(line.text, line.from, context.converterVersion)
+		);
 	if (language !== 'fr' && language !== 'ja') return [];
 	return scanPhysicalLines(text).flatMap((line) =>
 		language === 'fr'

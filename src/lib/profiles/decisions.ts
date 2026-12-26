@@ -168,9 +168,8 @@ export interface InstrumentalIntervalFacts {
 	afterSectionId: string;
 }
 
-export interface InstrumentalRepresentation {
+interface InstrumentalRepresentation {
 	text: '#INSTRUMENTAL';
-	requiresBlankAfter: true;
 	startMs: number;
 	endMs: number;
 }
@@ -227,7 +226,6 @@ export function decideInstrumentalRepresentation(
 		ok: true,
 		value: {
 			text: '#INSTRUMENTAL',
-			requiresBlankAfter: true,
 			startMs: facts.startMs,
 			endMs: facts.endMs
 		},

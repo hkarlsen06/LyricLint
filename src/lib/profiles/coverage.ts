@@ -1,4 +1,3 @@
-import { profileLanguage } from './languages.js';
 import type { ProfileGuideline } from './types.js';
 
 /** Complete claim inventory from docs/platform-guidelines-comparison.md.
@@ -1249,11 +1248,6 @@ export const profileGuidelines: readonly ProfileGuideline[] = [
 			"`whoa` conflicts with Genius's `woah`; comma→colon conflicts with main MXM. Preserve advisory standing and context. Omission of an apostrophized alternative from its table does not prohibit one allowed by official German Insights."
 	}
 ];
-
-export function guidelinesForLanguage(language: string): readonly ProfileGuideline[] {
-	const base = profileLanguage(language);
-	return profileGuidelines.filter((entry) => entry.languages.includes(base));
-}
 
 /** Dedicated language policies have not been established by the inspected sources. */
 export const languagePolicyGaps = {

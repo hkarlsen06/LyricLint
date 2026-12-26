@@ -19,9 +19,6 @@ export const adlibParenthesesRule: RuleDefinition = {
 					? matchesOutsideMarkup(line, parenthesizedAdlib)
 					: []) {
 					const word = match.groups.word ?? '';
-					if (!/^\p{Ll}/u.test(word)) {
-						continue;
-					}
 					const localFrom = match.text.indexOf(word);
 					const range = {
 						from: match.from + localFrom,

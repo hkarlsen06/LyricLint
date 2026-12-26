@@ -26,7 +26,7 @@ export const performerUnusedLegendSlotRule: RuleDefinition = {
 							kind: 'safe',
 							label: 'Remove from the header',
 							edit: {
-								baseRevision: context.revision ?? 0,
+								baseRevision: context.revision,
 								edits: [edit]
 							}
 						}

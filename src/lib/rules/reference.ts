@@ -1,5 +1,4 @@
 import { groupTitle } from './names.js';
-export { ruleName } from './names.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { guidanceForRule } from '#lib/guidance/entries.js';
 import type { RuleGuidelineLink } from '#lib/guidance/guidance.js';
@@ -95,8 +94,6 @@ export interface RuleReference {
 	 */
 	guidelines?: RuleGuidelineLink[];
 }
-
-export { ruleSlug };
 
 // Rule IDs already contain hyphens (`sound-effect.asterisks`), so the flatten
 // is not invertible by string transform. The map is; a collision between two
@@ -210,36 +207,26 @@ function deriveReference(rule: RuleDefinition, policy: RulePolicyCase): RuleRefe
 	return reference;
 }
 
-let cache: RuleReference[] | undefined;
-let musixmatchCache: RuleReference[] | undefined;
+const cache = new Map<ProfileId, RuleReference[]>();
 
 /** Every enabled rule's reference entry, in registry order. */
 export function ruleReferences(profile: ProfileId = 'genius'): RuleReference[] {
-	if (profile === 'musixmatch') {
-		if (!musixmatchCache) {
-			const caseById = new Map(musixmatchPolicyCases.map((policy) => [policy.id, policy]));
-			musixmatchCache = musixmatchRules.map((rule) => {
-				const policy = caseById.get(rule.id);
-				if (!policy) throw new Error(`Musixmatch rule ${rule.id} has no policy example`);
-				return deriveReference(rule, policy);
-			});
-		}
-		return musixmatchCache;
-	}
-	if (!cache) {
-		const caseById = new Map(policyCases.map((policy) => [policy.id, policy]));
-		cache = enabledRules.map((rule) => {
+	let references = cache.get(profile);
+	if (!references) {
+		const [rules, cases] =
+			profile === 'musixmatch'
+				? [musixmatchRules, musixmatchPolicyCases]
+				: [enabledRules, policyCases];
+		const caseById = new Map(cases.map((policy) => [policy.id, policy]));
+		references = rules.map((rule) => {
 			const policy = caseById.get(rule.id);
-			if (!policy) {
-				// A rule without a policy case has no reviewed example to derive a
-				// page from, and no page means no reference entry, so the rule
-				// cannot ship until the case (and with it the test coverage) exists.
-				throw new Error(`Rule ${rule.id} has no policy case to derive its reference page from`);
-			}
+			// A rule cannot ship without a reviewed case to derive its page from.
+			if (!policy) throw new Error(`Rule ${rule.id} has no policy case`);
 			return deriveReference(rule, policy);
 		});
+		cache.set(profile, references);
 	}
-	return cache;
+	return references;
 }
 
 export function ruleReferenceFromSlug(slug: string): RuleReference | undefined {

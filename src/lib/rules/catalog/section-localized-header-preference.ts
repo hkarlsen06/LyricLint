@@ -5,7 +5,6 @@ import { diagnostic, replacementFix } from './utils.js';
 interface LocalizedHeaderPreference {
 	replacement: string;
 	withChorusAffixes?: string;
-	languageName: string;
 	appliesWhen?: string;
 }
 
@@ -14,7 +13,6 @@ export const norwegianPreferences = new Map<string, LocalizedHeaderPreference>([
 		'chorus',
 		{
 			replacement: 'Refreng',
-			languageName: 'Norwegian',
 			appliesWhen: 'Without Pre-Chorus or Post-Chorus sections.'
 		}
 	],
@@ -23,7 +21,6 @@ export const norwegianPreferences = new Map<string, LocalizedHeaderPreference>([
 		{
 			replacement: 'Refreng',
 			withChorusAffixes: 'Chorus',
-			languageName: 'Norwegian',
 			appliesWhen: 'Use Chorus with Pre-Chorus or Post-Chorus sections; otherwise Refreng.'
 		}
 	],
@@ -31,26 +28,19 @@ export const norwegianPreferences = new Map<string, LocalizedHeaderPreference>([
 		'refreng',
 		{
 			replacement: 'Chorus',
-			languageName: 'Norwegian',
 			appliesWhen: 'With Pre-Chorus or Post-Chorus sections.'
 		}
 	],
 	...['prerefreng', 'pre-refreng', 'førrefreng', 'før-refreng'].map(
-		(name): [string, LocalizedHeaderPreference] => [
-			name,
-			{ replacement: 'Pre-Chorus', languageName: 'Norwegian' }
-		]
+		(name): [string, LocalizedHeaderPreference] => [name, { replacement: 'Pre-Chorus' }]
 	),
 	...['postrefreng', 'post-refreng', 'etter-refreng', 'etterrefreng'].map(
-		(name): [string, LocalizedHeaderPreference] => [
-			name,
-			{ replacement: 'Post-Chorus', languageName: 'Norwegian' }
-		]
+		(name): [string, LocalizedHeaderPreference] => [name, { replacement: 'Post-Chorus' }]
 	),
-	['bridge', { replacement: 'Bro', languageName: 'Norwegian' }],
-	['avslutning', { replacement: 'Outro', languageName: 'Norwegian' }],
-	['apning', { replacement: 'Intro', languageName: 'Norwegian' }],
-	['interlude', { replacement: 'Mellomspill', languageName: 'Norwegian' }]
+	['bridge', { replacement: 'Bro' }],
+	['avslutning', { replacement: 'Outro' }],
+	['apning', { replacement: 'Intro' }],
+	['interlude', { replacement: 'Mellomspill' }]
 ]);
 
 function preferenceKey(headerName: string): string {
@@ -102,9 +92,7 @@ export function localizedHeaderPreference(
 	for (const [expected, preference] of norwegianPreferences) {
 		if (expected !== 'chorus' && expected !== 'bridge') continue;
 		if (isAdjacentTransposition(key, expected)) {
-			return expected === 'chorus' && withChorusAffixes
-				? { replacement: 'Chorus', languageName: 'Norwegian' }
-				: preference;
+			return expected === 'chorus' && withChorusAffixes ? { replacement: 'Chorus' } : preference;
 		}
 	}
 	return undefined;
@@ -135,10 +123,10 @@ export const sectionLocalizedHeaderPreferenceRule: RuleDefinition = {
 				diagnostic(
 					this,
 					header.nameRange,
-					`Use the ${preference.languageName} header “${preference.replacement}” instead of “${header.namePart}”.`,
+					`Use the Norwegian header “${preference.replacement}” instead of “${header.namePart}”.`,
 					chorusFamily
 						? 'The Norwegian Genius community uses Chorus if the song has a Pre-Chorus or Post-Chorus, and Refreng if it does not. Pre-Chorus and Post-Chorus stay in English.'
-						: `“${header.namePart}” is another name for the same song part. The usual ${preference.languageName} header is “${preference.replacement}”.`,
+						: `“${header.namePart}” is another name for the same song part. The usual Norwegian header is “${preference.replacement}”.`,
 					[
 						replacementFix(
 							context,

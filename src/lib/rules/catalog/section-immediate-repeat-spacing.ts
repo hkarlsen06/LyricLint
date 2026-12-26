@@ -1,5 +1,5 @@
 import type { Diagnostic, ParsedDocument, RuleDefinition, Section } from '#lib/core/types.js';
-import { diagnostic } from './utils.js';
+import { diagnostic, replacementFix } from './utils.js';
 
 function hasCleanBody(section: Section): boolean {
 	return (
@@ -38,19 +38,6 @@ export function isImmediateRepeat(document: ParsedDocument, sectionIndex: number
 	);
 }
 
-/**
- * Whether a parser-created headerless section is actually an exact immediate
- * repeat of the headed part before it. The missing-header rule uses the same
- * predicate so the two diagnostics cannot contradict each other.
- */
-export function isImmediateHeaderlessRepeat(
-	document: ParsedDocument,
-	sectionIndex: number
-): boolean {
-	const section = document.sections[sectionIndex];
-	return Boolean(section && !section.header && isImmediateRepeat(document, sectionIndex));
-}
-
 export const sectionImmediateRepeatSpacingRule: RuleDefinition = {
 	id: 'section.immediate-repeat-spacing',
 	version: 1,
@@ -76,9 +63,6 @@ export const sectionImmediateRepeatSpacingRule: RuleDefinition = {
 				previousLastLine.lineEndingRange.from,
 				previousLastLine.lineEndingRange.to
 			);
-			if (!separator) {
-				continue;
-			}
 			const replacementRange = {
 				from: previousLastLine.to,
 				to: currentFirstLine.from
@@ -89,16 +73,7 @@ export const sectionImmediateRepeatSpacingRule: RuleDefinition = {
 					section.header ? { from: section.header.from, to: section.header.to } : replacementRange,
 					'Keep an immediately repeated song part under one header.',
 					'This section has the same lyrics as the one right before it. Genius keeps both copies, but puts them together under one header with no blank line between them.',
-					[
-						{
-							kind: 'safe',
-							label: 'Join the two parts',
-							edit: {
-								baseRevision: context.revision ?? 0,
-								edits: [{ ...replacementRange, insert: separator }]
-							}
-						}
-					]
+					[replacementFix(context, 'safe', 'Join the two parts', replacementRange, separator)]
 				)
 			);
 		}

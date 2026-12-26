@@ -1,7 +1,7 @@
 import { getLanguagePack, canLintHeaderLanguage } from '#lib/languages/registry.js';
 import type { RuleDefinition } from '#lib/core/types.js';
 import { diagnostic, replacementFix } from './utils.js';
-import { isImmediateHeaderlessRepeat } from './section-immediate-repeat-spacing.js';
+import { isImmediateRepeat } from './section-immediate-repeat-spacing.js';
 import { sectionLeadsWithProseHeader } from './section-header-prose.js';
 
 function headerSourceIds(language: string): string[] {
@@ -24,8 +24,8 @@ export const sectionHeaderMissingRule: RuleDefinition = {
 	check(document, context) {
 		return document.sections.flatMap((section, index) => {
 			if (
-				isImmediateHeaderlessRepeat(document, index) ||
 				section.header ||
+				isImmediateRepeat(document, index) ||
 				!section.lines.some((line) => line.text.trim().length > 0) ||
 				sectionLeadsWithProseHeader(section, context.language)
 			) {

@@ -37,7 +37,6 @@ import {
 	japanesePunctuationEdits
 } from '#lib/profiles/representation.js';
 import { startsWithLowercaseEnglishPronounI } from './catalog/grammar-english-pronoun-i.js';
-export { japanesePunctuationWidth } from '#lib/profiles/representation.js';
 
 const general = ['MXM-MAIN'];
 const latinLanguages = ['en', 'no', 'de', 'es', 'fr'];
@@ -890,20 +889,17 @@ const japaneseWidthRule: RuleDefinition = {
 	check(document, context) {
 		if (language(context) !== 'ja') return [];
 		return lyrics(document).flatMap((line) =>
-			japanesePunctuationEdits(line.text, line.from).flatMap((match) => {
-				const insert = match.insert;
-				return [
-					preview(
-						this,
-						context,
-						match,
-						'This mark has a different width from the character before it.',
-						'In Japanese, Musixmatch uses full-width marks (！ ？) after full-width characters and half-width marks (! ?) after half-width characters. The fix changes only this mark.',
-						`Use ${insert}`,
-						insert
-					)
-				];
-			})
+			japanesePunctuationEdits(line.text, line.from).map((match) =>
+				preview(
+					this,
+					context,
+					match,
+					'This mark has a different width from the character before it.',
+					'In Japanese, Musixmatch uses full-width marks (！ ？) after full-width characters and half-width marks (! ?) after half-width characters. The fix changes only this mark.',
+					`Use ${match.insert}`,
+					match.insert
+				)
+			)
 		);
 	}
 };

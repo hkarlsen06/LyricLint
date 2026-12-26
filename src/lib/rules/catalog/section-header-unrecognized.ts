@@ -33,16 +33,10 @@ function isNonEnglishTitleHeader(name: string, language: string, sectionIndex: n
 	);
 }
 
-function orderedSourceIds(language: string, sourceIds: readonly string[]): string[] {
+function orderedSourceIds(language: string): string[] {
 	const selected = getLanguagePack(language);
 	const selectedSourceIds = canLintHeaderLanguage(selected) ? selected.sourceIds : [];
-	return [
-		'G-SECTIONS',
-		...selectedSourceIds,
-		...sourceIds.filter(
-			(sourceId) => sourceId !== 'G-SECTIONS' && !selectedSourceIds.includes(sourceId)
-		)
-	];
+	return ['G-SECTIONS', ...new Set([...selectedSourceIds, ...reviewedPackSourceIds])];
 }
 
 export const sectionHeaderUnrecognizedRule: RuleDefinition = {
@@ -75,10 +69,7 @@ export const sectionHeaderUnrecognizedRule: RuleDefinition = {
 					`LyricLint does not know the section header “${header.namePart}”.`,
 					'It may be a typo, or a name you chose on purpose. Correct it if it is wrong, or keep it if it is right.',
 					undefined,
-					orderedSourceIds(
-						context.language,
-						this.sourceIds.filter((sourceId) => sourceId !== 'G-NON-ENGLISH')
-					)
+					orderedSourceIds(context.language)
 				)
 			];
 		});

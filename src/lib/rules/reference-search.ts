@@ -1,4 +1,4 @@
-import type { Fixability, Severity } from '#lib/core/types.js';
+import type { Fixability, Severity, TextRange } from '#lib/core/types.js';
 
 /**
  * The small pure helpers browser pages need about a rule, plus the fold and
@@ -134,12 +134,6 @@ function foldWithOffsets(text: string): FoldedWithOffsets {
 		at = end;
 	}
 	return { folded, starts, ends };
-}
-
-/** A run of the original text that one of the query's terms matched. */
-export interface TextRange {
-	from: number;
-	to: number;
 }
 
 /**

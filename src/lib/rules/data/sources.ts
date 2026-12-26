@@ -800,19 +800,3 @@ export const sourceRegistry: ReadonlyMap<string, SourceReference> = new Map(
 export function getSource(id: string): SourceReference | undefined {
 	return sourceRegistry.get(id);
 }
-
-/** Throw when any requested source is missing or has not completed human review. */
-export function assertReviewedSources(
-	sourceIds: readonly string[],
-	registry: ReadonlyMap<string, SourceReference> = sourceRegistry
-): void {
-	for (const sourceId of sourceIds) {
-		const source = registry.get(sourceId);
-		if (!source) {
-			throw new Error(`Unknown source ID: ${sourceId}`);
-		}
-		if (source.reviewStatus !== 'reviewed') {
-			throw new Error(`Source ${sourceId} is not reviewed (status: ${source.reviewStatus})`);
-		}
-	}
-}

@@ -36,10 +36,7 @@ export function quantityLanguageScopes(length: number, ranges: readonly TextRang
 	const boundaries = [
 		...new Set([0, length, ...ranges.flatMap(({ from, to }) => [from, to])])
 	].sort((a, b) => a - b);
-	return boundaries.slice(0, -1).flatMap((from, index) => {
-		const to = boundaries[index + 1]!;
-		return from < to ? [{ from, to }] : [];
-	});
+	return boundaries.slice(0, -1).map((from, index) => ({ from, to: boundaries[index + 1]! }));
 }
 
 /** The same recognized phrase cannot be partly confirmed through a manual selection. */

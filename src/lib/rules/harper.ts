@@ -16,23 +16,9 @@ import { decadeApostropheTokenPattern } from './catalog/numbers-decade-apostroph
 import { standardizedSpellings } from './data/spelling.js';
 import { musixmatchStandardizedForms } from './musixmatch.js';
 import { sortDiagnostics } from './results.js';
-export { mergeHarperDiagnostics } from './results.js';
 
 const harperSourceId = 'T-HARPER';
 const maximumFixes = 3;
-
-/**
- * Every rule ID a Harper finding can arrive under. These are the one set of
- * rules in the shipped rule set with no catalog entry and no reference page
- * (Harper's suggestions cite Harper), so the rule-set manifest is checked against
- * the registry plus exactly these, and `ruleIdFor` may return nothing else.
- *
- * They are declared in `harper-ids.ts` and re-exported here, so that a module
- * that only needs to *recognise* one, as the panel's sort does, can ask without
- * importing this file's WASM bridge. Every existing importer still reads them
- * from here.
- */
-export { harperRuleIds, isHarperRuleId, type HarperRuleId } from './harper-ids.js';
 
 import type { HarperRuleId } from './harper-ids.js';
 
@@ -138,7 +124,6 @@ export function projectLyricsForHarper(
 			// `numbers.decade-apostrophe` reports the wrong forms and nothing
 			// needs to report the right ones.
 			if (context?.profile !== 'musixmatch') {
-				decadeApostropheTokenPattern.lastIndex = 0;
 				for (const match of line.text.matchAll(decadeApostropheTokenPattern)) {
 					markRange(mask, {
 						from: line.from + match.index,

@@ -27,7 +27,7 @@ import { policyCases } from './catalog/policy-cases.js';
 import { currentRuleSet } from './data/rule-set.js';
 import { sourceRegistry } from './data/sources.js';
 import { standardizedSpellings } from './data/spelling.js';
-import { harperRuleIds } from './harper.js';
+import { harperRuleIds } from './harper-ids.js';
 import { ruleLookupTables } from './lookup-tables.js';
 import { enabledRules, sharedTranscriptionRules } from './registry.js';
 

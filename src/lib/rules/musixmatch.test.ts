@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { parseDocument } from '#lib/core/parser.js';
 import type { Diagnostic, RuleContext } from '#lib/core/types.js';
-import { profileGuidelines, guidelinesForLanguage } from '#lib/profiles/coverage.js';
+import { profileGuidelines } from '#lib/profiles/coverage.js';
+import { profileLanguage } from '#lib/profiles/languages.js';
 import { profileSourceRegistry } from '#lib/profiles/sources.js';
 import { runRules } from './engine.js';
 import { getRule, validateRuleRegistry } from './registry.js';
-import { japanesePunctuationWidth, musixmatchRules } from './musixmatch.js';
+import { japanesePunctuationWidth } from '#lib/profiles/representation.js';
+import { musixmatchRules } from './musixmatch.js';
 import { endsWithAbbreviation } from './catalog/punctuation-line-ending.js';
 
 const context: RuleContext = {
@@ -83,7 +85,7 @@ describe('Musixmatch policy registry', () => {
 	it.each(['en', 'no', 'ar', 'de', 'es', 'fr', 'ja', 'ko'])(
 		'records applicable policy for %s without an English dictionary fallback',
 		(language) => {
-			const inventory = guidelinesForLanguage(language);
+			const inventory = profileGuidelines.filter((entry) => entry.languages.includes(language));
 			expect(inventory.some((entry) => entry.id === 'MX-T03')).toBe(true);
 			expect(inventory.some((entry) => entry.id === 'MX-W01')).toBe(true);
 			if (language !== 'en') {
@@ -456,7 +458,7 @@ describe('explicit lyric language ranges', () => {
 		);
 		expect(calls).toEqual(['en', 'und']);
 		expect(has('Tu reviens ?', 'punctuation.french-question-space', 'fr_FR')).toHaveLength(1);
-		expect(guidelinesForLanguage('nb_NO')).toEqual(guidelinesForLanguage('no'));
+		expect(profileLanguage('nb_NO')).toBe('no');
 		expect(has('Imma return', 'spelling.standardized', 'xx-001')).toEqual([]);
 	});
 	it('places Arabic and Korean policy gaps in their own passages within an English document', () => {

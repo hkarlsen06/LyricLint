@@ -78,8 +78,6 @@ function guillemetFor(mark: string, openDouble: string | undefined, before: stri
  * line at a time. A closing mark with nothing open before it is the end of a
  * quotation that started above, and is left alone.
  */
-const germanQuoteLanguages = new Set(['de']);
-
 function germanQuoteFor(
 	mark: string,
 	openDouble: string | undefined,
@@ -129,7 +127,7 @@ export const quotesTypewriterRule: RuleDefinition = {
 	check(document, context) {
 		const language = context.language.toLowerCase().split('-')[0] ?? '';
 		const guillemets = guillemetLanguages.has(language);
-		const german = germanQuoteLanguages.has(language);
+		const german = language === 'de';
 		const localized = guillemets || german;
 		return document.sections.flatMap((section) =>
 			section.lines.flatMap((line) => {

@@ -3,13 +3,9 @@ import { policyCases } from './catalog/policy-cases.js';
 import { musixmatchPolicyCases } from '#lib/profiles/policy-cases.js';
 import { harperRuleIds } from './harper-ids.js';
 import { ruleLookupTables } from './lookup-tables.js';
-import {
-	ruleFromSlug,
-	ruleName,
-	ruleReferenceFromSlug,
-	ruleReferences,
-	ruleSlug
-} from './reference.js';
+import { ruleFromSlug, ruleReferenceFromSlug, ruleReferences } from './reference.js';
+import { ruleName } from './names.js';
+import { ruleSlug } from './reference-search.js';
 import { enabledRules } from './registry.js';
 
 describe('rule reference derivation', () => {

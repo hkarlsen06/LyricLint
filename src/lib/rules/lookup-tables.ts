@@ -143,11 +143,6 @@ function spellingTable(): RuleLookupTable {
 	};
 }
 
-/** Whether a table's value side is the single wording rather than a list of them. */
-function isOneWording(preferred: string | readonly string[]): preferred is string {
-	return typeof preferred === 'string';
-}
-
 /** A table that is one wording per token, with one fix behavior throughout. */
 function pairTable(
 	ruleId: string,
@@ -159,7 +154,7 @@ function pairTable(
 		ruleId,
 		description,
 		entries: [...pairs].map(([instead, preferred]) => ({
-			preferred: isOneWording(preferred) ? [preferred] : [...preferred],
+			preferred: typeof preferred === 'string' ? [preferred] : [...preferred],
 			instead: [instead],
 			fix
 		}))
@@ -285,7 +280,7 @@ export function ruleLookupTables(): RuleLookupTable[] {
 					...(preference.withChorusAffixes ? [preference.withChorusAffixes] : [])
 				],
 				instead: [english],
-				appliesWhen: `${preference.languageName} 'scribes only.${preference.appliesWhen ? ` ${preference.appliesWhen}` : ''}`,
+				appliesWhen: `Norwegian 'scribes only.${preference.appliesWhen ? ` ${preference.appliesWhen}` : ''}`,
 				fix: 'safe' as const
 			}))
 		}

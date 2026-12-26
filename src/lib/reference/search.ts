@@ -3,8 +3,8 @@ import type { Severity, Fixability } from '#lib/core/types.js';
 import { foldForSearch } from '#lib/rules/reference-search.js';
 import type { ReferenceTopic } from './topics.js';
 
-export type ReferenceScope = 'all' | 'guidelines' | 'rules';
-export interface ReferenceLink {
+type ReferenceScope = 'all' | 'guidelines' | 'rules';
+interface ReferenceLink {
 	id: string;
 	title: string;
 	href: string;
@@ -21,7 +21,7 @@ export interface ReferenceDocument extends ReferenceLink {
 	severity?: Severity;
 	fixability?: Fixability;
 }
-export interface ReferenceSearchResult extends ReferenceDocument {
+interface ReferenceSearchResult extends ReferenceDocument {
 	snippet: string;
 	score: number;
 	relatedRules: ReferenceLink[];
@@ -122,105 +122,87 @@ export function createReferenceSearch(corpus: readonly ReferenceDocument[]) {
 			aliasTokens: document.aliases.map(referenceSearchTokens)
 		};
 	});
-	return (query: string, options: ReferenceSearchOptions = {}): ReferenceSearchResult[] =>
-		searchPreparedReference(prepared, query, options);
-}
-
-export function searchReference(
-	corpus: readonly ReferenceDocument[],
-	query: string,
-	options: ReferenceSearchOptions = {}
-): ReferenceSearchResult[] {
-	return createReferenceSearch(corpus)(query, options);
-}
-
-function searchPreparedReference(
-	prepared: readonly {
-		document: ReferenceDocument;
-		folded: string[];
-		words: string[];
-		aliasTokens: string[][];
-	}[],
-	query: string,
-	options: ReferenceSearchOptions
-): ReferenceSearchResult[] {
-	const tokens = referenceSearchTokens(query);
-	const phrase = foldForSearch(query.trim());
-	const scope = options.scope ?? 'all';
-	const results: ReferenceSearchResult[] = [];
-	for (const { document, folded, words, aliasTokens } of prepared) {
-		if (options.topic && document.topic !== options.topic) continue;
-		if (scope === 'rules' && document.kind !== 'rule') continue;
-		if (
-			scope === 'rules' &&
-			options.severities &&
-			(!document.severity || !options.severities.includes(document.severity))
-		)
-			continue;
-		if (
-			scope === 'rules' &&
-			options.fixabilities &&
-			(!document.fixability || !options.fixabilities.includes(document.fixability))
-		)
-			continue;
-		if (scope === 'guidelines' && document.kind !== 'guideline') continue;
-		let score = 0;
-		let approximate = false;
-		let matches = true;
-		for (const token of tokens) {
-			const field = folded.findIndex((text) => text.includes(token));
-			if (field >= 0)
-				score += field === 0 ? 12 : field === 1 ? 10 : field < document.passages.length + 2 ? 6 : 2;
-			else if (words.some((word) => nearby(token, word))) {
-				score += 1;
-				approximate = true;
-			} else {
-				matches = false;
-				break;
+	return (query: string, options: ReferenceSearchOptions = {}): ReferenceSearchResult[] => {
+		const tokens = referenceSearchTokens(query);
+		const phrase = foldForSearch(query.trim());
+		const scope = options.scope ?? 'all';
+		const results: ReferenceSearchResult[] = [];
+		for (const { document, folded, words, aliasTokens } of prepared) {
+			if (options.topic && document.topic !== options.topic) continue;
+			if (scope === 'rules' && document.kind !== 'rule') continue;
+			if (
+				scope === 'rules' &&
+				options.severities &&
+				(!document.severity || !options.severities.includes(document.severity))
+			)
+				continue;
+			if (
+				scope === 'rules' &&
+				options.fixabilities &&
+				(!document.fixability || !options.fixabilities.includes(document.fixability))
+			)
+				continue;
+			if (scope === 'guidelines' && document.kind !== 'guideline') continue;
+			let score = 0;
+			let approximate = false;
+			let matches = true;
+			for (const token of tokens) {
+				const field = folded.findIndex((text) => text.includes(token));
+				if (field >= 0)
+					score +=
+						field === 0 ? 12 : field === 1 ? 10 : field < document.passages.length + 2 ? 6 : 2;
+				else if (words.some((word) => nearby(token, word))) {
+					score += 1;
+					approximate = true;
+				} else {
+					matches = false;
+					break;
+				}
 			}
+			if (!matches || (query.trim() && tokens.length === 0)) continue;
+			if (phrase && folded[0]!.includes(phrase)) score += 24;
+			// A reviewed multiword intent outranks an incidental literal word such as 'two'.
+			const intentMatch = aliasTokens.some(
+				(alias) => alias.length > 1 && alias.every((token) => tokens.includes(token))
+			);
+			if (intentMatch) score += 40;
+			const snippets = document.passages.map((text, index) => ({
+				text,
+				index,
+				hits: tokens.reduce((sum, token) => sum + (folded[index + 2]!.includes(token) ? 1 : 0), 0)
+			}));
+			snippets.sort((a, b) => b.hits - a.hits || a.index - b.index);
+			results.push({
+				...document,
+				snippet: excerpt(
+					intentMatch ? document.summary : snippets[0]?.hits ? snippets[0].text : document.summary,
+					tokens
+				),
+				score,
+				relatedRules: [],
+				approximate
+			});
 		}
-		if (!matches || (query.trim() && tokens.length === 0)) continue;
-		if (phrase && folded[0]!.includes(phrase)) score += 24;
-		// A reviewed multiword intent outranks an incidental literal word such as 'two'.
-		const intentMatch = aliasTokens.some(
-			(alias) => alias.length > 1 && alias.every((token) => tokens.includes(token))
-		);
-		if (intentMatch) score += 40;
-		const snippets = document.passages.map((text, index) => ({
-			text,
-			index,
-			hits: tokens.reduce((sum, token) => sum + (folded[index + 2]!.includes(token) ? 1 : 0), 0)
-		}));
-		snippets.sort((a, b) => b.hits - a.hits || a.index - b.index);
-		results.push({
-			...document,
-			snippet: excerpt(
-				intentMatch ? document.summary : snippets[0]?.hits ? snippets[0].text : document.summary,
-				tokens
-			),
-			score,
-			relatedRules: [],
-			approximate
-		});
-	}
-	if (query.trim()) results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-	if (scope !== 'all') return results;
-	const grouped = new Set<string>();
-	for (const result of results) {
-		if (result.kind !== 'rule') continue;
-		const owner = results.find(
-			(candidate) => candidate.kind === 'guideline' && candidate.relatedRuleIds.includes(result.id)
-		);
-		if (!owner) continue;
-		owner.relatedRules.push({ id: result.id, title: result.title, href: result.href });
-		if (result.score > owner.score) {
-			owner.score = result.score;
-			owner.snippet = `Related linter check: ${result.snippet}`;
-			owner.approximate = result.approximate;
+		if (query.trim()) results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+		if (scope !== 'all') return results;
+		const grouped = new Set<string>();
+		for (const result of results) {
+			if (result.kind !== 'rule') continue;
+			const owner = results.find(
+				(candidate) =>
+					candidate.kind === 'guideline' && candidate.relatedRuleIds.includes(result.id)
+			);
+			if (!owner) continue;
+			owner.relatedRules.push({ id: result.id, title: result.title, href: result.href });
+			if (result.score > owner.score) {
+				owner.score = result.score;
+				owner.snippet = `Related linter check: ${result.snippet}`;
+				owner.approximate = result.approximate;
+			}
+			grouped.add(result.id);
 		}
-		grouped.add(result.id);
-	}
-	const visible = results.filter((result) => !grouped.has(result.id));
-	if (query.trim()) visible.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-	return visible;
+		const visible = results.filter((result) => !grouped.has(result.id));
+		if (query.trim()) visible.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+		return visible;
+	};
 }

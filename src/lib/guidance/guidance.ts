@@ -209,13 +209,3 @@ export const authorityLabels = {
 export function entryAnchor(id: string): string {
 	return id.slice(id.lastIndexOf('.') + 1);
 }
-
-/** The tier an entry backed by these sources is entitled to claim. */
-export function highestAuthority(authorities: readonly SourceAuthority[]): SourceAuthority {
-	if (authorities.length === 0) {
-		throw new Error('An entry with no sources has no authority to claim');
-	}
-	return authorities.reduce((highest, candidate) =>
-		authorityRank[candidate] > authorityRank[highest] ? candidate : highest
-	);
-}

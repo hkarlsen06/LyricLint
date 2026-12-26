@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SourceAuthority, SourceReference } from '#lib/core/types.js';
-import { assertReviewedSources, getSource, sourceRegistry } from './sources.js';
+import { getSource, sourceRegistry } from './sources.js';
 
 const reviewedIds = [
 	'T-LANGUAGE-DETECT',
@@ -264,7 +264,6 @@ function authorityOf(id: string): SourceAuthority {
 
 describe('source registry', () => {
 	it('contains every reviewed source with exact review dates', () => {
-		expect(() => assertReviewedSources(reviewedIds)).not.toThrow();
 		for (const id of reviewedIds) {
 			const expected: Partial<SourceReference> = {
 				id,

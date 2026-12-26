@@ -170,11 +170,10 @@ export const performerStyleOrderRule: RuleDefinition = {
 			if (groups.length === 0 || groups.length > 4) {
 				return [];
 			}
-			const invalidIndex = groups.findIndex((group, index) => group.styleSlot !== index + 1);
-			if (invalidIndex < 0) {
+			const group = groups.find((candidate, index) => candidate.styleSlot !== index + 1);
+			if (!group) {
 				return [];
 			}
-			const group = groups[invalidIndex]!;
 			const fix = orderFix(section, context);
 			return [
 				diagnostic(

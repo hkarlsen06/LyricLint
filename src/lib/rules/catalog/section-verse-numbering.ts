@@ -156,10 +156,6 @@ export const sectionVerseNumberingRule: RuleDefinition = {
 				? [{ header, expected }]
 				: [];
 		});
-		if (wanted.length === 0) {
-			return diagnostics;
-		}
-
 		if (wanted.every(({ header }) => header.ordinal !== undefined)) {
 			// Every verse is numbered and some of the numbers disagree with the
 			// order the song's distinct verses appear in. That is one wrong number

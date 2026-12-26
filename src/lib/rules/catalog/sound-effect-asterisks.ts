@@ -15,18 +15,13 @@ export const soundEffectAsterisksRule: RuleDefinition = {
 	fixability: 'preview',
 	sourceIds: ['G-SFX'],
 	check(document, context) {
-		const pattern = new RegExp(
-			`(?:\\{(?<braceSound>${soundWords})\\}|\\[(?<bracketSound>${soundWords})\\])`,
-			'giu'
-		);
+		const pattern = new RegExp(`(?:\\{(?:${soundWords})\\}|\\[(?:${soundWords})\\])`, 'giu');
 		return document.sections.flatMap((section) => {
 			const diagnostics = section.lines.flatMap((line) =>
 				matchesOutsideMarkup(line, pattern)
 					.filter((match) => annotationAt(document, match.from)?.from !== match.from)
 					.map((match) => {
-						const sound =
-							match.groups.braceSound ?? match.groups.bracketSound ?? match.text.slice(1, -1);
-						const replacement = `*${sound}*`;
+						const replacement = `*${match.text.slice(1, -1)}*`;
 						const braced = match.text.startsWith('{');
 						return diagnostic(
 							this,

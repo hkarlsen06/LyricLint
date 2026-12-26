@@ -14,7 +14,7 @@ import { ruleReferences } from '#lib/rules/reference.js';
 import { referenceTopics, type ReferenceTopic } from '#lib/reference/topics.js';
 import type { ReferenceDocument } from '#lib/reference/search.js';
 
-export function profileRuleTopic(id: string): ReferenceTopic {
+function profileRuleTopic(id: string): ReferenceTopic {
 	const entry = profileGuidelines.find((item) => item.ruleIds.includes(id));
 	return entry ? profileGuidelineTopic(entry) : 'non-english';
 }

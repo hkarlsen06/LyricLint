@@ -48,7 +48,7 @@ export const performerHeaderRequiredRule: RuleDefinition = {
 							kind: 'safe',
 							label: 'Remove performer formatting',
 							edit: {
-								baseRevision: context.revision ?? 0,
+								baseRevision: context.revision,
 								edits
 							}
 						}

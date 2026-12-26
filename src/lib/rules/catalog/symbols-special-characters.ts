@@ -75,14 +75,6 @@ export const symbolsSpecialCharactersRule: RuleDefinition = {
 					);
 				}
 
-				if (!english) {
-					// Keep the rule's existing category order outside English.
-					findings.sort(
-						(left, right) =>
-							Number('★☆'.includes(line.text[left.from - line.from]!)) -
-							Number('★☆'.includes(line.text[right.from - line.from]!))
-					);
-				}
 				return findings;
 			})
 		);

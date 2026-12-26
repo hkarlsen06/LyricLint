@@ -33,13 +33,9 @@ export const spellingLanguageVariantRule: RuleDefinition = {
 
 				return matchesOutsideMarkup(
 					line,
-					/\b(?:stay|wait|work|dance|sing|hold|keep)\s+(?<variant>till)\b/giu
+					/\b(?:stay|wait|work|dance|sing|hold|keep)\s+till\b/giu
 				).map((match) => {
-					const variant = match.groups.variant ?? 'till';
-					const local = match.text
-						.toLocaleLowerCase('en')
-						.lastIndexOf(variant.toLocaleLowerCase('en'));
-					const range = { from: match.from + local, to: match.from + local + variant.length };
+					const range = { from: match.to - 'till'.length, to: match.to };
 					return diagnostic(
 						this,
 						range,

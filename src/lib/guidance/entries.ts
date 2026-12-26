@@ -690,11 +690,6 @@ export const guidanceEntries: readonly GuidanceEntry[] = [
 	}
 ];
 
-/** Guidance entries keyed by their stable ids. */
-export const guidanceRegistry: ReadonlyMap<string, GuidanceEntry> = new Map(
-	guidanceEntries.map((entry) => [entry.id, entry])
-);
-
 /** The topics that actually have entries, in their deliberate learning order. */
 export function guidanceTopics(): Array<{
 	topic: GuidanceEntry['topic'];

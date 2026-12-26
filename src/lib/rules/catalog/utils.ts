@@ -104,32 +104,18 @@ export function matchesOutsideMarkup(
 	if (hasUnsupportedMarkup(line)) {
 		return [];
 	}
-	const safePattern = pattern.global ? pattern : globalPattern(pattern);
-	safePattern.lastIndex = 0;
+	pattern.lastIndex = 0;
 	const offset = scope ? Math.max(line.from, scope.from) - line.from : 0;
 	const end = scope ? Math.min(line.to, scope.to) - line.from : line.text.length;
 	if (scope && offset >= end) return [];
 	// Mask the complete original line before slicing, including tags crossing ownership edges.
 	const text = maskedMarkupText(line).slice(offset, end);
-	return Array.from(text.matchAll(safePattern), (match) => ({
+	return Array.from(text.matchAll(pattern), (match) => ({
 		from: line.from + offset + match.index,
 		to: line.from + offset + match.index + match[0].length,
 		text: line.text.slice(offset + match.index, offset + match.index + match[0].length),
 		groups: match.groups ?? {}
 	}));
-}
-
-const globalPatterns = new Map<string, RegExp>();
-
-function globalPattern(pattern: RegExp): RegExp {
-	const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
-	const key = `${pattern.source}\u0000${flags}`;
-	let cached = globalPatterns.get(key);
-	if (!cached) {
-		cached = new RegExp(pattern.source, flags);
-		globalPatterns.set(key, cached);
-	}
-	return cached;
 }
 
 export function visibleLineStart(line: LyricLine): { offset: number; text: string } | undefined {

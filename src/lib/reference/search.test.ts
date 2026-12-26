@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { referenceCorpus } from './corpus.server.js';
-import { createReferenceSearch, searchReference } from './search.js';
+import { createReferenceSearch } from './search.js';
 import { referenceTopics } from './topics.js';
 
 const corpus = referenceCorpus();
@@ -19,8 +19,8 @@ describe('shared reference discovery', () => {
 		const replacement = [document];
 		expect(createReferenceSearch(replacement)('qzxvbnm')[0]?.title).toBe('qzxvbnm');
 		document.title = 'plkjhgf';
-		expect(searchReference(replacement, 'plkjhgf')[0]?.title).toBe('plkjhgf');
-		expect(searchReference(replacement, 'qzxvbnm')).toEqual([]);
+		expect(createReferenceSearch(replacement)('plkjhgf')[0]?.title).toBe('plkjhgf');
+		expect(createReferenceSearch(replacement)('qzxvbnm')).toEqual([]);
 	});
 
 	it('serializes every public document and routes every rule to a shared topic', () => {

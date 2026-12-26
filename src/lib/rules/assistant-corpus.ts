@@ -33,7 +33,7 @@ import { policyCases } from './catalog/policy-cases.js';
 import { currentRuleSet } from './data/rule-set.js';
 import { sharedTranscriptionRules } from './registry.js';
 import { sourceRegistry } from './data/sources.js';
-import { harperRuleIds } from './harper.js';
+import { harperRuleIds } from './harper-ids.js';
 import { ruleLookupTables } from './lookup-tables.js';
 import { ruleReferences } from './reference.js';
 import type { ProfileId } from '#lib/profiles/types.js';
@@ -42,10 +42,8 @@ import { profileSources } from '#lib/profiles/sources.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
 import { profileGuidelineTopic, profileGuidelineTitle } from '#lib/profiles/reference-topics.js';
 
-export type { AssistantCorpus } from './assistant-corpus-types.js';
-
 /** Bump when the artifact's shape changes. */
-export const CORPUS_FORMAT_VERSION = 7;
+const CORPUS_FORMAT_VERSION = 7;
 
 const HARPER_BEHAVIOR =
 	'Alongside the active lyric-format rules, LyricLint runs Harper, a local English proofreader, ' +
@@ -77,12 +75,12 @@ function rulesDocSection(rulesMd: string, heading: string): string | undefined {
 	return undefined;
 }
 
-export interface RuleCatalogRow {
+interface RuleCatalogRow {
 	detects: string;
 	fixBehavior: string;
 }
 
-export interface RuleCatalog {
+interface RuleCatalog {
 	rows: Map<string, RuleCatalogRow>;
 	/** The prose under the table: what the table's own columns leave out. */
 	notes: string;
@@ -124,7 +122,7 @@ export function ruleCatalogFromRulesDoc(rulesMd: string): RuleCatalog {
 	return { rows, notes: prose.join('\n').trim() };
 }
 
-export function policyNotesFromRulesDoc(rulesMd: string): string[] {
+function policyNotesFromRulesDoc(rulesMd: string): string[] {
 	const notes = POLICY_SECTION_HEADINGS.map((heading) => {
 		const body = rulesDocSection(rulesMd, heading);
 		if (body === undefined) {

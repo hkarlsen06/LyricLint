@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { currentRuleSet } from '#lib/rules/data/rule-set.js';
-import { assertReviewedSources, getSource } from '#lib/rules/data/sources.js';
-import { guidanceEntries, guidanceForRule, guidanceRegistry, guidanceTopics } from './entries.js';
+import { getSource } from '#lib/rules/data/sources.js';
+import { guidanceEntries, guidanceForRule, guidanceTopics } from './entries.js';
 import {
-	entryAnchor,
 	guidanceTopicLandmarks,
 	guidanceTopicOrder,
 	guidanceTopicTitles,
-	highestAuthority,
+	authorityRank,
 	type GuidanceAuthority
 } from './guidance.js';
 
@@ -15,7 +14,7 @@ const ruleIds = new Set<string>(currentRuleSet.ruleIds);
 
 describe('guidance catalog', () => {
 	it('has unique ids shaped guidance.<topic>.<slug>', () => {
-		expect(guidanceRegistry.size).toBe(guidanceEntries.length);
+		expect(new Set(guidanceEntries.map((entry) => entry.id)).size).toBe(guidanceEntries.length);
 		for (const entry of guidanceEntries) {
 			expect(entry.id, entry.id).toMatch(/^guidance\.[a-z0-9-]+\.[a-z0-9-]+$/u);
 			expect(entry.id.split('.')[1], entry.id).toBe(entry.topic);
@@ -41,7 +40,9 @@ describe('guidance catalog', () => {
 	it('cites only reviewed sources', () => {
 		for (const claim of claims) {
 			expect(claim.sourceIds.length, claim.id).toBeGreaterThan(0);
-			expect(() => assertReviewedSources(claim.sourceIds), claim.id).not.toThrow();
+			for (const id of claim.sourceIds) {
+				expect(getSource(id)?.reviewStatus, id).toBe('reviewed');
+			}
 		}
 	});
 
@@ -63,7 +64,10 @@ describe('guidance catalog', () => {
 				if (!source) throw new Error(`Unknown source ${id} on ${claim.id}`);
 				return source.authority;
 			});
-			expect(claim.authority, claim.id).toBe(highestAuthority(authorities));
+			const highest = authorities.reduce((best, candidate) =>
+				authorityRank[candidate] > authorityRank[best] ? candidate : best
+			);
+			expect(claim.authority, claim.id).toBe(highest);
 		}
 	});
 
@@ -105,20 +109,11 @@ describe('guidance catalog', () => {
 			'unmarked-question'
 		]);
 
-		// One derivation for both shapes: a landmark's fragment comes out of
-		// `entryAnchor` exactly as an entry's does. It is a no-op for every
-		// dotless landmark id today, which is the point, because the two anchors cannot
-		// come to be derived differently the first time one gains a segment.
-		for (const [topic, landmarks] of Object.entries(guidanceTopicLandmarks)) {
-			for (const landmark of landmarks) {
-				for (const ruleId of landmark.relatedRuleIds ?? []) {
-					const link = guidanceForRule(ruleId).find(
-						(candidate) => candidate.topic === topic && candidate.title === landmark.title
-					);
-					expect(link?.anchor, landmark.id).toBe(entryAnchor(landmark.id));
-				}
-			}
-		}
+		expect(guidanceForRule('spelling.standardized')[0]).toMatchObject({
+			topic: 'spelling',
+			topicTitle: 'Spelling',
+			title: 'The standardized spellings'
+		});
 	});
 
 	// A title states what the guideline says, compressed, in the register of

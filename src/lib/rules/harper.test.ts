@@ -5,9 +5,9 @@ import type { Diagnostic, PerformerRecord } from '#lib/core/types.js';
 import {
 	createHarperDiagnosticProvider,
 	createWorkerEngine,
-	mergeHarperDiagnostics,
 	projectLyricsForHarper
 } from './harper.js';
+import { mergeHarperDiagnostics } from './results.js';
 import { isTypingSlip, lyricHarperLints } from './harper-lints.js';
 import { spellingTextingShorthandRule } from './catalog/spelling-texting-shorthand.js';
 import { checkRule } from './rule-test-utils.js';

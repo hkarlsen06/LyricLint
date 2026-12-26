@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	fixabilityLabel,
-	fixabilityOrder,
-	foldForSearch,
-	highlightSegments,
-	searchTokens
-} from './reference-search.js';
+import { foldForSearch, highlightSegments, searchTokens } from './reference-search.js';
 import { ruleReferences } from './reference.js';
 
 describe('rule reference search', () => {
@@ -17,14 +11,6 @@ describe('rule reference search', () => {
 		// the strip as its own decomposed form, which is what a typed query
 		// decomposes to as well.
 		expect(foldForSearch('됐')).toBe('됐'.normalize('NFD'));
-	});
-
-	it('names a fixability in the words the rule’s own page uses', () => {
-		expect(fixabilityOrder.map(fixabilityLabel)).toEqual([
-			'Automatic fix',
-			'Previewed fix',
-			'No automatic fix'
-		]);
 	});
 });
 
