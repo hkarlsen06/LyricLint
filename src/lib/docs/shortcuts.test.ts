@@ -54,8 +54,36 @@ function editorKeys(): string[] {
 function syncKeys(): string[] {
 	// SAFETY: the options are only captured by the commands, never called while
 	// building the extension, which is all this reads.
-	const state = EditorState.create({ extensions: lyricSync({} as Parameters<typeof lyricSync>[0]) });
+	const state = EditorState.create({
+		extensions: lyricSync({} as Parameters<typeof lyricSync>[0])
+	});
 	return keysOf(state.facet(keymap).flat());
+}
+
+const letters = [...'abcdefghijklmnopqrstuvwxyz'].map((letter) => ({
+	code: `Key${letter.toUpperCase()}`,
+	key: letter,
+	name: letter
+}));
+
+/** The modifiers one of the sixteen masks holds down. */
+function heldFor(mask: number) {
+	return {
+		ctrlKey: !!(mask & 1),
+		altKey: !!(mask & 2),
+		shiftKey: !!(mask & 4),
+		metaKey: !!(mask & 8)
+	};
+}
+
+function comboName(held: ReturnType<typeof heldFor>, name: string): string {
+	const modifiers = [
+		held.ctrlKey && 'Ctrl',
+		held.altKey && 'Alt',
+		held.shiftKey && 'Shift',
+		held.metaKey && 'Meta'
+	].filter(Boolean);
+	return [...modifiers, name].join('-');
 }
 
 /**
@@ -63,11 +91,6 @@ function syncKeys(): string[] {
  * plausible keystroke on both platforms and keep the ones they answer.
  */
 function transportKeys(platforms: readonly string[] = ['MacIntel', 'Win32']): string[] {
-	const letters = [...'abcdefghijklmnopqrstuvwxyz'].map((letter) => ({
-		code: `Key${letter.toUpperCase()}`,
-		key: letter,
-		name: letter
-	}));
 	const named = [
 		...Array.from({ length: 12 }, (_, index) => `F${index + 1}`),
 		'Escape',
@@ -86,7 +109,7 @@ function transportKeys(platforms: readonly string[] = ['MacIntel', 'Win32']): st
 	const found: string[] = [];
 	for (const candidate of candidates) {
 		for (let mask = 0; mask < 16; mask += 1) {
-			const held = { ctrlKey: !!(mask & 1), altKey: !!(mask & 2), shiftKey: !!(mask & 4), metaKey: !!(mask & 8) };
+			const held = heldFor(mask);
 			const event: TransportKeyEvent = {
 				...held,
 				code: candidate.code,
@@ -99,13 +122,7 @@ function transportKeys(platforms: readonly string[] = ['MacIntel', 'Win32']): st
 				matchSyncChord(event) ||
 				platforms.some((platform) => matchTransportAction(event, platform) !== undefined);
 			if (!answered) continue;
-			const modifiers = [
-				held.ctrlKey && 'Ctrl',
-				held.altKey && 'Alt',
-				held.shiftKey && 'Shift',
-				held.metaKey && 'Meta'
-			].filter(Boolean);
-			found.push([...modifiers, candidate.name].join('-'));
+			found.push(comboName(held, candidate.name));
 		}
 	}
 	return found;
@@ -117,11 +134,7 @@ function transportKeys(platforms: readonly string[] = ['MacIntel', 'Win32']): st
  */
 function workbenchKeys(): string[] {
 	const candidates = [
-		...[...'abcdefghijklmnopqrstuvwxyz'].map((letter) => ({
-			code: `Key${letter.toUpperCase()}`,
-			key: letter,
-			name: letter
-		})),
+		...letters,
 		...Array.from({ length: 12 }, (_, index) => `F${index + 1}`).map((code) => ({
 			code,
 			key: code,
@@ -131,21 +144,10 @@ function workbenchKeys(): string[] {
 	const found: string[] = [];
 	for (const candidate of candidates) {
 		for (let mask = 0; mask < 16; mask += 1) {
-			const held = {
-				ctrlKey: !!(mask & 1),
-				altKey: !!(mask & 2),
-				shiftKey: !!(mask & 4),
-				metaKey: !!(mask & 8)
-			};
+			const held = heldFor(mask);
 			const event = { ...held, code: candidate.code, key: candidate.key };
 			if (!isLyricsReturnKey(event) && matchDraftKey(event) === undefined) continue;
-			const modifiers = [
-				held.ctrlKey && 'Ctrl',
-				held.altKey && 'Alt',
-				held.shiftKey && 'Shift',
-				held.metaKey && 'Meta'
-			].filter(Boolean);
-			found.push([...modifiers, candidate.name].join('-'));
+			found.push(comboName(held, candidate.name));
 		}
 	}
 	// The slash is asked without Shift, which some keyboards need to type it.
@@ -153,7 +155,8 @@ function workbenchKeys(): string[] {
 		['MacIntel', { metaKey: true, ctrlKey: false }],
 		['Win32', { metaKey: false, ctrlKey: true }]
 	] as const)
-		if (isShortcutsKey({ ...held, altKey: false, shiftKey: false, key: '/' }, platform)) found.push('Mod-/');
+		if (isShortcutsKey({ ...held, altKey: false, shiftKey: false, key: '/' }, platform))
+			found.push('Mod-/');
 	return found;
 }
 
