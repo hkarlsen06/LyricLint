@@ -13,14 +13,8 @@
  * lives in `sessionStorage`: the PKCE verifier and the intent across the
  * redirect, and the tokens for as long as the tab is open.
  *
- * The tokens were held in module memory first, and that was stricter than this
- * file's own stated rule rather than safer than it. Module memory dies on
- * **reload**, so every refresh of the workbench sent the user back to Spotify's
- * authorize screen for a session the browser still considered open: a full page
- * redirect to re-establish something that had not actually ended. A browser
- * session survives a reload and ends with the tab, so `sessionStorage` is what
- * "session-scoped" already meant. It buys an attacker nothing either: script
- * that could read it can already read the in-memory copy.
+ * `sessionStorage` rather than module memory, so a reload does not force another
+ * authorize redirect. Script that can read it could already read a copy in memory.
  */
 
 const authorizeEndpoint = 'https://accounts.spotify.com/authorize';
@@ -95,13 +89,7 @@ function held(): SpotifyTokens | undefined {
 	return tokens;
 }
 
-/**
- * Whether what came out of storage is a session at all.
- *
- * The shape check the doc above is about, as a parser rather than as an inline
- * narrowing: `'null'` parses without throwing, so a stored `null`, or `{}`,
- * would otherwise be read back as a session and sent out as `Bearer undefined`.
- */
+/** The shape check described on `held()`. */
 function isSpotifyTokens(value: unknown): value is SpotifyTokens {
 	return (
 		typeof value === 'object' &&
@@ -128,31 +116,16 @@ function remember(next: SpotifyTokens | undefined): void {
 /**
  * The app this build authorizes against, and **off unless a build sets one**.
  *
- * The id was hard-coded here for a while, on the reasoning that a client id is
- * public by definition, which is true, and beside the point. What settles it is
- * who can actually use the feature: extended quota has been organizations only
- * since May 2025 (a registered business, a launched service, 250,000 monthly
- * active users), so this app is capped at a hand-added allowlist forever. A
- * visitor who is not on it does not get a polite refusal; they are sent to
- * Spotify, sign in, and are turned away on Spotify's own error page, which is
- * the failure `spotifyRedirectAllowed` exists to prevent one step earlier.
+ * Extended quota is organizations only since May 2025, so this app has a
+ * hand-added allowlist, and anyone else is turned away on Spotify's own error
+ * page. So the deployed build leaves `PUBLIC_SPOTIFY_CLIENT_ID` unset. Opt in
+ * with `.env.development.local`, because Vite loads `.env.local` for
+ * `vite build` too and would bake the id into the bundle.
  *
- * So the deployed build leaves `PUBLIC_SPOTIFY_CLIENT_ID` unset and the picker
- * offers only the two answers it can honestly carry out, while a machine on the
- * allowlist sets it in `.env.development.local` and gets the third, the
- * `.development.` variant specifically, because Vite loads `.env.local` for
- * `vite build` too and a local opt-in would then be baked into any bundle built
- * on that machine. Turning it back on the day the policy changes is one
- * variable.
- *
- * Read off `import.meta.env` rather than through either of SvelteKit's `$env`
- * modules, and both were tried first: `$env/static/public` will not compile
- * unless the variable is set, so a checkout without one could not build, and
- * `$env/dynamic/public` touches `process` at module scope, which does not exist
- * in the browser the component suite runs in and took nine unrelated test files
- * down with it. Vite resolves this at **build** time, so it has to be set where
- * the build runs. A Cloudflare Pages *runtime* variable or a `wrangler secret`
- * never reaches the bundle.
+ * Read off `import.meta.env`: `$env/static/public` will not compile when the
+ * variable is unset, and `$env/dynamic/public` touches `process`, which the
+ * browser suite lacks. It is resolved at build time, so a Cloudflare runtime
+ * variable or `wrangler secret` never reaches the bundle.
  */
 export function spotifyClientId(): string | undefined {
 	const configured = import.meta.env.PUBLIC_SPOTIFY_CLIENT_ID?.trim();
