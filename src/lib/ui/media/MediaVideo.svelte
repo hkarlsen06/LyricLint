@@ -13,7 +13,6 @@
 <!--
 	The video, mounted by Workspace outside its switchable editor and tool views.
 	Desktop always floats a 16:9 frame at the editor’s bottom-right. Every phone view keeps it above playback.
-	An independently rendered RightPanel supplies its own mount.
 
 	It is not hidden and it is not decoration: YouTube's embed terms require the
 	player to be visible and unobscured, at no less than 200 by 200 pixels. The
@@ -35,19 +34,8 @@
 </div>
 
 <style>
-	/*
-	 * The video band.
-	 *
-	 * `flex: none` because the panel column hands all its slack to the body: the
-	 * picture is a fixed thing to look at, and a frame that stretched or collapsed
-	 * with the window would be one more thing moving while somebody types.
-	 *
-	 * It is `--color-chrome`, like the ignored-rules footer above it and the tab
-	 * strip at the other end of the column. That is the panel's own rule rather than
-	 * a preference: `--color-canvas` is spent on the recessed selected diagnostic,
-	 * so anything hanging outside the run of cards is chrome or it is a card, and
-	 * there is no third material here.
-	 */
+	/* `flex: none` so the frame neither stretches nor collapses with the window
+	   while somebody types. */
 	.media-video {
 		display: flex;
 		flex: none;

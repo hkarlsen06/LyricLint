@@ -117,7 +117,7 @@ Touches: `src/lib/ui/styles/responsive.css`, `src/lib/ui/styles/responsive-share
   `src/app.html` stays `width=device-width, initial-scale=1`. The reference search field
   has an explicit override because its class otherwise outranks the input selector. Workbench
   fields share a height floor on every surface, including panels outside the workspace. They
-  have a stronger workspace-scoped font floor to beat component font shorthands, including
+  have a workspace-scoped font floor to beat component font shorthands, including
   the Assistant composer. Language search repeats the font floor in its component, where
   Svelte's scoped descendant selector otherwise outranks the shared rule.
   Language-choice rows and the header picker's rows repeat the touch-height floor in their

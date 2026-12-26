@@ -8,8 +8,8 @@
 	 * A sentence whose quoted forms are set in the page's code face.
 	 *
 	 * Both reference sections write prose that names literal text: a lookup
-	 * condition (`` `cuz` remains valid when it means cousin ``), a rule
-	 * family's guidance, a guidance entry's statement (`` an apostrophe on the
+	 * condition (`` `cuz` remains valid when it means cousin ``), a guidance
+	 * entry's statement (`` an apostrophe on the
 	 * side of the omission, `ballin'`, `gon'` for `gonna` ``). The reason
 	 * is the same every time: unmarked, the form is a word of the sentence, and
 	 * the reader has to work out that `and` is being quoted rather than used.

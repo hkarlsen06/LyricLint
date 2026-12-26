@@ -535,7 +535,7 @@ test('the unified guide has one entrance and exposes check metadata and language
 
 	// A rule page names the convention behind it in the guidance catalog, and
 	// the press lands the topic page on the entry itself, the reverse of the
-	// entry's own "Checked by" ids, derived from the same mapping.
+	// entry's own list of rules, derived from the same mapping.
 	await page.goto('/guidelines/checks/numbers-spell-out/');
 	await page
 		.locator('main.site-split__page')
