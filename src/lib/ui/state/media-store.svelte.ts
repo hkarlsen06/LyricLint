@@ -121,7 +121,7 @@ function titleFromFilename(name: string): string | undefined {
  * half of the suite does not have. Everything else in that module stays real
  * wherever this store runs.
  */
-export interface SpotifySignInFlow {
+interface SpotifySignInFlow {
 	signedIn(): boolean;
 	redirectAllowed(): boolean;
 	beginSignIn(link: string): Promise<boolean>;

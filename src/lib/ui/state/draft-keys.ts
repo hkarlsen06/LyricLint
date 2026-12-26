@@ -1,5 +1,5 @@
 /** What a draft chord asks for. */
-export type DraftKeyAction = 'new' | 'open';
+type DraftKeyAction = 'new' | 'open';
 
 /** The parts of a keydown the matcher reads; any `KeyboardEvent` is one. */
 export type DraftKeyEvent = Pick<

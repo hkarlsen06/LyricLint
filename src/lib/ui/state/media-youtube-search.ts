@@ -6,7 +6,7 @@ export interface YouTubeSearchResult {
 	channel: string;
 }
 
-export type YouTubeSearchOutcome = { results: YouTubeSearchResult[] } | { error: string };
+type YouTubeSearchOutcome = { results: YouTubeSearchResult[] } | { error: string };
 
 function apiKey(): string | undefined {
 	return import.meta.env.PUBLIC_YOUTUBE_API_KEY?.trim() || undefined;

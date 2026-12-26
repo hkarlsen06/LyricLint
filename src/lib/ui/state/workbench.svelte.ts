@@ -128,7 +128,7 @@ export interface ConversionReviewRequest {
 }
 
 /** One aimed request for the link review. */
-export interface LinkReviewRequest {
+interface LinkReviewRequest {
 	/** The header the review was asked from. */
 	headerFrom: number;
 	/** Sections to tick as well, for an `Add` pressed in the overview. */
@@ -148,7 +148,7 @@ export interface LinkReviewRequest {
 }
 
 /** What a link review wrote, in the words and line numbers the writer checks it by. */
-export interface LinkOutcome {
+interface LinkOutcome {
 	message: string;
 	/** 1-based lines that read differently now, in the text below. */
 	lines: number[];
@@ -159,7 +159,7 @@ export interface LinkOutcome {
 }
 
 /** What the draft changed since an edited export was last in step with it. */
-export interface ExportUpdate {
+interface ExportUpdate {
 	/** The edited output as it was kept, for taking the update back. */
 	previous: string;
 	/** What the draft generates now. */

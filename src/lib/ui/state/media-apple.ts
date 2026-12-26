@@ -61,7 +61,7 @@ function isReportedNumber(value: unknown): value is number {
 }
 
 /** What a song is queued with. Named so the queue can be built a field at a time. */
-export interface AppleMusicQueueRequest {
+interface AppleMusicQueueRequest {
 	song: string;
 	startPlaying?: boolean;
 	startTime?: number;
@@ -100,7 +100,7 @@ export interface AppleMusicInstance {
 	): void;
 }
 
-export interface MusicKitGlobal {
+interface MusicKitGlobal {
 	configure(options: {
 		developerToken: string;
 		app: { name: string; build: string };
@@ -334,7 +334,7 @@ function appleSignInMessage(outcome: Exclude<AppleAuthorizationOutcome, 'authori
  * MusicKit's `MKError` getter; a `DOMException` (Safari refusing `play()`)
  * carries its `name` instead.
  */
-export function playbackFailureMessage(
+function playbackFailureMessage(
 	error: unknown,
 	fallback = 'Apple Music could not play that song.'
 ): string {

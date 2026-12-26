@@ -78,7 +78,7 @@ export function lineOfOffset(text: string, offset: number): number {
 	return line;
 }
 
-export interface OutputSegment {
+interface OutputSegment {
 	text: string;
 	severity?: Severity;
 	/** The open finding's own words. */

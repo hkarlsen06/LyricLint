@@ -1,8 +1,5 @@
 /** The parts of a keydown the matcher reads; any `KeyboardEvent` is one. */
-export type ShortcutsKeyEvent = Pick<
-	KeyboardEvent,
-	'altKey' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'
->;
+type ShortcutsKeyEvent = Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>;
 
 /**
  * Whether a keystroke asks for the list of shortcuts: `Mod-/`, the key most
