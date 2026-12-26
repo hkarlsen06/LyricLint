@@ -743,8 +743,7 @@ describe('performer assignment transforms', () => {
 
 		expect(result).toEqual({
 			status: 'blocked',
-			reason: 'too-many-groups',
-			blocked: 'too-many-groups'
+			reason: 'too-many-groups'
 		});
 	});
 

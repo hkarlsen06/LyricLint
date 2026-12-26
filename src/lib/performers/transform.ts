@@ -1429,8 +1429,7 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 	if (allocation.status === 'unavailable') {
 		return {
 			status: 'blocked',
-			reason: 'too-many-groups',
-			blocked: 'too-many-groups'
+			reason: 'too-many-groups'
 		};
 	}
 
@@ -1708,8 +1707,7 @@ export function assignUnknownVoice(request: UnknownVoiceRequest): AssignmentResu
 			? { status: 'blocked', reason: 'invalid-range' }
 			: {
 					status: 'blocked',
-					reason: 'too-many-groups',
-					blocked: 'too-many-groups'
+					reason: 'too-many-groups'
 				};
 	}
 
