@@ -5,6 +5,7 @@
  * Draft tools execute in the browser and return through a later stateless request.
  */
 import Anthropic from '@anthropic-ai/sdk';
+import type { z } from 'zod';
 import {
 	MAX_LINK_ACTIONS,
 	MAX_LINK_HEADERS,
@@ -83,6 +84,20 @@ export interface AnswerProvider {
 const VISITOR_NOTE_DESCRIPTION =
 	"Explanation displayed directly to the visitor. Use the visitor's answer language, as defined in the system instructions, for this note just as for the final answer; never switch to the language of the corpus, quoted lyrics, or earlier assistant notes.";
 
+const ANCHOR_SCHEMA = {
+	type: 'object',
+	additionalProperties: false,
+	required: ['exact', 'before', 'after', 'line'],
+	properties: {
+		exact: { type: 'string' },
+		before: { type: 'string' },
+		after: { type: 'string' },
+		// Nullable rather than absent, as the argument schema requires: the line is what
+		// separates repeated copies of a chorus, so the model always states whether it has one.
+		line: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '1-based.' }
+	}
+};
+
 export const DRAFT_TOOLS: Anthropic.Tool[] = [
 	{
 		name: 'read_scribe',
@@ -110,20 +125,7 @@ export const DRAFT_TOOLS: Anthropic.Tool[] = [
 						required: ['id', 'anchor', 'replacement', 'note', 'applyTo'],
 						properties: {
 							id: { type: 'string' },
-							anchor: {
-								type: 'object',
-								additionalProperties: false,
-								required: ['exact', 'before', 'after', 'line'],
-								properties: {
-									exact: { type: 'string' },
-									before: { type: 'string' },
-									after: { type: 'string' },
-									// Nullable rather than absent, as the argument schema requires:
-									// this is the one field that can separate repeated copies of a
-									// chorus, so the model always states whether it has one.
-									line: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '1-based.' }
-								}
-							},
+							anchor: ANCHOR_SCHEMA,
 							replacement: { type: 'string' },
 							note: { type: 'string', description: VISITOR_NOTE_DESCRIPTION },
 							applyTo: {
@@ -200,19 +202,7 @@ export const DRAFT_TOOLS: Anthropic.Tool[] = [
 						required: ['id', 'anchor', 'note'],
 						properties: {
 							id: { type: 'string' },
-							anchor: {
-								type: 'object',
-								additionalProperties: false,
-								required: ['exact', 'before', 'after', 'line'],
-								properties: {
-									exact: { type: 'string' },
-									before: { type: 'string' },
-									after: { type: 'string' },
-									// Nullable rather than absent, as the argument schema requires:
-									// the line is what separates repeated copies of a chorus.
-									line: { anyOf: [{ type: 'integer' }, { type: 'null' }], description: '1-based.' }
-								}
-							},
+							anchor: ANCHOR_SCHEMA,
 							note: { type: 'string', description: VISITOR_NOTE_DESCRIPTION }
 						}
 					}
@@ -352,13 +342,7 @@ export function providerRequest(
 }
 
 /** The three per-request headers the Gateway itself is addressed with. */
-export type GatewayHeaders = {
-	'cf-aig-authorization': string;
-	'cf-aig-skip-cache': string;
-	'cf-aig-collect-log': string;
-};
-
-export function gatewayHeaders(gatewayToken: string): GatewayHeaders {
+export function gatewayHeaders(gatewayToken: string) {
 	return {
 		'cf-aig-authorization': `Bearer ${gatewayToken}`,
 		// The cache is skipped, not tuned. Measured against production: with a
@@ -390,35 +374,26 @@ function parseToolCall(block: Anthropic.ToolUseBlock): ProviderToolCall {
 	if ((JSON.stringify(block.input) ?? '').length > MAX_TOOL_ARGUMENT_CHARS) {
 		throw new ApiError('invalid_answer', 'The assistant returned oversized tool arguments.');
 	}
-	if (block.name === 'read_scribe') {
-		const parsed = readScribeArgumentsSchema.safeParse(block.input);
+	const parse = <T>(schema: z.ZodType<T>): T => {
+		const parsed = schema.safeParse(block.input);
 		if (!parsed.success) {
 			throw new ApiError('invalid_answer', 'The assistant returned malformed tool arguments.');
 		}
-		return { callId: block.id, name: block.name, input: parsed.data };
+		return parsed.data;
+	};
+	const callId = block.id;
+	switch (block.name) {
+		case 'read_scribe':
+			return { callId, name: block.name, input: parse(readScribeArgumentsSchema) };
+		case 'propose_edits':
+			return { callId, name: block.name, input: parse(proposeEditsArgumentsSchema) };
+		case 'manage_links':
+			return { callId, name: block.name, input: parse(manageLinksArgumentsSchema) };
+		case 'show_lyrics':
+			return { callId, name: block.name, input: parse(showLyricsArgumentsSchema) };
+		default:
+			throw new ApiError('invalid_answer', 'The assistant requested an unknown tool.');
 	}
-	if (block.name === 'propose_edits') {
-		const parsed = proposeEditsArgumentsSchema.safeParse(block.input);
-		if (!parsed.success) {
-			throw new ApiError('invalid_answer', 'The assistant returned malformed tool arguments.');
-		}
-		return { callId: block.id, name: block.name, input: parsed.data };
-	}
-	if (block.name === 'manage_links') {
-		const parsed = manageLinksArgumentsSchema.safeParse(block.input);
-		if (!parsed.success) {
-			throw new ApiError('invalid_answer', 'The assistant returned malformed tool arguments.');
-		}
-		return { callId: block.id, name: block.name, input: parsed.data };
-	}
-	if (block.name === 'show_lyrics') {
-		const parsed = showLyricsArgumentsSchema.safeParse(block.input);
-		if (!parsed.success) {
-			throw new ApiError('invalid_answer', 'The assistant returned malformed tool arguments.');
-		}
-		return { callId: block.id, name: block.name, input: parsed.data };
-	}
-	throw new ApiError('invalid_answer', 'The assistant requested an unknown tool.');
 }
 
 /**

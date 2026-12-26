@@ -227,6 +227,21 @@ interface HandlerOptions {
 	now?: () => number;
 }
 
+/** Refuses tool calls this turn may not make. */
+function assertToolCallsAllowed(calls: ProviderToolCall[], body: AnswerRequest): void {
+	if (body.profile === 'musixmatch' && calls.some((call) => call.name === 'manage_links'))
+		throw new ApiError('invalid_answer', 'This tool is not available for the selected profile.');
+	if (!body.toolsAvailable) {
+		throw new ApiError('invalid_answer', 'Draft tools were used when none were offered.');
+	}
+	if (toolRoundCount(body.messages) >= MAX_TOOL_ROUNDS) {
+		throw new ApiError(
+			'invalid_answer',
+			`The assistant may use draft tools at most ${MAX_TOOL_ROUNDS} times in one turn.`
+		);
+	}
+}
+
 export function createHandler(options: HandlerOptions = {}) {
 	const catalog = options.corpusCatalog ?? corpusCatalog;
 	return async function handleAnswers(request: Request, env: Env): Promise<Response> {
@@ -239,7 +254,7 @@ export function createHandler(options: HandlerOptions = {}) {
 		 * below can hand the cookie back. */
 		let rescueCookie: (() => Promise<string>) | undefined;
 		let metricUsage: ProviderUsage | undefined;
-		let metricSpendUsd = 0;
+		let spendUsd = 0;
 		try {
 			const origin = request.headers.get('origin');
 			// Resolved first, so the site can read the kill switch's refusal too.
@@ -411,19 +426,12 @@ export function createHandler(options: HandlerOptions = {}) {
 					env.AI_GATEWAY_TOKEN,
 					selectedCorpus.corpus
 				);
-			let spendUsd = 0;
 			try {
 				const providerSafetyIdentifier = await safetyIdentifier(state.sid, env.ABUSE_HMAC_SECRET);
-				// The tool budget is spent by withholding the tools, not by refusing
-				// the call that asks for one. A model offered tools with no rounds
-				// left will use them, having no way to know the budget exists, and
-				// the turn then died on a gate the visitor reads as "the answer
-				// failed validation", losing everything the earlier rounds
-				// established. Withheld (`spent`: still declared, not callable), the
-				// last call can only answer, which is what the visitor is owed at
-				// that point. `toolsAvailable` on the request keeps its own meaning
-				// throughout: it is what the answer's `draft-work` scope is checked
-				// against, and a turn that used tools is still a turn that used them.
+				// The tool budget is enforced by withholding the tools (`spent`: declared, not
+				// callable): a model offered tools will use them, and refusing that call loses
+				// every earlier round. `toolsAvailable` still decides whether a `draft-work`
+				// scope is allowed.
 				const toolBudgetSpent =
 					body.toolsAvailable === true && toolRoundCount(body.messages) >= MAX_TOOL_ROUNDS;
 				const providerTools: ToolAccess =
@@ -436,6 +444,13 @@ export function createHandler(options: HandlerOptions = {}) {
 					ipRemaining: ipQuota!.remaining,
 					resetsAt: sessionQuota.resetsAt
 				};
+				const validated = (raw: Json) =>
+					validateAnswer(
+						raw,
+						selectedCorpus.ruleIds,
+						selectedCorpus.sourceIds,
+						body.toolsAvailable === true
+					);
 				if (request.headers.get('accept')?.includes('application/x-ndjson')) {
 					// The response status and headers must be committed before provider tokens
 					// arrive. From here on, failures are part of the NDJSON protocol.
@@ -447,11 +462,37 @@ export function createHandler(options: HandlerOptions = {}) {
 					let finalized: Promise<void> | undefined;
 					let usage: ProviderUsage | undefined;
 					let streamedOutputChars = 0;
-					let accountedSpendUsd = 0;
 					const streamSpendUsd = () =>
 						usage
 							? estimateSpendUsd(usage)
 							: (Math.ceil(streamedOutputChars / 4) * MODEL.estOutputUsdPerMTok) / 1_000_000;
+
+					const finalize = (outcome: 'ok' | 'error', code?: string): Promise<void> => {
+						finalized ??= (async () => {
+							const accountedSpendUsd = streamSpendUsd();
+							try {
+								await releaseAll('/finish', accountedSpendUsd);
+							} catch {
+								// The HTTP status is already committed, so an accounting outage
+								// must not strand the browser in an unterminated answer stream.
+								console.error('assistant_quota_release_failed', { requestId });
+							}
+							const metric: TurnMetric = {
+								outcome,
+								latencyMs: now() - startedAt,
+								sessionHash,
+								inputTokens: usage?.inputTokens,
+								cachedInputTokens: usage?.cachedInputTokens,
+								cacheWriteTokens: usage?.cacheWriteTokens,
+								outputTokens: usage?.outputTokens,
+								spendUsd: accountedSpendUsd,
+								requestId
+							};
+							if (code) metric.code = code;
+							writeMetric(env, metric);
+						})();
+						return finalized;
+					};
 
 					const stream = new ReadableStream<Uint8Array>({
 						start(controller) {
@@ -459,33 +500,6 @@ export function createHandler(options: HandlerOptions = {}) {
 								if (!cancelled) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
 							};
 							let answerStream = new IncrementalAnswerStream(requestId, emit);
-							const finalize = (outcome: 'ok' | 'error', code?: string): Promise<void> => {
-								finalized ??= (async () => {
-									accountedSpendUsd = streamSpendUsd();
-									try {
-										await releaseAll('/finish', accountedSpendUsd);
-									} catch {
-										// The HTTP status is already committed, so an accounting outage
-										// must not strand the browser in an unterminated answer stream.
-										console.error('assistant_quota_release_failed', { requestId });
-									}
-									const metric: TurnMetric = {
-										outcome,
-										latencyMs: now() - startedAt,
-										sessionHash,
-										inputTokens: usage?.inputTokens,
-										cachedInputTokens: usage?.cachedInputTokens,
-										cacheWriteTokens: usage?.cacheWriteTokens,
-										outputTokens: usage?.outputTokens,
-										spendUsd: accountedSpendUsd,
-										requestId
-									};
-									if (code) metric.code = code;
-									writeMetric(env, metric);
-								})();
-								return finalized;
-							};
-
 							void (async () => {
 								let timeout = setTimeout(() => providerController.abort(), MODEL.providerTimeoutMs);
 								const resetProviderTimeout = () => {
@@ -523,26 +537,7 @@ export function createHandler(options: HandlerOptions = {}) {
 									});
 									usage = result.usage;
 									if (result.kind === 'tool_calls') {
-										if (
-											body.profile === 'musixmatch' &&
-											result.calls.some((call) => call.name === 'manage_links')
-										)
-											throw new ApiError(
-												'invalid_answer',
-												'This tool is not available for the selected profile.'
-											);
-										if (!body.toolsAvailable) {
-											throw new ApiError(
-												'invalid_answer',
-												'Draft tools were used when none were offered.'
-											);
-										}
-										if (toolRoundCount(body.messages) >= MAX_TOOL_ROUNDS) {
-											throw new ApiError(
-												'invalid_answer',
-												`The assistant may use draft tools at most ${MAX_TOOL_ROUNDS} times in one turn.`
-											);
-										}
+										assertToolCallsAllowed(result.calls, body);
 										const finishing = finalize('ok');
 										emit({
 											type: 'tool_calls',
@@ -554,12 +549,7 @@ export function createHandler(options: HandlerOptions = {}) {
 									} else {
 										let answer: StructuredAnswer;
 										try {
-											answer = validateAnswer(
-												result.raw,
-												selectedCorpus.ruleIds,
-												selectedCorpus.sourceIds,
-												body.toolsAvailable === true
-											);
+											answer = validated(result.raw);
 										} catch (error) {
 											if (
 												!(error instanceof ApiError) ||
@@ -593,12 +583,7 @@ export function createHandler(options: HandlerOptions = {}) {
 													'The assistant returned draft tools instead of a corrected answer.'
 												);
 											}
-											answer = validateAnswer(
-												result.raw,
-												selectedCorpus.ruleIds,
-												selectedCorpus.sourceIds,
-												body.toolsAvailable === true
-											);
+											answer = validated(result.raw);
 											console.warn('assistant_answer_repaired', {
 												requestId,
 												reason: invalidAnswerReason(error)
@@ -635,27 +620,7 @@ export function createHandler(options: HandlerOptions = {}) {
 						cancel() {
 							cancelled = true;
 							providerController.abort();
-							finalized ??= (async () => {
-								accountedSpendUsd = streamSpendUsd();
-								try {
-									await releaseAll('/finish', accountedSpendUsd);
-								} catch {
-									console.error('assistant_quota_release_failed', { requestId });
-								}
-								writeMetric(env, {
-									outcome: 'error',
-									code: 'provider_error',
-									latencyMs: now() - startedAt,
-									sessionHash,
-									inputTokens: usage?.inputTokens,
-									cachedInputTokens: usage?.cachedInputTokens,
-									cacheWriteTokens: usage?.cacheWriteTokens,
-									outputTokens: usage?.outputTokens,
-									spendUsd: accountedSpendUsd,
-									requestId
-								});
-							})();
-							return finalized;
+							return finalize('error', 'provider_error');
 						}
 					});
 					return new Response(stream, {
@@ -686,30 +651,12 @@ export function createHandler(options: HandlerOptions = {}) {
 						(providerUsage) => {
 							metricUsage = providerUsage;
 							spendUsd = estimateSpendUsd(providerUsage);
-							metricSpendUsd = spendUsd;
 						}
 					);
 					metricUsage = result.usage;
 					spendUsd = estimateSpendUsd(result.usage);
-					metricSpendUsd = spendUsd;
 					if (result.kind === 'tool_calls') {
-						if (
-							body.profile === 'musixmatch' &&
-							result.calls.some((call) => call.name === 'manage_links')
-						)
-							throw new ApiError(
-								'invalid_answer',
-								'This tool is not available for the selected profile.'
-							);
-						if (!body.toolsAvailable) {
-							throw new ApiError('invalid_answer', 'Draft tools were used when none were offered.');
-						}
-						if (toolRoundCount(body.messages) >= MAX_TOOL_ROUNDS) {
-							throw new ApiError(
-								'invalid_answer',
-								`The assistant may use draft tools at most ${MAX_TOOL_ROUNDS} times in one turn.`
-							);
-						}
+						assertToolCallsAllowed(result.calls, body);
 
 						state.uses += 1;
 						await releaseAll('/finish', spendUsd);
@@ -728,23 +675,14 @@ export function createHandler(options: HandlerOptions = {}) {
 							{
 								calls: result.calls,
 								providerItems: result.providerItems,
-								quota: {
-									browserRemaining: sessionQuota.remaining,
-									ipRemaining: ipQuota!.remaining,
-									resetsAt: sessionQuota.resetsAt
-								}
+								quota
 							},
 							{ 'set-cookie': await setCookie() },
 							responseOrigin
 						);
 					}
 					try {
-						answer = validateAnswer(
-							result.raw,
-							selectedCorpus.ruleIds,
-							selectedCorpus.sourceIds,
-							body.toolsAvailable === true
-						);
+						answer = validated(result.raw);
 					} catch (error) {
 						if (!(error instanceof ApiError) || error.code !== 'invalid_answer') throw error;
 						warnInvalidAnswer(requestId, error);
@@ -760,25 +698,18 @@ export function createHandler(options: HandlerOptions = {}) {
 								const combinedUsage = sumUsage(firstResult.usage, providerUsage)!;
 								metricUsage = combinedUsage;
 								spendUsd = estimateSpendUsd(combinedUsage);
-								metricSpendUsd = spendUsd;
 							}
 						);
 						const combinedUsage = sumUsage(firstResult.usage, result.usage)!;
 						metricUsage = combinedUsage;
 						spendUsd = estimateSpendUsd(combinedUsage);
-						metricSpendUsd = spendUsd;
 						if (result.kind !== 'answer') {
 							throw new ApiError(
 								'invalid_answer',
 								'The assistant returned draft tools instead of a corrected answer.'
 							);
 						}
-						answer = validateAnswer(
-							result.raw,
-							selectedCorpus.ruleIds,
-							selectedCorpus.sourceIds,
-							body.toolsAvailable === true
-						);
+						answer = validated(result.raw);
 						console.warn('assistant_answer_repaired', {
 							requestId,
 							reason: invalidAnswerReason(error)
@@ -805,11 +736,7 @@ export function createHandler(options: HandlerOptions = {}) {
 				const responseBody = {
 					requestId,
 					assistant: answer,
-					quota: {
-						browserRemaining: sessionQuota.remaining,
-						ipRemaining: ipQuota!.remaining,
-						resetsAt: sessionQuota.resetsAt
-					}
+					quota
 				};
 				const responseHeaders = { 'set-cookie': await setCookie() };
 				return json(responseBody, 200, responseHeaders, responseOrigin);
@@ -845,7 +772,7 @@ export function createHandler(options: HandlerOptions = {}) {
 				cachedInputTokens: metricUsage?.cachedInputTokens,
 				cacheWriteTokens: metricUsage?.cacheWriteTokens,
 				outputTokens: metricUsage?.outputTokens,
-				spendUsd: metricSpendUsd,
+				spendUsd,
 				requestId
 			});
 			const headers = rescueCookie ? { 'set-cookie': await rescueCookie() } : undefined;
