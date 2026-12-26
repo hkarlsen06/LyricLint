@@ -965,6 +965,14 @@
 		sources: [...controller.sources.values()]
 	});
 
+	function assignMusixmatchVoice(range: TextRange, performerIds: string[]): void {
+		const sectionId = controller.snapshot.parsed.sections.find(
+			(section) => section.from <= range.from && range.from <= section.to
+		)?.conversionSectionId;
+		if (sectionId)
+			controller.applyConversionAction({ kind: 'assignVoice', range, sectionId, performerIds });
+	}
+
 	const editorCallbacks: LyricEditorCallbacks = {
 		onPerformersPasted: (performers) => controller.adoptPastedPerformers(performers),
 		onGeniusFormattingPasted: (range) => controller.convertPastedGeniusHeaders(range),
@@ -1050,16 +1058,7 @@
 		createPerformerEdit: ({ range, performerIds, sectionPerformerIds }) => {
 			const snapshot = controller.snapshot;
 			if (controller.profile === 'musixmatch') {
-				const sectionId = snapshot.parsed.sections.find(
-					(section) => section.from <= range.from && range.from <= section.to
-				)?.conversionSectionId;
-				if (sectionId)
-					controller.applyConversionAction({
-						kind: 'assignVoice',
-						range,
-						sectionId,
-						performerIds: [...performerIds]
-					});
+				assignMusixmatchVoice(range, [...performerIds]);
 				return undefined;
 			}
 			const result = assignVoiceGroup({
@@ -1079,16 +1078,7 @@
 		createUnknownVoiceEdit: ({ range, styleSlot }) => {
 			const snapshot = controller.snapshot;
 			if (controller.profile === 'musixmatch') {
-				const sectionId = snapshot.parsed.sections.find(
-					(section) => section.from <= range.from && range.from <= section.to
-				)?.conversionSectionId;
-				if (sectionId)
-					controller.applyConversionAction({
-						kind: 'assignVoice',
-						range,
-						sectionId,
-						performerIds: []
-					});
+				assignMusixmatchVoice(range, []);
 				return undefined;
 			}
 			const request: UnknownVoiceRequest = {
