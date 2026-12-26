@@ -49,20 +49,12 @@ interface SlotRecord {
 	reservedSpendUsd: number;
 }
 
-/** A slot written before spend reservations existed is the bare `startedAt` number,
- * and records already on disk are read back in that form. */
-type SlotEntry = number | SlotRecord;
-
-function isSlotRecord(entry: SlotEntry): entry is SlotRecord {
-	return typeof entry !== 'number';
-}
-
 interface DayState {
 	day: string;
 	count: number;
 	spendUsd: number;
 	/** In-flight slots and any spend held for them, keyed by slot token. */
-	slots: Record<string, SlotEntry>;
+	slots: Record<string, SlotRecord>;
 }
 
 /** In-flight slots older than this are presumed leaked (a Worker eviction the
@@ -114,8 +106,7 @@ export class QuotaCounter implements DurableObject {
 			return { day, count: 0, spendUsd: 0, slots: {} };
 		}
 		for (const [slot, entry] of Object.entries(stored.slots)) {
-			const startedAt = isSlotRecord(entry) ? entry.startedAt : entry;
-			if (now - startedAt > STALE_SLOT_MS) delete stored.slots[slot];
+			if (now - entry.startedAt > STALE_SLOT_MS) delete stored.slots[slot];
 		}
 		return stored;
 	}
@@ -146,7 +137,7 @@ export class QuotaCounter implements DurableObject {
 			const resetsAt = nextUtcMidnight(now);
 			const respond = (result: BeginResult) => Response.json(result);
 			const reservedSpendUsd = Object.values(state.slots).reduce<number>(
-				(total, entry) => total + (isSlotRecord(entry) ? Math.max(0, entry.reservedSpendUsd) : 0),
+				(total, entry) => total + Math.max(0, entry.reservedSpendUsd),
 				0
 			);
 			const requestedReservation = Math.max(0, body.reserveSpendUsd ?? 0);
