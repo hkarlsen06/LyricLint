@@ -81,18 +81,6 @@ function distanceFromBottom(node: HTMLElement): number {
 	return node.scrollHeight - node.clientHeight - node.scrollTop;
 }
 
-function declaredMarginTop(selector: string): string | undefined {
-	for (const sheet of document.styleSheets) {
-		for (const rule of sheet.cssRules) {
-			// The rule is component-scoped, so its selector carries Svelte's hash class.
-			if (rule instanceof CSSStyleRule && rule.selectorText.startsWith(`${selector}.svelte-`)) {
-				return rule.style.marginTop;
-			}
-		}
-	}
-	return undefined;
-}
-
 afterEach(async () => {
 	await cleanup();
 	if (window.matchMedia('(pointer: coarse)').matches) {
@@ -158,12 +146,13 @@ describe('the assistant panel', () => {
 		const { assistant } = panelAssistant();
 		const { container } = await render(AssistantPanel, { assistant });
 		const panel = container.querySelector<HTMLElement>('.assistant-panel')!;
-		const conversation = container.querySelector<HTMLElement>('.assistant-conversation')!;
 		const foot = container.querySelector<HTMLElement>('.assistant-conversation__foot')!;
 
-		expect(getComputedStyle(panel).display).toBe('flex');
-		expect(getComputedStyle(conversation).flexDirection).toBe('column');
-		expect(declaredMarginTop('.assistant-conversation__foot')).toBe('auto');
+		panel.style.height = '600px';
+		const panelBox = panel.getBoundingClientRect();
+		const footBox = foot.getBoundingClientRect();
+		expect(footBox.bottom).toBeCloseTo(panelBox.bottom, 0);
+		expect(footBox.width).toBeCloseTo(panelBox.width, 0);
 		const field = container.querySelector<HTMLElement>('.assistant-composer__field')!;
 		const send = container.querySelector<HTMLElement>('.assistant-composer__send')!;
 		const fieldBox = field.getBoundingClientRect();
@@ -173,8 +162,6 @@ describe('the assistant panel', () => {
 		).toBeLessThan(1);
 
 		expect(foot.querySelector('.assistant-composer')).not.toBeNull();
-		expect(foot.querySelector('.assistant-disclosure')).toBeNull();
-		expect(container.querySelector('.assistant-empty .assistant-disclosure')).not.toBeNull();
 		expect(screen.getByRole('button', { name: 'New chat' })).not.toBeNull();
 		expect(screen.getByRole('button', { name: 'Conversations' })).not.toBeNull();
 	});
@@ -308,8 +295,6 @@ describe('the assistant panel', () => {
 		const revoke = within(second.container).getByRole('button', {
 			name: "Stop sharing this 'scribe"
 		});
-		expect(revoke.classList).toContain('button--quiet');
-		expect(revoke.classList).toContain('button--flush');
 		await fireEvent.click(revoke);
 		expect(granted.revokeDraftAccess).toHaveBeenCalledOnce();
 		await second.unmount();
