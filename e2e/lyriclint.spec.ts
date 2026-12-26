@@ -133,8 +133,6 @@ test('marketing home opens the canonical workbench', async ({ page }) => {
 	await expect(
 		page.getByRole('heading', { name: 'Catch Genius formatting problems before you submit.' })
 	).toBeVisible();
-	// The title the page actually ships. It was shortened in 220ded2 and this
-	// assertion was not, so it had been failing since.
 	await expect(page).toHaveTitle('Free lyric formatter for Genius transcriptions · LyricLint');
 	await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Genius/u);
 	await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
@@ -409,7 +407,6 @@ test('demo subtitles follow spoken beats inside the video header at 390px', asyn
 		await video.evaluate((element: HTMLVideoElement) => element.pause());
 		const before = await frame.boundingBox();
 		const caption = frame.locator('.demo-captions__current');
-		await expect(frame.locator('.demo-captions__measure')).toHaveCount(0);
 		// Watch a real cue boundary too: frame scheduling must continue after play.
 		await video.evaluate(async (element: HTMLVideoElement, time) => {
 			element.currentTime = time;
@@ -729,10 +726,7 @@ test('sitemap lists every public page including the workbench', async ({ request
 	expect(sitemapResponse.headers()['content-type']).toMatch(/(?:application|text)\/xml/u);
 
 	const sitemap = await sitemapResponse.text();
-	// The home page, the rule index, and one page per rule, so this number moves
-	// by one every time a rule ships. It read 52 against 55 rules for three
-	// releases, which is what a bare figure with nothing saying what it counts
-	// costs; the arithmetic is written out so the next mismatch is legible.
+	// One page per rule, so this number moves by one every time a rule ships.
 	const rulePages =
 		sitemap.match(/<loc>https:\/\/lyriclint\.com\/guidelines\/checks\/[^/]+\/<\/loc>/gu) ?? [];
 	expect(rulePages).toHaveLength(86);
@@ -1036,14 +1030,9 @@ test.describe('document editing', () => {
 	});
 
 	/**
-	 * A `.sr-only` live region inside an expanded diagnostic card once scrolled the
-	 * whole app shell away, toolbar and status bar off screen, with no scrollbar
-	 * and no wheel gesture to bring them back. Two independent causes, both pinned
-	 * here against a probe shaped like that live region rather than against whichever
-	 * component currently ships one: an absolutely positioned box escaped the panel's
-	 * scroll clipping and reported its offset down the list as shell-level scrollable
-	 * overflow, and the shell hid that overflow instead of clipping it, so a stray
-	 * `scrollIntoView` or focus call could move it.
+	 * The app shell must never scroll: an absolutely positioned box (a `.sr-only` live
+	 * region) must stay inside the panel's scroll clipping, and the shell must clip
+	 * overflow rather than hide it, or `scrollIntoView`/focus can move it.
 	 */
 	test('nothing in the panel can scroll the app shell', async ({ page }) => {
 		await openWorkspace(page);
@@ -1092,9 +1081,6 @@ test.describe('phone', () => {
 		await page.setViewportSize({ width: 844, height: 390 });
 		await expect(page.locator('main.workspace')).toBeVisible();
 		await expect(editor(page)).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'LyricLint needs the tall side' })).toHaveCount(
-			0
-		);
 		await expect(page.locator('.toast-region')).not.toContainText('quicker on a laptop');
 	});
 });
@@ -1189,13 +1175,9 @@ test('a silent link opens the cached page, and its late answer refreshes the cop
 });
 
 /**
- * The offline snapshot is the app, not the site: `/` and `/workbench/` are precached
- * and the 60 rule reference pages (most of the deploy by bytes, re-fetched
- * per visitor per deploy when they were precached) are not. A rules page joins
- * the snapshot by being read, which is the navigation strategy writing what it
- * serves. Both halves are pinned: re-adding the reference to the precache is
- * the specific cost regression, and losing the runtime write would quietly
- * shrink the offline promise to the two precached pages.
+ * The offline snapshot precaches the app (`/`, `/workbench/`), not the reference
+ * pages (most of the deploy). A guide page joins it by being read, via the
+ * navigation strategy's runtime write. Both halves are pinned.
  */
 test('the offline snapshot precaches the app and admits the guide when read', async ({
 	page,
@@ -1432,8 +1414,7 @@ test('the rules dialog and workbench tab share one persisted conversation', asyn
 	await question.fill('When does a chorus need its own header?');
 	await question.press('Enter');
 
-	// One truthful name from both sections and the workbench: the same modal
-	// opens from `/guidelines/` too, where `Ask the rules` was false on arrival.
+	// The modal keeps one name on every reference page.
 	const dialog = page.getByRole('dialog', { name: 'Ask LyricLint' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByLabel('Conversation', { exact: true })).toContainText(

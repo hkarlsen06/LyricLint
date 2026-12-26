@@ -68,7 +68,6 @@ test.describe('focused retained type at 360', () => {
 		expect(await select.boundingBox()).toEqual(before.select);
 		expect(await save.boundingBox()).toEqual(before.save);
 		expect(await next.boundingBox()).toEqual(before.next);
-		await page.screenshot({ path: '.audit/retained-section-type-360.png', fullPage: true });
 		const box = await select.boundingBox();
 		expect(box!.height).toBeGreaterThanOrEqual(44);
 		expect(box!.x + box!.width).toBeLessThanOrEqual(360);
@@ -241,12 +240,6 @@ test.describe('focused task phone', () => {
 			'We are the neon after rain\nTake my hand and say my name'
 		);
 		expect(await docText(page)).toBe(before);
-		for (const scheme of ['dark', 'light'] as const) {
-			await page.emulateMedia({ colorScheme: scheme });
-			await page.screenshot({
-				path: `.audit/focused-review/repeat-phone-${scheme}.png`
-			});
-		}
 		await task.getByRole('button', { name: 'Apply replacement' }).click();
 		const expected = before!.replace(
 			'Repeat chorus',

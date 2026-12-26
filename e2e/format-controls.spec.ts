@@ -82,7 +82,6 @@ test.describe('format controls 320', () => {
 		const menu = page.locator('#document-commands');
 		await expect(menu).toBeVisible();
 		expect((await menu.boundingBox())!.y).toBe(box.y + box.height);
-		await page.screenshot({ path: '.audit/hillclimb/format-menu-320-light.png' });
 		await page.keyboard.press('Escape');
 		await expect(trigger).toBeFocused();
 		await trigger.click();
@@ -91,6 +90,5 @@ test.describe('format controls 320', () => {
 		await trigger.click();
 		await page.locator('.profile-picker').click();
 		await expect(menu).toBeHidden();
-		await page.screenshot({ path: '.audit/hillclimb/format-320-light.png' });
 	});
 });

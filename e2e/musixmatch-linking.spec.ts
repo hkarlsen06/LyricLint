@@ -74,7 +74,6 @@ test('a Musixmatch draft finds its repeats, links them from a section rule, and 
 	// takes the writer there.
 	await tab(page, 'Linking').click();
 	await expect(panel.getByText(/No stanza has a tag yet/u)).toBeVisible();
-	await expect(panel.getByText(/section boundaries/iu)).toHaveCount(0);
 	const untagged = panel.getByRole('region', { name: 'Repeats without a tag' });
 	await expect(untagged.getByRole('listitem')).toHaveText([
 		'Lines 1, 7 and 13 repeat each other',

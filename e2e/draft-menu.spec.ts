@@ -102,14 +102,13 @@ test.describe('Saved draft actions at 360px', () => {
 	test('opens the copy for editing and keeps named confirmations in place', async ({
 		page,
 		exportedDrafts: { title, source, errors }
-	}, testInfo) => {
+	}) => {
 		const row = draftRow(page, title);
 		for (const control of await row.getByRole('button').all()) {
 			const bounds = await control.boundingBox();
 			if (!bounds) throw new Error('A visible draft action has no geometry.');
 			expect(bounds.height, await control.getAttribute('aria-label')).toBeGreaterThanOrEqual(44);
 		}
-		await page.screenshot({ path: testInfo.outputPath('draft-actions.png') });
 		const remove = row.getByRole('button', { name: `Delete ${title}`, exact: true });
 		const before = await remove.boundingBox();
 		await remove.tap();
@@ -120,7 +119,6 @@ test.describe('Saved draft actions at 360px', () => {
 		expect(after.y).toBeCloseTo(before.y, 0);
 		expect(after.width).toBeCloseTo(before.width, 0);
 		await expect(confirm).toBeFocused();
-		await page.screenshot({ path: testInfo.outputPath('draft-delete-confirmation.png') });
 		await row.getByRole('button', { name: 'Cancel', exact: true }).tap();
 		await page.keyboard.press('Escape');
 		await expect(

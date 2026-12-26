@@ -50,10 +50,6 @@ test.describe('retained placement at 390', () => {
 		const beforeBox = await move.boundingBox();
 		expect(beforeBox!.height).toBeGreaterThanOrEqual(44);
 		expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-		await page.screenshot({
-			path: '.audit/hillclimb/repair-390-0.png',
-			fullPage: true
-		});
 		await move.click();
 		await expect(move).toBeFocused();
 		expect(await move.boundingBox()).toEqual(beforeBox);
@@ -80,9 +76,5 @@ test.describe('retained placement at 390', () => {
 		);
 		await page.keyboard.press('Escape');
 		await expect.poll(lyrics).toBe(authored);
-		await page.screenshot({
-			path: '.audit/hillclimb/after-390-0.png',
-			fullPage: true
-		});
 	});
 });

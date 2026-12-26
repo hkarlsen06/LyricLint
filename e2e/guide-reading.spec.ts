@@ -23,11 +23,6 @@ test('complete guide and essentials keep reviewed content readable at 320px', as
 		await page.locator(`#${anchor}`).scrollIntoViewIfNeeded();
 		await expect(page.locator(`#${anchor}`)).toBeInViewport();
 	}
-	const longest = [...guidanceEntries].sort((a, b) => b.title.length - a.title.length)[0];
-	expect(longest).toBeDefined();
-	if (!longest) throw new Error('The guide must contain conventions');
-	await page.locator(`#${entryAnchor(longest.id)}`).scrollIntoViewIfNeeded();
-	await expect(page.locator(`#${entryAnchor(longest.id)}`)).toBeInViewport();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		'href',

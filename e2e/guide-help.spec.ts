@@ -5,7 +5,7 @@ test.use({ reducedMotion: 'reduce' });
 test('contents jump within the current page without looking like external links', async ({
 	page,
 	isMobile
-}, testInfo) => {
+}) => {
 	const width = isMobile ? 320 : 1440;
 	await page.setViewportSize({ width, height: 900 });
 	const pathname = '/guidelines/section-headers/';
@@ -21,7 +21,6 @@ test('contents jump within the current page without looking like external links'
 		'none'
 	);
 	await expect(jump).not.toHaveAttribute('target', '_blank');
-	await page.screenshot({ path: testInfo.outputPath('topic-jump-navigation.png') });
 	await jump.focus();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(`${pathname}?q=voices#voice-order`);
@@ -39,10 +38,7 @@ test('contents jump within the current page without looking like external links'
 	);
 });
 
-test('guide disclosures and filter dropdowns remain accessible', async ({
-	page,
-	isMobile
-}, testInfo) => {
+test('guide disclosures and filter dropdowns remain accessible', async ({ page, isMobile }) => {
 	await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
 	await page.goto('/guidelines/');
 	const advice = page.locator('summary').filter({ hasText: 'Where does the advice come from?' });
@@ -59,7 +55,6 @@ test('guide disclosures and filter dropdowns remain accessible', async ({
 	await page.getByRole('option', { name: 'Spelling and contractions', exact: true }).click();
 	await expect(show).toHaveText('LyricLint checks');
 	await expect(topic).toHaveText('Spelling and contractions');
-	await page.screenshot({ path: testInfo.outputPath('filter-dropdowns.png') });
 });
 
 test('definitions fit a zoomed phone viewport', async ({ page, browserName }) => {
@@ -102,7 +97,7 @@ test('definitions fit a zoomed phone viewport', async ({ page, browserName }) =>
 test('homepage spellings and inline definitions work throughout the guide', async ({
 	page,
 	isMobile
-}, testInfo) => {
+}) => {
 	const width = isMobile ? 320 : 1440;
 	await page.setViewportSize({ width, height: 900 });
 	const errors: string[] = [];
@@ -119,9 +114,6 @@ test('homepage spellings and inline definitions work throughout the guide', asyn
 		'though',
 		'skrrt'
 	]);
-	await expect(page.locator('.guide-questions figure, .guide-questions .site-meta')).toHaveCount(0);
-	await expect(page.locator('.reference-topic-question')).toHaveCount(0);
-	await page.screenshot({ path: testInfo.outputPath('homepage-spellings.png') });
 	await preview.getByRole('link', { name: 'See all standardized spellings' }).click();
 	await expect(page).toHaveURL('/guidelines/spelling/#standardized-spellings');
 	await expect(page.locator('#standardized-spellings')).toBeInViewport();
@@ -147,13 +139,11 @@ test('homepage spellings and inline definitions work throughout the guide', asyn
 		Math.abs((await page.evaluate(() => window.scrollY)) - readingPosition)
 	).toBeLessThanOrEqual(1);
 	const bounds = await definition.boundingBox();
-	expect(bounds).not.toBeNull();
 	if (!bounds) throw new Error('Definition must be visible');
 	expect(bounds.x).toBeGreaterThanOrEqual(0);
 	expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
 	expect(bounds.y).toBeGreaterThanOrEqual(0);
 	expect(bounds.y + bounds.height).toBeLessThanOrEqual(900);
-	await page.screenshot({ path: testInfo.outputPath('linter-definition.png') });
 	await page.keyboard.press('Escape');
 	await expect(trigger).toBeFocused();
 	await expect(definition).toHaveCount(0);

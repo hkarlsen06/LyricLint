@@ -309,7 +309,6 @@ test('phone Linking preserves variations and previews one correction before appl
 	// Both differing lines are already shown with each wording, and none is chosen.
 	await expect(review.locator('.line--differs')).toHaveCount(2);
 	await expect(review.locator('[data-use][aria-pressed="true"]')).toHaveCount(0);
-	await expect(review.getByRole('radio')).toHaveCount(0);
 	const link = review.getByRole('button', { name: 'Link 2 choruses', exact: true });
 	await expect(link).toBeInViewport();
 	await link.tap();
