@@ -137,15 +137,8 @@
 				</a>
 
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				<!-- Drawn at every width. A comment here used to claim it was dropped
-				     on a phone, from the era of a whole-phone gate that no longer
-				     exists: the workbench supports a phone held upright (only
-				     landscape is refused, by height and pointer; see
-				     `responsive.css`), so the link leads somewhere on every device
-				     this masthead draws on. It is named for what a reader does there,
-				     in the words the page's own buttons use: this row is all that a
-				     guide page reached from a search says about what LyricLint is,
-				     and neither `App` nor `Workbench` says it. -->
+				<!-- Drawn at every width, and worded like the page buttons: this link is all
+				     that a guide page reached from search says about what LyricLint is. -->
 				<a href={resolve('workbench/')}>Check lyrics</a>
 			</nav>
 		</div>
@@ -200,13 +193,6 @@
 	.site-skip:focus-visible {
 		overflow: visible;
 		clip: auto;
-	}
-
-	/* Chrome, like the document toolbar, so arriving at the workbench from here is
-	   not a change of material: the same band, the same brand, in the same place. */
-	.site-header,
-	.site-footer {
-		background: var(--color-chrome);
 	}
 
 	/*
@@ -315,12 +301,8 @@
 	}
 
 	/*
-	 * Which section is on screen (the transcription guide or the docs), said in
-	 * the band rather than left to the nav's `aria-current`. It began when the
-	 * guide was two deliberately alike sections (one shell, one finder, one run
-	 * of rows), and at a glance the only difference between `/rules/` and
-	 * `/guidelines/` was a 15px link a shade brighter than its neighbours, which
-	 * is a difference nobody reads.
+	 * Names the section on screen in the band, because `aria-current` on a 15px nav
+	 * link is too faint to read.
 	 *
 	 * It is the biggest type in the band, and that is the whole of the effect: the
 	 * lockup beside it is set at the body size, so what a reader lands on first is
@@ -402,20 +384,10 @@
 		 * directly on the canvas, and the top of the screen is one surface from the
 		 * status bar down.
 		 *
-		 * The footer keeps its hairline and loses its fill for the same trade: the
-		 * rule is what separates the end of the article from the colophon, and it
-		 * does that job on its own.
-		 *
 		 * On a laptop the band stays. There the header is a masthead over a wide
 		 * page with no browser tint above it to disagree with, and it is the same
 		 * band the workbench wears, which is the point of it.
 		 */
-		.site-footer {
-			/* The inner carries the same gutter as the header at every width; the
-			   footer itself only owns the full-width hairline. */
-			background: transparent;
-		}
-
 		/* Unpinned as well as unfilled, which is what the paragraph above claims and
 		   what the fill coming off depends on: a band left `sticky` with no fill of
 		   its own is a transparent blur strip travelling over the article, so every
