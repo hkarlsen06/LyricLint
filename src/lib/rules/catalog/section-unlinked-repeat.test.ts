@@ -54,10 +54,7 @@ describe('section.unlinked-repeat', () => {
 		]);
 	});
 
-	// Widening this rule to every repeat went one step too far: two copies with
-	// completely different words share nothing, so linking them would tie no text
-	// together at all: every word a difference, the mirror unable to carry
-	// anything, and the finding an offer to do nothing.
+	// Copies with nothing in common have nothing to mirror.
 	it('says nothing where the copies have nothing in common', () => {
 		expect(
 			findings(
@@ -77,10 +74,6 @@ describe('section.unlinked-repeat', () => {
 		).toEqual(['[Chorus]']);
 	});
 
-	// This is the case the rule used to go quiet on, and going quiet on it was the
-	// whole complaint: two choruses that differ are still two choruses worth
-	// linking, and linking now keeps what they disagree on rather than overwriting
-	// it. There is no wording left for the suggestion to endanger.
 	it('offers a link where the repeats differ, because linking keeps the difference', () => {
 		// Differing in *part*, which is the shape the whole feature is for. Two
 		// copies with nothing in common are a different case and are left alone.
@@ -150,10 +143,7 @@ describe('section.unlinked-repeat', () => {
 		).toEqual(['[Pre-Chorus]', '[Chorus]', '[Post-Chorus]']);
 	});
 
-	// The common shape: a chorus that departs in the middle and comes back at the
-	// end. All three are in the offer now. The odd one out is a copy with a
-	// difference to keep, not a copy to be left out, and the finding says how
-	// many of them the user still has to reconcile.
+	// A departing copy is counted, and its difference is kept.
 	it('counts the copy that departs rather than leaving it out', () => {
 		const text =
 			'[Chorus]\nHold the line\n\n[Verse 1]\nA\n\n[Chorus 2]\nLet it go\n\n[Verse 2]\nB\n\n[Chorus 3]\nHold the line';
@@ -168,9 +158,7 @@ describe('section.unlinked-repeat', () => {
 		]);
 	});
 
-	// The anchor is simply the first copy with words in it. It no longer has to be
-	// the most-repeated wording, because the picker no longer overwrites from it.
-	// It only decides which wording wins where the user asks for one.
+	// The anchor is the first copy with words.
 	it('anchors on the first copy that has words, wherever it sits', () => {
 		const text =
 			'[Chorus]\nLet it go\n\n[Verse 1]\nA\n\n[Chorus 2]\nHold the line\n\n[Verse 2]\nB\n\n[Chorus 3]\nHold the line';

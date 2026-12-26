@@ -76,10 +76,7 @@ function settled(text: string): Set<string> {
 }
 
 describe('typing churn', () => {
-	// The number is a ceiling on noise, not a target. It was 16 doomed episodes
-	// over this verse before `settlesOn` existed: `[` alone accounted for eight
-	// keystrokes of `syntax.unbalanced-brackets` plus a fresh
-	// `section.header-unrecognized` card per letter of the word "Verse".
+	// No card may appear while typing and then retract itself.
 	test('a card that appears while typing is one that survives', () => {
 		const episodes = new Map<string, [number, number][]>();
 		for (let index = 1; index <= script.length; index += 1) {

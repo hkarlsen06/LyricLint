@@ -14,46 +14,12 @@
 export interface RulePolicyCase {
 	id: string;
 	/**
-	 * What the rule is called in front of a reader, and the one thing here that
-	 * is written rather than derived.
-	 *
-	 * Everything else a reference page says comes from running the rule, and that
-	 * is the right default, because a hand-written copy of an explanation would drift
-	 * from the rule inside a release. A title is the exception because there is
-	 * nothing to copy: a rule has no name of its own, and the two candidates for
-	 * standing in for one both fail. The diagnostic `message` is written about
-	 * the occurrence in front of the reader (“«definately» is a common English
-	 * spelling error”), so a list of fifty-two of them reads as a dump of linter
-	 * output rather than as a reference; and a name derived from the ID reads as
-	 * the ID (“Spelling: english common”). The workbench calls the rule by this
-	 * title too, through the copy in `rules/names.ts`.
-	 *
-	 * It lives on the policy case rather than in a map of its own so that the
-	 * type is what enforces it: a rule ships with a reviewed example or it does
-	 * not ship, and now the same object is where its name has to be. A map keyed
-	 * by ID would let a new rule arrive with no title and fall back to something.
-	 *
-	 * **It names what the rule catches, not the convention it enforces**, and
-	 * that is a correction with a measurable cause. Written as statements of the
-	 * convention, the eleven section-header titles read `Every song part has a
-	 * header`, `Name every section header`, `Song part names go in brackets`:
-	 * eleven paraphrases of one instruction, carrying the same three nouns, in
-	 * three different grammatical moods. To anybody who did not already know the
-	 * rules they were indistinguishable, which made the index unusable for the
-	 * one reader who needs it most: somebody arriving from the landing page to
-	 * find out what the conventions are.
-	 *
-	 * Named by the failure (`A section with no header`, `Brackets with no song
-	 * part in them`, `A header written as a plain line`), the same eleven are
-	 * distinct at a glance, because what actually separates these rules is what
-	 * each one finds. This is the workbench's own idiom: a diagnostic card leads
-	 * with what is wrong, not with the rule's name.
-	 *
-	 * The register is the middle one of three. The `message` is too specific,
-	 * because it is about the occurrence in front of the reader, and a name
-	 * derived from the ID is too generic. `reference.test.ts` pins that a title is
-	 * distinct from its message, unique, and short enough to stay one line in a
-	 * column beside the rule being read.
+	 * What the rule is called. The one hand-written field, because a rule has no
+	 * name of its own: its message is about one occurrence and its ID is generic.
+	 * It names what the rule catches, not the convention, since convention titles
+	 * read as paraphrases of each other. `rules/names.ts` copies it for the
+	 * workbench, and `reference.test.ts` pins it distinct from the message,
+	 * unique and short.
 	 */
 	title: string;
 	invalid: string;
@@ -170,10 +136,8 @@ export const policyCases: readonly RulePolicyCase[] = [
 		id: 'section.unlinked-repeat',
 		title: 'Repeated parts that are not linked',
 		invalid: '[Chorus]\nHold the line\n\n[Verse 1]\nA lyric\n\n[Chorus]\nHold the line',
-		// A song part sung once. Two copies that *differ* used to be the valid case
-		// here, and are now a finding: linking keeps whatever the copies disagree
-		// on, so there is nothing left for the suggestion to endanger and no reason
-		// for it to stay quiet on the shape it was quietest about.
+		// A song part sung once. Copies that differ are still a finding, since
+		// linking keeps the differences.
 		valid: '[Chorus]\nHold the line\n\n[Verse 1]\nA lyric',
 		// Two identical choruses with nothing between them belong under one
 		// header, which is `section.immediate-repeat-spacing`'s finding rather

@@ -1,7 +1,6 @@
 /**
- * The guidance catalog: reviewed transcription conventions the linter cannot
- * check, behind the planned `/guidelines/` pages and the assistant corpus's
- * guidance section.
+ * The guidance catalog: reviewed transcription conventions, behind the
+ * `/guidelines/` pages and the assistant corpus's guidance section.
  *
  * An entry is one checkable claim in LyricLint's own words, never quoted
  * Genius prose, for the corpus's own reason: a quotation would be hand-written
@@ -57,12 +56,8 @@ export const guidanceTopicOrder: readonly GuidanceTopic[] = [
 /**
  * A substantial lookup that lives on a topic page beside its prose entries.
  *
- * It states its standing exactly as an entry does, and for the same reason: a
- * landmark is a reviewed claim about what Genius wants, drawn on the page a
- * reader arrives at, and one drawn without a tier or a citation is the single
- * section of this catalog asking to be taken on trust. The standardized
- * spellings led the spelling topic (the first thing the catalog's first topic
- * says) with neither, while every prose entry under it named both.
+ * A landmark is a reviewed claim, so it states tier and sources exactly as an
+ * entry does.
  */
 export interface GuidanceTopicLandmark {
 	id: string;
@@ -84,7 +79,6 @@ export interface GuidanceTopicLandmark {
 /** The landmarks a topic page draws, for the topics that have any. */
 type GuidanceTopicLandmarkTable = { [T in GuidanceTopic]?: readonly GuidanceTopicLandmark[] };
 
-/** Landmarks are searchable rows in the index, not hidden furniture on a page. */
 export const guidanceTopicLandmarks: GuidanceTopicLandmarkTable = {
 	spelling: [
 		{

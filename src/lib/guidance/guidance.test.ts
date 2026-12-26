@@ -29,12 +29,7 @@ describe('guidance catalog', () => {
 		expect(new Set(guidanceTopicOrder)).toEqual(new Set(Object.keys(guidanceTopicTitles)));
 	});
 
-	// Landmarks are held to the entries' own source discipline, and the two are
-	// checked together rather than side by side: a landmark is a reviewed claim
-	// drawn on a topic page, so one without a tier or a citation is the single
-	// section of the catalog asking to be taken on trust. The standardized
-	// spellings led the first topic that way, stating neither, under a lede
-	// promising every convention states both.
+	// Landmarks are held to the same source rules as entries.
 	const landmarks = Object.values(guidanceTopicLandmarks).flatMap((topic) => topic ?? []);
 	const claims: ReadonlyArray<{
 		id: string;

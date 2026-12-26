@@ -39,7 +39,7 @@
  *   and to seed Harper, not because anything reports them.
  *
  * Pure data, no CodeMirror and no rule execution, so unlike `reference.ts` it
- * runs anywhere. `assistant-corpus.ts` is its one consumer today.
+ * runs anywhere.
  */
 import { contractions as englishContractions } from './catalog/contraction-apostrophe.js';
 import { contractions as spanishContractions } from './catalog/grammar-spanish-contractions.js';
@@ -69,12 +69,6 @@ interface RuleLookupEntry {
 	 * Whether a one-character typo of the preferred form is caught as well, which
 	 * is opt-in per entry and always a previewed fix even where the entry's own
 	 * listed forms are safe.
-	 *
-	 * A flag rather than the sentence it used to be. Carried as prose it was the
-	 * same sentence on 14 of the 29 reviewed spellings, the most repeated string
-	 * on the rule's page, saying the least important thing on each row, which is
-	 * the repetition that made the diagnostic card drop its severity word. The
-	 * wording belongs to the table's `description`, which says it once.
 	 */
 	fuzzy?: boolean;
 	/** The condition on the replacement, where the entry is gated on one. */

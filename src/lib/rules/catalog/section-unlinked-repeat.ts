@@ -14,22 +14,11 @@ const MAX_CACHED_GROUP_CHARACTERS = 65_536;
 const groupWorthCache = new Map<string, boolean>();
 let retainedGroupCharacters = 0;
 /**
- * Whether these copies have enough in common to be worth keeping in step.
- *
- * Linking stopped being destructive, so this rule was widened to point at every
- * repeat of a song part, which went one step too far. Two pre-choruses with
- * *completely different* words share nothing, so linking them ties no text
- * together at all: every word is a difference, the mirror can never carry an
- * edit, and the finding is an offer to do nothing.
- *
- * The alignment that answers this is the same `alignPassages` the link itself is
- * built on, which is why it lives in `core` rather than beside the editor: a
- * rule may not import the editor, and two answers to "how alike are these" is
- * one more than the number that can stay in agreement.
- *
- * Empty copies are not counted, and do not count against. An untyped
- * `[Chorus 3]` shares nothing with anything by definition, and it is the case
- * this rule most wants to catch: a repeat waiting to be filled.
+ * Whether these copies have enough in common to be worth keeping in step: copies
+ * with completely different words are not worth linking, since the mirror could
+ * carry nothing. Measured with `alignPassages`, the link's own alignment, which
+ * lives in `core` because a rule may not import the editor. Empty copies are
+ * neither counted nor counted against.
  */
 function worthLinking(members: readonly Section[]): boolean {
 	const bodies = members.map(comparableSectionBody).filter((body) => body.length > 0);
@@ -85,25 +74,9 @@ function sharesEnough(left: string, right: string): boolean {
 
 /**
  * Every group of repeats worth offering to link, with the copy to link them
- * from.
- *
- * This used to name only the copies that *already agreed*, and at the time the
- * reason was sound: linking overwrote every copy from the one the picker was
- * opened on, so pointing at a chorus that genuinely differed was an invitation
- * to destroy the difference. Two rounds of narrowing went into keeping that
- * offer honest: first the whole song part had to match, then the
- * most-repeated wording had to.
- *
- * All of it is gone, because the hazard is. Linking now keeps every word the
- * copies disagree on and ties together the rest, so there is no wording left
- * for a suggestion to endanger, and the song this rule was quietest about is
- * exactly the one the whole rebuild was for: two choruses that differ by a line.
- * The narrowing was silence on the common case, bought against a risk that no
- * longer exists.
- *
- * So the song part *is* the group now. Which copies to tie together, and which
- * differences to keep, is the picker's question; it names every one of them
- * before anything runs.
+ * from. The song part is the group, not only the copies that already agree:
+ * linking keeps every word they disagree on, and the picker names each copy and
+ * difference before anything runs.
  */
 function linkableRepeatGroups(
 	document: ParsedDocument,

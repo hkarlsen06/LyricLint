@@ -716,15 +716,9 @@ export function guidanceTopics(): Array<{
 }
 
 /**
- * The guidelines a rule's page links, derived from the same `relatedRuleIds`
- * the entries' own meta lines draw: one mapping, read from both ends, so the
- * rule page and the topic page cannot disagree about which convention a rule
- * checks. Landmarks count too: `spelling.standardized`'s guideline is the
- * standardized-spellings table itself, and its anchor is derived through
- * `entryAnchor` exactly as an entry's is, a no-op for every landmark id today,
- * and one derivation rather than two conventions that happen to agree.
- * Entries come out in catalog order;
- * a rule no entry names comes out empty, which is the page drawing nothing.
+ * The guidelines a rule's page links, derived from `relatedRuleIds`. Landmarks
+ * count and come first within their topic, anchored through `entryAnchor`;
+ * entries follow in catalog order. A rule nothing names returns an empty list.
  */
 export function guidanceForRule(ruleId: string): RuleGuidelineLink[] {
 	const links: RuleGuidelineLink[] = [];

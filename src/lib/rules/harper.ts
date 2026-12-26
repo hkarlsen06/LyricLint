@@ -522,11 +522,8 @@ function convertLint(
 			...range,
 			ruleId: ruleIdFor(kind),
 			severity: 'suggestion',
-			// The one diagnostic constructor outside `rules/catalog/utils.ts`, so it
-			// states the tier rather than inheriting the default by omission. `line`
-			// is right and is the loudest case the deferral exists for: a dictionary
-			// meeting a half-typed word looks for the nearest words it knows, so
-			// Harper misfires on the way through almost every long one.
+			// Outside `rules/catalog/utils.ts`, so the tier is stated here. `line`
+			// because a dictionary misfires on half-typed words.
 			settlesOn: 'line' as const,
 			message: messageFor(lint, problemText, fixes),
 			explanation:

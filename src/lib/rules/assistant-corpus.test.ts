@@ -133,9 +133,7 @@ describe('assistant corpus parity', () => {
 		for (const rule of committed.rules) {
 			expect(rule, rule.id).toMatchObject(rows.get(rule.id) ?? {});
 		}
-		// The regression this shipped for: the dash rule flags four things and
-		// reached the assistant as the one its worked example runs, the double
-		// hyphen, so asked what the rule covers it could name only that.
+		// The dash rule flags several things, not only its worked example.
 		const dash = committed.rules.find((rule) => rule.id === 'punctuation.dropped-word-dash');
 		expect(dash?.detects).toContain('double hyphen');
 		expect(dash?.detects).toContain('em dash is followed by a comma');
@@ -164,9 +162,7 @@ describe('assistant corpus parity', () => {
 		for (const lookup of committed.lookups) {
 			expect(ruleIds.has(lookup.ruleId), `${lookup.ruleId} has a table but no rule`).toBe(true);
 		}
-		// The regression this shipped for: `spelling.standardized` reached the
-		// assistant as the single pair its policy example is, so asked what the
-		// standardized spellings are it could only answer `Imma` → `I'ma`.
+		// The spelling table must arrive whole, not as its one policy example.
 		const spellings = committed.lookups.find((lookup) => lookup.ruleId === 'spelling.standardized');
 		expect(spellings?.entries).toHaveLength(standardizedSpellings.length);
 		expect(spellings?.entries.length).toBeGreaterThan(20);

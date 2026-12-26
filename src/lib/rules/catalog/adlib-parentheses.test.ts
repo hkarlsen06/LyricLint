@@ -9,11 +9,8 @@ function applyFix(text: string, fixIndex: number): string {
 
 describe('adlib.parentheses', () => {
 	it('never flags a lowercase ad-lib the parentheses have not been written around', () => {
-		// The old wrap offer fired here, and it was retired: a rapper performing
-		// `ayy` as the end of the line is at least as common as a backing vocal
-		// there, so the guess was wrong about as often as it was right and only
-		// the transcriber can hear which happened. Lowercase after its comma,
-		// the line is valid exactly as written.
+		// A lowercase trailing ad-lib is valid as written: only the transcriber
+		// can hear whether it is a backing vocal.
 		expect(checkRule(rule, '[Verse]\nI never surrendered, yeah')).toEqual([]);
 		expect(checkRule(rule, '[Verse]\nWe run, ayy')).toEqual([]);
 		expect(checkRule(rule, "[Verse]\nWe run, let's go")).toEqual([]);

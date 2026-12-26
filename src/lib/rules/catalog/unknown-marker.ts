@@ -36,33 +36,11 @@ export const unknownMarkerRule: RuleDefinition = {
 };
 
 /**
- * A bare run of question marks standing where words would stand.
- *
- * `unknown.marker` deliberately does not claim this, and that is a reviewed
- * decision rather than an oversight: `[Verse]\nI heard ???` is its `ambiguous`
- * policy case, which `catalog-policy.test.ts` pins at zero findings. The reason
- * is in that rule's own explanation: its one-press fix is justified by the
- * marker being an *exact recognized* form, and `???` is a transcriber's
- * improvisation rather than a form anybody recognizes. Widening the safe rule to
- * swallow it would have made that justification false for every match it has.
- *
- * So this is its own rule at its own tier: a suggestion with a `preview` fix,
- * which is what every judgment call in this catalog uses. The reviewed decision
- * survives intact, nothing rewrites `???` mechanically, and the transcriber
- * who typed it is still told what the marker actually is, which is the whole
- * point of having the rule at all.
- *
- * **The run has to be a token of its own**, and that is what separates a
- * placeholder from punctuation. A placeholder stands where the words the
- * transcriber could not make out would have stood; emphatic question marks
- * attach to the word they punctuate, so `Are you serious???` is left alone. That
- * is also why `censored.mask`'s standalone-run precedent does not carry over: a
- * lone `***` is ambiguous about *what it is* (a mask, a divider, a redaction)
- * while a lone `???` has exactly one thing it can be steering toward, and `[?]`
- * is it.
- *
- * A correct `[?]` draws no finding from any Genius rule: whoever wrote it already
- * knows what it means, so a card asking them to listen again was only noise.
+ * A bare run of question marks standing where words would stand. A separate rule
+ * because `unknown.marker`'s safe fix is only justified for exact recognized
+ * forms (`I heard ???` is its `ambiguous` policy case), so this is a suggestion
+ * with a preview fix. The run must be its own token, so `serious???` is left
+ * alone, and a correct `[?]` draws no finding.
  */
 // A single mark is a placeholder only when it occupies the whole lyric line.
 const improvisedUnknownMarker =

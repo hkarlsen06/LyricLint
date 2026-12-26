@@ -255,9 +255,6 @@ const sources: SourceReference[] = [
 	// Screenshot 2026-08-10: no unreviewed banner, and Genius staff in the
 	// contributor roster (accepted by streetlights; Gary, KST, Yessirre).
 	// Staff among an annotation's contributors is what lifts it to staff.
-	// Re-read in full on 2026-08-12, seeding the guidance catalog's
-	// English-variant entry; the preferred-spellings table itself is
-	// `spelling.standardized`'s data. Staff tier reconfirmed.
 	{
 		...annotation(
 			'G-SPELLING',
@@ -309,8 +306,6 @@ const sources: SourceReference[] = [
 	},
 	// Screenshot 2026-08-10: no unreviewed banner, editor-authored (Pessoa).
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// segue/Parts entry; editorial tier reconfirmed.
 		...annotation(
 			'G-SECTION-NUMBERING',
 			16107272,
@@ -500,9 +495,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-12-18'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's numbers
-		// topic: the spelled-out default, the digit exemptions, and the times
-		// format; staff tier reconfirmed.
 		...annotation(
 			'G-NUMBERS',
 			15591905,
@@ -539,9 +531,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-10'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// scatting/stutter entry; the em-dash claims are
-		// `punctuation.dropped-word-dash`'s own. Staff tier reconfirmed.
 		...annotation(
 			'G-DASHES',
 			15594027,
@@ -583,8 +572,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-17'
 	},
 	{
-		// Re-read in full on 2026-08-12, seconding the guidance catalog's
-		// elision-apostrophe entry; staff tier reconfirmed.
 		...annotation(
 			'G-CONTRACTIONS',
 			9290803,
@@ -595,9 +582,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Re-read in full on 2026-08-12: the whole claim is the glyph form,
-		// which `quotes.typewriter` checks outright, so it seeds no guidance
-		// entry. Staff tier reconfirmed.
 		...annotation(
 			'G-TYPEWRITER',
 			11293005,
@@ -626,14 +610,10 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-12-18'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's ad-libs
-		// entries; staff tier reconfirmed.
 		...annotation('G-ADLIBS', 9257397, 'Ad-libs', 'Parenthesize and capitalize ad-libs', 'staff'),
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// repeats-in-full entry; staff tier reconfirmed.
 		...annotation(
 			'G-REPEATS',
 			9290098,
@@ -644,8 +624,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// line-format entries; staff tier reconfirmed.
 		...annotation(
 			'G-LINES',
 			9257393,
@@ -656,8 +634,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// vocalized-sound entry; staff tier reconfirmed.
 		...annotation(
 			'G-SFX',
 			14949930,
@@ -668,9 +644,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// censored-word entries, the explicit-version preference included;
-		// staff tier reconfirmed.
 		...annotation(
 			'G-CENSORED',
 			15237597,
@@ -688,8 +661,6 @@ const sources: SourceReference[] = [
 			'When lyric text uses quotation marks',
 			'staff'
 		),
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// quotation-usage entry; staff tier reconfirmed.
 		retrievedAt: latestReviewedAt,
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:af782896da241613e8c43f818e1e29cbd10c737dd3a25085ecdff4f9b85ec49b'
@@ -702,8 +673,6 @@ const sources: SourceReference[] = [
 			'Omit trademark and decorative symbols; spell out ampersands and degrees outside brands',
 			'staff'
 		),
-		// Re-read in full on 2026-08-12, seconding the guidance catalog's
-		// brand-stylization entry; staff tier reconfirmed.
 		retrievedAt: latestReviewedAt,
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:264d9996c30fe27b2d8d51591a3fdf4a26c16569a1ab5849cd48c30449e9f601'
@@ -733,8 +702,6 @@ const sources: SourceReference[] = [
 			'staff'
 		),
 		retrievedAt: latestReviewedAt,
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// lyrics-header entry; staff tier reconfirmed.
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:23f3b830f5078af165503b09bc9e7775a3b4e5623260b3ac1648c2c25d6ae8f1'
 	},
@@ -746,8 +713,6 @@ const sources: SourceReference[] = [
 			'Use [Instrumental] as the lyric text for an instrumental track page',
 			'staff'
 		),
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// instrumental-page entry; staff tier reconfirmed.
 		retrievedAt: latestReviewedAt,
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:27f047b0a1ab7f56e8cbf9ef46ea08c1441e843f66f41e569afefb2874e55350'
@@ -761,8 +726,6 @@ const sources: SourceReference[] = [
 			'staff'
 		),
 		retrievedAt: latestReviewedAt,
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// romanized-separate entry; staff tier reconfirmed.
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:fc82a5078321719e14a6efda974655d32f6d14027547baa53e2d6d9b7979373a'
 	},
@@ -775,8 +738,6 @@ const sources: SourceReference[] = [
 			'staff'
 		),
 		retrievedAt: latestReviewedAt,
-		// Re-read in full on 2026-08-12, seeding the guidance catalog's
-		// translations-separate entry; staff tier reconfirmed.
 		lastVerifiedAt: '2026-08-12',
 		contentHash: 'sha256:df8d1a410fbcbf88f912a5d030553840a6145383649e4d194c2bb8dc453fa4eb'
 	},
@@ -784,7 +745,6 @@ const sources: SourceReference[] = [
 	// own, retrieved and mined on 2026-08-12 during the guidance catalog's
 	// sourcing pass; the maintainer supplied each annotation's text and rank.
 	{
-		// Seeds the streaming-version sourcing entry.
 		...annotation(
 			'G-STREAMING',
 			14949792,
@@ -796,7 +756,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Seeds the reversed-vocals entry.
 		...annotation(
 			'G-REVERSED',
 			14913125,
@@ -821,7 +780,6 @@ const sources: SourceReference[] = [
 		lastVerifiedAt: '2026-08-12'
 	},
 	{
-		// Seeds the letter-plurals entry.
 		...annotation(
 			'G-PLURALS',
 			33314316,

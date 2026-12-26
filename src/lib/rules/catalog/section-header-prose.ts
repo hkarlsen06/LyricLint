@@ -77,21 +77,9 @@ function isAllCaps(name: string): boolean {
 }
 
 /**
- * True where a line is a song-part label written as prose rather than as a
- * bracketed header.
- *
- * It is exported because such a line is not a lyric, and two other rules read
- * every line as one. `section.header-missing` reported the section it heads as
- * headerless, so two cards landed on one line, the leading one saying there is no
- * header beside one quoting the header, and `numbers.spell-out` offered to write its
- * ordinal out, so a pasted `Verse 1:` was told to become `Verse one:`. Both are
- * this shape's own findings arriving as somebody else's, and the answer to both
- * is the same one press: `Use [Verse 1]`.
- *
- * One predicate rather than a copy per consumer, because what counts as a
- * written-out header is exactly the set this rule is about to offer a fix for.
- * Three answers to that would disagree the first time a language pack gained a
- * term.
+ * True where a line is a song-part label written as prose. Such a line is not a
+ * lyric, so `section.header-missing` skips a section it leads and
+ * `numbers.spell-out` skips it. The set must match what this rule offers to fix.
  */
 export function isProseHeaderLine(line: LyricLine, language: string): boolean {
 	return proseHeader(line, language) !== undefined;

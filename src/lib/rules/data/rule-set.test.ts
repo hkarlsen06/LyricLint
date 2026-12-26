@@ -4,12 +4,8 @@ import { enabledRules } from '../registry.js';
 import { currentRuleSet } from './rule-set.js';
 import { sourceRegistry } from './sources.js';
 
-// The manifest is a hand-written record of what a version of the rule set
-// shipped, and for a while it was wrong: `performer.parenthetical-boundary` was
-// enabled in the registry and absent here, so the two counts the product states,
-// the landing page's off the registry and the tools panel's off this list,
-// disagreed by one more than the three Harper IDs that explain the rest. Nothing
-// failed, because nothing compared them. These do.
+// The manifest is hand-written, and the landing page counts the registry while
+// the tools panel counts this list. These keep the two in agreement.
 describe('current rule-set manifest', () => {
 	const enabledIds = enabledRules.map((rule) => rule.id);
 

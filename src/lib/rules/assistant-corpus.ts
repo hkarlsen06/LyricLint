@@ -11,21 +11,10 @@
  * `reviewStatus === 'reviewed'`, and the 64-language inventory of unreviewed
  * Genius annotations is deliberately absent.
  *
- * **A rule enters as one worked example, which is not the rule.**
- * `ruleReferences()` derives a page by running the rule against its reviewed
- * `invalid` case, so `spelling.standardized` arrived here as the single pair
- * `Imma` → `I'ma` and the assistant, asked what the standardized spellings are,
- * could only answer with that pair. Two things carry the rest. `lookups` is the
- * catalog's tables in full, from `lookup-tables.ts`, derived from the same
- * constants the rules check against so an added spelling cannot go missing
- * here. `detects` and `fixBehavior` are the rule's row in the catalog table of
- * `docs/rules.md`, for the rules that are several checks under one id:
- * `punctuation.dropped-word-dash` reached the assistant as a comma after an em
- * dash, `quotes.typewriter` as one curly quote with nothing on its German and
- * Nordic branches, and `section.verse-numbering` as an unnumbered verse.
- * A pointer to a guideline is deliberately still all a source carries. The
- * registry stores no Genius prose, and transcribing some would make this the one
- * hand-written thing in an artifact whose whole design is that it is generated.
+ * A worked example is not the rule. `lookups` carries the catalog's tables in
+ * full, from the constants the rules check against, and `detects` and
+ * `fixBehavior` come from the rule's row in `docs/rules.md`, for rules that are
+ * several checks under one id. Sources are pointers only, never Genius prose.
  *
  * Server-side only, like `reference.ts` beside it: deriving the references in
  * a browser throws by design.
@@ -55,10 +44,7 @@ import { profileGuidelineTopic, profileGuidelineTitle } from '#lib/profiles/refe
 
 export type { AssistantCorpus } from './assistant-corpus-types.js';
 
-/** 2 added `lookups`; 3 added `guidance` and source `authority`; 4 made
- * guidance examples labeled correct/incorrect pairs; 5 added the `lyriclint`
- * advisory tier to guidance authorities; 6 added the reviewed unflagged cases;
- * 7 added each rule's `detects` and `fixBehavior` and the catalog's notes. */
+/** Bump when the artifact's shape changes. */
 export const CORPUS_FORMAT_VERSION = 7;
 
 const HARPER_BEHAVIOR =
@@ -284,9 +270,7 @@ export function buildAssistantCorpusContent(
 		.map(corpusSource)
 		.sort((a, b) => a.id.localeCompare(b.id, 'en'));
 
-	// Same key-order rule as `rules` above: `example` sits mid-object, so it is
-	// spread in place; `relatedRuleIds` and `note` already close the shape, so
-	// assigning them in that order leaves the artifact byte-identical.
+	// Key order is hashed, as for rules above.
 	const guidance = guidanceEntries.map((entry) => {
 		const head = {
 			id: entry.id,

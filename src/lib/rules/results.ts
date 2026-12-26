@@ -47,10 +47,7 @@ export function collectSafeFixes(diagnostics: readonly Diagnostic[]): Diagnostic
 	return collectFixes(diagnostics, (fix) => fix.kind === 'safe');
 }
 
-/**
- * The same arbitration for any chosen set of fixes: document order, and a fix
- * whose edits collide with one already taken is left out whole.
- */
+/** The same arbitration for any chosen set of fixes; a colliding fix is left out whole. */
 export function collectFixes(
 	diagnostics: readonly Diagnostic[],
 	takes: (fix: DiagnosticFix, diagnostic: Diagnostic) => boolean
