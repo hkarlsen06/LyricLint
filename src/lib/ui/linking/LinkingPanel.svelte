@@ -9,6 +9,7 @@
 		type UntaggedRepeat
 	} from '#lib/conversion/link-discovery.js';
 	import { sectionTypeLabel } from '#lib/conversion/section-types.js';
+	import { lineRange } from '#lib/diagnostics/fix-receipt.js';
 	import { getLanguagePack } from '#lib/languages/registry.js';
 	import type { WorkbenchController } from '../state/workbench.svelte.js';
 	import { commitLinkReview, linkBasis, undoLinkOutcome } from './commit.js';
@@ -77,10 +78,8 @@
 
 	async function navigateLine(line: number): Promise<void> {
 		await onShowEditor?.();
-		const lines = controller.editor.getSnapshot().text.split('\n');
-		if (line < 1 || line > lines.length) return;
-		const from = lines.slice(0, line - 1).reduce((offset, text) => offset + text.length + 1, 0);
-		const range = { from, to: from + lines[line - 1]!.length };
+		const range = lineRange(controller.editor.getSnapshot().text, line);
+		if (!range) return;
 		controller.editor.setSelection({ anchor: range.from, head: range.to });
 		controller.editor.revealRange(range);
 	}
