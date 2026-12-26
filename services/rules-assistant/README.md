@@ -231,8 +231,7 @@ copies is unchanged.
 Scripts are in this package's `package.json`. From the repository root, `bun run assistant:test` does install + check + test.
 
 Production Worker and Pages publication share one serialized CI deployment, described in
-[CI and deployment](../../docs/ci.md) with its credential setup, the bootstrap exception,
-and recovery limits. Push a release to `main` to start it. Both the root
+[CI and deployment](../../docs/ci.md) with its credential setup and recovery limits. Push a release to `main` to start it. Both the root
 `bun run assistant:deploy` and this package's `bun run deploy` request a CI retry through
 authenticated `gh`; neither publishes local Worker code, and raw Wrangler bypasses the
 compatibility protocol.

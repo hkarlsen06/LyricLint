@@ -6,7 +6,6 @@ import { RELEASE_GATES } from './ci-jobs.mjs';
 import { assertCiPublisher } from './deploy-production.mjs';
 import { requestProductionDeploy } from './request-production-deploy.mjs';
 import {
-	BOOTSTRAP_RELEASE,
 	assertReleaseCorpus,
 	deployProduction,
 	parseSiteRelease,
@@ -48,21 +47,6 @@ test('reads exact live release metadata without using an offline or cached snaps
 	assert.deepEqual(result, previous.release);
 });
 
-test('bootstraps only the precisely identified pre-manifest production build', async () => {
-	const fetchBuild = (version) => async (url) =>
-		url.pathname === '/assistant-release.json'
-			? new Response('', { status: 404 })
-			: Response.json({ version });
-	assert.deepEqual(
-		await readSiteRelease('https://site.test', fetchBuild('1789066083892')),
-		BOOTSTRAP_RELEASE
-	);
-	await assert.rejects(
-		readSiteRelease('https://site.test', fetchBuild('some-other-build')),
-		/known migration build/
-	);
-});
-
 test('refuses unknown or malformed website metadata instead of choosing a previous Git commit', async () => {
 	for (const invalid of [
 		null,
@@ -73,10 +57,12 @@ test('refuses unknown or malformed website metadata instead of choosing a previo
 	]) {
 		assert.throws(() => parseSiteRelease(invalid), /invalid assistant release/);
 	}
-	await assert.rejects(
-		readSiteRelease('https://site.test', async () => new Response('', { status: 503 })),
-		/HTTP 503/
-	);
+	for (const status of [404, 503]) {
+		await assert.rejects(
+			readSiteRelease('https://site.test', async () => new Response('', { status })),
+			new RegExp(`HTTP ${status}`)
+		);
+	}
 	await assert.rejects(
 		readSiteRelease('https://site.test', async () => Response.json({})),
 		/invalid assistant release/
@@ -101,13 +87,6 @@ test('retains the actual published corpus even when the candidate reuses its ver
 	const module = releaseCorporaModule([candidate.corpus], [previous.corpus], previous.release);
 	assert.ok(module.includes(JSON.stringify(previous.corpus)));
 	assert.ok(module.includes('legacyCorpusHash: string | undefined = undefined'));
-	const legacy = releaseCorporaModule([candidate.corpus], [previous.corpus], {
-		...previous.release,
-		clientCorpusHash: false
-	});
-	assert.ok(
-		legacy.includes(`legacyCorpusHash: string | undefined = "${previous.corpus.contentHash}"`)
-	);
 	const unchanged = releaseCorporaModule([previous.corpus], [previous.corpus], previous.release);
 	assert.ok(unchanged.includes('compatibleCorpora: readonly AssistantCorpus[] = []'));
 });

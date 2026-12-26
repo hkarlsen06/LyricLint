@@ -153,13 +153,7 @@ Both health and release probes use unique query strings, explicit `no-cache`
 request headers, and `no-store` responses. Retries every second for up to a minute allow Worker and Pages
 publication to propagate while retaining the exact compatibility checks.
 
-The first release has one explicit bootstrap exception for the verified live site
-that predates `/assistant-release.json`: revision
-`0982b7a205ebce2a57ebcfa6357a91a89cfc418d`, ruleset `2026.09.10.0`, corpus
-`5b8a4913bae061c26eb8fff9b9ac1b3569bb394f89a09017fbb2c12e36d07d6d`.
-It is recognized only when `/_app/version.json` returns the exact build version
-`1789066083892`. Missing metadata is not general permission to guess a previous
-corpus. An unknown or older site fails closed.
+A site without readable release metadata fails closed.
 
 Each browser request sends its ruleset version and `clientCorpusHash`. The Worker
 uses the matching bundled corpus for the prompt, prompt cache, and citation

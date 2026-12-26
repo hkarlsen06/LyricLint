@@ -2,17 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 
 export const PRODUCTION_ANSWERS_URL = 'https://api.lyriclint.com/v1/answers';
 
-// The last release before /assistant-release.json existed, verified against
-// CI run 34516450728. This one-time migration never guesses from a version label.
-export const BOOTSTRAP_RELEASE = {
-	revision: '0982b7a205ebce2a57ebcfa6357a91a89cfc418d',
-	ruleSetVersion: '2026.09.10.0',
-	corpusHash: '5b8a4913bae061c26eb8fff9b9ac1b3569bb394f89a09017fbb2c12e36d07d6d',
-	clientCorpusHash: false,
-	answersUrl: PRODUCTION_ANSWERS_URL
-};
-const BOOTSTRAP_BUILD = '1789066083892';
-
 // The I/O parser for untrusted JSON. Regexes alone coerce non-string fields.
 export function parseSiteRelease(value) {
 	if (
@@ -65,23 +54,16 @@ export async function readSiteRelease(siteUrl, fetchSite = fetch) {
 		new URL('/assistant-release.json', siteUrl),
 		fetchSite
 	);
-	if (response.ok) return parseSiteRelease(await response.json());
-	if (response.status !== 404) {
+	if (!response.ok) {
 		throw new Error(`Cannot identify the live website: HTTP ${response.status}.`);
 	}
-	const version = await fetchReleaseMetadata(new URL('/_app/version.json', siteUrl), fetchSite);
-	if (!version.ok || (await version.json()).version !== BOOTSTRAP_BUILD) {
-		throw new Error(
-			'The live website has no release manifest and is not the known migration build.'
-		);
-	}
-	return BOOTSTRAP_RELEASE;
+	return parseSiteRelease(await response.json());
 }
 
 export function fetchReleaseMetadata(url, fetchMetadata = fetch) {
 	const freshUrl = new URL(url);
 	// Bun's cache option alone adds no HTTP request headers. A unique URL also
-	// bypasses an edge-cached pre-migration 404 or an older /health response.
+	// bypasses an edge-cached 404 or an older /health response.
 	freshUrl.searchParams.set('release-check', randomUUID());
 	return fetchMetadata(freshUrl, {
 		cache: 'no-store',
@@ -177,16 +159,11 @@ export function releaseCorporaModule(current, live, liveRelease) {
 					entry.contentHash === corpus.contentHash
 			)
 	);
-	const legacyHash = liveRelease.clientCorpusHash
-		? 'undefined'
-		: JSON.stringify(
-				approved.find((corpus) => (corpus.profile ?? 'genius') === 'genius').contentHash
-			);
 	return (
 		'// Prepared by the coordinated CI release from the currently published website.\n' +
 		"import type { AssistantCorpus } from './rules-context';\n\n" +
 		`export const compatibleCorpora: readonly AssistantCorpus[] = ${JSON.stringify(compatible)};\n` +
-		`export const legacyCorpusHash: string | undefined = ${legacyHash};\n`
+		`export const legacyCorpusHash: string | undefined = undefined;\n`
 	);
 }
 
