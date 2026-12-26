@@ -505,6 +505,56 @@ describe('a press that arrives before the source is ready', () => {
 		expect(player.playing).toBe(true);
 	});
 
+	it('starts a Spotify track once its device is ready, and not before', async () => {
+		let release = (): void => {};
+		const opened = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		class ReadyPlayer {
+			private ready?: (payload: { device_id: string }) => void;
+			addListener(event: string, listener: (payload: { device_id: string }) => void) {
+				if (event === 'ready') this.ready = listener;
+				return true;
+			}
+			async connect() {
+				this.ready?.({ device_id: 'device' });
+				return true;
+			}
+			disconnect() {}
+		}
+		const starts: unknown[] = [];
+		const player = createMediaPlayer({
+			feedback: createFeedbackState(),
+			createAudio: () => new StubAudio(),
+			createObjectUrl: () => 'blob:test',
+			revokeObjectUrl: () => {},
+			loadSpotifySdk: async () => {
+				await opened;
+				return { Player: ReadyPlayer } as never;
+			},
+			spotifyToken: async () => 'token',
+			spotifyRequest: (async (_url: string, init?: RequestInit) => {
+				if (init?.method === 'PUT') starts.push(JSON.parse(String(init.body)));
+				return new Response('{}');
+			}) as typeof fetch
+		});
+
+		const attaching = player.attachTrack({ trackId: '4cOdK2wGLETKBW3PvgPWqT', startAt: 12 });
+		expect(player.name).toBe('4cOdK2wGLETKBW3PvgPWqT');
+		expect(player.currentTime).toBe(12);
+		player.play();
+		expect(starts).toEqual([]);
+
+		release();
+		await attaching;
+
+		await vi.waitFor(() =>
+			expect(starts).toEqual([
+				{ uris: ['spotify:track:4cOdK2wGLETKBW3PvgPWqT'], position_ms: 12_000 }
+			])
+		);
+	});
+
 	it('clears a failed remote attachment so a later file can play', async () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({

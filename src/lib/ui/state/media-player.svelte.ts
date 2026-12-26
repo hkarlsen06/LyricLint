@@ -929,6 +929,31 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 		source.play();
 	}
 
+	/** The load starts before the readout resets, and before the first await. */
+	async function attachRemote(
+		source: YouTubeSource | SpotifySource | AppleMusicSource,
+		label: string | undefined,
+		id: string,
+		startAt: number | undefined,
+		failure: string
+	): Promise<void> {
+		const generation = beginAttachment(source, label ?? id);
+		attaching = true;
+		const loading = source.load(id, startAt);
+		settleAttachment(startAt);
+		deps.feedback.announce(`${name} attached.`);
+		try {
+			await loading;
+		} catch {
+			if (generation === attachmentGeneration) eventsFor(() => source).failed(failure);
+		} finally {
+			if (generation === attachmentGeneration) attaching = false;
+		}
+		if (generation !== attachmentGeneration || active !== source) return;
+		source.setRate(rate);
+		playIfAsked(source);
+	}
+
 	const player: MediaPlayer = {
 		get name() {
 			return name;
@@ -984,68 +1009,32 @@ export function createMediaPlayer(deps: MediaPlayerDependencies): MediaPlayer {
 			deps.feedback.announce(`${name} attached.`);
 		},
 
-		async attachVideo(video) {
-			const source = youtube();
-			const generation = beginAttachment(source, video.name ?? video.videoId);
-			attaching = true;
-			const loading = source.load(video.videoId, video.startAt);
-			settleAttachment(video.startAt);
-			deps.feedback.announce(`${name} attached.`);
-			try {
-				await loading;
-			} catch {
-				if (generation === attachmentGeneration) {
-					eventsFor(() => source).failed('The YouTube player could not be loaded.');
-				}
-			} finally {
-				if (generation === attachmentGeneration) attaching = false;
-			}
-			if (generation !== attachmentGeneration || active !== source) return;
-			source.setRate(rate);
-			playIfAsked(source);
-		},
+		attachVideo: (video) =>
+			attachRemote(
+				youtube(),
+				video.name,
+				video.videoId,
+				video.startAt,
+				'The YouTube player could not be loaded.'
+			),
 
-		async attachTrack(track) {
-			const source = spotify();
-			const generation = beginAttachment(source, track.name ?? track.trackId);
-			attaching = true;
-			const loading = source.load(track.trackId, track.startAt);
-			settleAttachment(track.startAt);
-			deps.feedback.announce(`${name} attached.`);
-			try {
-				await loading;
-			} catch {
-				if (generation === attachmentGeneration) {
-					eventsFor(() => source).failed('The Spotify player could not be loaded.');
-				}
-			} finally {
-				if (generation === attachmentGeneration) attaching = false;
-			}
-			if (generation !== attachmentGeneration || active !== source) return;
-			playIfAsked(source);
-		},
+		attachTrack: (track) =>
+			attachRemote(
+				spotify(),
+				track.name,
+				track.trackId,
+				track.startAt,
+				'The Spotify player could not be loaded.'
+			),
 
-		async attachSong(song) {
-			const source = apple();
-			const generation = beginAttachment(source, song.name ?? song.songId);
-			attaching = true;
-			const loading = source.load(song.songId, song.startAt);
-			settleAttachment(song.startAt);
-			deps.feedback.announce(`${name} attached.`);
-			try {
-				await loading;
-			} catch {
-				if (generation === attachmentGeneration) {
-					eventsFor(() => source).failed('Apple Music could not be loaded.');
-				}
-			} finally {
-				if (generation === attachmentGeneration) attaching = false;
-			}
-			if (generation !== attachmentGeneration || active !== source) return;
-			// Unlike the other two, this one can actually honour it.
-			source.setRate(rate);
-			playIfAsked(source);
-		},
+		attachSong: (song) =>
+			attachRemote(
+				apple(),
+				song.name,
+				song.songId,
+				song.startAt,
+				'Apple Music could not be loaded.'
+			),
 
 		mountVideo(container) {
 			return youtube().mount(container);
