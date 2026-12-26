@@ -216,7 +216,6 @@ export function detectSongLanguage(
 
 	const { text, range, letters: letterCount, scripts } = visibleLyrics(document);
 	if (!range) return undefined;
-	if (letterCount === 0) return undefined;
 
 	const scriptTag = directScriptTag(scripts, letterCount);
 	if (scriptTag) {

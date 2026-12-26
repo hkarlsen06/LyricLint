@@ -152,10 +152,7 @@ export function decodeTextFile(bytes: Uint8Array, language: string): DecodedText
 		const text = decode(bytes, encoding);
 		if (text === undefined) continue;
 		// Greek, Hebrew, Arabic and Thai are taken only on the language's word.
-		const read =
-			names.has(encoding) && /125[356]|874/u.test(encoding)
-				? 0.6
-				: plausibility(text, bytes, encoding);
+		const read = /125[356]|874/u.test(encoding) ? 0.6 : plausibility(text, bytes, encoding);
 		const score = read + (encoding === hinted ? 0.25 : 0);
 		if (score > best.score) best = { encoding, score };
 	}

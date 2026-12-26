@@ -79,10 +79,7 @@ export function passageTargets(
 	const { passages, detached } = value;
 	const crossesLocal = (header: number, range: TextRange) =>
 		detached.some(
-			(member) =>
-				member.header === header &&
-				((member.from <= range.from && range.to <= member.to) ||
-					(range.from < member.to && member.from < range.to))
+			(member) => member.header === header && range.from < member.to && member.from < range.to
 		);
 	if (range.from === range.to) {
 		const passage = insertionPassage(passages, text, header, range.from, value.run);

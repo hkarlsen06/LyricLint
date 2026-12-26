@@ -809,11 +809,7 @@ function reconcilePlain(
 	const sourceChanges = sharedChanges(projection, input.changes);
 	if (
 		input.sectionFills &&
-		(!Array.isArray(input.sectionFills) ||
-			input.sectionFills.some(
-				(fill) => !fill || typeof fill.sectionId !== 'string' || typeof fill.text !== 'string'
-			) ||
-			new Set(input.sectionFills.map((fill) => fill.sectionId)).size !== input.sectionFills.length)
+		new Set(input.sectionFills.map((fill) => fill.sectionId)).size !== input.sectionFills.length
 	)
 		return refuse(
 			'invalid-input',

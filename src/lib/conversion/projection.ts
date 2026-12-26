@@ -205,8 +205,6 @@ export function renderProfile(
 ): EngineResult<Projection> {
 	const validated = validateModel(document);
 	if (!validated.ok) return validated;
-	if (profile !== 'genius' && profile !== 'musixmatch')
-		return refuse('invalid-input', 'Unknown lyric format.');
 	const events: Event[] = [];
 	for (const marker of document.markers)
 		if (marker.profile === profile)

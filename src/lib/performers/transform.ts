@@ -85,20 +85,6 @@ function expandToGraphemeBoundaries(text: string, range: TextRange): TextRange {
 			expandedTo = end;
 			break;
 		}
-		if (range.from === start) {
-			expandedFrom = start;
-		}
-		if (range.to === start) {
-			expandedTo = start;
-			break;
-		}
-	}
-
-	if (range.from === text.length) {
-		expandedFrom = text.length;
-	}
-	if (range.to === text.length) {
-		expandedTo = text.length;
 	}
 	return { from: expandedFrom, to: expandedTo };
 }
@@ -682,15 +668,7 @@ function serializeRawGroups(groups: readonly RawLegendGroup[]): string {
 	);
 }
 
-function headerLegendEdit(
-	section: Section,
-	groups: readonly RawLegendGroup[]
-): TextEdit | undefined {
-	const header = section.header;
-	if (!header) {
-		return undefined;
-	}
-
+function headerLegendEdit(header: SectionHeader, groups: readonly RawLegendGroup[]): TextEdit {
 	const legend = serializeRawGroups(groups);
 	if (header.legendRange) {
 		return {
@@ -1395,12 +1373,9 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 		sectionPerformers.length > 0 &&
 		makeVoiceGroupKey(sectionPerformers.map((performer) => performer.id)) === selectedKey
 	) {
-		const plainEdit = headerLegendEdit(section, [
+		const plainEdit = headerLegendEdit(section.header, [
 			{ styleSlot: 1, raw: serializeLegend([{ styleSlot: 1, members: selectedPerformers }]) }
 		]);
-		if (!plainEdit) {
-			return { status: 'blocked', reason: 'invalid-range' };
-		}
 		const unwrapped = wrapSelectionTransforms(request.text, section, selection, 1);
 		if (unwrapped.status === 'blocked') {
 			return { status: 'blocked', reason: unwrapped.reason };
@@ -1512,12 +1487,9 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 	// which takes the next styled slot and joins the legend, and nothing
 	// written here has to be unwound on the way.
 	if (invert && sectionPerformers.length === 0) {
-		const plainEdit = headerLegendEdit(section, [
+		const plainEdit = headerLegendEdit(section.header, [
 			{ styleSlot: 1, raw: serializeLegend([{ styleSlot: 1, members: selectedPerformers }]) }
 		]);
-		if (!plainEdit) {
-			return { status: 'blocked', reason: 'invalid-range' };
-		}
 		const edits = [plainEdit];
 		const forwardSelection = request.selection.anchor <= request.selection.head;
 		const from = mapOriginalOffset(selection.from, edits);
@@ -1589,14 +1561,11 @@ export function assignVoiceGroup(request: AssignmentRequest): AssignmentResult {
 						}
 					]
 				: [];
-		const edit = headerLegendEdit(section, [
+		const edit = headerLegendEdit(section.header, [
 			...plainVoiceGroup,
 			...retainedLegendGroups,
 			...styledLegendGroups
 		]);
-		if (!edit) {
-			return { status: 'blocked', reason: 'invalid-range' };
-		}
 		edits.push(edit);
 	}
 	edits.sort(compareEdits);
@@ -1889,9 +1858,8 @@ export function assignVoiceLegend(request: LegendAssignmentRequest): DocumentTra
 	}
 
 	const edits: TextEdit[] = [];
-	const headerEdit = headerLegendEdit(section, [...groups.values()]);
+	const headerEdit = headerLegendEdit(header, [...groups.values()]);
 	if (
-		headerEdit &&
 		!(headerEdit.from === headerEdit.to && headerEdit.insert.length === 0) &&
 		request.text.slice(headerEdit.from, headerEdit.to) !== headerEdit.insert
 	) {
@@ -1961,11 +1929,7 @@ export function insertSectionHeader(request: InsertSectionHeaderRequest): Docume
 	// needs to be split out before it can receive its own header.
 	if (
 		(section?.header && !nameSlot) ||
-		(!section &&
-			(!Number.isInteger(request.sectionFrom) ||
-				request.sectionFrom < 0 ||
-				request.sectionFrom > request.text.length ||
-				!targetIsLineStart)) ||
+		(!section && !targetIsLineStart) ||
 		headerName.length === 0
 	) {
 		return { status: 'blocked', reason: 'invalid-range' };

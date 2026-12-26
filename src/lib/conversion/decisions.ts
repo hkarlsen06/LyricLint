@@ -305,7 +305,6 @@ export function resolveDecision(
 		forms: [...document.forms]
 	};
 	const invalid = (message: string) => refuse<ReconciledDocument>('invalid-input', message);
-	if (!action || typeof action !== 'object') return invalid('Choose an available document action.');
 	switch (action.kind) {
 		case 'replaceRepeatPlaceholder':
 			return replaceRepeatPlaceholder(document, projection, action);
@@ -442,7 +441,6 @@ export function resolveDecision(
 			if (
 				!range ||
 				!['genius', 'musixmatch'].includes(profile) ||
-				typeof text !== 'string' ||
 				next.wrappers.some(
 					(wrapper) =>
 						(range.from < wrapper.from && wrapper.from < range.to) ||
@@ -504,11 +502,7 @@ export function resolveDecision(
 			if (!section) return invalid('This section no longer exists.');
 			if (section.headerVisible === false)
 				return invalid('Repair the partially edited section header before changing its label.');
-			if (
-				typeof action.label !== 'string' ||
-				!action.label.trim() ||
-				/[[\]:\r\n]/u.test(action.label)
-			)
+			if (!action.label.trim() || /[[\]:\r\n]/u.test(action.label))
 				return invalid('Enter a section label without brackets, colons or line breaks.');
 			const header = parseDocument(section.header).sections[0]?.header;
 			if (!header?.closed) return invalid('This section needs a complete Genius header.');
@@ -792,12 +786,7 @@ export function resolveDecision(
 		}
 		case 'attachAnnotation': {
 			const range = visibleRange(projection, action.range);
-			if (
-				!range ||
-				typeof action.annotationId !== 'string' ||
-				!/^\d+$/u.test(action.annotationId) ||
-				action.annotationId.length > 100
-			)
+			if (!range || !/^\d+$/u.test(action.annotationId) || action.annotationId.length > 100)
 				return invalid('An annotation needs lyric text and a numeric Genius annotation ID.');
 			if (
 				next.wrappers.some(

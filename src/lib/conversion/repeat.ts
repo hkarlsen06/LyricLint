@@ -72,9 +72,7 @@ export function expandRepeat(
 	if (
 		boundaries.some(
 			(detail) =>
-				'from' in detail &&
-				overlaps(detail, passage) &&
-				!(passage.from <= detail.from && detail.to <= passage.to)
+				overlaps(detail, passage) && !(passage.from <= detail.from && detail.to <= passage.to)
 		)
 	)
 		return invalid(
@@ -196,9 +194,8 @@ export function replaceRepeatPlaceholder(
 	if (
 		details.some(
 			(detail) =>
-				'from' in detail &&
-				(overlaps(detail, notation) ||
-					(overlaps(detail, passage) && !(passage.from <= detail.from && detail.to <= passage.to)))
+				overlaps(detail, notation) ||
+				(overlaps(detail, passage) && !(passage.from <= detail.from && detail.to <= passage.to))
 		)
 	)
 		return invalid(
