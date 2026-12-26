@@ -265,6 +265,24 @@ function parseSong(value: JsonValue): ClipboardMediaSource | undefined {
 	return { kind: value.kind, id, name };
 }
 
+/** Refuse a checkpoint that contradicts the document, and count carried details as writing. */
+function settleConversionState(scribeDocument: ScribeProject['document']): void {
+	if (
+		scribeDocument.conversionRecovery &&
+		JSON.stringify(scribeDocument.conversion) !==
+			JSON.stringify(scribeDocument.conversionRecovery.checkpoint)
+	) {
+		throw new ScribeFormatError('The recovery checkpoint and conversion document do not match.');
+	}
+	if (
+		scribeDocument.writing?.phase === 'new' &&
+		(hasConversionMetadata(scribeDocument.conversion) ||
+			scribeDocument.conversionRecovery !== undefined ||
+			scribeDocument.originalRecovery !== undefined)
+	)
+		scribeDocument.writing = beginWriting(scribeDocument.writing);
+}
+
 /** Serialize a complete, editable LyricLint project. */
 export function serializeScribe(input: ScribeProjectInput): string {
 	const scribeDocument: ScribeProject['document'] = {
@@ -300,20 +318,7 @@ export function serializeScribe(input: ScribeProjectInput): string {
 			input.conversionRecovery ? undefined : input.lyrics
 		);
 	}
-	if (
-		scribeDocument.conversionRecovery &&
-		JSON.stringify(scribeDocument.conversion) !==
-			JSON.stringify(scribeDocument.conversionRecovery.checkpoint)
-	) {
-		throw new ScribeFormatError('The recovery checkpoint and conversion document do not match.');
-	}
-	if (
-		scribeDocument.writing?.phase === 'new' &&
-		(hasConversionMetadata(scribeDocument.conversion) ||
-			scribeDocument.conversionRecovery !== undefined ||
-			scribeDocument.originalRecovery !== undefined)
-	)
-		scribeDocument.writing = beginWriting(scribeDocument.writing);
+	settleConversionState(scribeDocument);
 	const project: ScribeProject = {
 		format: scribeFormat,
 		version:
@@ -428,20 +433,7 @@ export function parseScribe(source: string): ScribeProject {
 				throw new ScribeFormatError('The document language and conversion document do not match.');
 			}
 		}
-		if (
-			scribeDocument.writing?.phase === 'new' &&
-			(hasConversionMetadata(scribeDocument.conversion) ||
-				scribeDocument.conversionRecovery !== undefined ||
-				scribeDocument.originalRecovery !== undefined)
-		)
-			scribeDocument.writing = beginWriting(scribeDocument.writing);
-		if (
-			scribeDocument.conversionRecovery &&
-			JSON.stringify(scribeDocument.conversion) !==
-				JSON.stringify(scribeDocument.conversionRecovery.checkpoint)
-		) {
-			throw new ScribeFormatError('The recovery checkpoint and conversion document do not match.');
-		}
+		settleConversionState(scribeDocument);
 		if (
 			(scribeDocument.conversion ||
 				scribeDocument.conversionRecovery ||
