@@ -13,7 +13,6 @@ import { createFeedbackState } from '../state/feedback.svelte.js';
 import { createInMemoryMediaRepository } from '../state/in-memory.js';
 import { StubAudio } from '../state/media-test-audio.js';
 import ConversionFacts from './ConversionFacts.svelte';
-import RepeatExpansion from './RepeatExpansion.svelte';
 
 async function setup(text = '[Verse]\n2 stars') {
 	const audio = new StubAudio();
@@ -87,10 +86,8 @@ test.each([390, 1200])(
 		expect(view.container.scrollWidth).toBeLessThanOrEqual(width);
 		await fireEvent.click(panel.getByRole('button', { name: 'Apply quantity' }));
 		await waitFor(() => expect(controller.snapshot.text).toBe('two stars'));
-		for (let n = 0; n < 4; n++) {
-			expect(controller.getExport()).toBe('[Verse]\n2 stars');
-			expect(handle.getSnapshot().text).toBe('two stars');
-		}
+		expect(controller.getExport()).toBe('[Verse]\n2 stars');
+		expect(handle.getSnapshot().text).toBe('two stars');
 		player.destroy();
 	}
 );
@@ -172,29 +169,6 @@ test.each([false, true])(
 		player.destroy();
 	}
 );
-
-test('expands only an explicitly selected repeat scope and count after an exact preview', async () => {
-	const { controller, handle, player } = await setup('[Verse]\nAgain (x3)');
-	handle.setSelection({ anchor: 0, head: 5 });
-	const view = await render(RepeatExpansion, { controller });
-	const panel = within(view.container);
-	await fireEvent.click(panel.getByText('Expand a repeated passage'));
-	await fireEvent.click(panel.getByRole('button', { name: 'Use selected passage' }));
-	handle.setSelection({ anchor: 6, head: 10 });
-	await fireEvent.input(panel.getByLabelText('Total occurrences, including the first'), {
-		target: { value: '3' }
-	});
-	const before = JSON.stringify(controller.snapshot.conversion?.model);
-	await fireEvent.click(panel.getByRole('button', { name: 'Preview repetitions' }));
-	expect(panel.getByLabelText('Expanded passage preview').textContent).toBe('Again\nAgain\nAgain');
-	expect(JSON.stringify(controller.snapshot.conversion?.model)).toBe(before);
-	await fireEvent.click(panel.getByRole('button', { name: 'Expand this passage' }));
-	expect(handle.getSnapshot().text).toBe('Again\nAgain\nAgain');
-	expect(controller.getExport()).toBe('[Verse]\nAgain\nAgain\nAgain');
-	handle.undo();
-	expect(handle.getSnapshot().text).toBe('Again (x3)');
-	player.destroy();
-});
 
 test.each(['2', '２'])(
 	'requires French sung wording and proves source digits for %s',

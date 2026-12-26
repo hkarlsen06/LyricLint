@@ -375,10 +375,6 @@
 	/* The foot of the application tab: the named way out, kept quiet. Navigation
 	   keeps link semantics, with the same quiet target app controls use: no
 	   permanent underline, the text color rather than the accent. */
-	.panel-foot {
-		margin-top: var(--space-7);
-	}
-
 	.about-link {
 		display: inline-flex;
 		min-height: var(--control-height-sm);
@@ -401,10 +397,6 @@
 	   its description and disclosure; expanded content stays on the same canvas. */
 	.preferences-panel {
 		padding-block: var(--space-3);
-	}
-
-	.preferences-panel section + section {
-		margin-top: 0;
 	}
 
 	.preferences-panel h2 {

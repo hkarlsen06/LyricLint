@@ -38,7 +38,7 @@
 			to: projectOffset(projection.value, to, -1)
 		});
 	}
-	async function removeSection(action: Extract<ConversionAction, { kind: 'removeSection' }>) {
+	function removeSection(action: Extract<ConversionAction, { kind: 'removeSection' }>) {
 		const index = model?.sections.findIndex((section) => section.id === action.sectionId) ?? -1;
 		const destination =
 			action.targetSectionId ?? model?.sections[index - 1]?.id ?? model?.sections[index + 1]?.id;
@@ -48,12 +48,6 @@
 			return;
 		}
 		controller.openSectionDetails(destination, controller.requestedSection?.origin);
-		removeId = undefined;
-		await tick();
-		const heading = destination
-			? container.querySelector<HTMLElement>(`[data-section-id="${CSS.escape(destination)}"]`)
-			: undefined;
-		heading?.focus();
 	}
 
 	async function backToReview() {
@@ -129,150 +123,148 @@
 								Section {index + 1} · {type ?? (section.name || 'Type not set')}
 							</h2>
 							{#if performers}<p class="conversion-section__performers">{performers}</p>{/if}
-							{#if selectedSection === section.id}
-								{@render typePicker(section)}
-								<label>
-									Genius section label
-									<input
-										value={parseDocument(section.header).sections[0]?.header?.rawNamePart ?? ''}
-										onchange={(event) => {
-											controller.applyConversionAction({
-												kind: 'setSectionLabel',
-												sectionId: section.id,
-												label: event.currentTarget.value
-											});
-											event.currentTarget.value =
-												parseDocument(
-													controller.snapshot.conversion?.model.sections.find(
-														(entry) => entry.id === section.id
-													)?.header ?? ''
-												).sections[0]?.header?.rawNamePart ?? '';
-										}}
-									/>
-								</label>
-								<details
-									class="disclosure conversion-section__advanced"
-									bind:open={sectionOptionsOpen}
-								>
-									<summary>Boundary and voice options</summary>
-									{#each model.voices.filter((voice) => voice.sectionId === section.id) as voice (voice.id)}
-										<p>
-											{voice.performerIds
-												.map(
-													(id) =>
-														controller.performers.find((performer) => performer.id === id)
-															?.displayName ?? 'Unknown performer'
-												)
-												.join(' & ') ||
-												voice.rawNameText ||
-												'Unknown voice'}: {model.content.slice(voice.from, voice.to)}
-										</p>
-										<div class="tool-actions">
-											<button
-												type="button"
-												class="button button--quiet"
-												onclick={() => show(voice.from, voice.to)}
-											>
-												Show voice passage
-											</button><button
-												type="button"
-												class="button button--quiet"
-												onclick={() =>
-													controller.applyConversionAction({
-														kind: 'removeDetail',
-														detailId: voice.id
-													})}
-											>
-												Remove voice assignment
-											</button>
-										</div>
-									{/each}
+							{@render typePicker(section)}
+							<label>
+								Genius section label
+								<input
+									value={parseDocument(section.header).sections[0]?.header?.rawNamePart ?? ''}
+									onchange={(event) => {
+										controller.applyConversionAction({
+											kind: 'setSectionLabel',
+											sectionId: section.id,
+											label: event.currentTarget.value
+										});
+										event.currentTarget.value =
+											parseDocument(
+												controller.snapshot.conversion?.model.sections.find(
+													(entry) => entry.id === section.id
+												)?.header ?? ''
+											).sections[0]?.header?.rawNamePart ?? '';
+									}}
+								/>
+							</label>
+							<details
+								class="disclosure conversion-section__advanced"
+								bind:open={sectionOptionsOpen}
+							>
+								<summary>Boundary and voice options</summary>
+								{#each model.voices.filter((voice) => voice.sectionId === section.id) as voice (voice.id)}
+									<p>
+										{voice.performerIds
+											.map(
+												(id) =>
+													controller.performers.find((performer) => performer.id === id)
+														?.displayName ?? 'Unknown performer'
+											)
+											.join(' & ') ||
+											voice.rawNameText ||
+											'Unknown voice'}: {model.content.slice(voice.from, voice.to)}
+									</p>
 									<div class="tool-actions">
 										<button
 											type="button"
 											class="button button--quiet"
+											onclick={() => show(voice.from, voice.to)}
+										>
+											Show voice passage
+										</button><button
+											type="button"
+											class="button button--quiet"
 											onclick={() =>
 												controller.applyConversionAction({
-													kind: 'moveSection',
-													sectionId: section.id,
-													at: controller.snapshot.selection.head
+													kind: 'removeDetail',
+													detailId: voice.id
 												})}
-											disabled={!projection?.ok ||
-												!canPlaceSection(
-													model,
-													contentOffset(projection.value, controller.snapshot.selection.head, 1)
-												)}
 										>
-											Move to cursor
+											Remove voice assignment
 										</button>
-										{#if !model.voices.some((voice) => voice.sectionId === section.id)}<button
-												type="button"
-												class="button button--quiet"
-												onclick={() =>
-													removeSection({
-														kind: 'removeSection',
-														sectionId: section.id
-													})}
-											>
-												Remove boundary
-											</button>{/if}
-										{#if model.sections[index - 1]}<button
-												type="button"
-												class="button button--quiet"
-												onclick={() =>
-													removeSection({
-														kind: 'removeSection',
-														sectionId: section.id,
-														targetSectionId: model.sections[index - 1].id
-													})}
-											>
-												Merge into previous section
-											</button>{/if}
-										{#if model.sections[index + 1]}<button
-												type="button"
-												class="button button--quiet"
-												onclick={() =>
-													removeSection({
-														kind: 'removeSection',
-														sectionId: section.id,
-														targetSectionId: model.sections[index + 1].id
-													})}
-											>
-												Merge into next section
-											</button>{/if}
 									</div>
-									<div class="tool-actions">
-										<button
+								{/each}
+								<div class="tool-actions">
+									<button
+										type="button"
+										class="button button--quiet"
+										onclick={() =>
+											controller.applyConversionAction({
+												kind: 'moveSection',
+												sectionId: section.id,
+												at: controller.snapshot.selection.head
+											})}
+										disabled={!projection?.ok ||
+											!canPlaceSection(
+												model,
+												contentOffset(projection.value, controller.snapshot.selection.head, 1)
+											)}
+									>
+										Move to cursor
+									</button>
+									{#if !model.voices.some((voice) => voice.sectionId === section.id)}<button
 											type="button"
-											class:button--contrast={removeId === section.id}
-											class="button"
-											onclick={() => {
-												if (removeId !== section.id) {
-													removeId = section.id;
-													controller.feedback.announce(
-														'Confirm deletion of this section and its lyrics.'
-													);
-													return;
-												}
-												void removeSection({
+											class="button button--quiet"
+											onclick={() =>
+												removeSection({
+													kind: 'removeSection',
+													sectionId: section.id
+												})}
+										>
+											Remove boundary
+										</button>{/if}
+									{#if model.sections[index - 1]}<button
+											type="button"
+											class="button button--quiet"
+											onclick={() =>
+												removeSection({
 													kind: 'removeSection',
 													sectionId: section.id,
-													deleteLyrics: true
-												});
-											}}
+													targetSectionId: model.sections[index - 1].id
+												})}
 										>
-											{removeId === section.id ? 'Confirm deletion' : 'Delete section and lyrics'}
-										</button>
-										{#if removeId === section.id}<button
-												type="button"
-												class="button button--quiet"
-												onclick={() => (removeId = undefined)}
-											>
-												Cancel
-											</button>{/if}
-									</div>
-								</details>
-							{/if}
+											Merge into previous section
+										</button>{/if}
+									{#if model.sections[index + 1]}<button
+											type="button"
+											class="button button--quiet"
+											onclick={() =>
+												removeSection({
+													kind: 'removeSection',
+													sectionId: section.id,
+													targetSectionId: model.sections[index + 1].id
+												})}
+										>
+											Merge into next section
+										</button>{/if}
+								</div>
+								<div class="tool-actions">
+									<button
+										type="button"
+										class:button--contrast={removeId === section.id}
+										class="button"
+										onclick={() => {
+											if (removeId !== section.id) {
+												removeId = section.id;
+												controller.feedback.announce(
+													'Confirm deletion of this section and its lyrics.'
+												);
+												return;
+											}
+											removeSection({
+												kind: 'removeSection',
+												sectionId: section.id,
+												deleteLyrics: true
+											});
+										}}
+									>
+										{removeId === section.id ? 'Confirm deletion' : 'Delete section and lyrics'}
+									</button>
+									{#if removeId === section.id}<button
+											type="button"
+											class="button button--quiet"
+											onclick={() => (removeId = undefined)}
+										>
+											Cancel
+										</button>{/if}
+								</div>
+							</details>
 						</section>{/if}
 				{/each}
 			</section>
@@ -282,6 +274,8 @@
 
 <style>
 	.conversion-details {
+		display: grid;
+		gap: var(--space-5);
 		min-width: 0;
 		grid-template-columns: minmax(0, 1fr);
 		align-content: start;
@@ -298,6 +292,8 @@
 	.conversion-details summary {
 		min-height: var(--control-height-touch);
 		align-content: center;
+		cursor: pointer;
+		font-weight: var(--font-weight-semibold);
 	}
 	.conversion-details h2 {
 		font-size: var(--font-size-lg);
@@ -307,10 +303,6 @@
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
 	}
-	.section-editor > :is(label, :global(.ui-select)) {
-		margin-bottom: var(--space-3);
-	}
-
 	.conversion-section--active {
 		padding-block-end: var(--space-4);
 	}
@@ -318,17 +310,11 @@
 		margin-block-start: var(--space-3);
 	}
 	.conversion-details input {
-		max-width: 100%;
 		box-sizing: border-box;
-		font-size: var(--font-size-editor);
 	}
 	.conversion-details button {
 		white-space: normal;
 		overflow-wrap: anywhere;
-	}
-	.conversion-details {
-		display: grid;
-		gap: var(--space-5);
 	}
 	.conversion-details label {
 		min-width: 0;
@@ -341,10 +327,6 @@
 		min-width: 0;
 		max-width: 100%;
 		font-size: var(--font-size-editor);
-	}
-	.conversion-details summary {
-		cursor: pointer;
-		font-weight: var(--font-weight-semibold);
 	}
 	.conversion-section {
 		margin: 0;

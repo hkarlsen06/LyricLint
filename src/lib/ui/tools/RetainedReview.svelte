@@ -168,8 +168,6 @@
 		display: grid;
 		gap: var(--space-2);
 		min-width: 0;
-	}
-	form {
 		margin-block: var(--space-3);
 	}
 	form :global(.ui-select .ui-select__trigger) {

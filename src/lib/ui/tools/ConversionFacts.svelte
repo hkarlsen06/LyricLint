@@ -207,7 +207,6 @@
 		lyricFree = false;
 	});
 	function preview(action: ConversionAction, basis: string): Preview {
-		const projection = model && renderProfile(model, controller.profile);
 		if (!projection?.ok)
 			return {
 				basis,
@@ -231,10 +230,7 @@
 		};
 	}
 	function save(action: ConversionAction) {
-		if (controller.applyConversionAction(action) && focused) {
-			if (onComplete) onComplete();
-			else controller.dismissConversionReview();
-		}
+		if (controller.applyConversionAction(action) && focused) onComplete?.();
 	}
 </script>
 
