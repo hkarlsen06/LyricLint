@@ -23,6 +23,7 @@
 		createReferenceResults,
 		referenceSearchState,
 		setReferenceSearchState,
+		setReferenceSearchQuery,
 		referenceHref,
 		resetReferenceSearchState
 	} from './reference-search.svelte.js';
@@ -100,9 +101,6 @@
 		{ value: ALL_TOPICS, label: 'All topics' },
 		...topics.map((topic) => ({ value: topic.id, label: topic.title }))
 	]);
-	function query(value: string): void {
-		setReferenceSearchState({ query: value });
-	}
 </script>
 
 {#snippet marked(text: string)}<SearchHighlight {text} {tokens} />{/snippet}
@@ -137,11 +135,11 @@
 			spellcheck="false"
 			placeholder="Try two singers, an unclear word…"
 			value={filters.query}
-			oninput={(event) => query(event.currentTarget.value)}
+			oninput={(event) => setReferenceSearchQuery(event.currentTarget.value)}
 			onkeydown={(event) => {
 				if (event.key === 'Escape' && filters.query) {
 					event.preventDefault();
-					query('');
+					setReferenceSearchQuery('');
 				}
 			}}
 		/>

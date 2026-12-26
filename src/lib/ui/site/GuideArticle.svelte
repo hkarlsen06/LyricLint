@@ -18,7 +18,7 @@
 	import { referenceTopics } from '#lib/reference/topics.js';
 	import AuthorityLadder from '#lib/ui/site/AuthorityLadder.svelte';
 	import CodeProse from '#lib/ui/site/CodeProse.svelte';
-	import GuidanceSearchHighlight from '#lib/ui/site/GuidanceSearchHighlight.svelte';
+	import RuleSearchHighlight from '#lib/ui/site/RuleSearchHighlight.svelte';
 	import SiteSourceFold from '#lib/ui/site/SiteSourceFold.svelte';
 	import GuidanceConvention from '#lib/ui/site/GuidanceConvention.svelte';
 	import GuideJumpList from '#lib/ui/site/GuideJumpList.svelte';
@@ -123,7 +123,7 @@
 	);
 </script>
 
-{#snippet marked(value: string)}<GuidanceSearchHighlight text={value} />{/snippet}
+{#snippet marked(value: string)}<RuleSearchHighlight text={value} />{/snippet}
 
 {#snippet checkList(
 	owner: string,
@@ -135,7 +135,7 @@
 				<details id={`check-${owner}-${check.id}`} class="site-disclosure" data-check-id={check.id}>
 					<summary>
 						<span class="site-disclosure__label">
-							<GuidanceSearchHighlight text={check.title} />
+							<RuleSearchHighlight text={check.title} />
 						</span><CaretDownIcon class="site-disclosure__chevron" size={16} aria-hidden="true" />
 					</summary>
 
@@ -150,7 +150,7 @@
 						<pre
 							class="site-sample__text"
 							lang={check.language}
-							dir={check.language === 'ar' ? 'rtl' : undefined}><GuidanceSearchHighlight
+							dir={check.language === 'ar' ? 'rtl' : undefined}><RuleSearchHighlight
 								text={check.valid}
 							/></pre>
 					</figure>
@@ -159,7 +159,7 @@
 						<pre
 							class="site-sample__text"
 							lang={check.language}
-							dir={check.language === 'ar' ? 'rtl' : undefined}><GuidanceSearchHighlight
+							dir={check.language === 'ar' ? 'rtl' : undefined}><RuleSearchHighlight
 								text={check.invalid}
 							/></pre>
 					</figure>
@@ -191,7 +191,7 @@
 					<div class="site-meta">
 						<AuthorityLadder authority={spellingsLandmark.authority} />
 						<span>
-							<GuidanceSearchHighlight text={authorityLabels[spellingsLandmark.authority]} />
+							<RuleSearchHighlight text={authorityLabels[spellingsLandmark.authority]} />
 						</span>
 						<span class="site-meta__separator" aria-hidden="true">·</span>
 						{#each entrySources(spellingsLandmark.sourceIds) as source (source.id)}<SiteSourceFold
@@ -208,13 +208,13 @@
 						<p class="rules__lookup-forms">
 							{#if entry.instead.length > 0}
 								<span class="rules__lookup-from">
-									<GuidanceSearchHighlight text={entry.instead.join(', ')} />
+									<RuleSearchHighlight text={entry.instead.join(', ')} />
 								</span>
 								<span class="rules__lookup-arrow" aria-hidden="true">→</span>
 								<span class="sr-only">becomes</span>
 							{/if}
 							<span class="rules__lookup-to">
-								<GuidanceSearchHighlight text={entry.preferred.join(', ')} />
+								<RuleSearchHighlight text={entry.preferred.join(', ')} />
 							</span>
 						</p>
 						{#each [...entry.appliesWhen, ...entry.notes] as sentence (sentence)}
@@ -238,7 +238,7 @@
 {#snippet convention(entry: Entry, section: Section)}
 	<section class="guidelines__entry">
 		<svelte:element this={topic ? 'h2' : 'h3'} id={entryAnchor(entry.id)}>
-			<GuidanceSearchHighlight text={entry.title} />
+			<RuleSearchHighlight text={entry.title} />
 		</svelte:element>
 		<GuidanceConvention {entry} />
 		{#if entry.relatedRuleIds?.length}

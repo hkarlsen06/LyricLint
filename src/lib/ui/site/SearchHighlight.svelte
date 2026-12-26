@@ -2,18 +2,8 @@
 	import { highlightSegments } from '#lib/rules/reference-search.js';
 
 	/**
-	 * A string with a live query marked in it. The base both reference sections
-	 * share: `RuleSearchHighlight` hands it the rule reference's tokens and
-	 * `GuidanceSearchHighlight` the guidance catalog's, so the marking itself
-	 * (the arithmetic, the element, the whitespace discipline) cannot drift
-	 * between the two sections that look identical.
-	 *
-	 * A page is opened out of a search far more often than it is browsed to, and
-	 * what it opens onto is a wall of prose and samples. The reader has just been
-	 * told this page matched `cousin`, and then has to find the word themselves.
-	 * This is that answer drawn where it was earned, and it is the same argument
-	 * the workbench makes by previewing a fix as a diff: show it rather than
-	 * making the reader ask.
+	 * A string with a live query marked in it. `RuleSearchHighlight` binds it to
+	 * the reference search's tokens.
 	 *
 	 * It draws text and nothing else, no wrapper element, so it can stand
 	 * inside a heading, a `<pre>`, a muted `<span>` or a run of code segments

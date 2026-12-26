@@ -1,17 +1,10 @@
 import { docsPages, type DocsPage, type DocsSection } from '#lib/docs/catalog.js';
+import { foldForSearch } from '#lib/rules/reference-search.js';
 
 /** A page, or one section of a page, that answers the query. */
-export interface DocsHit {
+interface DocsHit {
 	page: DocsPage;
 	section?: DocsSection;
-}
-
-function fold(text: string): string {
-	return text
-		.normalize('NFD')
-		.replace(/\p{Diacritic}/gu, '')
-		.replace(/[‘’]/gu, "'")
-		.toLowerCase();
 }
 
 /**
@@ -28,20 +21,20 @@ function score(tokens: string[], title: string, body: string): number | undefine
 }
 
 export function searchDocs(query: string): DocsHit[] {
-	const tokens = fold(query).split(/\s+/u).filter(Boolean);
+	const tokens = foldForSearch(query).split(/\s+/u).filter(Boolean);
 	if (tokens.length === 0) return docsPages.map((page) => ({ page }));
 
 	const ranked: Array<DocsHit & { score: number }> = [];
 	for (const page of docsPages) {
-		const pageTitle = fold(page.title);
-		const pageBody = fold(
+		const pageTitle = foldForSearch(page.title);
+		const pageBody = foldForSearch(
 			[page.summary, ...(page.keywords ?? []), ...page.sections.map(({ title }) => title)].join(' ')
 		);
 		const pageScore = score(tokens, pageTitle, pageBody);
 		if (pageScore !== undefined) ranked.push({ page, score: pageScore });
 
 		for (const section of page.sections) {
-			const sectionTitle = fold(section.title);
+			const sectionTitle = foldForSearch(section.title);
 			// A section is its own hit only when its own title says something the
 			// query asked for; otherwise it is just its page again.
 			if (!tokens.some((token) => sectionTitle.includes(token))) continue;

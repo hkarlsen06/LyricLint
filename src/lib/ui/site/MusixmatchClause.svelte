@@ -1,5 +1,5 @@
 <script lang="ts">
-	import GuidanceSearchHighlight from './GuidanceSearchHighlight.svelte';
+	import RuleSearchHighlight from './RuleSearchHighlight.svelte';
 	import CodeProse from './CodeProse.svelte';
 	import SiteSourceFold from './SiteSourceFold.svelte';
 	import MusixmatchCheck from './MusixmatchCheck.svelte';
@@ -13,35 +13,14 @@
 		'source-conflict': 'Unresolved source scope',
 		advisory: 'Community advice'
 	};
-	function languageName(code: string): string {
-		switch (code) {
-			case 'en':
-				return 'English';
-			case 'no':
-				return 'Norwegian';
-			case 'ar':
-				return 'Arabic';
-			case 'de':
-				return 'German';
-			case 'es':
-				return 'Spanish';
-			case 'fr':
-				return 'French';
-			case 'ja':
-				return 'Japanese';
-			case 'ko':
-				return 'Korean';
-			default:
-				return code;
-		}
-	}
+	const names = new Intl.DisplayNames(['en'], { type: 'language' });
 	function languageScope(languages: readonly string[]): string {
 		if (languages.length === 8) return 'All supported languages where applicable';
-		return languages.map((code) => languageName(code)).join(', ');
+		return languages.map((code) => names.of(code)).join(', ');
 	}
 </script>
 
-{#snippet marked(text: string)}<GuidanceSearchHighlight {text} />{/snippet}
+{#snippet marked(text: string)}<RuleSearchHighlight {text} />{/snippet}
 
 <section
 	id={entry.id.toLowerCase()}
@@ -74,7 +53,7 @@
 			{#each entry.checks as check (check.slug)}
 				<li>
 					<details data-check-id={check.slug}>
-						<summary><GuidanceSearchHighlight text={check.title} /></summary>
+						<summary><RuleSearchHighlight text={check.title} /></summary>
 						<MusixmatchCheck {check} />
 					</details>
 				</li>

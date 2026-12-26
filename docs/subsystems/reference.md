@@ -10,7 +10,7 @@ Touches: `src/lib/reference/`, `src/lib/rules/reference.ts`, `src/lib/rules/name
 `src/lib/ui/site/CodeProse.svelte`, `src/lib/guidance/glossary.ts`, `src/lib/guidance/essentials.ts`,
 `src/lib/ui/site/reference-search.svelte.ts`, `src/lib/ui/site/reference-url.ts`,
 `src/lib/ui/site/ReferenceSearchSync.svelte`,
-`src/lib/ui/site/rule-search.svelte.ts`, `src/lib/ui/site/guidance-search.svelte.ts`,
+`src/lib/ui/site/rule-search.svelte.ts`,
 `src/lib/guidance/guidance-search.ts`,
 `src/routes/(site)/rules/`, `src/routes/(site)/guidelines/`, `static/_redirects`, `vite.config.ts`
 Musixmatch additions: `src/lib/profiles/reference.server.ts`, `src/lib/profiles/reader.server.ts`,

@@ -1,6 +1,0 @@
-// Rules: docs/subsystems/reference.md. Both references share one search.
-export {
-	referenceSearchQuery as guidanceSearchQuery,
-	setReferenceSearchQuery as setGuidanceSearchQuery,
-	referenceSearchTokens as guidanceSearchTokens
-} from './reference-search.svelte.js';

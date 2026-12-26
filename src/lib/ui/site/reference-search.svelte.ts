@@ -41,9 +41,6 @@ export function connectReferenceSearchUrl(
 export function referenceHref(href: string): string {
 	return referenceSearchHref(href, state);
 }
-export function referenceSearchQuery(): string {
-	return state.query;
-}
 export function setReferenceSearchQuery(query: string): void {
 	setReferenceSearchState({ query });
 }

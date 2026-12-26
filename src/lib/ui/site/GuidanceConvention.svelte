@@ -3,7 +3,7 @@
 	import { authorityLabels } from '#lib/guidance/guidance.js';
 	import { getSource } from '#lib/rules/data/sources.js';
 	import CodeProse from './CodeProse.svelte';
-	import GuidanceSearchHighlight from './GuidanceSearchHighlight.svelte';
+	import RuleSearchHighlight from './RuleSearchHighlight.svelte';
 	import SiteSourceFold from './SiteSourceFold.svelte';
 	let { entry }: { entry: GuidanceEntry } = $props();
 	const sources = $derived(
@@ -14,18 +14,18 @@
 	);
 </script>
 
-{#snippet marked(value: string)}<GuidanceSearchHighlight text={value} />{/snippet}
+{#snippet marked(value: string)}<RuleSearchHighlight text={value} />{/snippet}
 <p><CodeProse text={entry.statement} mark={marked} glossary /></p>
 {#if entry.example?.correct}
 	<figure class="site-sample site-sample--valid">
 		<figcaption class="site-sample__label">Correct</figcaption>
-		<pre class="site-sample__text"><GuidanceSearchHighlight text={entry.example.correct} /></pre>
+		<pre class="site-sample__text"><RuleSearchHighlight text={entry.example.correct} /></pre>
 	</figure>
 {/if}
 {#if entry.example?.incorrect}
 	<figure class="site-sample site-sample--invalid">
 		<figcaption class="site-sample__label">Incorrect</figcaption>
-		<pre class="site-sample__text"><GuidanceSearchHighlight text={entry.example.incorrect} /></pre>
+		<pre class="site-sample__text"><RuleSearchHighlight text={entry.example.incorrect} /></pre>
 	</figure>
 {/if}
 <div class="site-meta convention-source">

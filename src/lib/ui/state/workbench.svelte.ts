@@ -38,7 +38,7 @@ import {
 	placeUnclearLyrics,
 	type UnclearLyric
 } from '#lib/core/unclear-lyrics.js';
-import { copyCanonicalMarkup, downloadUtf8Text, readClipboardText } from '../clipboard.js';
+import { copyText, downloadUtf8Text, readClipboardText } from '../clipboard.js';
 import { createDraftStore, safeFilename } from './draft-store.svelte.js';
 import { createEditorSession } from './editor-session.svelte.js';
 import type { FeedbackState } from './feedback.svelte.js';
@@ -482,7 +482,7 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 	// sections have done their job. Autosave is not one, since it follows every
 	// key by a quarter of a second.
 	const settleLinkedEdits = (): void => editorSession.editor.settleLinkedEdits?.();
-	const copyOut = deps.copy ?? copyCanonicalMarkup;
+	const copyOut = deps.copy ?? copyText;
 	const copy: typeof copyOut = async (text) => {
 		await copyOut(text);
 		settleLinkedEdits();

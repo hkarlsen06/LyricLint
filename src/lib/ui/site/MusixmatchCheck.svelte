@@ -2,13 +2,13 @@
 	/* eslint-disable svelte/no-navigation-without-resolve -- Preserve reference query on a resolved check path. */
 	import { resolve } from '$app/paths';
 	import { referenceHref } from './reference-search.svelte.js';
-	import GuidanceSearchHighlight from './GuidanceSearchHighlight.svelte';
+	import RuleSearchHighlight from './RuleSearchHighlight.svelte';
 	import SiteSourceFold from './SiteSourceFold.svelte';
 	import type { PageData } from '../../../routes/(site)/guidelines/musixmatch/[topic]/$types.js';
 	let { check }: { check: PageData['entries'][number]['checks'][number] } = $props();
 </script>
 
-{#snippet marked(text: string)}<GuidanceSearchHighlight {text} />{/snippet}
+{#snippet marked(text: string)}<RuleSearchHighlight {text} />{/snippet}
 
 <div class="site-meta"><SiteSourceFold sources={check.sources} text={marked} /></div>
 <figure class="site-sample site-sample--invalid">
@@ -18,18 +18,18 @@
 	<pre
 		class="site-sample__text"
 		lang={check.language}
-		dir={check.language === 'ar' ? 'rtl' : undefined}><GuidanceSearchHighlight
+		dir={check.language === 'ar' ? 'rtl' : undefined}><RuleSearchHighlight
 			text={check.invalid}
 		/></pre>
 </figure>
-<p><GuidanceSearchHighlight text={check.explanation} /></p>
+<p><RuleSearchHighlight text={check.explanation} /></p>
 {#if check.valid}
 	<figure class="site-sample site-sample--valid">
 		<figcaption class="site-sample__label">Accepted by this check</figcaption>
 		<pre
 			class="site-sample__text"
 			lang={check.language}
-			dir={check.language === 'ar' ? 'rtl' : undefined}><GuidanceSearchHighlight
+			dir={check.language === 'ar' ? 'rtl' : undefined}><RuleSearchHighlight
 				text={check.valid}
 			/></pre>
 	</figure>
