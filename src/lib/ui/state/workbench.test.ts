@@ -3,8 +3,7 @@ import Dexie from 'dexie';
 import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
 import { openDatabase, closeDatabase } from '#lib/persistence/database.js';
 import { createDraftRepository } from '#lib/persistence/draft-repository.js';
-import { serializeScribe } from '#lib/scribe/format.js';
-import { parseScribe } from '#lib/scribe/format.js';
+import { parseScribe, serializeScribe } from '#lib/scribe/format.js';
 import { importDocument } from '#lib/conversion/index.js';
 import { createConversionEnvelope } from '#lib/persistence/conversion.js';
 import { profilePolicyVersions } from '#lib/profiles/versions.js';
@@ -153,10 +152,7 @@ function setup(options: {
 		setLineAnchors(anchors) {
 			lineAnchors = anchors.map((anchor) => ({ ...anchor }));
 		},
-		// Through the real copier, not a hand-written one. A stub that listed the
-		// fields it kept would hide exactly the bug this file exists to catch,
-		// which is what happened: a *fourth* copier in `draft-store` rebuilt every
-		// link as `{ lines }` on every save and dropped the differences in silence.
+		// Through the real copier: a stub listing fields would hide a dropped one.
 		getSectionLinks: () => copySectionLinks(sectionLinks),
 		setSectionLinks(links) {
 			sectionLinks = copySectionLinks(links);
@@ -331,22 +327,6 @@ describe('workbench draft safety', () => {
 		}
 	);
 
-	/*
-	 * The bug this pins lost a whole synced song on every reload, and it lost it
-	 * to `?.`.
-	 *
-	 * The page builds the controller with a *headless* handle (no document, no
-	 * anchors), and only later does CodeMirror mount and publish a real one. The
-	 * headless handle is therefore the first thing `setEditorHandle` ever sees, and
-	 * `handle.setLineAnchors?.(pending)` dropped the draft's timings into a no-op
-	 * and cleared the pending list on the way past.
-	 *
-	 * `?.` is right for a fire-and-forget notification and wrong for a one-shot
-	 * hand-off: there is no second chance to deliver this, so the capability has to
-	 * be checked rather than optionally called.
-	 */
-	// The timings a player gets are the editor's live ones, named after the draft
-	// rather than after the file the audio came from.
 	test('reports a failed Scribe download without announcing an export', async () => {
 		const exportText = vi.fn(() => {
 			throw new Error('Download unavailable');
@@ -358,6 +338,8 @@ describe('workbench draft safety', () => {
 		expect(controller.feedback.toasts.at(-1)?.message).toBe("That 'scribe could not be exported.");
 	});
 
+	// The timings a player gets are the editor's live ones, named after the draft
+	// rather than after the file the audio came from.
 	test('writes the editor’s own anchors out as a timed-lyrics file', () => {
 		const exportText = vi.fn();
 		const { controller, editor } = setup({ exportText });
@@ -636,16 +618,9 @@ describe('workbench draft safety', () => {
 		);
 	});
 
-	/*
-	 * Against the *real* autosave controller, because the thing under test is its
-	 * revision guard and a stub has none. Driven by one, this test agreed with
-	 * the bug for as long as it existed.
-	 *
-	 * Reopening a draft mounts a fresh editor, whose revisions start again at
-	 * zero, so the mark the first visit left behind stood over a second visit
-	 * whose first save was revision 1 and every save of it was dropped as stale.
-	 * A sync run never out-types the old mark, because an anchor changes no text:
-	 * a reopened draft's whole timing pass was written nowhere.
+	/**
+	 * Uses the real autosave: a reopened draft's editor restarts revisions at zero
+	 * and an anchor edit bumps none, so a kept high-water mark drops its saves.
 	 */
 	test('writes an edit made after two draft switches, past the real revision guard', async () => {
 		const first = draft('draft-a');
@@ -723,7 +698,6 @@ describe('workbench draft safety', () => {
 		expect(await repository.getUnsavedCurrent()).toBeUndefined();
 	});
 
-	// Attaching audio is the one thing other than text that makes a draft worth a
 	/**
 	 * A song attached to an untouched draft says what the transcription is *of*,
 	 * which is nearly always what it should be called.
@@ -807,9 +781,8 @@ describe('workbench draft safety', () => {
 		expect(controller.title).toBe('Untitled transcription');
 	});
 
-	// record. Without this the media row was written against a transient id, the
-	// draft was never persisted, and the next load invented a new id, so the
-	// attachment came back as nothing at all, not even the pending bar.
+	// Attaching audio gives a wordless draft a record. Without it the media row is
+	// written against a transient id and the attachment never comes back.
 	test('writes a wordless draft once audio is attached to it', async () => {
 		const first = draft('draft-a');
 		const repository = createInMemoryDraftRepository([first]);
@@ -1579,9 +1552,7 @@ describe('workbench diagnostic navigation', () => {
 			expect(revealed).toHaveLength(1);
 		});
 
-		// A clean song has no leading finding to show. The request used to wait
-		// for one, so a language changed minutes later, with the reader's place
-		// long since their own, moved the lyrics to whatever it raised.
+		// A clean song has no leading finding, so the pending scroll request is dropped.
 		test('gives up the scroll once the checks have answered and found nothing', () => {
 			const { controller, revealed, arrived } = pasting();
 
@@ -2059,11 +2030,8 @@ describe('workbench diagnostic navigation', () => {
 		});
 	});
 
-	// The three refusals of the toolbar's one contrast action. Each used to reach
-	// the `sr-only` live region and nothing else, which on the empty document the
-	// paste button appears over is a pixel-identical screen: the caret moves into
-	// an editor whose active line was already washed. Asserting the toast is
-	// asserting the half a sighted user can actually receive.
+	// These refusals need a toast: the live region alone is `sr-only`, and on an
+	// empty document nothing else visibly changes.
 	test('draws the keyboard hand-off when the clipboard cannot be read', async () => {
 		const record = draft('draft-a', '');
 		const { controller } = setup({ initial: record });
@@ -2434,15 +2402,7 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.ignoredDiagnosticCount).toBe(1);
 	});
 
-	/**
-	 * The panel used to mirror the store's list and re-read it only on a draft
-	 * *change*, which misses the other way the store empties: `clearDraft`, run
-	 * from the draft store when an emptied 'scribe is discarded or one is
-	 * deleted. Discarding and undoing never changes which draft is open, so the
-	 * panel went on hiding findings whose ignores no longer existed anywhere,
-	 * and a reload brought them all back, since the rows had gone with the
-	 * record.
-	 */
+	/** The store can empty (`clearDraft`) without the open draft changing. */
 	test('stops hiding findings once the stored ignores are cleared under it', () => {
 		const text = '[Verse]\nfirst line';
 		const record = draft('draft-a', text);
@@ -2475,12 +2435,8 @@ describe('workbench diagnostic navigation', () => {
 	});
 
 	/**
-	 * The picker's unknown-voice chip is the answer `The performer is unknown`,
-	 * so the finding the wrap creates has to arrive already accepted, and the
-	 * acceptance keys on the voice rather than on the words it sings, so editing
-	 * the lyrics inside the tags cannot resurrect the card. Both halves broke
-	 * before this was pinned: the card asked the question the picker had just
-	 * answered, and asked it again after every edit between the tags.
+	 * The picker's unknown-voice chip already answered the finding the wrap creates,
+	 * so it arrives accepted, keyed on the voice and not the words it sings.
 	 */
 	test('a minted unknown voice arrives accepted and stays accepted while its lyrics change', () => {
 		const preText = '[Chorus: A]\nhello there';
@@ -2842,10 +2798,8 @@ describe('workbench performer imports', () => {
 		expect(controller.performers).toEqual([]);
 	});
 
-	// A styled slot with no header entry is an unknown voice, the text's own
-	// fact, derived where needed and never a roster identity. Import used to
-	// answer it by minting an `Unresolved voice 2` performer, which put a
-	// pressable stranger with a color in every picker.
+	// A styled slot with no header entry is an unknown voice, derived where needed.
+	// Import once minted a roster identity for it and must not.
 	test('imports on an explicit short draft open without minting placeholder voices', async () => {
 		const first = draft('draft-a', '');
 		const second = draft(
@@ -3053,11 +3007,6 @@ describe('workbench performer imports', () => {
 	});
 });
 
-/** A live view of the document the applying stub editor is rewriting. */
-interface AppliedDocument {
-	readonly text: string;
-}
-
 describe('workbench performer renames', () => {
 	const text = '[Verse 1: Avery]\nA line\n\n[Chorus: Avery]\nAnother line';
 
@@ -3066,7 +3015,7 @@ describe('workbench performer renames', () => {
 		controller: ReturnType<typeof setup>['controller'],
 		editor: EditorHandle,
 		record: DraftRecord
-	): AppliedDocument {
+	) {
 		let currentText = record.text;
 		let revision = 0;
 		editor.dispatchAtomic = (edit, delta) => {
@@ -3086,10 +3035,8 @@ describe('workbench performer renames', () => {
 		};
 	}
 
-	// The mirror already runs the other way (editing a name inside one header
-	// rewrites the others and the roster adopts it), so a roster rename that
-	// stopped at the record left the legend reading the old name, which is the
-	// one job a roster rename exists for.
+	// A roster rename rewrites every header naming the performer, mirroring a header
+	// edit that the roster adopts.
 	test('renaming a performer in the roster rewrites every header that names them', () => {
 		const record = draft('draft-a', text);
 		const { controller, editor } = setup({ initial: record });
