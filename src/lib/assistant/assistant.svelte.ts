@@ -723,40 +723,27 @@ export function createAssistantState(deps: AssistantDeps) {
 		if (callsAcknowledged(nextCalls)) await attempt(assistantMessageId);
 	}
 
-	function pendingProposal(id: string): AssistantProposalRecord | undefined {
+	/** The calls of the live tool turn, or none when the draft has moved on. */
+	function latestToolCalls() {
 		const assistantMessageId = toolSession?.assistantMessageId;
-		if (!assistantMessageId) return undefined;
+		if (!assistantMessageId) return [];
 		if (!scopeMatches(currentMessage(assistantMessageId))) {
 			interruptToolSessionForDraftChange();
-			return undefined;
+			return [];
 		}
-		const calls = currentMessage(assistantMessageId)?.toolTurns?.at(-1)?.calls ?? [];
-		for (const call of calls) {
-			if (call.name !== 'propose_edits') continue;
-			const proposal = call.proposals.find(
-				(candidate) => candidate.id === id && candidate.status === 'pending'
-			);
-			if (proposal) return proposal;
-		}
-		return undefined;
+		return currentMessage(assistantMessageId)?.toolTurns?.at(-1)?.calls ?? [];
+	}
+
+	function pendingProposal(id: string): AssistantProposalRecord | undefined {
+		return latestToolCalls()
+			.flatMap((call) => (call.name === 'propose_edits' ? call.proposals : []))
+			.find((proposal) => proposal.id === id && proposal.status === 'pending');
 	}
 
 	function pendingLinkAction(id: string): AssistantLinkActionRecord | undefined {
-		const assistantMessageId = toolSession?.assistantMessageId;
-		if (!assistantMessageId) return undefined;
-		if (!scopeMatches(currentMessage(assistantMessageId))) {
-			interruptToolSessionForDraftChange();
-			return undefined;
-		}
-		const calls = currentMessage(assistantMessageId)?.toolTurns?.at(-1)?.calls ?? [];
-		for (const call of calls) {
-			if (call.name !== 'manage_links') continue;
-			const action = call.actions.find(
-				(candidate) => candidate.id === id && candidate.status === 'pending'
-			);
-			if (action) return action;
-		}
-		return undefined;
+		return latestToolCalls()
+			.flatMap((call) => (call.name === 'manage_links' ? call.actions : []))
+			.find((action) => action.id === id && action.status === 'pending');
 	}
 
 	async function settleProposal(
@@ -811,16 +798,9 @@ export function createAssistantState(deps: AssistantDeps) {
 							...call,
 							actions: call.actions.map((action): AssistantLinkActionRecord => {
 								if (action.id !== id || action.status !== 'pending') return action;
-								const base = {
-									id: action.id,
-									action: action.action,
-									headers: action.headers,
-									note: action.note
-								};
-								if (status !== 'failed') return { ...base, status };
-								const failed: AssistantLinkActionRecord = { ...base, status };
-								if (reason) failed.reason = reason;
-								return failed;
+								return status === 'failed' && reason
+									? { ...action, status, reason }
+									: { ...action, status };
 							})
 						}
 					: call
