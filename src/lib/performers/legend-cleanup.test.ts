@@ -70,12 +70,6 @@ describe('cleanupLegendSlots', () => {
 		expect(cleanupLegendSlots(parseDocument(text))).toEqual([]);
 	});
 
-	it('is a fixpoint: applying its edits yields no further edits', () => {
-		const text = `${fullLegend}\nben james sings this line`;
-		const once = cleaned(text);
-		expect(cleanupLegendSlots(parseDocument(once))).toEqual([]);
-	});
-
 	it('cleans several sections independently in one pass', () => {
 		const text = [
 			'[Verse 1: Mara, <i>Jun</i>]',

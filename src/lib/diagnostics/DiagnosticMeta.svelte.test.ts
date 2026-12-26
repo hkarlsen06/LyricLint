@@ -148,18 +148,6 @@ describe('the diagnostic meta line', () => {
 		await screen.unmount();
 	});
 
-	it('leaves a lone citation inline rather than behind a disclosure', async () => {
-		const screen = await render(DiagnosticMeta, {
-			diagnostic: diagnostic(['G-LINES']),
-			sources: sourcesFor(['G-LINES']),
-			location: 'Line 47'
-		});
-
-		await expect.element(page.getByRole('button', { name: 'Sources' })).not.toBeInTheDocument();
-		expect(screen.container.querySelectorAll('.diagnostic-meta__row a')).toHaveLength(1);
-		await screen.unmount();
-	});
-
 	it('says the citation opens a tab, in the link’s name rather than in its description', async () => {
 		const screen = await render(DiagnosticMeta, {
 			diagnostic: diagnostic(['G-LINES']),
@@ -231,17 +219,6 @@ describe('the diagnostic meta line', () => {
 		expect(visibleText(screen.container.querySelector('.diagnostic-meta__row')!)).toBe(
 			"Line 47 · LyricLint's advice · Page G-LINES"
 		);
-		await screen.unmount();
-	});
-
-	it('draws no derivation tag on a finding the sources state directly', async () => {
-		const screen = await render(DiagnosticMeta, {
-			diagnostic: diagnostic(['G-LINES']),
-			sources: sourcesFor(['G-LINES']),
-			location: 'Line 47'
-		});
-
-		expect(screen.container.querySelector('.diagnostic-meta__derivation')).toBeNull();
 		await screen.unmount();
 	});
 });

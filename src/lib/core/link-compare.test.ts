@@ -300,10 +300,7 @@ describe('unifyRow', () => {
 		expect(row.wordings).toHaveLength(3);
 		const plan = unifyRow(row, 0)!;
 		expect(plan.ranges).toHaveLength(3);
-		const after = unified(text, row, 0);
-		const lines = compareSections(song([CHORUS, CHORUS, CHORUS]).members).rows[0]!.wordings[0]!
-			.text;
-		expect(after.split(lines).length - 1).toBeGreaterThanOrEqual(3);
+		expect(unified(text, row, 0)).toBe(song([CHORUS, TYPO, LAST.replace(' (Oh-oh)', '')]).text);
 	});
 
 	it('never starts a range inside a word', () => {

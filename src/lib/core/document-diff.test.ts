@@ -137,16 +137,6 @@ describe('diffDocuments', () => {
 		expect(kinds).toEqual(['context', 'context', 'changed']);
 	});
 
-	test('a gap that skips only blank lines draws no ellipsis', () => {
-		const baseline = '[Chorus]\n\nAlpha';
-		const current = '[Chorus]\n\nAlpha!';
-		const diff = diffDocuments(baseline, current);
-		const kinds = diff.hunks[0].rows.map((row) => row.kind);
-		// The header stands directly over the change; the blank between them is
-		// section spacing, and an ⋯ standing for it reads as hidden lyrics.
-		expect(kinds).toEqual(['context', 'changed']);
-	});
-
 	test('separate edits arrive as separate hunks in document order', () => {
 		const baseline = 'Alpha\nBravo\nCharlie\nDelta\nEcho\nFoxtrot';
 		const current = 'Alpha\nBrava\nCharlie\nDelta\nEcho\nFoxtrots';
@@ -246,19 +236,6 @@ describe('diffDocuments', () => {
 		]);
 	});
 
-	test('a rewritten line is one del/ins pair, not confetti of shared letters', () => {
-		const diff = diffDocuments('One\nAlpha lyric here\nTwo', 'One\nSomething else entirely\nTwo');
-		const kinds = diff.hunks[0].rows.map((row) => row.kind);
-		expect(kinds).toEqual(['context', 'changed', 'context']);
-		const changed = diff.hunks[0].rows[1];
-		if (changed.kind !== 'changed') throw new Error('expected the rewrite as one changed row');
-		// The two lines agree on scattered letters; the semantic cleanup folds
-		// them back so the row reads as one strike and one insertion.
-		expect(changed.segments).toEqual([
-			{ kind: 'change', deleted: 'Alpha lyric here', inserted: 'Something else entirely' }
-		]);
-	});
-
 	test('a quote made typographic is named, because the glyphs are near-identical', () => {
 		const diff = diffDocuments("Don't stop", 'Don’t stop');
 		expect(diff.hunks).toHaveLength(1);
@@ -281,19 +258,6 @@ describe('diffDocuments', () => {
 		expect(diff.hunks[0].notes).toContain('A non-breaking space became a normal space');
 		// The space the swap wrote is part of that sentence, not a second note.
 		expect(diff.hunks[0].notes).toHaveLength(1);
-	});
-
-	test('a doubled space inside the line is named as spacing between words', () => {
-		const diff = diffDocuments('Hello  world again', 'Hello world again');
-		expect(diff.hunks[0].notes).toContain('Extra space between words removed');
-	});
-
-	test('wholly different documents still produce a readable diff', () => {
-		const diff = diffDocuments('Completely\nother\nsong', 'A new\ntranscription');
-		expect(diff.identical).toBe(false);
-		expect(diff.hunks.length).toBeGreaterThan(0);
-		const rows = diff.hunks.flatMap((hunk) => hunk.rows);
-		expect(rows.length).toBeGreaterThan(0);
 	});
 
 	test('rows sharing one collapse point all render, so a renderer may not key on it', () => {

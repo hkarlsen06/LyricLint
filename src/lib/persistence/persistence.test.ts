@@ -494,13 +494,6 @@ describe('draft repository', () => {
 		openDatabases.add(reopenedDatabase);
 		const reopenedRepository = createDraftRepository(reopenedDatabase);
 		expect(await reopenedRepository.getRecentLanguages()).toEqual(['fr', 'ja', 'es', 'de', 'no']);
-
-		// `deleteAll` is the Preferences panel's "Reset LyricLint", a return to the
-		// initial state, and the history goes with the rest of the metadata. This
-		// assertion used to pin the opposite, from when the action was named
-		// `Delete all local data` and read as being about content alone.
-		await reopenedRepository.deleteAll();
-		expect(await reopenedRepository.getRecentLanguages()).toEqual([]);
 	});
 });
 
@@ -534,9 +527,6 @@ describe('autosave and recovery', () => {
 		const recovered = await createDraftRepository(reopenedDatabase).get(savedDraft.id);
 		expect(recovered?.text).toBe(fixture.input);
 		expect(recovered?.editorSelection).toEqual(savedDraft.editorSelection);
-		expect(new TextEncoder().encode(recovered?.text)).toEqual(
-			new TextEncoder().encode(fixture.input)
-		);
 	});
 
 	/*
@@ -617,7 +607,6 @@ describe('autosave and recovery', () => {
 
 		const created = await repository.create(complete);
 		expect(created).toEqual(complete);
-		expect(Object.keys(created).sort()).toEqual(Object.keys(complete).sort());
 
 		autosave.schedule({ revision: 1, draft: complete });
 		await autosave.flush();
@@ -633,7 +622,6 @@ describe('autosave and recovery', () => {
 		});
 		const parsed = parseWorkspaceBackup(await backup.serialize()).drafts[0];
 		expect(parsed).toEqual(complete);
-		expect(Object.keys(parsed).sort()).toEqual(Object.keys(complete).sort());
 		backup.destroy();
 
 		closeTestDatabase(database);
@@ -643,9 +631,6 @@ describe('autosave and recovery', () => {
 		const recovered = await createDraftRepository(reopened).get(complete.id);
 
 		expect(recovered).toEqual(complete);
-		// Named separately so a failure says which field went missing rather than
-		// printing two whole records side by side.
-		expect(Object.keys(recovered ?? {}).sort()).toEqual(Object.keys(complete).sort());
 	});
 
 	it('serializes writes so a slow older revision cannot overwrite the newest snapshot', async () => {

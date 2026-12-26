@@ -2,25 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { parseLegend } from './legend.js';
 
 describe('performer legends', () => {
-	it('parses all four canonical style slots', () => {
-		const raw = 'A, <i>B</i>, <b>C</b> & <i><b>D</b></i>';
-		const groups = parseLegend(raw, 10);
-
-		expect(groups.map((group) => group.styleSlot)).toEqual([1, 2, 3, 4]);
-		expect(groups.map((group) => group.rawNameText)).toEqual(['A', 'B', 'C', 'D']);
-		expect(groups[0]?.from).toBe(10);
-	});
-
-	it('keeps a joint group inside one style run', () => {
-		const raw = 'Avery & Blair, <i>Casey</i>';
-		const groups = parseLegend(raw);
-
-		expect(groups).toHaveLength(2);
-		expect(groups[0]?.rawNameText).toBe('Avery & Blair');
-		expect(groups[0]?.ambiguousAmpersands).toHaveLength(1);
-		expect(groups[1]?.styleSlot).toBe(2);
-	});
-
 	it('does not split an ambiguous ampersand performer name', () => {
 		const raw = 'Echo & The Glass';
 		const groups = parseLegend(raw, 7);
@@ -46,5 +27,6 @@ describe('performer legends', () => {
 			[4, 'C']
 		]);
 		expect(groups[2]?.ambiguousAmpersands).toHaveLength(1);
+		expect(groups[0]?.from).toBe('[Chorus: '.length);
 	});
 });

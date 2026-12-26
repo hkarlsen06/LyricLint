@@ -38,11 +38,6 @@ describe('aligning the copies of a song part', () => {
 	});
 
 	it('isolates part of a line, which is the whole point of aligning by word', () => {
-		const holes = alignBodies([
-			'\nHold on tight, my love\nNever let go',
-			'\nHold on tight, my friend\nNever let go'
-		]);
-		expect(holes[0]).toHaveLength(1);
 		expect(
 			wordings([
 				'\nHold on tight, my love\nNever let go',

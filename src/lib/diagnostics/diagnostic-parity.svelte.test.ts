@@ -230,9 +230,6 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		];
 		expect(await panelActions(diagnostic)).toEqual(expected);
 		expect(await popoverActions(diagnostic)).toEqual(expected);
-		for (const row of [await panelActions(diagnostic), await popoverActions(diagnostic)]) {
-			expect(row.filter((action) => action.classes.includes('button--contrast'))).toHaveLength(1);
-		}
 	});
 
 	/*

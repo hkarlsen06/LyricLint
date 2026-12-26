@@ -60,7 +60,6 @@ describe('performer color allocation', () => {
 	it('derives the same hue and ranking from equivalent performer text', () => {
 		expect(derivePerformerHue('  Beyoncé  ')).toBe(derivePerformerHue('beyoncé'));
 		expect(rankPerformerColorIds('ＥＣＨＯ')).toEqual(rankPerformerColorIds('ｅｃｈｏ'));
-		expect(rankPerformerColorIds('Beyoncé')).toEqual(rankPerformerColorIds('Beyoncé'));
 	});
 
 	it('ranks the closest token hue first', () => {

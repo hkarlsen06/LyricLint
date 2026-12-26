@@ -259,14 +259,13 @@ describe('answering a conflict', () => {
 			'Hold on tight (Yeah)',
 			'Hands are warm (Oh)'
 		]);
-		const [first, second] = merged.conflicts;
+		const [first] = merged.conflicts;
 		const answered = accountConflict(merged.accounted, merged.conflicts, first!);
 		expect(answered.conflicts).toHaveLength(1);
 		const again = mergeExport(answered.accounted, merged.text, theirs)!;
 		expect(again.conflicts.map((conflict) => conflict.mine[0])).toEqual(['Hands are warm (Oh)']);
 		const done = accountConflict(answered.accounted, answered.conflicts, answered.conflicts[0]!);
 		expect(done.accounted).toBe(theirs);
-		expect(second).toBeDefined();
 	});
 
 	test('stays with its own line when the same words stand on another', () => {

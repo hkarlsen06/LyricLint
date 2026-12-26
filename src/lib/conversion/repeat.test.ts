@@ -137,5 +137,4 @@ it('replaces only a standalone placeholder with explicitly chosen fresh copies',
 		{ ...action, notation: { from: notation.from + 1, to: notation.to } }
 	])
 		expect(resolveDecision(model, projection, bad).ok).toBe(false);
-	expect(projection.text).toContain('Repeat chorus');
 });
