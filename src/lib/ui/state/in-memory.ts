@@ -160,16 +160,7 @@ export function createInMemoryMediaRepository(
 			const record = records.get(draftId);
 			return record ? { ...record } : undefined;
 		},
-		/**
-		 * Spread, never destructured field by field.
-		 *
-		 * This used to list the fields it kept, and it silently dropped `trackId`
-		 * the day a third source was added, and a test double that quietly loses a
-		 * field is worse than no double at all, because it makes the suite agree
-		 * with the bug. The real repository has to enumerate (it stamps
-		 * `attachedAt` and Dexie wants a clean record); this one has no such
-		 * excuse.
-		 */
+		/** Spread, never field by field: a double that drops a new field would agree with the bug. */
 		async attach({ draftId, ...rest }) {
 			const record: MediaHandleRecord = {
 				draftId,
@@ -198,13 +189,7 @@ export function createInMemoryMediaRepository(
 	};
 }
 
-export function createInMemoryAutosaveController(
-	repository: DraftRepository,
-	options: {
-		debounceMs?: number;
-		onStatusChange?: (status: ReturnType<AutosaveController['status']>) => void;
-	} = {}
-): AutosaveController {
+export function createInMemoryAutosaveController(repository: DraftRepository): AutosaveController {
 	let pending: AutosaveSnapshot | undefined;
 	let latestSavedRevision = -1;
 	let currentStatus: ReturnType<AutosaveController['status']> = 'idle';
@@ -212,7 +197,6 @@ export function createInMemoryAutosaveController(
 
 	function setStatus(status: ReturnType<AutosaveController['status']>): void {
 		currentStatus = status;
-		options.onStatusChange?.(status);
 	}
 
 	const controller: AutosaveController = {
@@ -223,7 +207,7 @@ export function createInMemoryAutosaveController(
 			timer = setTimeout(() => {
 				timer = undefined;
 				void controller.flush();
-			}, options.debounceMs ?? 150);
+			}, 150);
 		},
 		async flush() {
 			if (timer) {
@@ -281,16 +265,8 @@ export function createContractIgnoreStore(storage: SessionStorageLike): DraftIgn
 	const key = (draftId: string) => `lyriclint:ignored-diagnostics:${draftId}`;
 
 	function read(draftId: string): string[] {
-		const raw = storage.getItem(key(draftId));
-		if (!raw) return [];
-		try {
-			const value: unknown = JSON.parse(raw);
-			return Array.isArray(value)
-				? value.filter((ruleId): ruleId is string => typeof ruleId === 'string')
-				: [];
-		} catch {
-			return [];
-		}
+		// SAFETY: only `write` below stores this key, and it stores a string array.
+		return JSON.parse(storage.getItem(key(draftId)) ?? '[]') as string[];
 	}
 
 	function write(draftId: string, diagnosticKeys: readonly string[]): void {
