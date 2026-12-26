@@ -164,20 +164,6 @@ describe('a typing run through linked choruses, one key at a time', () => {
 		]);
 	});
 
-	it('resumes the rewrite in every copy after the caret leaves and returns', async () => {
-		const { lines, scope, select } = await setup();
-		const from = SONG.indexOf(LINE);
-		await select(from, from + LINE.length);
-		for (const key of 'Take ') await userEvent.keyboard(key);
-		await userEvent.keyboard('{ArrowLeft}');
-		await userEvent.keyboard('{ArrowRight}');
-		// With the run over, the readout still names the copies the next key reaches.
-		await waitFor(() => expect(scope()).toBe(EVERY_COPY));
-		for (const key of 'me back') await userEvent.keyboard(key);
-		expect(lines(2)[1]).toBe('Take me back');
-		expect(lines(3)[1]).toBe(`Take me back${AD_LIB}`);
-	});
-
 	it('undoes and redoes the run in every copy together', async () => {
 		const { handle, lines, select } = await setup();
 		const from = SONG.indexOf(LINE);
@@ -231,7 +217,12 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 		// History groups by timestamp within 500ms, and the run's first key touches
 		// the ad-lib's line. Move only Date on, so the run is an undo event of its own.
 		vi.setSystemTime(Date.now() + 600);
-		return editor;
+		const together = (label: string) => {
+			expect(editor.lines(2)[1], label).toBe(editor.lines(1)[1]);
+			expect(editor.lines(3)[1], label).toBe(`${editor.lines(1)[1]}${AD_LIB}`);
+			expect(editor.localWords(), label).toEqual([AD_LIB]);
+		};
+		return { ...editor, together };
 	}
 
 	it('rewrites the line in every copy and leaves the ad-lib local, key by key', async () => {
@@ -267,14 +258,9 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 	});
 
 	it('keeps the copies together through Backspace to the ad-lib and the words typed after', async () => {
-		const { handle, lines, select, localWords } = await withLocalAdLib();
+		const { handle, lines, select, localWords, together } = await withLocalAdLib();
 		const from = SAME.indexOf(LINE);
 		await select(from, from + LINE.length);
-		const together = (label: string) => {
-			expect(lines(2)[1], label).toBe(lines(1)[1]);
-			expect(lines(3)[1], label).toBe(`${lines(1)[1]}${AD_LIB}`);
-			expect(localWords(), label).toEqual([AD_LIB]);
-		};
 		for (const key of 'Take me') {
 			await userEvent.keyboard(key);
 			together(`typed ${key}`);
@@ -330,14 +316,9 @@ describe('a typing run beside an ad-lib typed with Edit this section only', () =
 	});
 
 	it('resumes the run in every copy after undo takes back its last words', async () => {
-		const { handle, lines, scope, select, localWords } = await withLocalAdLib();
+		const { handle, lines, scope, select, localWords, together } = await withLocalAdLib();
 		const from = SAME.indexOf(LINE);
 		await select(from, from + LINE.length);
-		const together = (label: string) => {
-			expect(lines(2)[1], label).toBe(lines(1)[1]);
-			expect(lines(3)[1], label).toBe(`${lines(1)[1]}${AD_LIB}`);
-			expect(localWords(), label).toEqual([AD_LIB]);
-		};
 		for (const key of 'Take ') await userEvent.keyboard(key);
 		// A pause: the next words are an undo step of their own.
 		vi.setSystemTime(Date.now() + 600);

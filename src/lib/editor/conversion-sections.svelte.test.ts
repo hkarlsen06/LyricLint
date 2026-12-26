@@ -15,6 +15,11 @@ afterEach(async () => {
 	}
 });
 
+const frame = () =>
+	new Promise<void>((resolve) =>
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+	);
+
 function mount(text: string, width: number, switchToMusixmatch = true) {
 	const host = document.createElement('div');
 	host.style.width = `${width}px`;
@@ -50,9 +55,7 @@ describe('retained section boundaries', () => {
 				maxTouchPoints: 1
 			});
 			const { view } = mount('Moon rises\n\n[Chorus: Frikk]\nStars fall', 800, false);
-			await new Promise<void>((resolve) =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-			);
+			await frame();
 			const row = (lineNumber: number) => {
 				const at = view.domAtPos(view.state.doc.line(lineNumber).from).node;
 				return (at instanceof HTMLElement ? at : at.parentElement)!.closest('.cm-line')!;
@@ -100,10 +103,6 @@ describe('retained section boundaries', () => {
 				profile === 'musixmatch'
 			);
 			if (profile === 'musixmatch') view.dispatch({ changes: { from: 0, insert: text } });
-			const frame = () =>
-				new Promise<void>((resolve) =>
-					requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-				);
 			const positions = () =>
 				['Moon rises', 'Stars fall'].map(
 					(lyric) => view.coordsAtPos(view.state.doc.toString().indexOf(lyric))!.top
@@ -137,9 +136,7 @@ describe('retained section boundaries', () => {
 					'[A very long explicitly retained section label that wraps on narrow screens]\nMorning comes',
 				width
 			);
-			await new Promise<void>((resolve) =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-			);
+			await frame();
 			const buttons = view.dom.querySelectorAll('.ll-conversion-section');
 			expect(buttons).toHaveLength(4);
 			for (const button of buttons) {
@@ -157,10 +154,6 @@ describe('retained section boundaries', () => {
 				`[Verse ${section + 1}]\n${Array.from({ length: 9 }, (_, line) => `Passage ${section} line ${line}`).join('\n')}`
 		).join('\n\n');
 		const { handle, view } = mount(text, 360, false);
-		const frame = () =>
-			new Promise<void>((resolve) =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-			);
 		await frame();
 		const original = view.contentDOM.getBoundingClientRect().left;
 		handle.switchProfile!('musixmatch');
@@ -349,10 +342,6 @@ describe('link controls on a section rule', () => {
 	].join('\n\n');
 	const rowOf = (view: { dom: HTMLElement }, id: string) =>
 		view.dom.querySelector<HTMLElement>(`[data-section-id="${id}"]`)!.parentElement!;
-	const frame = () =>
-		new Promise<void>((resolve) =>
-			requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-		);
 	function linked(width = 800) {
 		const mounted = mount(SONG, width);
 		const ids = mounted.handle

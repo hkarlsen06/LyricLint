@@ -39,20 +39,24 @@ async function mount(
 	return handle;
 }
 
+function findShortcut(): KeyboardEvent {
+	const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
+	return new KeyboardEvent('keydown', {
+		key: 'f',
+		bubbles: true,
+		cancelable: true,
+		metaKey: mac,
+		ctrlKey: !mac
+	});
+}
+
 /** The shortcut is bound to the window, so it opens the bar from outside the editor too. */
 function openFind(): void {
 	const outsideEditor = document.createElement('button');
 	document.body.append(outsideEditor);
 	outsideEditor.focus();
 	try {
-		const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
-		const shortcut = new KeyboardEvent('keydown', {
-			key: 'f',
-			bubbles: true,
-			cancelable: true,
-			metaKey: mac,
-			ctrlKey: !mac
-		});
+		const shortcut = findShortcut();
 		outsideEditor.dispatchEvent(shortcut);
 		expect(shortcut.defaultPrevented).toBe(true);
 	} finally {
@@ -97,7 +101,6 @@ describe('find and replace', () => {
 	it('toggles the same panel from the handle as the shortcut opens', async () => {
 		const handle = await mount();
 
-		expect(handle.toggleSearch).toBeTypeOf('function');
 		handle.toggleSearch!();
 
 		await expect.element(page.getByRole('textbox', { name: 'Find' })).toBeVisible();
@@ -456,14 +459,7 @@ describe('find and replace', () => {
 		dialog.showModal();
 		field.focus();
 		try {
-			const mac = /Mac|iPhone|iPad|iPod/u.test(navigator.platform);
-			const shortcut = new KeyboardEvent('keydown', {
-				key: 'f',
-				bubbles: true,
-				cancelable: true,
-				metaKey: mac,
-				ctrlKey: !mac
-			});
+			const shortcut = findShortcut();
 			field.dispatchEvent(shortcut);
 
 			expect(shortcut.defaultPrevented).toBe(false);

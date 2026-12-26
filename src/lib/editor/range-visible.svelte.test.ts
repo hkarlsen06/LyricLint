@@ -108,27 +108,20 @@ describe('whether a place in the lyrics is on screen', () => {
 		const { handle, scroller } = await mount(400);
 		scroller.scrollTop = 1000;
 		await frames();
-		const port = scroller.getBoundingClientRect();
-		const drawn = Array.from(scroller.querySelectorAll<HTMLElement>('.cm-line'));
 		// The line whose box the top edge runs through, by more than a pixel each way.
-		const cut = drawn.find((line) => {
-			const box = line.getBoundingClientRect();
-			return box.top < port.top - 4 && box.bottom > port.top + 4;
-		});
-		if (!cut) {
+		const cutLine = () => {
+			const edge = scroller.getBoundingClientRect().top;
+			return Array.from(scroller.querySelectorAll<HTMLElement>('.cm-line')).find((line) => {
+				const box = line.getBoundingClientRect();
+				return box.top < edge - 4 && box.bottom > edge + 4;
+			});
+		};
+		if (!cutLine()) {
 			// The edge fell between two lines. Half a line further cuts one.
 			scroller.scrollTop += 12;
 			await frames();
 		}
-		const edge = scroller.getBoundingClientRect().top;
-		const line = Number(
-			Array.from(scroller.querySelectorAll<HTMLElement>('.cm-line'))
-				.find((candidate) => {
-					const box = candidate.getBoundingClientRect();
-					return box.top < edge - 4 && box.bottom > edge + 4;
-				})!
-				.textContent.replace('Line ', '')
-		);
+		const line = Number(cutLine()!.textContent.replace('Line ', ''));
 
 		expect(handle.isRangeVisible!(at(line))).toBe(false);
 		expect(handle.isRangeVisible!(at(line), { partly: true })).toBe(true);
