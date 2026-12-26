@@ -1,9 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import {
-	fetchReleaseMetadata,
-	siteReleaseCorpora,
-	corpusArtifactPath
-} from './production-release.mjs';
+import { fetchReleaseMetadata, siteReleaseCorpora } from './production-release.mjs';
 
 /** Verify the live Worker serves the corpus built into this site's revision. */
 export async function checkAssistantDeployment(
@@ -26,8 +21,7 @@ export async function checkAssistantDeployment(
 				'Rerun the coordinated production release with bun run assistant:deploy.'
 		);
 	}
-	// Publication must preserve the website that is still live if Pages fails.
-	// Checking only the candidate was the one-way gate behind the September outage.
+	// Publication must preserve the still-live website if Pages fails, not only support the candidate.
 	if (liveRelease || corpora.length > 1) {
 		for (const release of [
 			...corpora.map((entry) => ({
@@ -55,16 +49,4 @@ export async function checkAssistantDeployment(
 			}
 		}
 	}
-}
-
-if (import.meta.main) {
-	const corpus = await Promise.all(
-		['genius', 'musixmatch'].map(async (profile) =>
-			JSON.parse(
-				await readFile(new URL(`../${corpusArtifactPath(profile)}`, import.meta.url), 'utf8')
-			)
-		)
-	);
-	await checkAssistantDeployment(process.env.PUBLIC_ASSISTANT_ANSWERS_URL, corpus);
-	console.log('The deployed assistant matches the tested site corpus.');
 }

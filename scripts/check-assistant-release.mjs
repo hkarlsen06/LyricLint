@@ -52,10 +52,3 @@ export function readAssistantReleaseState(
 		: [];
 	return { revision, mainRevision, dirty, jobs, runId: runs[0]?.databaseId };
 }
-
-if (import.meta.main) {
-	const state = readAssistantReleaseState();
-	assertAssistantReleaseReady(state);
-	const { revision } = state;
-	console.log(`CI passed for ${revision}; the assistant can be deployed.`);
-}

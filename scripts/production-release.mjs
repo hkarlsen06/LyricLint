@@ -159,9 +159,7 @@ export function corpusArtifactPath(profile) {
 	throw new Error('The requested assistant profile has no reviewed corpus artifact.');
 }
 
-export function releaseCorporaModule(currentCorpus, liveCorpus, liveRelease) {
-	const current = Array.isArray(currentCorpus) ? currentCorpus : [currentCorpus];
-	const live = Array.isArray(liveCorpus) ? liveCorpus : [liveCorpus];
+export function releaseCorporaModule(current, live, liveRelease) {
 	const approved = siteReleaseCorpora(liveRelease).map((release) => {
 		const corpus = live.find((entry) => (entry.profile ?? 'genius') === release.profile);
 		if (!corpus)

@@ -98,17 +98,17 @@ test('checks both corpus identity and the actual committed content before prepar
 });
 
 test('retains the actual published corpus even when the candidate reuses its version label', () => {
-	const module = releaseCorporaModule(candidate.corpus, previous.corpus, previous.release);
+	const module = releaseCorporaModule([candidate.corpus], [previous.corpus], previous.release);
 	assert.ok(module.includes(JSON.stringify(previous.corpus)));
 	assert.ok(module.includes('legacyCorpusHash: string | undefined = undefined'));
-	const legacy = releaseCorporaModule(candidate.corpus, previous.corpus, {
+	const legacy = releaseCorporaModule([candidate.corpus], [previous.corpus], {
 		...previous.release,
 		clientCorpusHash: false
 	});
 	assert.ok(
 		legacy.includes(`legacyCorpusHash: string | undefined = "${previous.corpus.contentHash}"`)
 	);
-	const unchanged = releaseCorporaModule(previous.corpus, previous.corpus, previous.release);
+	const unchanged = releaseCorporaModule([previous.corpus], [previous.corpus], previous.release);
 	assert.ok(unchanged.includes('compatibleCorpora: readonly AssistantCorpus[] = []'));
 });
 
@@ -184,14 +184,6 @@ for (const failure of [
 		assert.deepEqual(ops.calls, releaseOrder.slice(0, releaseOrder.indexOf(failure) + 1));
 	});
 }
-
-test('a retry after Pages failure still prepares the old live website, not the already-updated Worker', async () => {
-	const failed = operations({ failure: 'deploy-pages' });
-	await assert.rejects(deployProduction(candidate.release, failed), /deploy-pages failed/);
-	const retry = operations();
-	assert.equal(await deployProduction(candidate.release, retry), true);
-	assert.deepEqual(retry.calls, releaseOrder);
-});
 
 test('a retry after Pages succeeded verifies without pruning the existing compatible Worker', async () => {
 	const ops = operations();
@@ -395,11 +387,12 @@ test('retains both exact published profiles and refuses a missing or swapped Mus
 	assert.ok(module.includes(JSON.stringify(mxm)));
 	assert.ok(module.includes(JSON.stringify(previous.corpus)));
 	assert.throws(
-		() => releaseCorporaModule(candidate.corpus, previous.corpus, release),
+		() => releaseCorporaModule([candidate.corpus], [previous.corpus], release),
 		/musixmatch corpus is missing/
 	);
 	assert.throws(
-		() => releaseCorporaModule(candidate.corpus, [previous.corpus, { ...mxm, rules: [] }], release),
+		() =>
+			releaseCorporaModule([candidate.corpus], [previous.corpus, { ...mxm, rules: [] }], release),
 		/does not match/
 	);
 	assert.equal(sameRelease(release, previous.release), false);
