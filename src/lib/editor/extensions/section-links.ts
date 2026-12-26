@@ -358,10 +358,7 @@ export const sectionLinkField = StateField.define<RangeSet<LinkValue>>({
  * Contained is the user editing the words they had already set aside: the run
  * absorbs it and nothing is carried to the peers. Overlapping is an edit that
  * reached across the run's edge, which is the user writing over a difference,
- * and `expandOverHoles` has already widened the mirrored span to swallow the
- * same run in every other copy. So the two rules name the same set from
- * opposite ends, and the counts stay equal without anything having to be
- * counted.
+ * so the run goes.
  *
  * The ends map outwards, `from` backwards and `to` forwards, so a run is greedy
  * at its edges: typing at the end of a word that was deliberately this copy's

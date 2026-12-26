@@ -3,7 +3,6 @@ import * as passages from './link-passages.js';
 import {
 	alignBodies,
 	bodiesAreSimilarEnoughToLink,
-	expandOverHoles,
 	holeContaining,
 	linkBodySimilarity,
 	MIN_LINK_SIMILARITY,
@@ -284,25 +283,23 @@ describe('carrying an edit from one copy to another', () => {
 	});
 
 	it('translates a span of shared text by measuring from the nearest difference', () => {
-		const span = expandOverHoles(source.holes, 20, 22);
-		expect(span).toMatchObject({ from: 20, to: 22, firstHole: 1, lastHole: 1 });
+		const span = { from: 20, to: 22, firstHole: 1, lastHole: 1 };
 		// 3 characters past the end of the difference in both copies.
 		expect(translateSpan(source, peer, span)).toEqual({ from: 18, to: 20 });
 	});
 
 	it('translates a span before the difference without touching it', () => {
-		const span = expandOverHoles(source.holes, 2, 5);
+		const span = { from: 2, to: 5, firstHole: 0, lastHole: 0 };
 		expect(translateSpan(source, peer, span)).toEqual({ from: 2, to: 5 });
 	});
 
-	it('swallows a difference an edit reached into, at both ends', () => {
-		const span = expandOverHoles(source.holes, 14, 20);
-		expect(span).toMatchObject({ from: 10, to: 20, firstHole: 0, lastHole: 1 });
+	it('translates a span that covers a difference', () => {
+		const span = { from: 10, to: 20, firstHole: 0, lastHole: 1 };
 		expect(translateSpan(source, peer, span)).toEqual({ from: 10, to: 18 });
 	});
 
 	it('refuses to translate between members whose run counts disagree', () => {
-		const span = expandOverHoles(source.holes, 2, 5);
+		const span = { from: 2, to: 5, firstHole: 0, lastHole: 0 };
 		expect(translateSpan(source, { holes: [], length: 20 }, span)).toBeUndefined();
 	});
 });

@@ -161,46 +161,6 @@ function pairTable(
 	};
 }
 
-/**
- * Everything a table's page *says*, as one string for search: what the table is, every condition written on a row, and every form
- * in it.
- *
- * The whole table is far too much to put in the index's payload, and it is served
- * by a layout, so it would be copied into all 59 prerendered pages for content
- * six of every seven of them never draw. This is 6.0% of that payload against
- * 16.2%, and it is all a search needs: a reader who types `tryna` wants the row
- * that has it, not the table.
- *
- * The forms alone were the first version of this and they left a hole of
- * exactly the shape this function exists to close. For these eight rules the
- * table *is* the page, so its prose is most of what the reader is looking at:
- * `Not where the word means cousin`, `American English only`, `The right single
- * quotation mark`, and none of it was reachable by typing the words in it. A
- * search that answers for a page's headings and not for its body is a search
- * the reader learns to distrust.
- *
- * The conditions are deduped, which is what keeps the addition cheap: a gate is
- * written once and repeated down the table, so the 29 reviewed spellings carry
- * 12 distinct sentences between them and a haystack has no use for the other
- * 17 copies of them.
- */
-export function lookupSearchTerms(table: RuleLookupTable): string {
-	const conditions = new Set<string>();
-	for (const entry of table.entries) {
-		if (entry.appliesWhen) conditions.add(entry.appliesWhen);
-		if (entry.note) conditions.add(entry.note);
-	}
-	return [
-		table.description,
-		...conditions,
-		...table.entries.flatMap((entry) => [
-			...entry.preferred,
-			...entry.instead,
-			...(entry.curatedMisspellings ?? [])
-		])
-	].join(' ');
-}
-
 export function ruleLookupTables(): RuleLookupTable[] {
 	return [
 		spellingTable(),

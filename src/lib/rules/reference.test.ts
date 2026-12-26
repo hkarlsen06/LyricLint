@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { policyCases } from './catalog/policy-cases.js';
 import { musixmatchPolicyCases } from '#lib/profiles/policy-cases.js';
 import { harperRuleIds } from './harper-ids.js';
-import { ruleLookupTables } from './lookup-tables.js';
 import { ruleFromSlug, ruleReferenceFromSlug, ruleReferences } from './reference.js';
 import { ruleName } from './names.js';
 import { ruleSlug } from './reference-search.js';
@@ -68,49 +67,6 @@ describe('rule reference derivation', () => {
 		for (const slug of slugs) {
 			expect(slug).not.toContain('.');
 		}
-	});
-
-	it('carries a table-shaped rule’s search terms and nothing heavier', () => {
-		const references = ruleReferences();
-		const tabled = new Set(ruleLookupTables().map((table) => table.ruleId));
-		for (const reference of references) {
-			expect(
-				reference.lookupTerms !== undefined,
-				`${reference.id} disagrees with lookup-tables about having a table`
-			).toBe(tabled.has(reference.id));
-		}
-		const spellings = references.find((entry) => entry.id === 'spelling.standardized')!;
-		// Every form, so the index's search can find any of them.
-		expect(spellings.lookupTerms).toContain('tryna');
-		expect(spellings.lookupTerms).toContain("y'all");
-		// And the prose the page is mostly made of, which for these eight rules is
-		// the table's own description and the conditions written down its rows,
-		// deduped, because a gate is repeated on row after row and a haystack has
-		// no use for the copies.
-		expect(spellings.lookupTerms).toContain('remains valid when it means cousin');
-		const unflagged = 'LyricLint reports neither form';
-		expect(spellings.lookupTerms).toContain(unflagged);
-		expect(
-			spellings.lookupTerms!.split(unflagged),
-			'a condition two rows share is carried once, not twice'
-		).toHaveLength(2);
-
-		// And no more than that. The reference travels in the section layout's
-		// data, so it is copied into all 60 prerendered payloads; what the search
-		// needs is 5.8% of that payload against the full table's 16.2%, for content
-		// six of every seven pages never draw. The page loads its own through
-		// `+page.server.ts`, which is why the structure never rides along, only
-		// the text.
-		const payload = JSON.stringify(references).length;
-		const terms = references.reduce(
-			(sum, reference) => sum + (reference.lookupTerms?.length ?? 0),
-			0
-		);
-		const full = JSON.stringify(ruleLookupTables()).length;
-		expect(terms / payload).toBeLessThan(0.07);
-		expect(terms / full).toBeLessThan(0.5);
-		expect(full / payload).toBeGreaterThan(0.1);
-		expect(JSON.stringify(references)).not.toContain('appliesWhen');
 	});
 
 	it('keeps meta descriptions within what result pages display', () => {

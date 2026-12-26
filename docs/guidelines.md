@@ -231,11 +231,8 @@ conservative `community` default.
   in `guidanceForRule` from the same field, so the two directions cannot
   disagree, which also means adding a rule id to an entry is what gives that
   rule's page its guideline link). What the rows were still doing was search,
-  and that folded into the entries: `guidanceRuleTerms` (`lookups.server.ts`)
-  ships each named rule's title and lookup terms on the section layout's server
-  load (the reference is server-only), and the entry and landmark haystacks
-  read them, so `woah` still lands on the standardized-spellings landmark and
-  "question mark" on the unmarked-question entry. The spelling topic also draws the
+  and the finder's corpus covers that: each rule's lookup table is a passage
+  there (`corpus.server.ts`). The spelling topic also draws the
   standardized-spellings table whole, from the same `ruleLookupTable` the rule
   page loads (one data source, two surfaces; only the reviewed halves; the
   linter's fix kinds and curated catches stay on the rule's page). The search

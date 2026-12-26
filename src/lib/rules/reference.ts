@@ -12,7 +12,6 @@ import type {
 	SourceReference
 } from '#lib/core/types.js';
 import { policyCases, type RulePolicyCase } from './catalog/policy-cases.js';
-import { lookupSearchTerms, ruleLookupTable } from './lookup-tables.js';
 import { ruleSlug } from './reference-search.js';
 import { currentRuleSet } from './data/rule-set.js';
 import { sourceRegistry } from './data/sources.js';
@@ -76,15 +75,6 @@ export interface RuleReference {
 	sources: SourceReference[];
 	/** The explanation cut to meta-description length for the page's head. */
 	seoDescription: string;
-	/**
-	 * Every form in this rule's lookup table, for search, and only
-	 * the forms. The table itself is loaded by the rule's own page, because this
-	 * entry travels in the section layout's data and is therefore copied into all
-	 * 59 prerendered payloads: the whole table is 17.8% of that payload for
-	 * content six of every seven pages never draw, and the terms are 2.5%.
-	 * Absent on a rule that is a judgment rather than a table.
-	 */
-	lookupTerms?: string;
 	/**
 	 * The guideline entries whose convention this rule checks, resolved to their
 	 * topic pages' own anchors. Derived from the guidance catalog's
@@ -170,7 +160,6 @@ function deriveReference(rule: RuleDefinition, policy: RulePolicyCase): RuleRefe
 	});
 	const prefix = rule.id.slice(0, rule.id.indexOf('.'));
 	const fix = lead.fixes?.[0];
-	const lookup = ruleLookupTable(rule.id);
 	const guidelines: RuleGuidelineLink[] =
 		profile === 'musixmatch'
 			? profileGuidelines
@@ -202,7 +191,6 @@ function deriveReference(rule: RuleDefinition, policy: RulePolicyCase): RuleRefe
 	};
 	if (profile === 'musixmatch') reference.profile = profile;
 	if (fix) reference.fix = { label: fix.label, kind: fix.kind };
-	if (lookup) reference.lookupTerms = lookupSearchTerms(lookup);
 	if (guidelines.length > 0) reference.guidelines = guidelines;
 	return reference;
 }

@@ -1,7 +1,6 @@
 import { referenceCorpus } from '#lib/reference/corpus.server.js';
-import { guidanceTopics } from '#lib/guidance/entries.js';
+import { guidanceEntries, guidanceTopics } from '#lib/guidance/entries.js';
 import { guidanceTopicLandmarks } from '#lib/guidance/guidance.js';
-import { countGuidanceLookups } from '#lib/guidance/guidance-search.js';
 import { referenceTopics } from '#lib/reference/topics.js';
 import { topicChecks } from '#lib/reference/topic-checks.server.js';
 import { ruleLookupTable } from '#lib/rules/lookup-tables.js';
@@ -10,11 +9,6 @@ import { musixmatchReferenceCorpus } from '#lib/profiles/reference.server.js';
 
 // Server-derived once for the unified guide. The browser never imports the rule engine.
 export const load: LayoutServerLoad = () => {
-	const sections = guidanceTopics().map(({ topic, entries }) => ({
-		topic,
-		entries,
-		landmarks: guidanceTopicLandmarks[topic] ?? []
-	}));
 	return {
 		sections: guidanceTopics()
 			.sort(
@@ -26,7 +20,7 @@ export const load: LayoutServerLoad = () => {
 		spellings: ruleLookupTable('spelling.standardized'),
 		referenceCorpus: referenceCorpus(),
 		musixmatchCorpus: musixmatchReferenceCorpus(),
-		guidanceCount: countGuidanceLookups(sections),
-		guidanceTopics: sections.map(({ topic }) => topic)
+		guidanceCount: guidanceEntries.length + Object.values(guidanceTopicLandmarks).flat().length,
+		guidanceTopics: guidanceTopics().map(({ topic }) => topic)
 	};
 };
