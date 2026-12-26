@@ -140,10 +140,7 @@
 				if (controller.conversionPassageRequest !== request) return;
 				controller.editor.setSelection({ anchor: request.range.from, head: request.range.to });
 				controller.editor.revealRange(request.range);
-				if (phone.current && request.intent === 'view')
-					workspaceElement
-						?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
-						?.focus({ preventScroll: true });
+				if (phone.current && request.intent === 'view') focusMobileView();
 				else controller.editor.focus();
 			});
 		}
@@ -157,6 +154,25 @@
 		if (view === 'tools') controller.setActiveTab(toolsTab);
 		// Switching surfaces never focuses the editor: reopening the keyboard is
 		// the user's tap on the passage, not a side effect of navigation.
+	}
+
+	function focusMobileView(): void {
+		workspaceElement
+			?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
+			?.focus({ preventScroll: true });
+	}
+
+	function headerOffsets(lines: readonly number[]): number[] | undefined {
+		const snapshot = controller.snapshot;
+		const headers: number[] = [];
+		for (const line of lines) {
+			const from = snapshot.parsed.sections.find(
+				(section) => section.header && lineNumberAt(snapshot.text, section.header.from) === line
+			)?.header?.from;
+			if (from === undefined) return undefined;
+			headers.push(from);
+		}
+		return headers;
 	}
 
 	async function showReviewList(): Promise<void> {
@@ -188,9 +204,7 @@
 		if (!phone.current) return;
 		showMobileView('write');
 		await tick();
-		workspaceElement
-			?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
-			?.focus({ preventScroll: true });
+		focusMobileView();
 	}
 
 	// The last fix's receipt, while the lyrics hold it: a fix pressed in a
@@ -217,19 +231,13 @@
 		if (!range) return;
 		controller.editor.setSelection({ anchor: range.from, head: range.to });
 		controller.editor.revealRange(range);
-		if (phone.current)
-			workspaceElement
-				?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
-				?.focus({ preventScroll: true });
+		if (phone.current) focusMobileView();
 	}
 
 	// Undo took the receipt away with its own button. A phone keeps the keyboard
 	// closed; a desktop hands the keys back to the lyrics the undo just changed.
 	function focusAfterLyricsUndo(): void {
-		if (phone.current)
-			workspaceElement
-				?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
-				?.focus({ preventScroll: true });
+		if (phone.current) focusMobileView();
 		else controller.editor.focus();
 	}
 
@@ -243,9 +251,7 @@
 		showMobileView('write');
 		await tick();
 		controller.navigateToDiagnostic(diagnostic, { focus: false });
-		workspaceElement
-			?.querySelector<HTMLButtonElement>('.mobile-navigation [aria-pressed="true"]')
-			?.focus({ preventScroll: true });
+		focusMobileView();
 	}
 
 	async function toggleEditor(): Promise<void> {
@@ -443,15 +449,8 @@
 			linkSections(headerLines) {
 				const editor = controller.editor;
 				if (!editor.linkSections || !bridge.linkableSections(headerLines)) return false;
-				const snapshot = controller.snapshot;
-				const headers: number[] = [];
-				for (const line of headerLines) {
-					const from = snapshot.parsed.sections.find(
-						(section) => section.header && lineNumberAt(snapshot.text, section.header.from) === line
-					)?.header?.from;
-					if (from === undefined) return false;
-					headers.push(from);
-				}
+				const headers = headerOffsets(headerLines);
+				if (!headers) return false;
 				try {
 					// Every difference stays deliberate. Nothing names `replaceFrom`, so
 					// this is the same non-destructive choice the picker opens on.
@@ -471,15 +470,8 @@
 					.sectionLinks()
 					.find((candidate) => candidate.lines.includes(headerLine));
 				if (!group) return false;
-				const snapshot = controller.snapshot;
-				const headers: number[] = [];
-				for (const line of group.lines) {
-					const from = snapshot.parsed.sections.find(
-						(section) => section.header && lineNumberAt(snapshot.text, section.header.from) === line
-					)?.header?.from;
-					if (from === undefined) return false;
-					headers.push(from);
-				}
+				const headers = headerOffsets(group.lines);
+				if (!headers) return false;
 				try {
 					// The picker's unlink path names one member. Repeating that path
 					// through all but the last member dissolves a group of any size;

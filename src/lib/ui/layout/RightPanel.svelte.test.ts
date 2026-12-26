@@ -230,32 +230,23 @@ describe('RightPanel', () => {
 
 		const linterTab = screen.getByRole('tab', { name: /Review/ });
 		linterTab.focus();
-		await fireEvent.keyDown(linterTab, {
-			key: window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight'
-		});
+		const next = window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight';
+		await fireEvent.keyDown(linterTab, { key: next });
 		await waitFor(() => expect(controller.activeTab).toBe('linking'));
 		expect(document.activeElement?.textContent).toContain('Linking');
-		await fireEvent.keyDown(document.activeElement!, {
-			key: window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight'
-		});
+		await fireEvent.keyDown(document.activeElement!, { key: next });
 		await waitFor(() => expect(controller.activeTab).toBe('assistant'));
 		expect(document.activeElement?.getAttribute('aria-label')).toBe('Assistant');
 
-		await fireEvent.keyDown(document.activeElement!, {
-			key: window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight'
-		});
+		await fireEvent.keyDown(document.activeElement!, { key: next });
 		await waitFor(() => expect(controller.activeTab).toBe('performers'));
 		expect(document.activeElement?.textContent).toContain('Performers');
 
-		await fireEvent.keyDown(document.activeElement!, {
-			key: window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight'
-		});
+		await fireEvent.keyDown(document.activeElement!, { key: next });
 		await waitFor(() => expect(controller.activeTab).toBe('song'));
 		expect(document.activeElement?.textContent).toContain('Song');
 
-		await fireEvent.keyDown(document.activeElement!, {
-			key: window.matchMedia('(min-width: 78rem)').matches ? 'ArrowDown' : 'ArrowRight'
-		});
+		await fireEvent.keyDown(document.activeElement!, { key: next });
 		await waitFor(() => expect(controller.activeTab).toBe('preferences'));
 		expect(document.activeElement?.textContent).toContain('Preferences');
 		if (width === 1496) {

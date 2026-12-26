@@ -20,6 +20,7 @@
    arrangement every settings surface has taught. */
 .toggle-field {
 	display: flex;
+	min-height: var(--control-height-lg);
 	gap: var(--space-3);
 	align-items: center;
 	justify-content: space-between;
@@ -186,8 +187,4 @@
 .panel-sections .metadata-list {
 	font-size: var(--font-size-sm);
 	gap: var(--space-3) var(--space-5);
-}
-
-.toggle-field {
-	min-height: var(--control-height-lg);
 }

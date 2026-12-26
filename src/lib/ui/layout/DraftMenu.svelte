@@ -44,7 +44,6 @@
 		// Native details opens before its queued toggle event updates bind:open.
 		if (menu) menu.open = false;
 		open = false;
-		pendingLyrics = undefined;
 	}
 	function handleKeydown(event: KeyboardEvent): void {
 		if (event.key !== 'Escape' || !menu?.open || openListOwnsEscape(event.target)) return;

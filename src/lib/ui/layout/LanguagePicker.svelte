@@ -83,10 +83,7 @@
 
 	const recentLanguages = $derived(recent.map((tag) => [tag, languageName(tag)] as const));
 	const allLanguages = $derived(languages.filter(([tag]) => !recent.includes(tag)));
-	const searchableLanguages = $derived([
-		...recentLanguages,
-		...languages.filter(([tag]) => !recent.includes(tag))
-	]);
+	const searchableLanguages = $derived([...recentLanguages, ...allLanguages]);
 	const filteredLanguages = $derived(filterLanguages(searchableLanguages, query));
 
 	const selectedLabel = $derived(

@@ -294,10 +294,7 @@ describe('an edited export and a draft that changed afterwards', () => {
 
 		expect(output).toHaveValue(edited);
 		expect(within(notice()).getByRole('status')).toHaveTextContent(
-			'Your Genius draft changed since you edited this export. 1 line you had edited is kept as you wrote it, with the draft’s wording under Musixmatch review.'.replace(
-				'’',
-				"'"
-			)
+			"Your Genius draft changed since you edited this export. 1 line you had edited is kept as you wrote it, with the draft's wording under Musixmatch review."
 		);
 		const row = within(review).getByRole('button', {
 			name: 'Your Genius draft changed here too. It now reads: Hold the line!'
