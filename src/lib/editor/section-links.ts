@@ -43,10 +43,6 @@ export interface LinkOccurrence {
 	line: number;
 	/** The header as written, ordinal and all: `Chorus 2`. */
 	label: string;
-	/** Position among this kind's occurrences, counted from the top of the song. */
-	ordinal: number;
-	/** Whether the old semantic-kind discovery path is what included this row. */
-	sameKind: boolean;
 	/**
 	 * How this section's lyrics compare with the words a link would write.
 	 *
@@ -97,14 +93,9 @@ export function linkOccurrences(
 			sameKind.find((section) => comparableSectionBody(section).length > 0) ?? opened
 		);
 	const included = new Set(options.includeHeaderOffsets ?? []);
-	let sameKindOrdinal = 0;
 	return headed.flatMap((section) => {
 		const header = section.header!;
-		const isSameKind =
-			semantic !== undefined && linkableSemantic(pack, header.rawNamePart) === semantic;
-		if (isSameKind) {
-			sameKindOrdinal += 1;
-		}
+		const isSameKind = sameKind.includes(section);
 		const body = comparableSectionBody(section);
 		const isSource = header.from === headerFrom;
 		const isSimilar = bodiesAreSimilarEnoughToLink(sourceLyrics, body, {
@@ -118,8 +109,6 @@ export function linkOccurrences(
 				headerFrom: header.from,
 				line: lineNumberAt(parsed.text, header.from),
 				label: header.rawNamePart.trim() || header.raw,
-				ordinal: isSameKind ? sameKindOrdinal : 1,
-				sameKind: isSameKind,
 				comparison:
 					body.length === 0
 						? 'empty'

@@ -51,7 +51,6 @@
 		overlayRange,
 		releaseUnanchoredDiagnostic,
 		reportSelectionAnchor,
-		type LegendTarget,
 		type OverlaySession
 	} from './overlay-state.js';
 	import type DiagnosticPopoverComponent from './overlays/DiagnosticPopover.svelte';
@@ -401,11 +400,6 @@
 			: { status: 'unavailable', reason: 'not-applicable' };
 	}
 
-	function legendTarget(diagnostic: Diagnostic): LegendTarget | undefined {
-		const resolution = legendResolution(diagnostic);
-		return resolution.status === 'available' ? resolution.target : undefined;
-	}
-
 	// The same action the linter panel's card offers for a headerless section,
 	// reached from the popover instead: the picker opens over the section the
 	// diagnostic named, replacing the card that asked for it.
@@ -729,11 +723,7 @@
 				edit = await callbacks.createPerformerEdit?.(choice);
 			}
 			if (edit) {
-				if (editor?.handle.dispatchLinkedPerformer) {
-					editor.handle.dispatchLinkedPerformer(edit, outcomeAnchor(outcome), options);
-				} else {
-					editor?.handle.dispatchAtomic(edit);
-				}
+				editor?.handle.dispatchLinkedPerformer?.(edit, outcomeAnchor(outcome), options);
 			}
 		} catch (error) {
 			callbacks.onAnnouncement(
@@ -766,11 +756,7 @@
 			const choice: UnknownVoiceChoice = styleSlot === undefined ? { range } : { range, styleSlot };
 			const edit = await callbacks.createUnknownVoiceEdit?.(choice);
 			if (edit) {
-				if (editor?.handle.dispatchLinkedPerformer) {
-					editor.handle.dispatchLinkedPerformer(edit, range.from, options);
-				} else {
-					editor?.handle.dispatchAtomic(edit);
-				}
+				editor?.handle.dispatchLinkedPerformer?.(edit, range.from, options);
 			}
 		} catch (error) {
 			callbacks.onAnnouncement(
@@ -905,10 +891,23 @@
 	}
 
 	/**
+	 * Close the popover, handing focus back only if the popover held it. A hovered
+	 * card's pointer press never took the caret, and applying a fix moves the
+	 * selection to the panel's next finding, so focusing the editor would arm the
+	 * next keystroke over text the user never chose. `opened` is the overlay as it
+	 * was before the shell ran, which can close it synchronously.
+	 */
+	function closeDiagnostic(opened: OverlaySession['overlay']): void {
+		session = closeOverlay(session);
+		if (opened.kind === 'diagnostic' && opened.takesFocus) {
+			returnFocus();
+		}
+	}
+
+	/**
 	 * Apply every occurrence of this exact fix. Only the shell can do it (the
-	 * batch has to be the one the linter panel would apply), so unlike `applyFix`
-	 * there is no local fallback: without the handler the popover never offers
-	 * the control in the first place.
+	 * batch has to be the one the linter panel would apply); without the handler
+	 * the popover never offers the control in the first place.
 	 */
 	function applyFixBatch(fix: DiagnosticFix): void {
 		const current = session.overlay;
@@ -916,10 +915,7 @@
 			return;
 		}
 		callbacks.onApplyDiagnosticFixBatch?.(current.diagnostic, fix);
-		session = closeOverlay(session);
-		if (current.takesFocus) {
-			returnFocus();
-		}
+		closeDiagnostic(current);
 	}
 
 	function applyFix(fix: DiagnosticFix): void {
@@ -927,27 +923,8 @@
 		if (current.kind !== 'diagnostic') {
 			return;
 		}
-		if (callbacks.onApplyDiagnosticFix) {
-			callbacks.onApplyDiagnosticFix(current.diagnostic, fix);
-		} else if (fix.kind === 'safe') {
-			try {
-				editor?.handle.dispatchAtomic(fix.edit);
-			} catch (error) {
-				callbacks.onAnnouncement(
-					error instanceof Error ? error.message : 'The diagnostic fix could not be applied.'
-				);
-			}
-		} else {
-			callbacks.onAnnouncement('Preview fixes require the application review handler.');
-		}
-		session = closeOverlay(session);
-		// Same rule as dismissal: only a popover that held focus hands it back.
-		// Applying the fix moves the selection onto whatever finding the panel
-		// leads with next, so pulling the caret into the editor after a pointer
-		// press would arm the user's next keystroke over text they never chose.
-		if (current.takesFocus) {
-			returnFocus();
-		}
+		callbacks.onApplyDiagnosticFix?.(current.diagnostic, fix);
+		closeDiagnostic(current);
 	}
 
 	function previewFix(fix: DiagnosticFix): void {
@@ -983,23 +960,13 @@
 		if (current.kind === 'diagnostic') {
 			callbacks.onIgnoreDiagnostic?.(current.diagnostic);
 		}
-		session = closeOverlay(session);
-		// Same rule as dismissal and as applying a fix: only a popover that held
-		// focus hands it back. A hovered card's control was pressed with a pointer
-		// that never took the caret, so pulling it into the editor would arm the
-		// user's next keystroke over text they never chose.
-		if (current.kind === 'diagnostic' && current.takesFocus) {
-			returnFocus();
-		}
+		closeDiagnostic(current);
 	}
 
 	function setLanguage(language: string): void {
 		const current = session.overlay;
 		callbacks.onSetLanguage?.(language);
-		session = closeOverlay(session);
-		if (current.kind === 'diagnostic' && current.takesFocus) {
-			returnFocus();
-		}
+		closeDiagnostic(current);
 	}
 
 	// The preedit owns the surface during composition: nothing anchored may sit
@@ -1210,7 +1177,7 @@
 			onApplyFixBatch={callbacks.onApplyDiagnosticFixBatch ? applyFixBatch : undefined}
 			onPreviewFixBatch={previewFixBatch}
 			onChooseHeader={() => startHeaderChoice(diagnosticOverlay.diagnostic)}
-			onAssignPerformers={legendTarget(diagnosticOverlay.diagnostic)
+			onAssignPerformers={legendResolution(diagnosticOverlay.diagnostic).status === 'available'
 				? () => startLegendAssignment(diagnosticOverlay.diagnostic)
 				: undefined}
 			onLinkSections={() =>

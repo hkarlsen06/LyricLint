@@ -27,13 +27,6 @@ export interface LegendAssignment {
 	styledPerformerIds: readonly PerformerId[];
 }
 
-/** The section and slot a legend assignment targets, resolved from the document. */
-export interface LegendTarget {
-	sectionFrom: number;
-	styleSlot: StyleSlot;
-	promoteToPlain?: boolean;
-}
-
 /**
  * The editor shows at most one anchored overlay at a time. Modelling that as a
  * union rather than a flag per overlay makes the combinations the editor never
@@ -180,12 +173,7 @@ export function openSectionTagPicker(
 	at: number,
 	sectionId?: string
 ): OverlaySession {
-	return withOverlay(
-		session,
-		sectionId === undefined
-			? { kind: 'sectionTag', range, at }
-			: { kind: 'sectionTag', range, at, sectionId }
-	);
+	return withOverlay(session, { kind: 'sectionTag', range, at, sectionId });
 }
 
 /**
@@ -211,13 +199,7 @@ export function activateDiagnostic(
 	) {
 		return session;
 	}
-	const overlay: Extract<OverlayState, { kind: 'diagnostic' }> = {
-		kind: 'diagnostic',
-		diagnostic,
-		takesFocus
-	};
-	if (anchorRange) overlay.anchorRange = anchorRange;
-	return withOverlay(session, overlay);
+	return withOverlay(session, { kind: 'diagnostic', diagnostic, takesFocus, anchorRange });
 }
 
 /** Close whatever is open without recording a dismissal. */
@@ -425,7 +407,7 @@ export function forgetDismissedSelection(session: OverlaySession): OverlaySessio
  * whether the shell has an assignment to arbitrate. Only the performer picker
  * ever raises the second: a link needs nothing from the shell.
  */
-export interface SelectionAnchorOutcome {
+interface SelectionAnchorOutcome {
 	session: OverlaySession;
 	assignRequested: boolean;
 }
@@ -448,7 +430,6 @@ export function reportSelectionAnchor(
 	session: OverlaySession,
 	anchor: SelectionAnchor | undefined
 ): SelectionAnchorOutcome {
-	const openedFromSelection = session.overlay.kind === 'performer';
 	if (!anchor) {
 		// A dismissal suppresses only the selection that is still standing behind
 		// the card. Once the selection collapses there is no stale anchor report
@@ -469,7 +450,7 @@ export function reportSelectionAnchor(
 	// from the Cancel press that the suppression exists to absorb.
 	const settled = key === session.dismissedSelection ? session : forgetDismissedSelection(session);
 	const alreadyOpen =
-		openedFromSelection && rangeKey(overlayRange(settled.overlay) ?? anchor.range) === key;
+		settled.overlay.kind === 'performer' && rangeKey(settled.overlay.range) === key;
 	if (key === session.dismissedSelection || alreadyOpen) {
 		return { session: settled, assignRequested: false };
 	}

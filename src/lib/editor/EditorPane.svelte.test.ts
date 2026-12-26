@@ -2127,7 +2127,7 @@ describe('EditorPane', () => {
 				}
 			]
 		});
-		const editorCallbacks = callbacks();
+		const editorCallbacks = { ...callbacks(), onApplyDiagnosticFix: vi.fn() };
 		await mountEditor({
 			text: 'hello world',
 			displayContext: context({ diagnostics: { revision: 0, items: [issue] } }),

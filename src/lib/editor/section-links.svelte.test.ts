@@ -162,9 +162,8 @@ async function mount(
 describe('what the link picker discovers', () => {
 	const parsed = parseDocument(SONG);
 
-	it('numbers every chorus chronologically and leaves unrelated kinds as the source only', () => {
+	it('lists every chorus chronologically and leaves unrelated kinds as the source only', () => {
 		const occurrences = linkOccurrences(parsed, englishLanguagePack, offsetOf(SONG, '[Chorus]'));
-		expect(occurrences.map((occurrence) => occurrence.ordinal)).toEqual([1, 2, 3]);
 		expect(occurrences.map((occurrence) => occurrence.label)).toEqual([
 			'Chorus',
 			'Chorus 2',
