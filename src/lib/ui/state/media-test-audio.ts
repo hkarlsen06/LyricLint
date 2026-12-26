@@ -42,15 +42,4 @@ export class StubAudio extends EventTarget implements AudioElement {
 		this.duration = seconds;
 		this.dispatchEvent(new Event('durationchange'));
 	}
-
-	/**
-	 * The stub as the transport takes it.
-	 *
-	 * `AudioElement` is the dozen members the file source actually drives, which
-	 * is what lets this be a return rather than an assertion: a double that had to
-	 * satisfy every member of `HTMLMediaElement` could only ever have been a cast.
-	 */
-	asMediaElement(): AudioElement {
-		return this;
-	}
 }

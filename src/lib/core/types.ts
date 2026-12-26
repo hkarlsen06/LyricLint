@@ -890,8 +890,8 @@ export interface DraftIgnoreStore {
 	list(draftId: string): string[];
 	/** Refresh another saved draft before opening it in this session. */
 	reloadDraft?(draftId: string): Promise<void>;
-	/** false only clears the mirror after the repository already deleted the row. */
-	clearDraft(draftId: string, persist?: boolean): void;
+	/** Forget a draft whose stored row the repository has already deleted. */
+	clearDraft(draftId: string): void;
 }
 
 /** Internally consistent state emitted by the editor boundary. */

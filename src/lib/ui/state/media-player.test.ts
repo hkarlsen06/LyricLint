@@ -38,7 +38,7 @@ function setup(durationSeconds = 200) {
 	const feedback = createFeedbackState();
 	const player = createMediaPlayer({
 		feedback,
-		createAudio: () => audio.asMediaElement(),
+		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: (url) => revoked.push(url)
 	});
@@ -229,7 +229,7 @@ describe('media player transport', () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement()
+			createAudio: () => audio
 		});
 
 		player.transport('toggle');
@@ -257,7 +257,7 @@ describe('media player playhead memory', () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {}
 		});
@@ -275,7 +275,7 @@ describe('media player playhead memory', () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {}
 		});
@@ -358,7 +358,7 @@ describe('a press that arrives before the source is ready', () => {
 
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadMusicKit: async () =>
@@ -509,7 +509,7 @@ describe('a press that arrives before the source is ready', () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: async () => {
@@ -554,7 +554,7 @@ describe('what the operating system is told about the song', () => {
 		const session = { metadata: null as StubMetadata | null, playbackState: 'none' as string };
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			mediaSession: session as never

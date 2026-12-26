@@ -209,7 +209,7 @@ function setup(options: {
 		// what is under test here is the draft record, not decoding.
 		controllerDeps.mediaPlayer = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {}
 		});
@@ -2391,15 +2391,15 @@ describe('workbench diagnostic navigation', () => {
 		const finding: Diagnostic = { ...diagnostic, from: 8, to: 13 };
 		controller.onSnapshot({ ...snapshot(record, 1, text), diagnostics: [finding] });
 		controller.ignoreDiagnostic(finding);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 
 		const fixed = snapshot(record, 2, '[Verse]\nFirst line');
 		controller.onSnapshot(fixed);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 
 		controller.onSnapshot({ ...snapshot(record, 3, text), diagnostics: [finding] });
 		expect(controller.visibleDiagnostics).toEqual([]);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 	});
 
 	/** The store can empty (`clearDraft`) without the open draft changing. */
@@ -2431,7 +2431,7 @@ describe('workbench diagnostic navigation', () => {
 		controller.ignoreDiagnostic({ ...finding, ruleId: 'unknown.unresolved' });
 		controller.ignoreDiagnostic(finding);
 
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 	});
 
 	/**
@@ -2466,14 +2466,14 @@ describe('workbench diagnostic navigation', () => {
 		expect(controller.unignoredDiagnostics.map((finding) => finding.ruleId)).not.toContain(
 			'performer.inline-mismatch'
 		);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 
 		// Every word the voice sings changes; the answer must not.
 		settle(3, '[Chorus: A]\n<i>goodbye everyone else</i>');
 		expect(controller.unignoredDiagnostics.map((finding) => finding.ruleId)).not.toContain(
 			'performer.inline-mismatch'
 		);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 	});
 
 	test('shows provisional verse numbering only when its prose-header prerequisite is ignored', () => {

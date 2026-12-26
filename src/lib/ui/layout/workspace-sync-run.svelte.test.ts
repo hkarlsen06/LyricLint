@@ -24,7 +24,7 @@ async function timedSong() {
 	const audio = new StubAudio();
 	const player = createMediaPlayer({
 		feedback: createFeedbackState(),
-		createAudio: () => audio.asMediaElement(),
+		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: createStubYouTubeApi().load,

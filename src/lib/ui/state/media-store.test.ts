@@ -88,7 +88,7 @@ function setup(
 	const youtube = createStubYouTubeApi();
 	const playerDeps: Parameters<typeof createMediaPlayer>[0] = {
 		feedback,
-		createAudio: () => audio.asMediaElement(),
+		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: youtube.load

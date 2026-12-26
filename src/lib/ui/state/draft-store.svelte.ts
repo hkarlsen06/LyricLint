@@ -712,7 +712,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					committed = true;
 					// The rows went with the record, and the
 					// mirror is what would otherwise go on answering for a deleted draft.
-					deps.ignoreStore?.clearDraft(id, false);
+					deps.ignoreStore?.clearDraft(id);
 					if (id === draftId) {
 						// An unreadable row is passed over, not recovered: a delete writes no
 						// new 'scribe, and opening that row is what recovers it.

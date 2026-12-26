@@ -387,7 +387,6 @@
 					overview={mobile && !reviewFocused}
 					focusedOnly={mobile && reviewFocused}
 					active={listShown}
-					diagnostics={controller.visibleDiagnostics}
 					decisions={controller.reviewDecisions}
 					rowKey={controller.diagnosticRowKey}
 					sources={controller.sources}

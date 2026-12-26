@@ -134,7 +134,7 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 				const screen =
 					surface === 'panel'
 						? await render(DiagnosticList, {
-								diagnostics: [diagnostic],
+								decisions: [{ key: 'finding', members: [diagnostic] }],
 								rowKey: () => 'finding',
 								sources: new Map(),
 								emptyState: { title: '', detail: '' },
@@ -591,7 +591,7 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 				onIgnore: vi.fn()
 			}),
 			await render(DiagnosticList, {
-				diagnostics: [diagnostic],
+				decisions: [{ key: 'finding', members: [diagnostic] }],
 				rowKey: () => 'finding',
 				sources: new Map(sources.map((source) => [source.id, source])),
 				emptyState: { title: '', detail: '' },

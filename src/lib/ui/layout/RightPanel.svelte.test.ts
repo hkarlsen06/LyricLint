@@ -513,7 +513,7 @@ describe('RightPanel', () => {
 		// to list.
 		expect(screen.queryByRole('button', { name: /ignored/ })).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Ignore' }));
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 		expect(screen.queryByText('Add a section header')).toBeNull();
 		expect(screen.getByText('Add another section header')).toBeTruthy();
 		expect(screen.getByTestId('live-region').textContent).toContain('Ignored');
@@ -526,7 +526,7 @@ describe('RightPanel', () => {
 		);
 		await fireEvent.click(ignoredToggle);
 		await fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
-		expect(controller.ignoredDiagnosticCount).toBe(0);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(0);
 		expect(screen.getByText('Add a section header')).toBeTruthy();
 		// Restoring the last diagnostic takes the footer with it, so focus lands on the
 		// restored diagnostic rather than on a control that no longer exists.
@@ -544,7 +544,7 @@ describe('RightPanel', () => {
 
 		const undoButtons = screen.getAllByRole('button', { name: 'Undo' });
 		await fireEvent.click(undoButtons.at(-1)!);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 		await waitFor(() =>
 			expect(screen.getByTestId('live-region').textContent).toContain('Ignored again: ')
 		);
@@ -567,18 +567,18 @@ describe('RightPanel', () => {
 		const { controller, calls } = createTestWorkbench({ text, diagnostics: findings });
 		await render(RightPanel, { controller });
 		findings.forEach((item) => controller.ignoreDiagnostic(item));
-		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
+		await waitFor(() => expect(controller.ignoredDiagnosticKeys.length).toBe(2));
 		await fireEvent.click(screen.getByRole('button', { name: /2 findings ignored/ }));
 		expect(screen.getByRole('button', { name: 'Show [Verse] · Line 2' })).toBeTruthy();
 		await fireEvent.click(screen.getByRole('button', { name: 'Show [Chorus] · Line 5' }));
 		expect(calls.revealed.at(-1)).toEqual({ from: findings[1]!.from, to: findings[1]!.to });
-		expect(controller.ignoredDiagnosticCount).toBe(2);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(2);
 		controller.onSnapshot({ ...controller.snapshot, revision: 5, diagnostics: [] });
 		await waitFor(() =>
 			expect(screen.queryByRole('button', { name: /^Show \[Chorus\]/ })).toBeNull()
 		);
 		expect(document.querySelector('.right-panel__footer')).toBeNull();
-		expect(controller.ignoredDiagnosticCount).toBe(2);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(2);
 		controller.onSnapshot({ ...controller.snapshot, revision: 6, diagnostics: [findings[0]!] });
 		await waitFor(() =>
 			expect(screen.getByRole('button', { name: '2 findings ignored' })).toBeTruthy()
@@ -609,7 +609,7 @@ describe('RightPanel', () => {
 
 		controller.ignoreDiagnostic(first);
 		controller.ignoreDiagnostic(second);
-		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
+		await waitFor(() => expect(controller.ignoredDiagnosticKeys.length).toBe(2));
 
 		await fireEvent.click(screen.getByRole('button', { name: /findings ignored/ }));
 		const rows = [...document.querySelectorAll('.ignored-rules__title')].map((row) =>
@@ -635,7 +635,7 @@ describe('RightPanel', () => {
 		await render(RightPanel, { controller });
 
 		controller.ignoreDiagnostic(finding);
-		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(1));
+		await waitFor(() => expect(controller.ignoredDiagnosticKeys.length).toBe(1));
 
 		const toggle = screen.getByRole('button', { name: /finding ignored/ });
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -660,7 +660,7 @@ describe('RightPanel', () => {
 		expect(accept.querySelector('svg')).not.toBeNull();
 
 		await fireEvent.click(accept);
-		expect(controller.ignoredDiagnosticCount).toBe(1);
+		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
 		expect(screen.queryByText('LyricLint does not know the section header “Chor”.')).toBeNull();
 
 		// The suppression is the ordinary one; what the reader answered is not, so
@@ -695,7 +695,7 @@ describe('RightPanel', () => {
 
 		controller.ignoreDiagnostic(missing);
 		controller.ignoreDiagnostic(header);
-		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(2));
+		await waitFor(() => expect(controller.ignoredDiagnosticKeys.length).toBe(2));
 
 		await fireEvent.click(
 			screen.getByRole('button', { name: '1 finding ignored · 1 marked as correct' })
@@ -713,7 +713,7 @@ describe('RightPanel', () => {
 		);
 		await fireEvent.click(within(accepted!).getByRole('button', { name: 'Restore' }));
 
-		await waitFor(() => expect(controller.ignoredDiagnosticCount).toBe(1));
+		await waitFor(() => expect(controller.ignoredDiagnosticKeys.length).toBe(1));
 		expect(screen.getByText('LyricLint does not know the section header “Chor”.')).toBeTruthy();
 		// Down to one kind, the row's qualifier goes with it: the line above is
 		// already saying which one is left.

@@ -1191,7 +1191,6 @@ describe('draft ignores', () => {
 		reloaded.clearDraft('draft:A');
 		expect(reloaded.list('draft:A')).toEqual([]);
 		expect(reloaded.list('draft:B')).toEqual(['rule:first']);
-		expect((await createDraftIgnoreStore(database)).list('draft:A')).toEqual([]);
 		expect((await createDraftIgnoreStore(database)).list('draft:B')).toEqual(['rule:first']);
 	});
 

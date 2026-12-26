@@ -30,7 +30,7 @@ function store(
 	const poll = createStubPoll();
 	const player = createMediaPlayer({
 		feedback,
-		createAudio: () => audio.asMediaElement(),
+		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: youtube.load,

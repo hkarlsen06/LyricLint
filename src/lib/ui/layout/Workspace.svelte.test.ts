@@ -896,7 +896,7 @@ describe('Workspace and toolbar', () => {
 	test('opens the one shared audio picker from the tray note', async () => {
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,
@@ -928,7 +928,7 @@ describe('Workspace and toolbar', () => {
 	test('keeps the audio opener and focus in place after attaching and detaching', async () => {
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,
@@ -969,7 +969,7 @@ describe('Workspace and toolbar', () => {
 	test('offers the audio entry exactly once per state', async () => {
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,
@@ -1021,7 +1021,7 @@ describe('Workspace and toolbar', () => {
 		const feedback = createFeedbackState();
 		const player = createMediaPlayer({
 			feedback,
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,
@@ -1059,7 +1059,7 @@ describe('Workspace and toolbar', () => {
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,

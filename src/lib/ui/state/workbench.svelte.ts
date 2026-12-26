@@ -294,7 +294,6 @@ export interface WorkbenchController extends Omit<
 	readonly recentLanguages: readonly string[];
 	readonly performers: readonly PerformerRecord[];
 	readonly nextPerformerOrder: number;
-	readonly ignoredDiagnosticCount: number;
 	readonly saveStatus: AutosaveStatus;
 	/** The Compare dialog's stored baseline for the current draft, if any. */
 	readonly compareBaseline: CompareBaselineRecord | undefined;
@@ -1495,9 +1494,6 @@ export function createWorkbenchController(deps: WorkbenchDependencies): Workbenc
 			return panel.ignoredDiagnosticMatches;
 		},
 		diagnosticRowKey: panel.diagnosticRowKey,
-		get ignoredDiagnosticCount() {
-			return panel.ignoredDiagnosticKeys.length;
-		},
 		get saveStatus() {
 			return draft.saveStatus;
 		},

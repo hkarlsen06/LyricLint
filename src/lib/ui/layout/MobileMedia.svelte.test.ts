@@ -19,7 +19,7 @@ it('keeps one visible YouTube player and transport across every phone view', asy
 		const audio = new StubAudio();
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => audio.asMediaElement(),
+			createAudio: () => audio,
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: youtube.load,

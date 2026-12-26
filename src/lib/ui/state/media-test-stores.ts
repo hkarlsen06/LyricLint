@@ -65,7 +65,7 @@ export async function spotifyStore(): Promise<{ media: MediaStore; player: Media
 	const feedback = createFeedbackState();
 	const player = createMediaPlayer({
 		feedback,
-		createAudio: () => new StubAudio().asMediaElement(),
+		createAudio: () => new StubAudio(),
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadSpotifySdk: async () => silentSpotifySdk,
@@ -111,7 +111,7 @@ export async function appleStore(
 	if (options.artwork !== undefined) attributes.artwork = { url: options.artwork };
 	const player = createMediaPlayer({
 		feedback,
-		createAudio: () => new StubAudio().asMediaElement(),
+		createAudio: () => new StubAudio(),
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		// Complete rather than partial, so nothing here has to be asserted into

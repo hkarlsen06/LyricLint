@@ -30,7 +30,7 @@ async function setup(
 	const poll = createStubPoll();
 	const player = createMediaPlayer({
 		feedback,
-		createAudio: () => new StubAudio().asMediaElement(),
+		createAudio: () => new StubAudio(),
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: youtube.load,

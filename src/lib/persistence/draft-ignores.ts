@@ -60,9 +60,8 @@ export async function createDraftIgnoreStore(
 			if (row) ignores.set(draftId, new Set(row.keys));
 			else ignores.delete(draftId);
 		},
-		clearDraft(draftId, write = true) {
+		clearDraft(draftId) {
 			ignores.delete(draftId);
-			if (write) persist(draftId);
 		}
 	};
 }

@@ -9,7 +9,7 @@
 	import CaretUpIcon from 'phosphor-svelte/lib/CaretUpIcon';
 	import ChecksIcon from 'phosphor-svelte/lib/ChecksIcon';
 	import { previewableFix } from '#lib/core/fix-preview.js';
-	import { groupDecisions, type Decision } from '#lib/diagnostics/decisions.js';
+	import type { Decision } from '#lib/diagnostics/decisions.js';
 	import { lyricExcerpt, repeatSummary } from '#lib/diagnostics/excerpt.js';
 	import {
 		describeFixBatch,
@@ -17,14 +17,13 @@
 		type FixBatchScope,
 		type LinkedPlaces
 	} from '#lib/diagnostics/fix-batch.js';
-	import { diagnosticKey, orderDiagnostics } from '#lib/diagnostics/order.js';
+	import { diagnosticKey } from '#lib/diagnostics/order.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
 	import DiagnosticMeta from '#lib/diagnostics/DiagnosticMeta.svelte';
 	import DiagnosticDetails from './DiagnosticDetails.svelte';
 	import LyricExcerpt from './LyricExcerpt.svelte';
 
 	let {
-		diagnostics,
 		decisions,
 		rowKey,
 		active = true,
@@ -55,13 +54,11 @@
 		onIgnore,
 		onAnnounce
 	}: {
-		diagnostics: readonly Diagnostic[];
 		/**
 		 * The rows in the order to draw them, from the shell, which shares one
 		 * grouping per snapshot with every count of them and keeps their order.
-		 * Without it the list groups `diagnostics` itself.
 		 */
-		decisions?: readonly Decision[];
+		decisions: readonly Decision[];
 		rowKey: (diagnostic: Diagnostic) => string;
 		active?: boolean;
 		overview?: boolean;
@@ -152,14 +149,13 @@
 	const activeKey = $derived(active ? activeDiagnosticKey : undefined);
 	// One row per decision. A decision whose findings cannot share a row is keyed
 	// by its one finding's row identity, so it survives edits above it.
-	const latest = $derived(decisions ?? groupDecisions(orderDiagnostics(diagnostics), rowKey));
 	let lastRows: Array<Decision & { location: string | undefined }> = [];
 	const rows = $derived.by(() => {
 		// Keep the same controls while hidden, without numbering or updating
 		// their contents for a pane the user cannot see. Activation reads the
 		// latest complete snapshot before these controls become actionable.
 		if (active) {
-			lastRows = latest.map((decision) => ({
+			lastRows = decisions.map((decision) => ({
 				...decision,
 				location: location(decision.members)
 			}));
@@ -218,12 +214,12 @@
 	// from the current rows rather than the drawn ones, so a row that leaves
 	// while the list is hidden still takes its choice with it.
 	$effect(() => {
-		const drawn = (key: string) => latest.some((row) => row.key === key);
+		const drawn = (key: string) => decisions.some((row) => row.key === key);
 		if (collapsedKey && !drawn(collapsedKey)) collapsedKey = undefined;
 		if (chosenDecision && !drawn(chosenDecision)) chosenDecision = undefined;
 		if (
 			chosenKey &&
-			!latest.some((row) => row.members.some((member) => rowKey(member) === chosenKey))
+			!decisions.some((row) => row.members.some((member) => rowKey(member) === chosenKey))
 		)
 			chosenKey = undefined;
 	});

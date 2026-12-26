@@ -22,7 +22,7 @@ it('keeps visible lyrics beside one 16:9 floating player across desktop sizes an
 	const youtube = createStubYouTubeApi();
 	const player = createMediaPlayer({
 		feedback: createFeedbackState(),
-		createAudio: () => new StubAudio().asMediaElement(),
+		createAudio: () => new StubAudio(),
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {},
 		loadYouTubeApi: youtube.load,
@@ -168,7 +168,7 @@ it.each(['asking', 'settled'])(
 	async (state) => {
 		const player = createMediaPlayer({
 			feedback: createFeedbackState(),
-			createAudio: () => new StubAudio().asMediaElement(),
+			createAudio: () => new StubAudio(),
 			createObjectUrl: () => 'blob:test',
 			revokeObjectUrl: () => {},
 			loadYouTubeApi: createStubYouTubeApi().load,

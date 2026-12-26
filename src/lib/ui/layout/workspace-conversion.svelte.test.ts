@@ -28,7 +28,7 @@ async function setup(text = '[Verse]\nOne\nTwo', profile: 'genius' | 'musixmatch
 	const audio = new StubAudio();
 	const player = createMediaPlayer({
 		feedback: createFeedbackState(),
-		createAudio: () => audio.asMediaElement(),
+		createAudio: () => audio,
 		createObjectUrl: () => 'blob:test',
 		revokeObjectUrl: () => {}
 	});
