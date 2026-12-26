@@ -4,17 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The editor renders through CodeMirror's CSS-in-JS rather than the stylesheet,
- * so nothing in `src/lib/ui/styles` governs it and it had quietly become a
- * second design system: its own monospace stack, its own performer palette on
- * different hues from the roster's, raw font weights and radii, and literal
- * fallback colors left over from an abandoned warm scheme. One of those
- * fallbacks was live: `--ll-focus` is defined nowhere, so a focus ring had been
- * rendering in a hardcoded orange.
- *
- * These tests are the guard rail. They read the theme sources as text, because
- * the point is to catch a literal before it ships, not to assert on a computed
- * style after the fact.
+ * The editor themes through CodeMirror's CSS-in-JS, which the stylesheets do not
+ * govern, so these tests read the sources as text to catch literals.
  */
 
 const extensionsDir = dirname(fileURLToPath(import.meta.url));
@@ -100,21 +91,10 @@ describe('editor theme token policy', () => {
 	});
 
 	/*
-	 * The wrap column is a runaway-line cap, not a reading measure, and the
-	 * difference is only visible in the editor: the line number, the timestamp
-	 * cell, the performer bar and the anchor all address a lyric line by sitting
-	 * against one visual row, so a wrapped line draws one lyric line as two rows
-	 * with one number and one timestamp cell beside the pair. At a prose-width
-	 * 76ch that happened to ordinary lines (a lead vocal with a parenthesized
-	 * ad-lib after it runs to about 80 characters routinely), and because the cap
-	 * is carried by end padding rather than a `max-width`, the active-line wash
-	 * went on running to the edge of a pane a third wider than the text, so the
-	 * editor appeared to wrap with visible room to spare.
-	 *
-	 * Read as text rather than measured, because the failure is a number being
-	 * lowered back towards prose and not a layout that stops working: the cap
-	 * only binds on a pane wider than itself, so a component test's own viewport
-	 * would decide whether the regression was observable at all.
+	 * The wrap column is a runaway-line limit, not a reading measure: a wrapped
+	 * lyric draws two rows against one line number and timestamp, and lines with
+	 * ad-libs run to about 80ch. Read as text because a test viewport may never
+	 * reach the cap.
 	 */
 	it('caps the lyric line past the ad-lib band rather than at a prose measure', () => {
 		const tokens = readFileSync(join(dirname(editorDir), 'ui', 'styles', 'tokens.css'), 'utf8');

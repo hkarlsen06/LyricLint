@@ -278,12 +278,7 @@ describe('what the link picker discovers', () => {
 	});
 });
 
-/**
- * The shape the whole rebuild is for: two choruses that are the same song part
- * sung the same way, apart from the end of one line. Under the old whole-body
- * link these could not be tied together at all, and the only offer was to overwrite
- * one of them, which destroyed the difference the transcriber meant to keep.
- */
+/** Two choruses sung the same way apart from the end of one line. */
 const REPEAT = [
 	'[Verse 1]',
 	'Something about the way',
@@ -391,13 +386,9 @@ describe('linking sections that do not agree throughout', () => {
 		expect(typed.split('be there tonight')).toHaveLength(2);
 	});
 
-	// Tagging a performer is a rewrite of *a few characters*, however it is
-	// computed. `transformLine` renders the whole line and used to report the
-	// whole line as its edit, which `carryHoles` reads as writing over the
-	// difference, so styling an ad-lib that exists in one chorus only ended the
-	// difference and copied the ad-lib into every other copy, silently. The
-	// position within the line decides nothing: an ad-lib in the middle is the
-	// same claim as one at the end.
+	// Tagging must report a narrow edit. `transformLine` renders the whole line, and
+	// a whole-line edit makes `carryHoles` end the difference and copy the ad-lib
+	// into every copy, wherever in the line it sits.
 	it.each([
 		['at the end of the line', 'The night is young (ayy)'],
 		['in the middle of the line', 'The night (ayy) is young']
@@ -445,11 +436,9 @@ describe('linking sections that do not agree throughout', () => {
 		).toBe(true);
 	});
 
-	// The complement, and the reason the repair is a narrower edit rather than an
-	// exemption for performer markup: text both copies share is still carried.
-	// The header already names the slot, so this is one change and the ordinary
-	// mirror sees it. First assignments use the performer-specific linked
-	// transaction tested below, because they write the legend and body together.
+	// Shared text is still carried. The header already names the slot, so this is
+	// one change the ordinary mirror sees; a first assignment uses the linked
+	// performer transaction tested below, which writes legend and body together.
 	it('carries a performer tagged on shared words into every copy', async () => {
 		const song = [
 			'[Chorus: Avery & <i>Blair</i>]',
@@ -1239,11 +1228,8 @@ describe('typing only in one linked copy', () => {
 		}
 	});
 
-	// A run that is empty in this copy is the one difference the document cannot
-	// draw, so the caret standing in it looks exactly like a caret in shared
-	// text, and it is precisely where a transcriber goes to write the ad-lib
-	// the other copy already has. Refusing the control there reported the
-	// opposite of the truth about the only position where the truth is invisible.
+	// A run empty in this copy is invisible, and is where a transcriber writes the
+	// ad-lib the other copy has, so the control must stay offered there.
 	describe('where the peer has words and this copy has none', () => {
 		const ADLIB = [
 			'[Chorus]',

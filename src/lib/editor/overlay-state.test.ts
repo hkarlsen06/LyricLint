@@ -121,9 +121,7 @@ describe('overlay state', () => {
 });
 
 describe('overlay mutual exclusion', () => {
-	// The union replaced four independent booleans plus a legend record. These
-	// are the combinations that were previously representable: two overlays at
-	// once, or a legend step surviving into an overlay that cannot show it.
+	// No opening may leave a second overlay or a legend step behind.
 	for (const from of openings) {
 		for (const to of openings) {
 			it(`leaves only the ${to.name} open when it follows the ${from.name}`, () => {

@@ -92,14 +92,8 @@ describe('find and replace', () => {
 		expect(handle.getSnapshot().text).toBe('Song one\nSong two\nSong three');
 	});
 
-	// The action tray's magnifier and `Mod-F` are the same command, because the
-	// handle runs the bar's own `openFind`: the shortcut was folklore until the tray
-	// drew it, and two implementations of one command is how they come to disagree
-	// about which field ends up focused.
-	//
-	// It toggles, because the tray glyph is a pressed-state button sitting directly
-	// over the row's own way out: the bar runs under the tray, so a second press on
-	// the thing that opened it has to be a way back.
+	// The tray magnifier and `Mod-F` run the same `openFind`; the tray button is a
+	// pressed-state toggle over the bar, so a second press closes it.
 	it('toggles the same panel from the handle as the shortcut opens', async () => {
 		const handle = await mount();
 

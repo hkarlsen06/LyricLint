@@ -196,18 +196,8 @@ function press(cell: HTMLElement, selector: string): void {
 }
 
 describe('line anchoring while transcribing', () => {
-	/*
-	 * Typing used to stamp the line being typed with wherever the playhead was.
-	 * It was the feature and it was also the thing most able to ruin the data it
-	 * collected: what it recorded was the moment you *started typing* a line, which
-	 * is after you heard it and after however long you spent working out the words,
-	 * a lag with no fixed size and nothing on screen disclosing it. Typing a verse
-	 * at one pause put every line of it on one second, and typing along with the
-	 * tape put every line late by a different amount.
-	 *
-	 * Sync mode is the accurate answer to the same job, so this one went. Every
-	 * anchor is deliberate now, and typing writes none.
-	 */
+	/* Typing writes no anchor: the moment a line is typed lags the moment it was
+	 * heard by an unknown amount. Anchors are deliberate (sync mode, Ctrl-Alt-M). */
 	it('anchors nothing for typing, whatever the audio is doing', async () => {
 		const { handle } = await mount({
 			text: lyric,
@@ -927,19 +917,9 @@ describe('the timestamp column', () => {
 	});
 
 	/*
-	 * This column is the last thing before the scroller's own edge, so whatever
-	 * sits at the end of a cell (`+` while the pair is open, the stamp glyph the
-	 * rest of the time) is what a vertical scrollbar lands on. An overlay bar
-	 * takes no layout space at all and paints over the last dozen or so pixels of
-	 * the scrollport, where it also wins the press, so at the eight pixels this
-	 * used to reserve, aiming at `+` scrubbed the document instead of moving the
-	 * time.
-	 *
-	 * Measured rather than trusted, and against the scrollport rather than against
-	 * the padding it comes from: a cell's own contents can grow into that lane
-	 * without the stylesheet changing, which is how the number slid sideways once
-	 * already, and the lane going quietly back to a gap looks exactly like working
-	 * CSS.
+	 * An overlay scrollbar takes no layout space: it paints over the end of a cell
+	 * and takes its press. Measured against the scrollport rather than the padding,
+	 * because cell contents can grow into that lane.
 	 */
 	it('keeps a scrollbar lane between the cell’s last control and the scrollport', async () => {
 		// The widest an overlay scrollbar draws itself, expanded, on the platforms
@@ -1086,11 +1066,8 @@ describe('the timestamp column', () => {
 });
 
 describe('line anchors in linked sections', () => {
-	// The mirror used to dispatch a peer's whole shared run as one replacement,
-	// and `dropErasedAnchors` reads a line wholly inside a replacement as erased,
-	// so typing one character in a linked chorus silently deleted every line
-	// timing its peers carried. The mirrored edit is narrowed now, so an anchor
-	// on a line the edit did not actually change maps through like any other.
+	// A mirrored edit must be narrowed: `dropErasedAnchors` reads a line wholly
+	// inside a replacement as erased, which would delete the peers' timings.
 	it('keeps the peer sections’ timings when an edit is mirrored into them', async () => {
 		const doc = [
 			'[Chorus]',
@@ -1225,10 +1202,8 @@ describe('following the playhead', () => {
 		expect(scroller.scrollTop).toBe(0);
 	});
 
-	// Typing is not the playhead moving. `currentFrom` is an offset, so an edit
-	// above the marked line shifts it, and the follow used to read that raw
-	// difference as the mark crossing onto another line, so any keystroke hauled
-	// the reader from the line they were editing back to the reading line.
+	// Typing is not the playhead moving: an edit above the marked line shifts
+	// `currentFrom`, which must not count as the mark moving.
 	it('does not scroll for a keystroke that only shifted the marked line', async () => {
 		const long = ['[Verse 1]', ...Array.from({ length: 60 }, (_, i) => `line ${i + 1}`)].join('\n');
 		const { handle } = await mount({ text: long, mediaTime: () => 30 });
@@ -1927,11 +1902,8 @@ describe('sync mode', () => {
 		expect((handle.getLineAnchors?.() ?? []).map(({ line }) => line)).toEqual([2, 5]);
 	});
 
-	// History restores the selection a tap started from, on redo as on undo,
-	// and the run moves the caret to where the tap had put it. The shell reads
-	// the caret off the last snapshot it was handed (the Song panel's line
-	// timing does), and that snapshot was the one history's selection made:
-	// the caret was on the redone line and the shell held the line above.
+	// History restores the selection a tap started from. The shell reads the caret
+	// off the last snapshot, so it must be handed the run's caret on undo and redo.
 	it('hands the shell the caret a redone tap leaves, and an undone one', async () => {
 		const longer = [...song.split('\n'), 'third line'].join('\n');
 		const { handle, reportedCaret } = await mount({
@@ -2036,16 +2008,8 @@ describe('sync mode', () => {
 	});
 
 	/*
-	 * The wash and the caret are read against each other on every tap, and they
-	 * were not moving together. The marked line is the last anchor at or before the
-	 * *playhead*, and the playhead the editor holds is `currentTime` (a
-	 * `timeupdate`-fed mirror, up to a tick stale) while a tap stamps its line
-	 * from `liveTime`. Whenever the mirror was more than the tap offset itself
-	 * behind, the line just timed sorted after the playhead on record: the caret
-	 * moved and the yellow band stayed a line behind it until the next tick.
-	 *
-	 * The mirror is deliberately never pushed here, so the only thing that can put
-	 * the band on the right line is the tap publishing the reading it took.
+	 * A tap stamps `liveTime`, while the mirrored playhead can be a tick stale, so
+	 * the tap must publish its reading. The mirror is deliberately never pushed here.
 	 */
 	it('moves the wash with the caret, without waiting for the next playhead tick', async () => {
 		let now = 30;
@@ -2146,11 +2110,8 @@ describe('sync mode', () => {
 		});
 	});
 
-	// Escape plays and pauses, in a run exactly as outside one, and the window's
-	// transport binding is what answers it. The run's own keymap once took the
-	// key and ended the run, so the reflex taught everywhere else (pause with
-	// Escape) threw the user out mid-song. The editor must leave the key alone:
-	// not handled, not prevented, the run still on.
+	// Escape belongs to the window's transport binding, in a run too: the editor
+	// must neither handle nor prevent it.
 	it('leaves Escape to the transport and stays in the run', async () => {
 		const { handle, syncChanges } = await mount({ text: song, mediaTime: () => 30 });
 		handle.setLyricSync?.(true);
@@ -2671,10 +2632,8 @@ describe('sync mode across linked sections', () => {
 		await vi.waitFor(() => expect(marked()).toEqual([false, false, false]));
 	});
 
-	// A draft that has been through a format switch keeps a conversion model,
-	// and the model restates the whole set of times beside every timing step.
-	// That restatement emptied the marks in the transaction that set them: the
-	// fill wrote its times and said so, and no line wore a tilde.
+	// A conversion model restates all times beside each timing step, which must not
+	// clear the marks that step set.
 	it('marks the copied times on a draft with a conversion model, through undo and redo', async () => {
 		let now = 0;
 		const { handle, fills } = await halfTimed(() => now);

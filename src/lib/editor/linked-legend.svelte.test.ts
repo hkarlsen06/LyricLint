@@ -379,7 +379,6 @@ describe('linked performer scope', () => {
 		]);
 	});
 
-	// The audit's case: the Outro changed and nothing on screen had named it.
 	it('names every section an edit rewrites, and those are the ones it rewrites', async () => {
 		const handle = await linkedTrio();
 		const { edit, from } = assign(handle, 'tight');
