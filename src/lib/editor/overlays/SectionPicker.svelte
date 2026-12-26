@@ -137,6 +137,8 @@
 	 * a header instead of pressing the button it landed on.
 	 */
 	function handleKeydown(event: KeyboardEvent): void {
+		// Safari sends the Enter that accepts a candidate after compositionend, as 229.
+		if (event.isComposing || event.keyCode === 229) return;
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			void cancel();

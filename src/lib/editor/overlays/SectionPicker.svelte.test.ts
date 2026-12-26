@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -123,6 +124,17 @@ describe('SectionPicker choice', () => {
 		await userEvent.keyboard('{Enter}');
 
 		expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ headerName: 'Chorus' }));
+	});
+
+	it('leaves the Enter that accepts an IME candidate to the IME', async () => {
+		const onChoose = await open();
+
+		field().dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+		);
+		await tick();
+
+		expect(onChoose).not.toHaveBeenCalled();
 	});
 
 	// A row reached under the earlier letters belongs to a list that is gone.
