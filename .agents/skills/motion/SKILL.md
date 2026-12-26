@@ -8,7 +8,7 @@ description: >
 
 For LyricLint, follow [Motion in Svelte](../../../docs/motion.md) and reuse the existing CSS, Svelte, or Motion implementation. Read only the guidance needed for the requested effect.
 
-- [Animation best practices](best-practices/index.md): "Animate this button", "Fade this layer in", "Animate this Vue component". Platform-specific guidance for vanilla JS, React, Vue, Base UI and Radix, covering both Motion and plain CSS.
+- [Animation best practices](best-practices/index.md): "Animate this button", "Fade this layer in". Guidance for vanilla JS, covering both Motion and plain CSS.
 - [Documentation, examples and Motion UI search](codex/index.md): Motion API questions, examples needed for the requested animation, or a requested Motion UI component.
 - [CSS spring and bounce generation](css-spring/index.md): "Generate a CSS spring with a bounce of 0.5 over 0.3s", "Make this bouncier", "Give me a bounce easing".
 - [MotionScore performance audit](performance-audit/index.md): only when the user explicitly requests MotionScore. Ordinary animation reviews use the best practices and project profiling tools without a paid audit.
@@ -61,4 +61,4 @@ server is not connected and point them at https://motion.dev/docs/ai-kit.
 
 ## Updating this kit
 
-To update, run `bunx motion-ai@latest` with the same scope and agent, review the resulting diff to retain the local integration choices above, then format with `bunx prettier --write .agents/skills/motion`.
+To update, run `bunx motion-ai@latest` with the same scope and agent, review the resulting diff to retain the local integration choices above and drop the React, Vue and Base UI guides again, then format with `bunx prettier --write .agents/skills/motion`.

@@ -2,10 +2,7 @@
 
 ## Platform-specific rules
 
-- [React](react.md)
-- [Vue](vue.md)
 - [Vanilla JS](motion.md)
-- [Base UI](base-ui.md)
 
 ## Universal rules (all platforms)
 
