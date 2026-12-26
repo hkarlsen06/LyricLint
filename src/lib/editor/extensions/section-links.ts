@@ -176,7 +176,7 @@ export function changesSectionLinks(transaction: Transaction): boolean {
  * belonged to the group being changed would have to parse the document to find
  * out, twice, once here and once in the caller.
  */
-export const setLinkHolesEffect = StateEffect.define<readonly TextRange[]>();
+const setLinkHolesEffect = StateEffect.define<readonly TextRange[]>();
 
 /**
  * Keep this programmatic edit in the addressed linked copy. Unlike the
@@ -1094,7 +1094,7 @@ function performerSourceSection(parsed: ParsedDocument, anchor: number): Section
 }
 
 /** Where a performer edit stands among linked sections, by header position. */
-export interface LinkedPerformerScope {
+interface LinkedPerformerScope {
 	/** The section the edit is made in. */
 	section: number;
 	/** Every other member of its link, in document order. */
@@ -1455,10 +1455,9 @@ function holesFromRecords(state: EditorState, links: readonly SectionLink[]): Te
 /** What the picker shows in its second list, read off the group's shape. */
 export function linkDifferencesFor(
 	state: EditorState,
-	headers: readonly number[],
-	options: { realign?: boolean } = {}
+	headers: readonly number[]
 ): LinkDifference[] {
-	const members = groupShape(state, parsedDocumentForState(state), headers, options);
+	const members = groupShape(state, parsedDocumentForState(state), headers);
 	if (!members || members.length < 2) {
 		return [];
 	}
@@ -2173,7 +2172,6 @@ function settledSectionLinkScope(state: EditorState): LinkedScope | undefined {
 				...settled,
 				header: at(settled.header),
 				anchor: at(settled.anchor),
-				members: settled.members.map(at),
 				peers: settled.peers.map(at)
 			}
 		: undefined;
@@ -2236,7 +2234,6 @@ function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 			header,
 			anchor: header,
 			name,
-			members,
 			named,
 			peers: [],
 			local: true,
@@ -2258,7 +2255,7 @@ function readSectionLinkScope(state: EditorState): LinkedScope | undefined {
 		};
 	}
 	const scope = describeLinkedScope(reached(peers), keys);
-	return { header, anchor: header, name, scope, members, named, peers, local: false };
+	return { header, anchor: header, name, scope, named, peers, local: false };
 }
 
 /**

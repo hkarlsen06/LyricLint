@@ -213,7 +213,7 @@ const restoreLinkedEditsEffect = StateEffect.define<LinkedEdits>({
 });
 
 /** A save point: the lyrics were copied or exported, and the marks have done their job. */
-export const settleLinkedEditsEffect = StateEffect.define<null>();
+const settleLinkedEditsEffect = StateEffect.define<null>();
 
 /** One line's mark pressed away: the writer has looked at it. Holds the line's start. */
 const clearLinkedMarkEffect = StateEffect.define<number>({
@@ -415,7 +415,7 @@ const linkedEditHistory = invertedEffects.of((transaction) => {
 		: [];
 });
 
-export interface LinkedEditSummary {
+interface LinkedEditSummary {
 	/** `Also changed Chorus 2 and Chorus 3`, or what `Keep only here` left. */
 	message: string;
 	/** The copies were put back, and the change stands in one section. */
@@ -489,7 +489,7 @@ export function linkedEditSummary(state: EditorState): LinkedEditSummary | undef
 
 const mac = 'navigator' in globalThis && /Mac|iPhone|iPad|iPod/iu.test(navigator.platform);
 /** The chord for `Keep only here`, written the way it is pressed here. */
-export const keepOnlyHereShortcut = mac ? '⌃⌥H' : 'Ctrl+Alt+H';
+const keepOnlyHereShortcut = mac ? '⌃⌥H' : 'Ctrl+Alt+H';
 
 function refuse(view: EditorView, message: string): boolean {
 	const callbacks = view.state.field(editorCallbacksField, false);

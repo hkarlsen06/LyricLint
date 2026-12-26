@@ -323,9 +323,6 @@
 	// named the two it does, since the `↵` glyph is `aria-hidden`. A dialog is
 	// what a surface that holds the keyboard until it is answered actually is.
 	function tabStops(): HTMLElement[] {
-		if (!root) {
-			return [];
-		}
 		const rosterStop = adding ? addInput : chipButtons()[activeIndex];
 		return [
 			...(rosterStop ? [rosterStop] : []),
@@ -557,8 +554,7 @@
 				event.preventDefault();
 				move(-1);
 				break;
-			case ' ':
-			case 'Spacebar': {
+			case ' ': {
 				if (addButton) {
 					event.preventDefault();
 					pressAdd();
@@ -845,7 +841,6 @@
 		z-index: var(--layer-picker);
 		display: grid;
 		max-width: min(34rem, calc(100vw - 1rem));
-		gap: var(--space-1);
 		justify-items: start;
 	}
 

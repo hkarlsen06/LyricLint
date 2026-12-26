@@ -146,7 +146,6 @@ export function conversionLinkScope(state: EditorState): LinkedScope | undefined
 		above: true as const,
 		sectionId,
 		name: own.stanza.name,
-		members: members.map((member) => reading.starts.get(member.sectionId) ?? member.from),
 		named: members.map((member) => ({ name: member.name, kind: member.kind }))
 	};
 	if (conversionSectionLocal(state) === sectionId)

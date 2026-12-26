@@ -104,10 +104,7 @@ function metadataForRange(
 				anchors: [],
 				links: [],
 				conversion,
-				performers: performers.map((performer) => ({
-					...performer,
-					aliases: [...performer.aliases]
-				}))
+				performers
 			};
 			// Read only where the fragment cannot be attached and the paste
 			// falls back to its text.

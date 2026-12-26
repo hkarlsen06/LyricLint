@@ -411,7 +411,7 @@ export function lyricSyncActive(state: EditorState): boolean {
 }
 
 /** What a run that was stopped early leaves asked. */
-export interface LyricSyncRetime {
+interface LyricSyncRetime {
 	/** How many lines that were timed before the run now hold another time, or none. */
 	changed: number;
 }
@@ -466,7 +466,7 @@ export interface LyricSyncFill {
  * over, tapped again or undone no longer holds the copied time, and a notice
  * with nothing left to refuse is not drawn.
  */
-export function lyricSyncFill(state: EditorState): LyricSyncFill | undefined {
+function lyricSyncFill(state: EditorState): LyricSyncFill | undefined {
 	const sync = state.field(lyricSyncField, false);
 	const fill = sync?.fill;
 	if (!sync || !fill) return undefined;

@@ -315,13 +315,10 @@ export const sectionLinkTheme = EditorView.baseTheme({
 			display: 'none'
 		},
 	'.ll-section-link-marker--local .ll-section-local-toggle': {
-		color: 'var(--color-text)',
-		fontFamily: 'var(--font-ui)',
-		fontWeight: 'var(--font-weight-semibold)'
+		color: 'var(--color-text)'
 	},
 	'.ll-section-link-status.ll-section-only-status': {
-		color: 'var(--color-danger)',
-		whiteSpace: 'nowrap'
+		color: 'var(--color-danger)'
 	},
 	'.ll-section-link-status': {
 		pointerEvents: 'none',

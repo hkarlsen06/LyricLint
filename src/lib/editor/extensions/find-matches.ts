@@ -208,7 +208,7 @@ function capitalize(text: string): string {
 }
 
 /** The text of a match's line on either side of the match. */
-export interface MatchLine {
+interface MatchLine {
 	before: string;
 	after: string;
 }

@@ -32,22 +32,19 @@ import { editorContextField, setEditorContextEffect } from './editor-state.js';
 /** The English guidance line, also the accessible placeholder for the editor. */
 export const placeholderGuidance = 'Paste or type your lyrics here';
 
-function headerTerm(
-	pack: LanguagePack | undefined,
-	semanticPart: string,
-	fallback: string
-): string {
-	const term = pack?.headers.find((entry) => entry.semanticPart === semanticPart)?.terms[0];
-	return term ?? fallback;
+function headerTerm(pack: LanguagePack | undefined, semanticPart: string): string {
+	return (
+		pack?.headers.find((entry) => entry.semanticPart === semanticPart)?.terms[0] ?? semanticPart
+	);
 }
 
 /** The ghost transcription's lines, top to bottom, for one language pack. */
 function placeholderLines(pack: LanguagePack | undefined): readonly string[] {
 	return [
-		`[${headerTerm(pack, 'Verse', 'Verse')} 1]`,
+		`[${headerTerm(pack, 'Verse')} 1]`,
 		placeholderGuidance,
 		'',
-		`[${headerTerm(pack, 'Chorus', 'Chorus')}]`
+		`[${headerTerm(pack, 'Chorus')}]`
 	];
 }
 

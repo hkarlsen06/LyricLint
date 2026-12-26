@@ -241,7 +241,7 @@ const typedDiscoveryField = StateField.define<
  * counts as one edit. Anything genuinely scattered is left alone: a rename is
  * always one localized edit.
  */
-export function singleChangedRange(changes: ChangeDesc): TextRange | undefined {
+function singleChangedRange(changes: ChangeDesc): TextRange | undefined {
 	let range: TextRange | undefined;
 	let count = 0;
 	changes.iterChangedRanges((fromA, toA) => {

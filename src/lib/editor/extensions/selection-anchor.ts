@@ -4,12 +4,7 @@ import type { EditorView, ViewUpdate } from '@codemirror/view';
 import { canAssignVoiceGroup } from '#lib/performers/transform.js';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
 import type { SelectionAnchor } from '../contracts.js';
-import { linkableHeaderAt } from '../section-links.js';
-import {
-	editorComposingField,
-	editorContextField,
-	parsedDocumentForState
-} from './editor-state.js';
+import { editorComposingField, parsedDocumentForState } from './editor-state.js';
 import { setPlayheadEffect, setPlayingEffect } from './line-anchors.js';
 
 const VIEWPORT_MARGIN = 8;
@@ -69,16 +64,7 @@ export function selectionAnchorForView(
 	const bottom = Math.min(Math.max(rawBottom, top), viewportHeight - VIEWPORT_MARGIN);
 	const spaceAbove = top;
 	const spaceBelow = viewportHeight - bottom;
-	const linkHeader = pointerDriven
-		? linkableHeaderAt(
-				parsedDocumentForState(view.state),
-				view.state.field(editorContextField, false)?.languagePack,
-				from,
-				to
-			)
-		: undefined;
-
-	const anchor: SelectionAnchor = {
+	return {
 		range: { from, to },
 		rect: {
 			left,
@@ -99,8 +85,6 @@ export function selectionAnchorForView(
 			!window.matchMedia(PHONE_LAYOUT_QUERY).matches &&
 			canAssignVoiceGroup(parsedDocumentForState(view.state), { anchor: from, head: to })
 	};
-	if (linkHeader) anchor.linkHeader = linkHeader;
-	return anchor;
 }
 
 class SelectionAnchorReporter {
@@ -113,10 +97,6 @@ class SelectionAnchorReporter {
 		readonly settleDelay: number
 	) {
 		this.schedule(false);
-	}
-
-	reportAfterSettle(): void {
-		this.schedule();
 	}
 
 	update(update: ViewUpdate): void {

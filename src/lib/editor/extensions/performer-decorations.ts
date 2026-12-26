@@ -166,13 +166,7 @@ export function voiceGroupStyle(
 }
 
 function safeRange(group: VoiceGroupRange, documentLength: number): boolean {
-	return (
-		Number.isSafeInteger(group.from) &&
-		Number.isSafeInteger(group.to) &&
-		group.from >= 0 &&
-		group.from < group.to &&
-		group.to <= documentLength
-	);
+	return group.from >= 0 && group.from < group.to && group.to <= documentLength;
 }
 
 interface ResolvedVoiceRange {

@@ -33,9 +33,6 @@ const severityWord = {
 } satisfies Record<Severity, string>;
 
 interface DiagnosticCluster {
-	from: number;
-	to: number;
-	line: number;
 	severity: Severity;
 	diagnostics: Diagnostic[];
 }
@@ -455,9 +452,6 @@ function buildDecorations(
 		const line = state.doc.line(lineNumber);
 		const sorted = sortDiagnostics(lineDiagnostics);
 		const cluster: DiagnosticCluster = {
-			from: Math.min(...sorted.map((item) => item.from)),
-			to: Math.max(...sorted.map((item) => item.to)),
-			line: lineNumber,
 			severity: sorted[0]?.severity ?? 'suggestion',
 			diagnostics: sorted
 		};
@@ -814,9 +808,6 @@ export const lintDecorationTheme = EditorView.baseTheme({
 	},
 	'.ll-diagnostic-badge:hover': {
 		background: 'color-mix(in oklch, currentColor 26%, transparent)'
-	},
-	'.ll-diagnostic-badge > .ll-diagnostic-badge-count': {
-		color: 'inherit'
 	},
 	// `--ll-focus` was never defined anywhere, so this ring had been rendering in
 	// its literal fallback, an off-palette orange at a width the focus tokens

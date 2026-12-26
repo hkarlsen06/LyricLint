@@ -8,7 +8,7 @@
  */
 
 /** What the card knows about the link its section belongs to. */
-export interface LinkScope {
+interface LinkScope {
 	/** Every other section in the link, as the Linking panel names them. */
 	peers: readonly string[];
 	/** The peers the pressed answer would rewrite. Absent with no answer to describe. */

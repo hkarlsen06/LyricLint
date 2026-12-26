@@ -234,7 +234,7 @@ function searching(view: EditorView): boolean {
 }
 
 /** Select the next match after the selection, wrapping past the end. */
-export const findNext: Command = (view) => {
+const findNext: Command = (view) => {
 	if (!searching(view)) return true;
 	const { matches } = view.state.field(findField).scan;
 	const { to } = view.state.selection.main;
@@ -242,7 +242,7 @@ export const findNext: Command = (view) => {
 };
 
 /** Select the previous match before the selection, wrapping past the start. */
-export const findPrevious: Command = (view) => {
+const findPrevious: Command = (view) => {
 	if (!searching(view)) return true;
 	const { matches } = view.state.field(findField).scan;
 	const { from } = view.state.selection.main;

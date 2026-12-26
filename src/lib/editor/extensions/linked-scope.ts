@@ -31,9 +31,10 @@ export interface LinkedScope {
 	/** This section as every linking surface names it: `Chorus 2`. */
 	name: string;
 	scope: SectionLinkScope;
-	/** Every section in the link, this one included, in document order. */
-	members: readonly number[];
-	/** The same sections as a sentence counts them: three `Refreng` are three choruses. */
+	/**
+	 * Every section in the link, this one included, in document order, as a
+	 * sentence counts them: three `Refreng` are three choruses.
+	 */
 	named: readonly { name: string; kind?: string }[];
 	/** The other sections typing or replacing the selection reaches. */
 	peers: readonly number[];
@@ -118,7 +119,7 @@ export function ownsChange(span: OwnedSpan, from: number, to: number): boolean {
 	return span.from <= from && to <= span.to && !(span.open && from === span.to);
 }
 
-export interface KeepOnlyHereRequest {
+interface KeepOnlyHereRequest {
 	/** The state `Keep only here` is asked in. */
 	state: EditorState;
 	/** The typing section, in the coordinates of `before`. */
@@ -150,7 +151,7 @@ export interface LinkedRun {
 }
 
 /** One state's sections, as the receipt names them. */
-export interface LinkedSections {
+interface LinkedSections {
 	/** What every linking surface calls the section at `key`. */
 	name(key: number): string | undefined;
 	/** The section whose lyrics hold `position`. */

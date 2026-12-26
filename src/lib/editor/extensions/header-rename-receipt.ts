@@ -18,7 +18,7 @@ export function headerRenameReceiptText(receipt: HeaderRenameReceipt): string {
 }
 
 /** Carry out one of the receipt's answers and say what it did. */
-export function answerHeaderRenameReceipt(view: EditorView, action: 'undo' | 'only-here'): boolean {
+function answerHeaderRenameReceipt(view: EditorView, action: 'undo' | 'only-here'): boolean {
 	const receipt = view.state.field(headerRenameReceiptField, false);
 	const spec = headerRenameReceiptAction(view.state, action);
 	if (!receipt || !spec || view.composing) return false;
