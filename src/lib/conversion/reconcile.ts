@@ -181,28 +181,29 @@ function sharedChanges(projection: Projection, changes: readonly TextEdit[]): Te
 			previous.edits.push(edit);
 		} else groups.push({ from, to, edits: [edit] });
 	}
-	return groups.map((group) => ({
-		from: Math.min(
-			contentOffset(projection, group.from, -1),
-			...projection.hidden
-				.filter((entry) => group.from <= entry.at && entry.at <= group.to)
-				.map((entry) => entry.contentAt)
-		),
-		to: Math.max(
-			contentOffset(projection, group.to, 1),
-			...projection.hidden
-				.filter((entry) => group.from <= entry.at && entry.at <= group.to)
-				.map((entry) => entry.contentTo)
-		),
-		insert: applyTextEdits(
-			projection.text.slice(group.from, group.to),
-			group.edits.map((edit) => ({
-				from: edit.from - group.from,
-				to: edit.to - group.from,
-				insert: edit.insert
-			}))
-		)
-	}));
+	return groups.map((group) => {
+		const hidden = projection.hidden.filter(
+			(entry) => group.from <= entry.at && entry.at <= group.to
+		);
+		return {
+			from: Math.min(
+				contentOffset(projection, group.from, -1),
+				...hidden.map((entry) => entry.contentAt)
+			),
+			to: Math.max(
+				contentOffset(projection, group.to, 1),
+				...hidden.map((entry) => entry.contentTo)
+			),
+			insert: applyTextEdits(
+				projection.text.slice(group.from, group.to),
+				group.edits.map((edit) => ({
+					from: edit.from - group.from,
+					to: edit.to - group.from,
+					insert: edit.insert
+				}))
+			)
+		};
+	});
 }
 
 function passageState(link: LinkRecord, sectionTokens: Map<string, number>): PassageState {
@@ -1015,16 +1016,20 @@ function reconcileGenius(
 		);
 	const previousRanges = projectedRanges(projection);
 	const freshRanges = projectedRanges(fresh);
-	const mappedRange = (id: string) => {
-		const section = document.sections.find((entry) => entry.id === id);
-		const old =
+	const visibleRange = (id: string) => {
+		const header = document.sections.find((entry) => entry.id === id)?.literalHeaderRange;
+		return (
 			previousRanges.get(id) ??
-			(section?.literalHeaderRange
+			(header
 				? {
-						from: projectOffset(projection, section.literalHeaderRange.from, 1),
-						to: projectOffset(projection, section.literalHeaderRange.to, -1)
+						from: projectOffset(projection, header.from, 1),
+						to: projectOffset(projection, header.to, -1)
 					}
-				: undefined);
+				: undefined)
+		);
+	};
+	const mappedRange = (id: string) => {
+		const old = visibleRange(id);
 		return old ? { from: mapVisible(old.from, 1), to: mapVisible(old.to, -1) } : undefined;
 	};
 	const mappedRanges = new Map(
@@ -1054,14 +1059,7 @@ function reconcileGenius(
 			used.add(previous.id);
 			continue;
 		}
-		const range =
-			previousRanges.get(previous.id) ??
-			(previous.literalHeaderRange
-				? {
-						from: projectOffset(projection, previous.literalHeaderRange.from, 1),
-						to: projectOffset(projection, previous.literalHeaderRange.to, -1)
-					}
-				: undefined);
+		const range = visibleRange(previous.id);
 		if (!range || input.changes.some((edit) => edit.from <= range.from && range.to <= edit.to))
 			continue;
 		const from = restoreAt(contentOffset(fresh, mapVisible(range.from, -1), -1), -1);

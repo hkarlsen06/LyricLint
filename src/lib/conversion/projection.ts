@@ -492,16 +492,12 @@ export function parseProjection(
 	const physical = scanPhysicalLines(projection.text);
 	const sections: ParsedDocument['sections'] = [];
 	let current: ParsedDocument['sections'][number] | undefined;
-	const projectedSections = document.sections.map((section) => ({
-		id: section.id,
-		at: projectOffset(projection, section.at, 1)
-	}));
-	const boundaries = new Set(projectedSections.map((section) => section.at));
+	const boundaries = new Set(projection.sections.map((section) => section.at));
 	const markers = projection.segments.filter((segment) => segment.part === 'marker');
 	let sectionIndex = -1;
 	let markerIndex = 0;
 	for (const line of physical) {
-		while (projectedSections[sectionIndex + 1]?.at <= line.from) sectionIndex++;
+		while (projection.sections[sectionIndex + 1]?.at <= line.from) sectionIndex++;
 		while (markers[markerIndex] && markers[markerIndex]!.to < line.to) markerIndex++;
 		const marker = markers[markerIndex];
 		if (marker && marker.from <= line.from && line.to <= marker.to) {
@@ -513,7 +509,7 @@ export function parseProjection(
 			continue;
 		}
 		if (!current || boundaries.has(line.from)) {
-			const owner = projectedSections[sectionIndex];
+			const owner = projection.sections[sectionIndex];
 			current = {
 				from: line.from,
 				to: line.to,

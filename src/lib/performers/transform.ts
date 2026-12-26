@@ -912,10 +912,7 @@ export function assignmentSelectionRange(
 	selection: SerializedSelection
 ): TextRange | undefined {
 	if (document.profile === 'musixmatch') {
-		let from = Math.min(selection.anchor, selection.head);
-		let to = Math.max(selection.anchor, selection.head);
-		while (from < to && /\s/u.test(document.text[from])) from++;
-		while (from < to && /\s/u.test(document.text[to - 1])) to--;
+		const { from, to } = trimWhitespaceRange(document.text, orderedSelection(selection));
 		return from < to ? { from, to } : undefined;
 	}
 	const range = normalizeSelection(document, selection);
@@ -1830,14 +1827,8 @@ export function assignVoiceLegend(request: LegendAssignmentRequest): DocumentTra
 		if (replacements.has(assignment.styleSlot) || assignment.performerIds.length === 0) {
 			return { status: 'blocked', reason: 'invalid-range' };
 		}
-		const uniqueIds = [...new Set(assignment.performerIds)];
-		const members = uniqueIds
-			.map((id) => request.roster.find((performer) => performer.id === id))
-			.filter((performer) => performer !== undefined)
-			.sort((left, right) => left.order - right.order);
-		if (members.length !== uniqueIds.length) {
-			return { status: 'blocked', reason: 'invalid-range' };
-		}
+		const members = resolveMembers(request.roster, assignment.performerIds);
+		if (!members) return { status: 'blocked', reason: 'invalid-range' };
 		replacements.set(assignment.styleSlot, {
 			styleSlot: assignment.styleSlot,
 			raw: serializeLegend([{ styleSlot: assignment.styleSlot, members }])

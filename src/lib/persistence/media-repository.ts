@@ -2,19 +2,7 @@ import type { LyricLintDatabase } from './database.js';
 import type { MediaHandleRecord } from './types.js';
 
 /** What a caller supplies when attaching audio; the timestamp is stamped here. */
-interface MediaAttachInput {
-	draftId: string;
-	recordingId?: string;
-	name: string;
-	size?: number;
-	/** Absent means `'file'`, which is what every record written before this was. */
-	source?: 'file' | 'youtube' | 'spotify' | 'apple';
-	videoId?: string;
-	trackId?: string;
-	songId?: string;
-	handle?: FileSystemFileHandle;
-	position?: number;
-}
+type MediaAttachInput = Omit<MediaHandleRecord, 'attachedAt'>;
 
 export interface MediaRepository {
 	get(draftId: string): Promise<MediaHandleRecord | undefined>;

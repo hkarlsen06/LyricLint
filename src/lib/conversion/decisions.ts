@@ -1,4 +1,5 @@
 import { canPlaceSection } from './section-placement.js';
+import { sectionTypeChoices, sectionTypeLabel } from './section-types.js';
 import { replacePassageLanguages } from './passage-language.js';
 import { parseDocument } from '#lib/core/parser.js';
 import { isLanguageTag } from '#lib/languages/language-tag.js';
@@ -519,9 +520,7 @@ export function resolveDecision(
 			break;
 		}
 		case 'setSectionType': {
-			if (
-				!['Intro', 'Verse', 'PreChorus', 'Chorus', 'Hook', 'Bridge', 'Outro'].includes(action.type)
-			)
+			if (!sectionTypeChoices.includes(action.type))
 				return invalid('Choose a supported Musixmatch section type.');
 			const section = next.sections.find((entry) => entry.id === action.sectionId);
 			if (!section) return invalid('This section no longer exists.');
@@ -569,14 +568,9 @@ export function resolveDecision(
 				separateRelocatedHeader(next, section);
 				orderSyntax(next, undefined, section.id);
 			} else {
-				if (
-					action.type !== undefined &&
-					!['Intro', 'Verse', 'PreChorus', 'Chorus', 'Hook', 'Bridge', 'Outro'].includes(
-						action.type
-					)
-				)
+				if (action.type !== undefined && !sectionTypeChoices.includes(action.type))
 					return invalid('Choose a supported section type.');
-				const name = action.type === 'PreChorus' ? 'Pre-Chorus' : (action.type ?? 'Section');
+				const name = action.type ? sectionTypeLabel(action.type) : 'Section';
 				const previous = next.sections.findLast((section) => section.at <= at);
 				const section: SectionRecord = {
 					id: allocateId(next, 'section'),

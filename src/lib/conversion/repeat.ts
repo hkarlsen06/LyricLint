@@ -20,6 +20,19 @@ export interface RepeatAction {
 	separator?: '\n' | ' ';
 }
 
+const overlaps = (a: TextRange, b: TextRange) => a.from < b.to && b.from < a.to;
+
+/** Whether a range is a non-empty span of this text. */
+function rangeWithin(text: string) {
+	return (range: TextRange) =>
+		range &&
+		Number.isSafeInteger(range.from) &&
+		Number.isSafeInteger(range.to) &&
+		range.from >= 0 &&
+		range.from < range.to &&
+		range.to <= text.length;
+}
+
 /** Expand only an explicitly confirmed scope/count. New occurrences are ordinary authored lyrics. */
 export function expandRepeat(
 	document: ConversionDocument,
@@ -27,13 +40,7 @@ export function expandRepeat(
 	action: RepeatAction
 ): EngineResult<ReconciledDocument> {
 	const invalid = (message: string) => refuse<ReconciledDocument>('invalid-input', message);
-	const validRange = (range: TextRange) =>
-		range &&
-		Number.isSafeInteger(range.from) &&
-		Number.isSafeInteger(range.to) &&
-		range.from >= 0 &&
-		range.from < range.to &&
-		range.to <= projection.text.length;
+	const validRange = rangeWithin(projection.text);
 	if (
 		!validRange(action.passage) ||
 		!validRange(action.notation) ||
@@ -63,7 +70,6 @@ export function expandRepeat(
 	if (passage.from >= passage.to) return invalid('Select actual lyric text to repeat.');
 	if (document.sections.some((section) => passage.from < section.at && section.at < notation.to))
 		return invalid('A repeated passage and its notation must belong to one section.');
-	const overlaps = (a: TextRange, b: TextRange) => a.from < b.to && b.from < a.to;
 	const boundaries = [
 		...document.wrappers,
 		...document.forms,
@@ -148,12 +154,7 @@ export function replaceRepeatPlaceholder(
 	action: RepeatPlaceholderAction
 ): EngineResult<ReconciledDocument> {
 	const invalid = (message: string) => refuse<ReconciledDocument>('invalid-input', message);
-	const valid = (range: TextRange) =>
-		Number.isSafeInteger(range.from) &&
-		Number.isSafeInteger(range.to) &&
-		range.from >= 0 &&
-		range.from < range.to &&
-		range.to <= projection.text.length;
+	const valid = rangeWithin(projection.text);
 	if (!valid(action.passage) || !valid(action.notation) || action.passage.to > action.notation.from)
 		return invalid('Choose an earlier source passage that does not overlap the placeholder.');
 	if (!Number.isSafeInteger(action.copies) || action.copies < 1 || action.copies > 100)
@@ -177,7 +178,6 @@ export function replaceRepeatPlaceholder(
 		from: contentOffset(projection, action.notation.from, -1),
 		to: contentOffset(projection, action.notation.to, 1)
 	};
-	const overlaps = (a: TextRange, b: TextRange) => a.from < b.to && b.from < a.to;
 	if (
 		document.sections.some(
 			(section) =>

@@ -67,6 +67,16 @@ export function conversionLinkDifferences(
 	);
 }
 
+/** Whether either end of an edit falls inside a transformed unit. */
+function cutsUnit(projection: Projection, edit: TextEdit): boolean {
+	return projection.segments.some(
+		(segment) =>
+			segment.kind === 'transformed' &&
+			((segment.from < edit.from && edit.from < segment.to) ||
+				(segment.from < edit.to && edit.to < segment.to))
+	);
+}
+
 /**
  * The edits a review's line answers ask for, in this projection.
  *
@@ -93,13 +103,6 @@ function answeredEdits(
 				}
 			: undefined;
 	});
-	const cutsUnit = (edit: TextEdit): boolean =>
-		projection.segments.some(
-			(segment) =>
-				segment.kind === 'transformed' &&
-				((segment.from < edit.from && edit.from < segment.to) ||
-					(segment.from < edit.to && edit.to < segment.to))
-		);
 	for (const answer of answers.unify ?? []) {
 		for (const range of answer.ranges) {
 			const body = bodies[range.header];
@@ -107,7 +110,7 @@ function answeredEdits(
 				return refuse('stale-basis', 'These sections changed. Open the link review again.');
 			if (projection.text.slice(range.from, range.to) === answer.text) continue;
 			const narrow = { from: range.from, to: range.to, insert: answer.text };
-			if (!cutsUnit(narrow)) {
+			if (!cutsUnit(projection, narrow)) {
 				changes.push(narrow);
 				continue;
 			}
@@ -251,13 +254,7 @@ export function resolveLinkDecision(
 					insert: source.text
 				};
 				const narrow = narrowEdit(wording.from, wording.text, source.text);
-				const cutsUnit = projection.segments.some(
-					(segment) =>
-						segment.kind === 'transformed' &&
-						((segment.from < narrow.from && narrow.from < segment.to) ||
-							(segment.from < narrow.to && narrow.to < segment.to))
-				);
-				changes.push(cutsUnit ? full : narrow);
+				changes.push(cutsUnit(projection, narrow) ? full : narrow);
 			}
 		}
 		return reconcileEdit(document, projection, {

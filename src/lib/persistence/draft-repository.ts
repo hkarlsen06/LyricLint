@@ -127,7 +127,8 @@ export const textRecoveryTitle = (title: string): string => `${title} (text reco
 
 function createRecord(input: DraftCreateInput): DraftRecord {
 	const timestamp = now();
-	const record: DraftRecord = {
+	return copyDraft({
+		...input,
 		id: input.id ?? randomId(),
 		title: input.title ?? DEFAULT_DRAFT_TITLE,
 		text: input.text ?? '',
@@ -136,43 +137,7 @@ function createRecord(input: DraftCreateInput): DraftRecord {
 		createdAt: input.createdAt ?? timestamp,
 		updatedAt: input.updatedAt ?? timestamp,
 		ruleSetVersion: input.ruleSetVersion ?? ''
-	};
-
-	if (input.geniusUrl !== undefined) {
-		record.geniusUrl = input.geniusUrl;
-	}
-
-	if (input.originalText !== undefined) {
-		record.originalText = input.originalText;
-	}
-
-	if (input.editorSelection !== undefined) {
-		record.editorSelection = input.editorSelection;
-	}
-
-	if (input.lineAnchors !== undefined) {
-		record.lineAnchors = input.lineAnchors;
-	}
-
-	if (input.unclearMarks !== undefined) {
-		record.unclearMarks = input.unclearMarks;
-	}
-
-	if (input.sectionLinks !== undefined) {
-		record.sectionLinks = copySectionLinks(input.sectionLinks);
-	}
-
-	if (input.compareBaseline !== undefined) {
-		record.compareBaseline = copyCompareBaseline(input.compareBaseline);
-	}
-	if (input.writing !== undefined) record.writing = input.writing;
-	if (input.conversion !== undefined) record.conversion = input.conversion;
-	if (input.conversionRecovery !== undefined) record.conversionRecovery = input.conversionRecovery;
-	if (input.originalRecovery !== undefined) record.originalRecovery = input.originalRecovery;
-	if (input.storageGeneration !== undefined) record.storageGeneration = input.storageGeneration;
-	if (input.storageWriteId !== undefined) record.storageWriteId = input.storageWriteId;
-
-	return copyDraft(record);
+	});
 }
 
 function currentDraftMetadata(id: string): AppMetadataRecord {

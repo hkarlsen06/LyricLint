@@ -1,4 +1,10 @@
-import type { Diagnostic, ParsedDocument, StyleSlot } from '#lib/core/types.js';
+import type {
+	Diagnostic,
+	ParsedDocument,
+	StyleSlot,
+	SupportedStyleSpan,
+	VoiceSpan
+} from '#lib/core/types.js';
 import { usedStyleSlots } from './legend-cleanup.js';
 
 /** The section and slot a `performer.inline-mismatch` assignment would write. */
@@ -46,13 +52,10 @@ export function resolveLegendAssignment(
 	if (diagnostic.ruleId !== 'performer.inline-mismatch') {
 		return UNAVAILABLE('not-applicable');
 	}
+	const covers = (span: VoiceSpan): span is SupportedStyleSpan =>
+		!('unsupported' in span) && span.from <= diagnostic.from && diagnostic.to <= span.to;
 	const section = document.sections.find((candidate) =>
-		candidate.lines.some((line) =>
-			line.styleSpans.some(
-				(span) =>
-					!('unsupported' in span) && span.from <= diagnostic.from && diagnostic.to <= span.to
-			)
-		)
+		candidate.lines.some((line) => line.styleSpans.some(covers))
 	);
 	if (!section) {
 		return UNAVAILABLE('not-applicable');
@@ -60,15 +63,8 @@ export function resolveLegendAssignment(
 	if (!section.header) {
 		return UNAVAILABLE('no-header');
 	}
-	const span = section.lines
-		.flatMap((line) => line.styleSpans)
-		.find(
-			(candidate) =>
-				!('unsupported' in candidate) &&
-				candidate.from <= diagnostic.from &&
-				diagnostic.to <= candidate.to
-		);
-	if (!span || 'unsupported' in span || span.slot === 1) {
+	const span = section.lines.flatMap((line) => line.styleSpans).find(covers);
+	if (!span || span.slot === 1) {
 		return UNAVAILABLE('not-applicable');
 	}
 

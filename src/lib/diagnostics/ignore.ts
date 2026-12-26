@@ -184,13 +184,7 @@ const harperWording = /^(?:Did you mean “.+”\?|“.+” (?:may be misspelled
 /** What Harper said about a lowercase name (`monday`) while that was a grammar finding. */
 const harperNameSpelling = /^The canonical dictionary spelling is /u;
 
-function isUnknownVoiceIdentity(value: string): boolean {
-	return (
-		value === 'Unknown italic voice' ||
-		value === 'Unknown bold voice' ||
-		value === 'Unknown bold italic voice'
-	);
-}
+const unknownVoiceNames = new Set(([2, 3, 4] as const).map(unknownVoiceName));
 
 /**
  * Slot styling is presentation, not an unknown voice's identity. A performer
@@ -224,8 +218,8 @@ function identityPartMatches(
 		partIndex === 2 &&
 		saved[0] === 'performer.inline-mismatch' &&
 		current[0] === 'performer.inline-mismatch' &&
-		isUnknownVoiceIdentity(saved[2]) &&
-		isUnknownVoiceIdentity(current[2])
+		unknownVoiceNames.has(saved[2]) &&
+		unknownVoiceNames.has(current[2])
 	);
 }
 

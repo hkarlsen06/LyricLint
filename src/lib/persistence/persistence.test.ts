@@ -540,9 +540,9 @@ describe('autosave and recovery', () => {
 	});
 
 	/*
-	 * Three separate hand-written copiers stand between a draft and the disk:
-	 * `copySnapshot` in the autosave, and `copyDraft` and `createRecord` in the
-	 * repository, and every one of them lists the fields it keeps. A field added
+	 * Two separate hand-written copiers stand between a draft and the disk:
+	 * `copySnapshot` in the autosave and `copyDraft` in the repository, and each
+	 * of them lists the fields it keeps. A field added
 	 * to `DraftRecord` and missed by any of them is dropped in silence: that is how
 	 * `lineAnchors` came to be stripped by the autosave, so a whole synced song was
 	 * gone on reload while every layer above it looked correct.

@@ -46,6 +46,22 @@ export function resolveFactDecision(
 		decisions: [...document.decisions],
 		markers: [...document.markers]
 	};
+	/** Renders the changed document, replacing the whole projection when its text moved. */
+	const reproject = (changed: ConversionDocument): EngineResult<ReconciledDocument> => {
+		const rendered = renderProfile(changed, projection.profile);
+		if (!rendered.ok) return rendered;
+		return {
+			ok: true,
+			value: {
+				document: changed,
+				projection: rendered.value,
+				changes:
+					rendered.value.text === projection.text
+						? []
+						: [{ from: 0, to: projection.text.length, insert: rendered.value.text }]
+			}
+		};
+	};
 	if (action.kind === 'setRecording') {
 		if (
 			action.recordingId !== undefined &&
@@ -309,19 +325,7 @@ export function resolveFactDecision(
 					marker.decisionId === decision.id ? { ...marker, text: markerText } : marker
 				)
 			};
-			const rendered = renderProfile(classified, projection.profile);
-			if (!rendered.ok) return rendered;
-			return {
-				ok: true,
-				value: {
-					document: classified,
-					projection: rendered.value,
-					changes:
-						rendered.value.text === projection.text
-							? []
-							: [{ from: 0, to: projection.text.length, insert: rendered.value.text }]
-				}
-			};
+			return reproject(classified);
 		}
 		const owner = next.owners.find((entry) => entry.from <= after.at && after.at < entry.to);
 		if (!owner) return refuse('invalid-input', 'The interval must have a following lyric section.');
@@ -359,17 +363,5 @@ export function resolveFactDecision(
 		];
 		next.recordingId = facts.currentRecordingId;
 	}
-	const rendered = renderProfile(next, projection.profile);
-	if (!rendered.ok) return rendered;
-	return {
-		ok: true,
-		value: {
-			document: next,
-			projection: rendered.value,
-			changes:
-				rendered.value.text === projection.text
-					? []
-					: [{ from: 0, to: projection.text.length, insert: rendered.value.text }]
-		}
-	};
+	return reproject(next);
 }

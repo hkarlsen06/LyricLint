@@ -6,15 +6,8 @@ import type {
 	TextEdit,
 	TextRange
 } from '#lib/core/types.js';
+import { applyTextEdits } from '#lib/conversion/reconcile.js';
 import { sectionVerseNumberingRule } from '#lib/rules/catalog/section-verse-numbering.js';
-
-function applyEdits(text: string, edits: readonly TextEdit[]): string {
-	let output = text;
-	for (const edit of [...edits].sort((left, right) => right.from - left.from)) {
-		output = `${output.slice(0, edit.from)}${edit.insert}${output.slice(edit.to)}`;
-	}
-	return output;
-}
 
 /** Translate an untouched source range through edits that all land outside it. */
 function translatedRange(range: TextRange, edits: readonly TextEdit[]): TextRange | undefined {
@@ -57,7 +50,10 @@ export function filterProvisionalVerseNumbering(
 		);
 	if (headerEdits.length === 0) return [...diagnostics];
 
-	const repairedText = applyEdits(document.text, headerEdits);
+	const repairedText = applyTextEdits(
+		document.text,
+		[...headerEdits].sort((left, right) => left.from - right.from)
+	);
 	if (repairedText === document.text) return [...diagnostics];
 	const repairedFindings = sectionVerseNumberingRule.check(parseDocument(repairedText), context);
 

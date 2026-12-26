@@ -1,6 +1,6 @@
 import { scanAnnotations } from './annotations.js';
 import { charDiffSegments, type DiffSegment } from './char-diff.js';
-import { INVISIBLE_CHARACTERS } from './invisible-characters.js';
+import { INVISIBLE_CHARACTERS, invisibleCharacterPattern } from './invisible-characters.js';
 import { isSectionHeaderLine } from './parser.js';
 
 /*
@@ -96,11 +96,7 @@ function capitalize(sentence: string): string {
 }
 
 function stripInvisibles(text: string): string {
-	let out = text;
-	for (const character of INVISIBLE_CHARACTERS.keys()) {
-		out = out.split(character).join('');
-	}
-	return out;
+	return text.replace(invisibleCharacterPattern(), '');
 }
 
 /**

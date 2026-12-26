@@ -16,15 +16,11 @@ function request(
 	selectedText: string,
 	styleSlot?: UnknownVoiceRequest['styleSlot']
 ): UnknownVoiceRequest {
-	const from = text.indexOf(selectedText);
-	if (from < 0) {
-		throw new Error(`Selection ${JSON.stringify(selectedText)} not found.`);
-	}
 	const base: UnknownVoiceRequest = {
 		revision: 7,
 		text,
 		document: parseDocument(text),
-		selection: { anchor: from, head: from + selectedText.length }
+		selection: selectionOf(text, selectedText)
 	};
 	return styleSlot === undefined ? base : { ...base, styleSlot };
 }
