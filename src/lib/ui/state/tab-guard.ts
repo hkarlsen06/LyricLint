@@ -50,8 +50,6 @@ interface TabGuardOptions {
 	 * to.
 	 */
 	locks?: LockManager | null;
-	/** Overridable for tests, so one run's locks cannot outlive its test. */
-	name?: string;
 	/**
 	 * Called once, and only where another tab already holds the workbench. This
 	 * is what draws the notice; nothing is called on the ordinary path, so a
@@ -90,7 +88,6 @@ function browserLocks(): LockManager | null {
  * than asking the user to reload.
  */
 export function guardWorkbenchTab(options: TabGuardOptions = {}): TabGuard {
-	const name = options.name ?? WORKBENCH_LOCK_NAME;
 	const locks = options.locks === undefined ? browserLocks() : options.locks;
 
 	if (!locks) return { held: Promise.resolve(), release() {} };
@@ -148,7 +145,7 @@ export function guardWorkbenchTab(options: TabGuardOptions = {}): TabGuard {
 
 	void (async () => {
 		try {
-			const probe = await locks.request(name, { ifAvailable: true }, (lock) =>
+			const probe = await locks.request(WORKBENCH_LOCK_NAME, { ifAvailable: true }, (lock) =>
 				lock ? hold() : HELD_ELSEWHERE
 			);
 			// Anything but the sentinel means this tab was granted the lock and has
@@ -157,7 +154,7 @@ export function guardWorkbenchTab(options: TabGuardOptions = {}): TabGuard {
 
 			options.onWaiting?.();
 			if (released) return;
-			await locks.request(name, { signal: abort?.signal }, () => hold());
+			await locks.request(WORKBENCH_LOCK_NAME, { signal: abort?.signal }, () => hold());
 		} catch {
 			// A refused lock manager is not a reason to keep the workbench off the
 			// screen, so it fails open like a missing one. A guard that has been

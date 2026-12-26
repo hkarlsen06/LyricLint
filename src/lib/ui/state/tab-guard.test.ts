@@ -75,12 +75,12 @@ describe('the workbench tab guard', () => {
 		const { locks, requests } = stubLocks();
 		const onWaiting = vi.fn();
 
-		const guard = guardWorkbenchTab({ locks, name: 'test-lock', onWaiting });
+		const guard = guardWorkbenchTab({ locks, onWaiting });
 		await guard.held;
 
 		// One request, and it is the probe: the ordinary path never blocks on
 		// anything, so a first tab pays no latency for the guard.
-		expect(requests).toEqual([{ name: 'test-lock', ifAvailable: true, aborted: false }]);
+		expect(requests).toEqual([{ name: WORKBENCH_LOCK_NAME, ifAvailable: true, aborted: false }]);
 		expect(onWaiting).not.toHaveBeenCalled();
 		guard.release();
 	});
@@ -93,7 +93,6 @@ describe('the workbench tab guard', () => {
 
 		const guard = guardWorkbenchTab({
 			locks,
-			name: 'test-lock',
 			onWaiting: () => (requestsWhenTold = requests.length)
 		});
 		const held = watch(guard.held);
@@ -125,7 +124,7 @@ describe('the workbench tab guard', () => {
 	it('abandons the wait when the tab is torn down before the lock arrives', async () => {
 		const { locks, requests, grant } = stubLocks({ heldElsewhere: true });
 
-		const guard = guardWorkbenchTab({ locks, name: 'test-lock' });
+		const guard = guardWorkbenchTab({ locks });
 		const held = watch(guard.held);
 		await settle();
 

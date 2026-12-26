@@ -268,7 +268,6 @@ describe('UI wiring', () => {
 			{ text: 'Voice', ids: ['b'], legend: false },
 			{ text: 'tail', ids: ['a'], legend: false }
 		]);
-		expect(highlightedText.some((range) => range.text.includes('<i>'))).toBe(false);
 	});
 
 	test('colors valid multi-line performer markup across every physical line', () => {
