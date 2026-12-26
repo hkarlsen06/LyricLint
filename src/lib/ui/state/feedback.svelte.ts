@@ -17,12 +17,7 @@ export interface ToastMessage {
 /** Informational toasts linger briefly; actionable ones long enough to react. */
 export const INFO_TOAST_DURATION = 2000;
 export const ACTION_TOAST_DURATION = 4000;
-/**
- * Refusals and instructions get longer than a confirmation: a confirmation
- * restates something the user just did, while a refusal is a sentence they
- * have never read. The touch notice already made this argument for itself,
- * and every `report`-style refusal owes the same reading time.
- */
+/** Refusals and instructions stay longer than a confirmation: they are sentences the user has never read. */
 export const NOTICE_TOAST_DURATION = 6000;
 /** Visible-toast cap: the oldest toast collapses first beyond this. */
 export const MAX_VISIBLE_TOASTS = 3;

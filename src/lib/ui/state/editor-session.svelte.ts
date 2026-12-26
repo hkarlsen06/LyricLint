@@ -84,32 +84,6 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 		deps.feedback.announce(announcement);
 	}
 
-	/**
-	 * Say something the user is owed an answer to, where they can see it.
-	 *
-	 * `announce` alone reaches the `sr-only` live region and nothing else, which
-	 * is right for the running commentary on things that visibly happened: a
-	 * draft opened, a marker inserted, a document replaced. It is wrong for the
-	 * three refusals below, because each is the toolbar's one contrast action
-	 * declining to do the thing it is labelled with, and two of them are an
-	 * *instruction*: the press did not finish the job and the user has to. Left
-	 * to the live region they were a pixel-identical screen. The caret moves
-	 * into an empty editor whose active-line wash was already drawn, so a sighted
-	 * user got no answer at all.
-	 *
-	 * `announce` beside `addToast` rather than the toast alone: the toast region
-	 * is not a live region, so dropping the announcement would trade one
-	 * audience for the other.
-	 *
-	 * The notice duration rather than the confirmation one: a confirmation
-	 * restates something the user just did and can be read in a glance, while
-	 * every sentence below is one they have never seen and two of them are an
-	 * instruction they have to carry out.
-	 */
-	function report(message: string): void {
-		deps.feedback.report(message);
-	}
-
 	return {
 		get editor() {
 			return editor;
@@ -166,7 +140,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				);
 				return true;
 			} catch {
-				report('Copy failed. Check browser clipboard permission and try again.');
+				deps.feedback.report('Copy failed. Check browser clipboard permission and try again.');
 				return false;
 			}
 		},
@@ -184,18 +158,12 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 					snapshot.conversion !== conversion
 				)
 					return false;
-				// Still not a failure worth reporting as one: every browser that
-				// refuses a programmatic read pastes from the keyboard, so the caret
-				// goes where that keystroke lands rather than a permission being
-				// explained. What changed is that the hand-off is *drawn*. Moving the
-				// caret is the whole of what this path does on screen, and into an
-				// empty document, whose active line is washed either way, that is a
-				// blinking hairline nobody can be expected to read as an answer.
-				//
-				// A touch screen has no shortcut to press, so there it names the
-				// gesture that opens the system's own Paste.
+				// Every browser that refuses a programmatic read still pastes from the
+				// keyboard, so focus goes there. The caret move alone is invisible in an
+				// empty document, so it is also reported. A touch screen has no
+				// shortcut, so the message names the system Paste gesture.
 				editor.focus();
-				report(
+				deps.feedback.report(
 					globalThis.matchMedia?.('(pointer: coarse)').matches
 						? 'Touch and hold the lyrics, then choose Paste.'
 						: 'Press the paste shortcut to paste into the editor.'
@@ -206,7 +174,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				return false;
 			if (text.trim().length === 0) {
 				editor.focus();
-				report('The clipboard has no text to paste.');
+				deps.feedback.report('The clipboard has no text to paste.');
 				return false;
 			}
 			// No `focus()` here, unlike the two refusals above, which hand the
@@ -241,7 +209,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 				// An aimed press that declines has to say so where the press can see
 				// it: the live region alone leaves a sighted user looking at a button
 				// that did nothing.
-				report('Place the cursor in a lyric section before inserting a header.');
+				deps.feedback.report('Place the cursor in a lyric section before inserting a header.');
 			}
 		},
 		get searchOpen() {
@@ -257,7 +225,7 @@ export function createEditorSession(deps: EditorSessionDependencies): EditorSess
 			} else {
 				// Same as `insertSection`: a refusal that only announces reads as a
 				// dead button to everyone who cannot hear the live region.
-				report('Find and replace is not ready yet.');
+				deps.feedback.report('Find and replace is not ready yet.');
 			}
 		},
 		noteSearchOpen(open) {

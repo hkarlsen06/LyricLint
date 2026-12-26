@@ -113,28 +113,13 @@ interface DraftStoreDependencies {
 	now: () => string;
 	bindings: DraftStoreBindings;
 	/**
-	 * Whether this draft has audio attached, and therefore something to recover
-	 * even with no words in it.
-	 *
-	 * "An empty document is not a draft" is right about text and wrong about a
-	 * song: choosing what a draft is transcribed *from* is deliberate work, and
-	 * without this it was thrown away on reload: the media record kept pointing
-	 * at a transient id that no draft would ever carry again.
+	 * Whether this draft has audio attached. A wordless draft with audio is kept,
+	 * or the media record would point at a transient id no draft ever carries.
 	 */
 	hasAttachment?: () => boolean;
 	/**
-	 * The set-aside diagnostics, for the one thing this store does that the
-	 * repository cannot report: dropping a draft's record.
-	 *
-	 * `delete` clears the draft's ignore rows inside its own transaction, while
-	 * the store answers from an in-memory mirror hydrated once at boot, so
-	 * without this, a draft emptied out (or deleted) goes on reporting ignores
-	 * for the rest of the session that a reload will not find. Only `clearDraft`
-	 * is asked for: every other ignore operation belongs to the panel.
-	 *
-	 * Optional, and it is the composing controller that holds the store: a
-	 * controller that does not pass it leaves the mirror answering for a record
-	 * that is gone until the next reload.
+	 * `delete` clears a draft's ignore rows, but this store answers from a mirror
+	 * hydrated once at boot, so it must be told or it reports them until reload.
 	 */
 	ignoreStore?: Pick<DraftIgnoreStore, 'clearDraft' | 'reloadDraft'>;
 	/** Capture the outgoing playhead before draining its guarded save. */
@@ -232,13 +217,11 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 	const initialWriting =
 		deps.initialDraft.writing ?? legacyWriting(deps.initialDraft.conversion?.profile);
 	let writing = $state<DraftWriting>(
-		initialWriting.phase === 'writing' && initialWriting.export
-			? withExportBase(initialWriting, {
-					...deps.initialDraft,
-					text: deps.bindings.snapshot.text,
-					conversion: deps.bindings.snapshot.conversion
-				})
-			: initialWriting
+		withExportBase(initialWriting, {
+			...deps.initialDraft,
+			text: deps.bindings.snapshot.text,
+			conversion: deps.bindings.snapshot.conversion
+		})
 	);
 	let creationProfile: ProfileId = 'genius';
 	let choseProfile = $state(false);
@@ -282,20 +265,6 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 
 	const feedback = deps.feedback;
 	const bindings = deps.bindings;
-
-	/**
-	 * A refused draft operation draws a toast *and* announces. The toast region
-	 * is not a live region and the live region draws nothing, so either alone
-	 * loses an audience, the same split `report` makes in the editor session.
-	 * Successes keep announcing only: the change on screen is the confirmation.
-	 */
-	function reportFailure(message: string): void {
-		feedback.announce(message);
-		// A refusal is a sentence the user has never read, and the instruction in
-		// this one is what they have to act on, and the confirmation timer is sized
-		// for restating something they just did.
-		feedback.addToast({ message, duration: NOTICE_TOAST_DURATION });
-	}
 
 	function draftFromSnapshot(currentSnapshot = bindings.snapshot): DraftRecord {
 		if (
@@ -341,47 +310,18 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 	}
 
 	/**
-	 * Take a save status, and re-read the drafts list whenever a save has landed.
-	 *
-	 * **A landed save is what puts a draft in the list.** The list was otherwise
-	 * read once at boot and then only by the operations that change it, so a
-	 * draft's *first* save, the one that creates its record, left `drafts` at
-	 * the empty value it booted with, and the menu went on saying "No saved
-	 * 'scribes yet. This one will appear after its first local save" over a
-	 * record already on disk, for the rest of the session. That is the only
-	 * question that menu exists to answer, and the toolbar deliberately draws
-	 * nothing while saving is going well, so it was the only answer on screen and
-	 * it was the wrong one.
-	 *
-	 * **Every landed save, not only the first.** The row carries the draft's own
-	 * `updatedAt` and the list is ordered by it, so a list re-read once would go
-	 * on reporting `Yesterday` under a draft being typed into now, the same lie
-	 * with a smaller radius.
-	 *
-	 * `sawPendingSave` is what keeps that to one read per save rather than one
-	 * per report: a settle is heard twice, once from this store's own poll and
-	 * once from the autosave controller's `onStatusChange`, which the page wires
-	 * to `setSaveStatus`. A status that has not passed through a pending state
-	 * since the last read has nothing new to show.
-	 *
-	 * A failed read is silent. The list simply stays as it was, and a message
-	 * about a menu nobody has opened is noise.
-	 *
-	 * **A failure is not silent, wherever it came from.** A save that stops
-	 * landing in the background reached exactly one surface, a 13px readout in
-	 * the toolbar, which is not a live region, so persistence could stop with no
-	 * warning at all to a screen reader and nearly none to anyone else. It is
-	 * reported on the way *into* the state rather than on every report of it: the
-	 * status is re-read by this store's own 250ms poll and again by the autosave
-	 * controller, and the same sentence four times a second is the failure wearing
-	 * a different hat. `failure` is the exception, and it is for an aimed press
-	 * whose own refusal is worth saying whether or not the status moved.
+	 * Take a save status. Every landed save re-reads the drafts list, since rows
+	 * are ordered by `updatedAt`; `sawPendingSave` keeps that to one read, as a
+	 * settle is heard from both the poll and `onStatusChange`. A failed read is
+	 * silent. A save failure is reported on entry into `failed` (the toolbar
+	 * readout is not a live region, and the poll would repeat it), or whenever
+	 * `failure` is given for an aimed press.
 	 */
 	function noteSaveStatus(status: AutosaveStatus, failure?: string): void {
 		const wasFailed = saveStatus === 'failed';
 		saveStatus = status;
 		if (status === 'failed' && (failure !== undefined || !wasFailed)) {
-			reportFailure(failure ?? saveFailedMessage);
+			feedback.report(failure ?? saveFailedMessage);
 		}
 		if (status === 'scheduled' || status === 'saving') {
 			sawPendingSave = true;
@@ -541,7 +481,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 			creationProfile = profile;
 			void deps.repository
 				.setPreference(CREATION_PROFILE_PREFERENCE, profile)
-				.catch(() => reportFailure('The new draft format could not be remembered.'));
+				.catch(() => feedback.report('The new draft format could not be remembered.'));
 		},
 		setExport(text, base) {
 			draftFromSnapshot();
@@ -566,7 +506,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 		setGeniusUrl(value) {
 			const normalized = normalizeGeniusUrl(value);
 			if (value.trim() && normalized === undefined) {
-				reportFailure('Enter a Genius page link, such as https://genius.com/Artist-song-lyrics.');
+				feedback.report('Enter a Genius page link, such as https://genius.com/Artist-song-lyrics.');
 				return false;
 			}
 			geniusUrl = normalized;
@@ -701,7 +641,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					await store.refreshDrafts();
 					feedback.announce(`Opened ${draft.title}.`);
 				} catch {
-					reportFailure("That 'scribe could not be opened.");
+					feedback.report("That 'scribe could not be opened.");
 				}
 			});
 		},
@@ -721,7 +661,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					if (deps.autosave.status() === 'failed') throw new Error('Unsaved draft title');
 				} else await deps.repository.rename(id, trimmed);
 			} catch {
-				reportFailure("'Scribe title could not be saved locally.");
+				feedback.report("'Scribe title could not be saved locally.");
 				return;
 			}
 			await store.refreshDrafts();
@@ -738,11 +678,11 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 				await store.openDraft(duplicate.id);
 				if (draftId === duplicate.id) feedback.announce(`Opened ${duplicate.title}.`);
 				else
-					reportFailure(
+					feedback.report(
 						"The copy was saved but could not be opened. Choose it from saved 'scribes."
 					);
 			} catch {
-				reportFailure("The 'scribe could not be duplicated.");
+				feedback.report("The 'scribe could not be duplicated.");
 			}
 		},
 		async exportDraft(id = draftId) {
@@ -753,7 +693,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 				draft = undefined;
 			}
 			if (!draft) {
-				reportFailure("That 'scribe could not be exported.");
+				feedback.report("That 'scribe could not be exported.");
 				return;
 			}
 			deps.exportText(draft.text, safeFilename(draft.title));
@@ -794,7 +734,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					feedback.announce(`Deleted ${deleted?.title ?? "'scribe"}.`);
 				} catch {
 					if (!committed) canceled?.restore();
-					reportFailure("The 'scribe could not be deleted.");
+					feedback.report("The 'scribe could not be deleted.");
 				} finally {
 					if (committed) {
 						if (id === draftId) {
@@ -824,7 +764,7 @@ export function createDraftStore(deps: DraftStoreDependencies): DraftStore {
 					return true;
 				} catch {
 					if (!committed) canceled?.restore();
-					reportFailure("Local 'scribes could not be deleted.");
+					feedback.report("Local 'scribes could not be deleted.");
 					return false;
 				} finally {
 					if (committed) canceled?.discard();
