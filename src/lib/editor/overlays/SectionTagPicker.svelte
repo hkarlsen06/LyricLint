@@ -90,7 +90,7 @@
 </script>
 
 <div
-	class="picker"
+	class="picker picker-surface"
 	class:anchored={anchor}
 	style={position}
 	role="dialog"
@@ -156,15 +156,6 @@
 		z-index: calc(var(--layer-picker) + 1);
 		width: var(--ll-card-width);
 		padding: var(--space-2);
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-		font-family: var(--font-ui);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		line-height: var(--line-height-tight);
 	}
 
 	.anchored {

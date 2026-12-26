@@ -6,6 +6,7 @@ import '#lib/ui/styles/global.css';
 import type { LanguagePack } from '#lib/core/types.js';
 import { englishLanguagePack } from '#lib/languages/en.js';
 import SectionPicker from './SectionPicker.svelte';
+import { outside, removeOutside } from './dismissal-test-utils.js';
 
 const languagePack: LanguagePack = {
 	tag: 'en',
@@ -16,23 +17,7 @@ const languagePack: LanguagePack = {
 	reviewed: true
 };
 
-/** Something to press that is unmistakably not part of the picker. */
-function outside(): HTMLButtonElement {
-	const button = document.createElement('button');
-	button.type = 'button';
-	button.textContent = 'Elsewhere';
-	button.dataset.outside = '';
-	// Pinned to a corner so the picker cannot sit under the pointer instead.
-	button.style.cssText = 'position: fixed; right: 0; bottom: 0; z-index: 100;';
-	document.body.append(button);
-	return button;
-}
-
-afterEach(() => {
-	for (const node of document.querySelectorAll('[data-outside]')) {
-		node.remove();
-	}
-});
+afterEach(removeOutside);
 
 describe('SectionPicker dismissal', () => {
 	it('cancels on a press outside, without pulling focus back to the editor', async () => {

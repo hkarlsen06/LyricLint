@@ -1,6 +1,19 @@
-/* Floating surfaces kept as shared vocabulary: the toast, the full-window error
-   page (drawn by `+error.svelte` and the workbench's `<noscript>`), and the
-   control tooltip. */
+/* Floating surfaces kept as shared vocabulary: the editor pickers, the toast,
+   the full-window error page (drawn by `+error.svelte` and the workbench's
+   `<noscript>`), and the control tooltip. */
+
+/* The floating card of the editor's performer and section pickers. */
+.picker-surface {
+	border: 0;
+	border-radius: var(--radius-overlay);
+	background: var(--color-overlay);
+	color: var(--color-text);
+	box-shadow: var(--shadow-overlay);
+	font-family: var(--font-ui);
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-medium);
+	line-height: var(--line-height-tight);
+}
 
 .toast {
 	position: relative;

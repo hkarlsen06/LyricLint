@@ -7,6 +7,7 @@ import type { ComponentProps } from 'svelte';
 import '#lib/ui/styles/global.css';
 import type { PerformerRecord } from '#lib/core/types.js';
 import PerformerPicker from './PerformerPicker.svelte';
+import { outside, removeOutside } from './dismissal-test-utils.js';
 
 /** Long names, as in a real roster, so the row runs out of room. */
 function crowdedRoster(): PerformerRecord[] {
@@ -210,23 +211,7 @@ describe('PerformerPicker layout', () => {
 });
 
 describe('PerformerPicker dismissal', () => {
-	/** Something to press that is unmistakably not part of the picker. */
-	function outside(): HTMLButtonElement {
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.textContent = 'Elsewhere';
-		button.dataset.outside = '';
-		// Pinned to a corner so the picker cannot sit under the pointer instead.
-		button.style.cssText = 'position: fixed; right: 0; bottom: 0; z-index: 100;';
-		document.body.append(button);
-		return button;
-	}
-
-	afterEach(() => {
-		for (const node of document.querySelectorAll('[data-outside]')) {
-			node.remove();
-		}
-	});
+	afterEach(removeOutside);
 
 	it('cancels on a press outside, without pulling focus back to the editor', async () => {
 		const onCancel = vi.fn();

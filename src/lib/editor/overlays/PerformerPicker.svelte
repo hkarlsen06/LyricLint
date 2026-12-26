@@ -364,47 +364,47 @@
 
 	// Applying is what closes this card, so by the time the `finally` runs the
 	// component is usually destroyed, and a prop read there is a read of a
-	// derived belonging to a torn-down effect. The hand-off is therefore decided
-	// and held *before* the await, while there is still a component to ask.
+	// derived belonging to a torn-down effect. The hand-off is therefore passed
+	// in, decided and held *before* the await, while there is a component to ask.
+	async function handOff(
+		act: () => void | Promise<void>,
+		restore: (() => void) | undefined
+	): Promise<void> {
+		try {
+			await act();
+		} finally {
+			await tick();
+			restore?.();
+		}
+	}
+
 	async function apply(): Promise<void> {
 		if (!canApply) {
 			return;
 		}
-		const restoreFocus = returnFocusOnApply ? returnFocus : undefined;
-		try {
-			await (linked ? onApply([...selectedIds], { onlyHere }) : onApply([...selectedIds]));
-		} finally {
-			await tick();
-			restoreFocus?.();
-		}
+		await handOff(
+			() => (linked ? onApply([...selectedIds], { onlyHere }) : onApply([...selectedIds])),
+			returnFocusOnApply ? returnFocus : undefined
+		);
 	}
 
 	// The whole section in one press. It closes the card, so it hands the focus
 	// back exactly as a final Apply does, whatever `returnFocusOnApply` says
 	// about the `Next` beside it.
 	async function applyWhole(): Promise<void> {
-		if (!onApplyWhole || selectedIds.length === 0) {
+		const applyToSection = onApplyWhole;
+		if (!applyToSection || selectedIds.length === 0) {
 			return;
 		}
-		const restoreFocus = returnFocus;
-		try {
-			await (linked
-				? onApplyWhole([...selectedIds], { onlyHere })
-				: onApplyWhole([...selectedIds]));
-		} finally {
-			await tick();
-			restoreFocus();
-		}
+		await handOff(
+			() =>
+				linked ? applyToSection([...selectedIds], { onlyHere }) : applyToSection([...selectedIds]),
+			returnFocus
+		);
 	}
 
 	async function cancel(): Promise<void> {
-		const restoreFocus = returnFocus;
-		try {
-			onCancel();
-		} finally {
-			await tick();
-			restoreFocus();
-		}
+		await handOff(onCancel, returnFocus);
 	}
 
 	/**
@@ -414,16 +414,14 @@
 	 * selection state to accumulate and nothing for Apply to add.
 	 */
 	async function assignUnknown(styleSlot?: StyleSlot): Promise<void> {
-		if (!onAssignUnknown) {
+		const assign = onAssignUnknown;
+		if (!assign) {
 			return;
 		}
-		const restoreFocus = returnFocusOnApply ? returnFocus : undefined;
-		try {
-			await (linked ? onAssignUnknown(styleSlot, { onlyHere }) : onAssignUnknown(styleSlot));
-		} finally {
-			await tick();
-			restoreFocus?.();
-		}
+		await handOff(
+			() => (linked ? assign(styleSlot, { onlyHere }) : assign(styleSlot)),
+			returnFocusOnApply ? returnFocus : undefined
+		);
 	}
 
 	async function beginAdd(): Promise<void> {
@@ -620,7 +618,7 @@
 	<div
 		bind:this={root}
 		{@attach measurePlacement}
-		class="picker"
+		class="picker picker-surface"
 		class:show-focus={keyboardNavigated}
 		role="dialog"
 		tabindex="-1"
@@ -850,15 +848,6 @@
 		gap: var(--space-2);
 		align-items: center;
 		padding: var(--space-3);
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-		font-family: var(--font-ui);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		line-height: var(--line-height-tight);
 	}
 
 	/* The prompt is the card's own question, not a caption on it: it takes the

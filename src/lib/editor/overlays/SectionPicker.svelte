@@ -170,7 +170,7 @@
 <!-- Pressing outside abandons the header the same way Cancel does, minus the
      focus handoff: the press has already chosen where the user is working next. -->
 <div
-	class="picker"
+	class="picker picker-surface"
 	class:anchored={anchor}
 	style={position}
 	role="dialog"
@@ -220,15 +220,6 @@
 		z-index: calc(var(--layer-picker) + 1);
 		width: var(--ll-card-width);
 		padding: var(--space-3);
-		border: 0;
-		border-radius: var(--radius-overlay);
-		background: var(--color-overlay);
-		color: var(--color-text);
-		box-shadow: var(--shadow-overlay);
-		font-family: var(--font-ui);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		line-height: var(--line-height-tight);
 	}
 
 	/* `--ll-anchor-space` is the room on the side the card landed on. The card is

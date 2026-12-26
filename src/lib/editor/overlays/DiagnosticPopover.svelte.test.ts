@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-svelte';
 import '#lib/ui/styles/global.css';
 import type { Diagnostic } from '#lib/core/types.js';
 import DiagnosticPopover from './DiagnosticPopover.svelte';
+import { outside, removeOutside } from './dismissal-test-utils.js';
 import { bindTransportShortcuts } from '#lib/ui/state/media-shortcuts.js';
 
 function fixableDiagnostic(): Diagnostic {
@@ -153,23 +154,7 @@ describe('DiagnosticPopover button tiers', () => {
 });
 
 describe('DiagnosticPopover dismissal', () => {
-	/** Something to press that is unmistakably not part of the card. */
-	function outside(): HTMLButtonElement {
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.textContent = 'Elsewhere';
-		button.dataset.outside = '';
-		// Pinned to a corner so the card cannot sit under the pointer instead.
-		button.style.cssText = 'position: fixed; right: 0; bottom: 0; z-index: 100;';
-		document.body.append(button);
-		return button;
-	}
-
-	afterEach(() => {
-		for (const node of document.querySelectorAll('[data-outside]')) {
-			node.remove();
-		}
-	});
+	afterEach(removeOutside);
 
 	it('closes a hovered card on Escape while another control keeps focus', async () => {
 		const trigger = outside();

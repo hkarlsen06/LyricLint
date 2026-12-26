@@ -2,14 +2,10 @@
 import { discoverLink, linkStanzas } from '#lib/conversion/link-discovery.js';
 import { canRenderSection, canRetainSectionHeader } from '#lib/conversion/section-placement.js';
 import { PHONE_LAYOUT_QUERY } from '#lib/interaction/phone-layout.js';
-import { releaseControlHint, showControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
+import { releaseControlHint } from '#lib/ui/state/control-tooltip.svelte.js';
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
-import LinkIcon from 'phosphor-svelte/lib/LinkIcon';
-import LinkBreakIcon from 'phosphor-svelte/lib/LinkBreakIcon';
-import PenIcon from 'phosphor-svelte/lib/PenIcon';
-import PencilLineIcon from 'phosphor-svelte/lib/PencilLineIcon';
-import { mount, unmount } from 'svelte';
+import { unmount } from 'svelte';
 import type { SectionLinkOrigin } from '../contracts.js';
 import type { ConversionState } from './conversion-effects.js';
 import { conversionForState } from './conversion-state.js';
@@ -20,7 +16,13 @@ import {
 } from './editor-state.js';
 import { pressed } from './widget-press.js';
 import { conversionSectionLocal, toggleConversionSectionLocal } from './conversion-scope.js';
-import { renderLinkScope, type SectionLinkScope } from './section-link-marker.js';
+import {
+	hinted,
+	mountLinkScopeIcons,
+	renderLinkScope,
+	sameScope,
+	type SectionLinkScope
+} from './section-link-marker.js';
 import { sectionLinkScope } from './section-links.js';
 
 interface BoundarySection {
@@ -34,18 +36,6 @@ interface BoundarySection {
 	link?: 'linked' | 'available';
 	/** Where the next key lands, on the rule of the linked section holding the caret. */
 	scope?: SectionLinkScope;
-}
-
-function sameScope(left: SectionLinkScope | undefined, right: SectionLinkScope | undefined) {
-	return (
-		left?.label === right?.label &&
-		left?.detail === right?.detail &&
-		(left?.keys?.length ?? 0) === (right?.keys?.length ?? 0) &&
-		(left?.keys ?? []).every(
-			(key, index) =>
-				key.key === right?.keys?.[index]?.key && key.reach === right.keys[index]?.reach
-		)
-	);
 }
 
 interface RowState {
@@ -89,27 +79,6 @@ let phone: MediaQueryList | undefined;
 /** The layout whose bar over the lyrics states a linked section's scope. */
 function phoneLayout(): MediaQueryList {
 	return (phone ??= window.matchMedia(PHONE_LAYOUT_QUERY));
-}
-
-function hinted(control: HTMLElement, label: () => string): () => void {
-	const show = () =>
-		showControlHint(control, {
-			label: label(),
-			// The first lyric is right under the rule.
-			side: 'above'
-		});
-	const release = () => releaseControlHint(control);
-	control.addEventListener('pointerenter', show);
-	control.addEventListener('pointerleave', release);
-	// Focus handed back by a closing dialog asked for no name.
-	control.addEventListener('focus', () => {
-		if (control.matches(':focus-visible')) show();
-	});
-	control.addEventListener('blur', release);
-	control.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape') release();
-	});
-	return release;
 }
 
 /**
@@ -215,24 +184,7 @@ class SectionBoundaryWidget extends WidgetType {
 		mode.type = 'button';
 		mode.className = 'icon-button button--quiet ll-conversion-link__mode';
 		mode.setAttribute('aria-label', 'Edit this section only');
-		const icons = [
-			mount(LinkIcon, {
-				target: open,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
-			}),
-			mount(LinkBreakIcon, {
-				target: open,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
-			}),
-			mount(PenIcon, {
-				target: mode,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
-			}),
-			mount(PencilLineIcon, {
-				target: mode,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
-			})
-		];
+		const icons = mountLinkScopeIcons(open, mode);
 		const status = document.createElement('span');
 		status.className = 'll-conversion-link__status';
 		status.setAttribute('aria-hidden', 'true');

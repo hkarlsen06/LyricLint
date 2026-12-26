@@ -741,28 +741,16 @@ export const lintDecorationTheme = EditorView.baseTheme({
 	'.cm-line:has(.ll-diagnostic-blank-line) .ll-fix-preview-blank-line': {
 		display: 'none'
 	},
-	'.ll-diagnostic-blank-line-error': {
+	'.ll-diagnostic-error, .ll-diagnostic-blank-line-error': {
 		textDecorationColor: 'var(--color-danger)'
 	},
-	'.ll-diagnostic-blank-line-warning': {
+	'.ll-diagnostic-warning, .ll-diagnostic-blank-line-warning': {
 		textDecorationColor: 'var(--color-warning)'
 	},
-	'.ll-diagnostic-blank-line-suggestion': {
+	'.ll-diagnostic-suggestion, .ll-diagnostic-blank-line-suggestion': {
 		textDecorationColor: 'var(--color-suggestion)'
 	},
-	'.ll-diagnostic-blank-line-manual-review': {
-		textDecorationColor: 'var(--color-manual)'
-	},
-	'.ll-diagnostic-error': {
-		textDecorationColor: 'var(--color-danger)'
-	},
-	'.ll-diagnostic-warning': {
-		textDecorationColor: 'var(--color-warning)'
-	},
-	'.ll-diagnostic-suggestion': {
-		textDecorationColor: 'var(--color-suggestion)'
-	},
-	'.ll-diagnostic-manual-review': {
+	'.ll-diagnostic-manual-review, .ll-diagnostic-blank-line-manual-review': {
 		textDecorationColor: 'var(--color-manual)'
 	},
 	// Position marker: a small caret sits under the offending character so the

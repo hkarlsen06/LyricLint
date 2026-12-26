@@ -36,6 +36,7 @@ import type {
 	TextRange
 } from '#lib/core/types.js';
 import { alignBodies, holeContaining, translateSpan } from '#lib/core/link-shape.js';
+import { applyTextEdits } from '#lib/conversion/reconcile.js';
 import { narrowEdit } from '#lib/performers/transform.js';
 import {
 	alignPassages,
@@ -979,17 +980,6 @@ function groupShape(
 	return members;
 }
 
-function applyTextEdits(text: string, edits: readonly TextEdit[]): string {
-	let cursor = 0;
-	let output = '';
-	for (const edit of edits) {
-		output += text.slice(cursor, edit.from);
-		output += edit.insert;
-		cursor = edit.to;
-	}
-	return output + text.slice(cursor);
-}
-
 /** Make one peer header carry the source header's exact performer legend. */
 function mirroredLegendEdit(
 	text: string,
@@ -1219,10 +1209,9 @@ export function expandLinkedPerformerEdit(
 	const reached: number[] = [];
 	let skippedPeer = false;
 	for (const peer of members.slice(1)) {
-		const peerHeader = parsed.sections.find(
-			(section) => section.header?.from === peer.header
-		)?.header;
-		if (!peerHeader) continue;
+		const peerSection = parsed.sections.find((section) => section.header?.from === peer.header);
+		const peerHeader = peerSection?.header;
+		if (!peerSection || !peerHeader) continue;
 		// A peer is carried only whole: its legend already said what the source's
 		// did, every body edit lands in it, and the new legend gives its own
 		// unshared words to the singer they already had (or, if unnamed, to one
@@ -1232,10 +1221,8 @@ export function expandLinkedPerformerEdit(
 		const peerTargets = targetsByEdit.map((targets) =>
 			targets.find((target) => target.header === peer.header)
 		);
-		const peerSection = parsed.sections.find((section) => section.header === peerHeader);
 		const reassigned =
 			legendChanged &&
-			peerSection !== undefined &&
 			[...unsharedSungSlots(peerSection, passages)].some((slot) => {
 				const before = nameInSlot(sourceHeader, slot);
 				const after = nameInSlot(changedSourceHeader, slot);

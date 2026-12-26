@@ -1086,6 +1086,11 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 			value.adjusting !== undefined && transaction.docChanged
 				? transaction.changes.mapPos(value.adjusting)
 				: value.adjusting;
+		const adjustingWhileTimed = (): number | undefined =>
+			adjusting !== undefined &&
+			anchorOnLine(transaction.state, anchors, Math.min(adjusting, transaction.state.doc.length))
+				? adjusting
+				: undefined;
 		for (const effect of transaction.effects) {
 			if (effect.is(setLineAnchorsEffect)) {
 				anchors = anchorsFromLines(transaction.state, effect.value);
@@ -1104,15 +1109,8 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 				if (setArrives(transaction)) {
 					derived = RangeSet.empty;
 					adjusting = undefined;
-				} else if (
-					adjusting !== undefined &&
-					!anchorOnLine(
-						transaction.state,
-						anchors,
-						Math.min(adjusting, transaction.state.doc.length)
-					)
-				) {
-					adjusting = undefined;
+				} else {
+					adjusting = adjustingWhileTimed();
 				}
 			} else if (effect.is(markDerivedAnchorsEffect)) {
 				for (const mark of effect.value) {
@@ -1150,16 +1148,7 @@ export const lineAnchorField = StateField.define<LineAnchorState>({
 				// The pair is a question about one time. It stays open through an
 				// undone nudge, whose line is still timed, and closes when the step
 				// taken back was the stamp itself.
-				if (
-					adjusting !== undefined &&
-					!anchorOnLine(
-						transaction.state,
-						anchors,
-						Math.min(adjusting, transaction.state.doc.length)
-					)
-				) {
-					adjusting = undefined;
-				}
+				adjusting = adjustingWhileTimed();
 			} else if (effect.is(setPlayheadEffect)) {
 				playhead = effect.value;
 			} else if (effect.is(setPlayingEffect)) {
@@ -1844,9 +1833,7 @@ export function lineAnchors(options: LineAnchorOptions): Extension {
 					found?.time,
 					found !== undefined && currentLineStart(view.state) === line.from,
 					found !== undefined && adjustingLineStart(view.state) === line.from,
-					found !== undefined &&
-						field.derived.size > 0 &&
-						anchorOnLine(view.state, field.derived, line.from)?.time === found.time
+					anchorDerivedAt(view.state, line.from)
 				);
 			},
 			// The playhead arrives several times a second and almost never crosses an

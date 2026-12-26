@@ -35,6 +35,17 @@ function sameKeys(
 	);
 }
 
+export function sameScope(
+	left: SectionLinkScope | undefined,
+	right: SectionLinkScope | undefined
+): boolean {
+	return (
+		left?.label === right?.label &&
+		left?.detail === right?.detail &&
+		sameKeys(left?.keys, right?.keys)
+	);
+}
+
 /**
  * Write a scope readout into `status`: the label, then each key that lands
  * somewhere else. One owner, for the header's label and the strip pinned over
@@ -57,6 +68,50 @@ export function renderLinkScope(
 		return item;
 	});
 	status.replaceChildren(...(label ? [text, ...keys] : []));
+}
+
+/** Name a lyric control in the shared hint box, and hand back its release. */
+export function hinted(control: HTMLElement, label: () => string): () => void {
+	const show = () =>
+		showControlHint(control, {
+			label: label(),
+			// The first lyric is right under the header or the rule.
+			side: 'above'
+		});
+	const release = () => releaseControlHint(control);
+	control.addEventListener('pointerenter', show);
+	control.addEventListener('pointerleave', release);
+	// Focus handed back by a closing dialog asked for no name.
+	control.addEventListener('focus', () => {
+		if (control.matches(':focus-visible')) show();
+	});
+	control.addEventListener('blur', release);
+	control.addEventListener('keydown', (event) => {
+		if (event.key === 'Escape') release();
+	});
+	return release;
+}
+
+/** The two glyph pairs of a section's link controls; CSS shows one of each. */
+export function mountLinkScopeIcons(link: HTMLElement, mode: HTMLElement) {
+	return [
+		mount(LinkIcon, {
+			target: link,
+			props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
+		}),
+		mount(LinkBreakIcon, {
+			target: link,
+			props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
+		}),
+		mount(PenIcon, {
+			target: mode,
+			props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
+		}),
+		mount(PencilLineIcon, {
+			target: mode,
+			props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
+		})
+	];
 }
 
 interface MarkerState {
@@ -85,9 +140,7 @@ export class SectionLinkMarker extends WidgetType {
 			other.headerFrom === this.headerFrom &&
 			other.local === this.local &&
 			other.toggle === this.toggle &&
-			other.scope?.label === this.scope?.label &&
-			other.scope?.detail === this.scope?.detail &&
-			sameKeys(other.scope?.keys, this.scope?.keys)
+			sameScope(other.scope, this.scope)
 		);
 	}
 
@@ -151,24 +204,7 @@ export class SectionLinkMarker extends WidgetType {
 		mode.type = 'button';
 		mode.className = 'll-section-local-toggle';
 		mode.setAttribute('aria-label', 'Edit this section only');
-		const icons = [
-			mount(LinkIcon, {
-				target: link,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
-			}),
-			mount(LinkBreakIcon, {
-				target: link,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
-			}),
-			mount(PenIcon, {
-				target: mode,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-shared-icon' }
-			}),
-			mount(PencilLineIcon, {
-				target: mode,
-				props: { weight: 'bold', 'aria-hidden': true, class: 'll-local-icon' }
-			})
-		];
+		const icons = mountLinkScopeIcons(link, mode);
 		const status = document.createElement('span');
 		status.className = 'll-section-link-status';
 		status.setAttribute('aria-hidden', 'true');
@@ -191,25 +227,8 @@ export class SectionLinkMarker extends WidgetType {
 			if (line) current.observer.observe(line);
 			current.widget.measure(marker, view);
 		});
-		for (const control of [link, mode]) {
-			const showHint = () =>
-				showControlHint(control, {
-					label: control === link ? 'Manage linking' : current.widget.modeDescription(),
-					// The first lyric is right under the header.
-					side: 'above'
-				});
-			const releaseHint = () => releaseControlHint(control);
-			control.addEventListener('pointerenter', showHint);
-			control.addEventListener('pointerleave', releaseHint);
-			// Focus handed back by a closing dialog asked for no name.
-			control.addEventListener('focus', () => {
-				if (control.matches(':focus-visible')) showHint();
-			});
-			control.addEventListener('blur', releaseHint);
-			control.addEventListener('keydown', (event) => {
-				if (event.key === 'Escape') releaseHint();
-			});
-		}
+		hinted(link, () => 'Manage linking');
+		hinted(mode, () => current.widget.modeDescription());
 		const open = () => {
 			releaseControlHint(link);
 			const line = view.state.doc.lineAt(
