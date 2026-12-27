@@ -1694,15 +1694,17 @@ export const lyricSyncTheme = EditorView.baseTheme({
 	// under its own root class and asks for an editor inside the editor, which
 	// matches nothing and draws nothing.
 	//
-	// **One highlight in a run, and it is the line being sung.** The caret sits on
-	// that line too, and its neutral row is an inset shadow, which paints over
-	// the playhead's band. The band wins here. Once a long pause rests the band,
-	// the caret's row is what is left.
-	'&.ll-syncing .cm-activeLine.ll-current-line:not(.ll-current-line--rested)': {
-		boxShadow: 'none'
-	},
-	// Before the first tap nothing is being sung, so no row is lit. A header that
-	// says edits stay in this section keeps its own rail.
+	// **One highlight in a run, and it is the line being sung.** The caret's
+	// neutral row gives way wherever the caret is. On the sung line its inset
+	// shadow paints over the playhead's band, and a click on a header or a blank
+	// line would light a second row. Once a long pause rests the band, the caret's
+	// row is what is left. A header that says edits stay in this section keeps its
+	// own rail.
+	'&.ll-syncing .cm-content:has(.ll-current-line:not(.ll-current-line--rested)) .cm-activeLine:not(.ll-section-only-header)':
+		{
+			boxShadow: 'none'
+		},
+	// Before the first tap nothing is being sung, so no row is lit.
 	'&.ll-sync-waiting .cm-activeLine:not(.ll-section-only-header)': {
 		boxShadow: 'none'
 	},

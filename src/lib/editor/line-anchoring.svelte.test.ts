@@ -2153,6 +2153,20 @@ describe('sync mode', () => {
 		// The caret's neutral row is on this line too, and painted over the band.
 		expect(caretRow()).toBe('none');
 
+		// A click on a line nobody sings moves the caret off the sung line, and
+		// must not light a second row there.
+		for (const [index, text] of [
+			[3, '[Chorus]'],
+			[2, '']
+		] as const) {
+			await userEvent.click(document.querySelectorAll<HTMLElement>('.cm-line')[index]!);
+			await vi.waitFor(() =>
+				expect(document.querySelector('.cm-line.cm-activeLine')?.textContent).toBe(text)
+			);
+			expect(sung()).toEqual(['first line']);
+			expect(caretRow()).toBe('none');
+		}
+
 		await userEvent.keyboard(' ');
 		await vi.waitFor(() => expect(sung()).toEqual(['second line']));
 

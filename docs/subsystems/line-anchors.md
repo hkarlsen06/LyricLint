@@ -143,8 +143,9 @@ Touches: `src/lib/editor/extensions/line-anchors.ts`,
   line the next tap would write, all run long. It drew the eye off the line being read.) The
   highlight is the playhead's own mark, and during a run it follows the taps, not the saved
   times: `lyricSync` provides `syncRunLine`, which `currentLineStart` reads first, so a retime
-  pass does not light the next line at its old moment. The theme lifts the caret's neutral row
-  off that line, because its inset shadow painted over the band.
+  pass does not light the next line at its old moment. While that band is lit the theme draws
+  no neutral row for the caret, on any line: on the sung line its inset shadow painted over the
+  band, and on a clicked header or blank line it was a second highlight.
 - Before a run's first tap no row is lit (`ll-sync-waiting`), and the line the tap will write
   has its number cell classed `ll-sync-start`, read off the tap's own choice (`stampableFrom`,
   nothing past a scope's end). The theme draws a triangle in the cell's trailing padding, on
