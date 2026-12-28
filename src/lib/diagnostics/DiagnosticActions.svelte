@@ -8,7 +8,7 @@
 	import { previewableFix, previewSignature } from '#lib/core/fix-preview.js';
 	import type { Diagnostic, DiagnosticFix } from '#lib/core/types.js';
 	import { describeControl } from '#lib/ui/state/control-tooltip.svelte.js';
-	import { acceptsDiagnosticAsCorrect } from './ignore.js';
+	import { acceptsDiagnosticAsCorrect, asksWhoSings } from './ignore.js';
 	import { conversionReviewAction } from '#lib/conversion/review.js';
 	import { acquirePreview } from './preview-slot.js';
 	import { describeFixBatch, type FixBatch } from './fix-batch.js';
@@ -77,13 +77,14 @@
 	 * this row asked.
 	 */
 	const acceptsAsCorrect = $derived(acceptsDiagnosticAsCorrect(diagnostic));
-	const isUnknownVoice = $derived(diagnostic.ruleId === 'performer.inline-mismatch');
+	const isUnknownVoice = $derived(asksWhoSings(diagnostic));
 	/**
 	 * Where the acceptance is drawn, which is the one thing the shapes of it
-	 * differ by. For a styled voice nobody can name yet it stands in the ignore
-	 * slot, replacing the quiet `Ignore`: `The performer is unknown` is the
-	 * formatting-first transcriber's honest answer, while the guided assignment
-	 * beside it stays the path for whoever can name the voice.
+	 * differ by. For a styled voice nobody can name yet, `The performer is
+	 * unknown` replaces the quiet `Ignore` and stands ahead of any fix: it is the
+	 * formatting-first transcriber's honest answer and it keeps the formatting,
+	 * which the fix removes. The guided assignment before it stays the path for
+	 * whoever can name the voice.
 	 *
 	 * Leading, it takes the surface's one contrast tier, so a fix beside it steps
 	 * down to bordered the way `Fix all N` does beside the change it repeats.
@@ -266,6 +267,15 @@
 			Set language to {detectedLanguage.displayName}
 		</button>
 	{/if}
+	{#if isUnknownVoice}
+		<button
+			type="button"
+			class="button button--contrast"
+			onclick={(event) => onIgnore(event.currentTarget)}
+		>
+			The performer is unknown
+		</button>
+	{/if}
 	<!-- The label already reads as a command, so no "Apply" in front of it. -->
 	<!-- A surface has one contrast action: only the first fix takes that tier. -->
 	{#each diagnostic.fixes ?? [] as fix, index (`${fix.kind}:${fix.label}`)}
@@ -275,7 +285,7 @@
 			class="button diagnostic-actions__fix"
 			class:button--contrast={index === 0 &&
 				!offersHeaderPicker &&
-				!leadsWithAccept &&
+				!acceptsAsCorrect &&
 				!conversionAction}
 			aria-keyshortcuts={index === 0 ? openFixKeys.keyshortcuts : undefined}
 			onpointerenter={() => onPreviewFix(fix)}
@@ -319,15 +329,13 @@
 			</button>
 		{/if}
 	{/each}
-	{#if !leadsWithAccept}
+	{#if !acceptsAsCorrect}
 		<button
 			type="button"
-			class={isUnknownVoice
-				? 'button button--contrast'
-				: 'button button--quiet diagnostic-actions__ignore'}
+			class="button button--quiet diagnostic-actions__ignore"
 			onclick={(event) => onIgnore(event.currentTarget)}
 		>
-			{isUnknownVoice ? 'The performer is unknown' : 'Ignore'}
+			Ignore
 		</button>
 	{/if}
 	{#if guideSlug}

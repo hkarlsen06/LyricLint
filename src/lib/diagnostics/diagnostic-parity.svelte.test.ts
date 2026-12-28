@@ -427,6 +427,27 @@ describe('a diagnostic reads the same in the panel and in the editor', () => {
 		expect(await popoverActions(diagnostic)).toEqual(expected);
 	});
 
+	it('answers a header with no names with the performer being unknown, ahead of the fix', async () => {
+		const diagnostic: Diagnostic = {
+			...contractionDiagnostic(),
+			ruleId: 'performer.header-required',
+			fixes: [
+				{
+					kind: 'safe',
+					label: 'Remove performer formatting',
+					edit: { baseRevision: 0, edits: [{ from: 0, to: 3, insert: '' }] }
+				}
+			]
+		};
+		const expected = [
+			{ label: 'The performer is unknown', classes: 'button button--contrast' },
+			{ label: 'Remove performer formatting', classes: 'button diagnostic-actions__fix' }
+		];
+
+		expect(await panelActions(diagnostic)).toEqual(expected);
+		expect(await popoverActions(diagnostic)).toEqual(expected);
+	});
+
 	it('offers the same batch, in the same tier, on both surfaces', async () => {
 		const diagnostic = spellingDiagnostic();
 		const panel = await panelActions(diagnostic, batchOf(3));

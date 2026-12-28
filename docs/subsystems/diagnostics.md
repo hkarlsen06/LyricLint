@@ -352,8 +352,11 @@ Touches: `src/lib/diagnostics/`, `src/lib/diagnostics/order.ts`, `src/lib/diagno
   retired (see *Some findings lead with the answer that nothing is wrong*), but the shell
   contract stays pinned in `diagnostic-parity.svelte.test.ts` for the next judgment-call rule.
   `section.header-unrecognized` still leads with `It's correct`, recognized by id.
-  One acceptance stands in the ignore slot instead of leading: `The performer is unknown`
-  (`performer.inline-mismatch`). The quiet `Ignore` is what it replaces, and `acceptsDiagnosticAsCorrect` in `ignore.ts` is the
+  The other acceptance is `The performer is unknown`, for both unnamed-voice findings
+  (`asksWhoSings`: `performer.inline-mismatch` and `performer.header-required`). It replaces the
+  quiet `Ignore`, takes the contrast tier, and stands ahead of `Remove performer formatting`,
+  which steps down to bordered: keeping the formatting is the reviewed advice when nobody can
+  name the voice. `acceptsDiagnosticAsCorrect` in `ignore.ts` is the
   one predicate the button, the key's `accepted` marker, and the toast all read.
 - A finding that declares `identityText` keys its per-occurrence ignores on that string in
   place of the flagged text (`performer.inline-mismatch` keys on the voice's name, never the

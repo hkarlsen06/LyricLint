@@ -45,10 +45,22 @@ function identity(diagnostic: Diagnostic, text: string): IgnoreIdentity {
 }
 
 /**
+ * Whether the finding is about a styled voice the header does not name: some
+ * voices named and this one missing, or a header with no names at all. Both are
+ * answered by `The performer is unknown`.
+ */
+export function asksWhoSings(diagnostic: Diagnostic): boolean {
+	return (
+		diagnostic.ruleId === 'performer.inline-mismatch' ||
+		diagnostic.ruleId === 'performer.header-required'
+	);
+}
+
+/**
  * Whether answering this finding's own control accepts the text rather than
  * setting the finding aside. Two shapes of the same answer: the affirmative
- * that leads the row (`It's correct`) and the one that stands in the ignore
- * slot, for a styled voice nobody can name yet (`The performer is unknown`).
+ * that leads the row (`It's correct`) and the one that replaces `Ignore` for a
+ * styled voice nobody can name yet (`The performer is unknown`).
  *
  * A custom header is the whole of its rule and an unnamed styled voice the
  * whole of its own, so both are recognized by id; an ad-lib is one of the two
@@ -59,7 +71,7 @@ function identity(diagnostic: Diagnostic, text: string): IgnoreIdentity {
 export function acceptsDiagnosticAsCorrect(diagnostic: Diagnostic): boolean {
 	return (
 		diagnostic.ruleId === 'section.header-unrecognized' ||
-		diagnostic.ruleId === 'performer.inline-mismatch' ||
+		asksWhoSings(diagnostic) ||
 		diagnostic.presumedCorrect === true
 	);
 }
