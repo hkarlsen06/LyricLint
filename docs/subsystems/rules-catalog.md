@@ -125,7 +125,8 @@ Touches: `src/lib/build/harper-wasm.ts`, `src/lib/rules/catalog/`, `src/lib/rule
   `performer.header-required` owns the section with styled text and **no** legend (one
   header-anchored finding, roster-gated), `performer.inline-mismatch` owns the section
   **with** a legend missing a styled slot (one finding per unaccounted slot, anchored on the
-  slot's first span). Formatting-first transcription is a workflow, not a defect. See *A
+  slot's first span). `Remove performer formatting` is a `preview` fix, so no bulk press strips
+  the voices. Formatting-first transcription is a workflow, not a defect. See *A
   styled voice nobody can name yet is work remaining, not a mistake* below.
 - A finding whose claim outlives the words it flags declares `identityText`, and per-occurrence
   ignores key on that in place of the flagged text. `performer.inline-mismatch` flags a styled

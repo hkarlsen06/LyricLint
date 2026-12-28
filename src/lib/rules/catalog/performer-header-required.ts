@@ -21,11 +21,19 @@ function removePerformerFormatting(section: Section): TextEdit[] {
 	return edits.sort((left, right) => left.from - right.from || left.to - right.to);
 }
 
+/**
+ * Exported for `unknownHeaderAcceptanceKey` in `diagnostics/ignore.ts`, which
+ * writes the answer before the finding exists and needs its exact message.
+ */
+export const unknownHeaderMessage =
+	'The section header does not say who sings the italic or bold lyrics.';
+
 export const performerHeaderRequiredRule: RuleDefinition = {
 	id: 'performer.header-required',
-	version: 3,
+	version: 4,
 	defaultSeverity: 'suggestion',
-	fixability: 'safe',
+	// Never `safe`: a bulk press would strip the voices the explanation says to keep.
+	fixability: 'preview',
 	sourceIds: ['G-SECTIONS'],
 	check(document, context) {
 		if (context.performers.length < 2) {
@@ -41,11 +49,11 @@ export const performerHeaderRequiredRule: RuleDefinition = {
 				diagnostic(
 					this,
 					range,
-					'The section header does not say who sings the italic or bold lyrics.',
+					unknownHeaderMessage,
 					'Italic and bold show that another voice sings here. Keep them even if you do not know who it is, because they help the next transcriber. When you know, add the names to the section header. Remove the formatting only if the section does not need to tell voices apart.',
 					[
 						{
-							kind: 'safe',
+							kind: 'preview',
 							label: 'Remove performer formatting',
 							edit: {
 								baseRevision: context.revision,

@@ -312,7 +312,8 @@ format itself: `docs/performer-tagging.md`
   `performer.inline-mismatch` records the remaining work. That finding arrives *already
   accepted* when the state came from these chips: the press is the answer
   `The performer is unknown`, so `Workspace.svelte` writes the acceptance as the wrap applies
-  (`unknownVoiceAcceptanceKey`), and the card only shows for styled markup that arrived by
+  (`unknownVoiceAcceptanceKey`, plus `unknownHeaderAcceptanceKey` when the header names nobody
+  and `performer.header-required` is the finding that would ask), and the card only shows for styled markup that arrived by
   typing or paste. `docs/subsystems/diagnostics.md` carries the keying, which is on the
   voice's name (`unknownVoiceName`, the shared owner beside the predicate), never on the
   lyrics it flags. No second step ever: nothing

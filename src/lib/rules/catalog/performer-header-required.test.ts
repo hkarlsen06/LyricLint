@@ -12,7 +12,7 @@ describe('performer.header-required', () => {
 			message: 'The section header does not say who sings the italic or bold lyrics.',
 			fixes: [
 				{
-					kind: 'safe',
+					kind: 'preview',
 					label: 'Remove performer formatting',
 					edit: { baseRevision: testRevision }
 				}

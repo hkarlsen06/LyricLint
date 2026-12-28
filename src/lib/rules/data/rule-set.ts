@@ -1,8 +1,8 @@
 import type { RuleSetManifest } from '#lib/core/types.js';
 
 export const currentRuleSet: RuleSetManifest = {
-	version: '2026.12.22.7',
-	publishedAt: '2026-12-22',
+	version: '2026.12.28.1',
+	publishedAt: '2026-12-28',
 	sourceIds: [
 		'G-ADD-SONGS',
 		'T-LANGUAGE-DETECT',

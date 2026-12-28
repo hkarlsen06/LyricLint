@@ -1,5 +1,6 @@
 import type { Diagnostic, StyleSlot, TextRange } from '#lib/core/types.js';
 import { unknownVoiceName } from '#lib/performers/legend-cleanup.js';
+import { unknownHeaderMessage } from '#lib/rules/catalog/performer-header-required.js';
 import { unknownVoiceMessage } from '#lib/rules/catalog/performer-inline-mismatch.js';
 import { isHarperRuleId } from '#lib/rules/harper-ids.js';
 import { diagnosticKey } from './order.js';
@@ -127,6 +128,27 @@ export function unknownVoiceAcceptanceKey(
 		ACCEPTED_MARKER
 	];
 	return JSON.stringify(parts);
+}
+
+/**
+ * The same answer for a header that names nobody, where the finding is
+ * `performer.header-required` and stands on the header's name. `text` is the
+ * lyrics after the wrap: edits inside the section leave the header where it
+ * was, and the context then matches this header over another of the same name.
+ */
+export function unknownHeaderAcceptanceKey(text: string, nameRange: TextRange): string {
+	return diagnosticIgnoreKey(
+		{
+			ruleId: 'performer.header-required',
+			severity: 'suggestion',
+			from: nameRange.from,
+			to: nameRange.to,
+			message: unknownHeaderMessage,
+			explanation: '',
+			sourceIds: []
+		},
+		text
+	);
 }
 
 export function diagnosticIgnoreKey(diagnostic: Diagnostic, text: string): string {

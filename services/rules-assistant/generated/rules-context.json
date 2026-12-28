@@ -1,8 +1,8 @@
 {
 	"formatVersion": 7,
-	"ruleSetVersion": "2026.12.22.7",
-	"generatedAt": "2026-12-26T00:43:52.128Z",
-	"contentHash": "e21617baea89318c3bc7c7525c5c1a69e15a59da77203e178569e1b6f337f2b4",
+	"ruleSetVersion": "2026.12.28.1",
+	"generatedAt": "2026-12-28T14:19:42.481Z",
+	"contentHash": "cb174ec362827a98d29ef549adf3a593556319ef475660fa8accc83559b4dd08",
 	"rules": [
 		{
 			"id": "syntax.unbalanced-brackets",
@@ -324,10 +324,10 @@
 			"groupTitle": "Performer attribution",
 			"severity": "suggestion",
 			"detects": "A multi-vocalist section has inline differentiation but its header does not yet name the voices",
-			"fixBehavior": "Safely remove performer formatting, offered for sections that no longer need differentiation; the formatting-first stance is to keep it until the voices are known",
+			"fixBehavior": "Remove performer formatting after a preview, never in a bulk fix; offered for sections that no longer need differentiation; the formatting-first stance is to keep it until the voices are known",
 			"message": "The section header does not say who sings the italic or bold lyrics.",
 			"explanation": "Italic and bold show that another voice sings here. Keep them even if you do not know who it is, because they help the next transcriber. When you know, add the names to the section header. Remove the formatting only if the section does not need to tell voices apart.",
-			"fix": "safe",
+			"fix": "preview",
 			"fixLabel": "Remove performer formatting",
 			"language": "en",
 			"flaggedExample": "[Verse]\n<i>Second voice</i>",

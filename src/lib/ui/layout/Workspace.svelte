@@ -23,7 +23,11 @@
 		resolveLanguageTag
 	} from '#lib/languages/registry.js';
 	import { lineNumberAt } from '#lib/core/line-numbers.js';
-	import { unknownVoiceAcceptanceKey } from '#lib/diagnostics/ignore.js';
+	import {
+		unknownHeaderAcceptanceKey,
+		unknownVoiceAcceptanceKey
+	} from '#lib/diagnostics/ignore.js';
+	import { applyTextEdits } from '#lib/conversion/reconcile.js';
 	import { prefersReducedMotion } from '#lib/interaction/motion.js';
 	import { withoutRetiringEntrance, workspaceEntrance } from './workspace-entrance.js';
 	import type { HarperDiagnosticProvider } from '#lib/rules/harper.js';
@@ -1098,6 +1102,27 @@
 				controller.recordAcceptedOccurrence(
 					unknownVoiceAcceptanceKey(snapshot.text, range, result.styleSlot)
 				);
+				// A header that names nobody raises its own finding instead. One already
+				// answered keeps its answer: a second key would settle on another
+				// section with the same header.
+				const header = snapshot.parsed.sections.find(
+					(section) => range.from >= section.from && range.from <= section.to
+				)?.header;
+				if (header && header.legendGroups.length === 0) {
+					const asksHere = (finding: Diagnostic) =>
+						finding.ruleId === 'performer.header-required' &&
+						finding.from === header.nameRange.from;
+					const answered =
+						snapshot.diagnostics.some(asksHere) && !controller.unignoredDiagnostics.some(asksHere);
+					if (!answered) {
+						controller.recordAcceptedOccurrence(
+							unknownHeaderAcceptanceKey(
+								applyTextEdits(snapshot.text, result.edit.edits),
+								header.nameRange
+							)
+						);
+					}
+				}
 				return result.edit;
 			}
 			const reason = result.reason.replaceAll('-', ' ');

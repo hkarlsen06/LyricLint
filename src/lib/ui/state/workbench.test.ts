@@ -38,8 +38,10 @@ import { createFeedbackState, NOTICE_TOAST_DURATION } from './feedback.svelte.js
 import { createMediaPlayer } from './media-player.svelte.js';
 import { StubAudio } from './media-test-audio.js';
 import { mixedFindingsText } from '#lib/rules/lint-fixture.js';
-import { unknownVoiceAcceptanceKey } from '#lib/diagnostics/ignore.js';
+import { unknownHeaderAcceptanceKey, unknownVoiceAcceptanceKey } from '#lib/diagnostics/ignore.js';
 import { createWorkbenchController, MAX_HANDOFFS_PER_PAGE } from './workbench.svelte.js';
+import { performerRecords } from '#lib/rules/rule-test-utils.js';
+import { planBulkFix } from '#lib/rules/bulk-fix.js';
 import { encodeHandoff } from '#lib/core/handoff.js';
 import { DEFAULT_DRAFT_TITLE } from '#lib/persistence/draft-repository.js';
 import { buildRuleContext } from './wiring.js';
@@ -2474,6 +2476,39 @@ describe('workbench diagnostic navigation', () => {
 			'performer.inline-mismatch'
 		);
 		expect(controller.ignoredDiagnosticKeys.length).toBe(1);
+	});
+
+	test('an unknown voice minted under a header with no names answers that header alone', () => {
+		const lyrics = 'one line here\nand another one that runs on';
+		const preText = `[Chorus]\n${lyrics}\n\n[Chorus]\n${lyrics}`;
+		const text = preText.replace('one line', '<i>one line</i>').replace(/on$/u, '<b>on</b>');
+		const record = draft('draft-a', preText);
+		const { controller } = setup({ initial: record });
+		controller.onSnapshot(snapshot(record, 1, preText));
+		controller.recordAcceptedOccurrence(unknownHeaderAcceptanceKey(text, { from: 1, to: 7 }));
+
+		const next = snapshot(record, 2, text);
+		const context = buildRuleContext(
+			record.language,
+			performerRecords(['A', 'B']),
+			record.ruleSetVersion,
+			next.revision
+		);
+		const diagnostics = computeDiagnostics(next.parsed, context);
+		controller.onSnapshot({ ...next, diagnostics });
+
+		const asks = (findings: readonly Diagnostic[]) =>
+			findings
+				.filter((finding) => finding.ruleId === 'performer.header-required')
+				.map((finding) => finding.from);
+		const second = text.lastIndexOf('[Chorus]') + 1;
+		expect(asks(diagnostics)).toEqual([1, second]);
+		expect(asks(controller.unignoredDiagnostics)).toEqual([second]);
+		// The one still open is never in the automatic batch: its fix strips the voices.
+		expect(
+			planBulkFix(diagnostics.filter((finding) => finding.ruleId === 'performer.header-required'))
+				.fixes
+		).toEqual([]);
 	});
 
 	test('shows provisional verse numbering only when its prose-header prerequisite is ignored', () => {

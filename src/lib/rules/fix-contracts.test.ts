@@ -127,7 +127,7 @@ const contracts: FixContract[] = [
 		language: 'en',
 		range: [1, 6],
 		expected: '[Verse]\nFirst voice\nSecond voice\nThird voice',
-		kind: 'safe',
+		kind: 'preview',
 		performers: ['A', 'B'],
 		label: 'Remove performer formatting'
 	},
@@ -441,13 +441,6 @@ const safeFixBatches: SafeFixBatch[] = [
 		input: '[Chorus]\nA\nB\n\n[Chorus]\nA\nB\n\n[Verse]\nC\n\n[Verse]\nC',
 		expected: '[Chorus]\nA\nB\nA\nB\n\n[Verse]\nC\nC',
 		fixes: 2
-	},
-	{
-		id: 'performer.header-required',
-		input: '[Verse]\n<i>First</i>\n\n[Chorus]\n<b>Second</b>',
-		expected: '[Verse]\nFirst\n\n[Chorus]\nSecond',
-		fixes: 2,
-		performers: ['A', 'B']
 	},
 	{
 		id: 'performer.redundant-markup',
