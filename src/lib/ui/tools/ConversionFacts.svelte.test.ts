@@ -7,7 +7,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { EditorHandle } from '#lib/core/types.js';
 import EditorPane from '#lib/editor/EditorPane.svelte';
-import { chooseOption, createTestWorkbench } from '../test-utils.js';
+import { addPageGutter, chooseOption, createTestWorkbench } from '../test-utils.js';
 import { createMediaPlayer } from '../state/media-player.svelte.js';
 import { createFeedbackState } from '../state/feedback.svelte.js';
 import { createInMemoryMediaRepository } from '../state/in-memory.js';
@@ -54,6 +54,7 @@ async function setup(text = '[Verse]\n2 stars') {
 	handle!.setSelection({ anchor: 0, head: 1 });
 	await waitFor(() => expect(workbench.controller.snapshot.selection.head).toBe(1));
 	const view = await render(ConversionFacts, { controller: workbench.controller });
+	addPageGutter(view.container);
 	const panel = within(view.container);
 	await fireEvent.click(panel.getByText('Decisions that need listening'));
 	return { ...workbench, handle: handle!, view, panel, audio, player };

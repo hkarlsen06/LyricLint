@@ -7,6 +7,7 @@ import GuideWelcome from './GuideWelcome.svelte';
 import ReferenceIndex from './ReferenceIndex.svelte';
 import StandardizedSpellings from './StandardizedSpellings.svelte';
 import { resetReferenceSearchState, setReferenceSearchState } from './reference-search.svelte.js';
+import { addPageGutter } from '../test-utils.js';
 
 const spellings: RuleLookupTable = {
 	ruleId: 'spelling.standardized',
@@ -103,6 +104,8 @@ describe('StandardizedSpellings', () => {
 			await page.viewport(width, 844);
 			const finder = await render(ReferenceIndex, { corpus: [], spellings });
 			const welcome = await render(GuideWelcome, { spellings });
+			addPageGutter(finder.container);
+			addPageGutter(welcome.container);
 			try {
 				const sections = within(document.body).getAllByRole('region', {
 					name: 'Standardized spellings'

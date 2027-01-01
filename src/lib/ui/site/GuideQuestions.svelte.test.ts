@@ -6,6 +6,7 @@ import { guidanceEntries } from '#lib/guidance/entries.js';
 import { entryAnchor } from '#lib/guidance/guidance.js';
 import GuideQuestions from './GuideQuestions.svelte';
 import { resetReferenceSearchState, setReferenceSearchState } from './reference-search.svelte.js';
+import { addPageGutter } from '../test-utils.js';
 
 const expected = [
 	['How do I label song sections?', 'guidance.section-headers.bracketed-headers'],
@@ -42,6 +43,7 @@ describe('GuideQuestions', () => {
 	])('lays tiles out at %ipx with the whole tile as the target', async (width, columns) => {
 		await page.viewport(width, 844);
 		const view = await render(GuideQuestions);
+		addPageGutter(view.container);
 		try {
 			const tiles = [...view.container.querySelectorAll('li')];
 			const tops = new Set(tiles.map((tile) => Math.round(tile.getBoundingClientRect().top)));

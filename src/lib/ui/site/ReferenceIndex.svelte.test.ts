@@ -11,6 +11,7 @@ import {
 	resetReferenceSearchState,
 	setReferenceSearchState
 } from './reference-search.svelte.js';
+import { addPageGutter } from '../test-utils.js';
 
 const corpus: ReferenceDocument[] = [
 	{
@@ -101,6 +102,7 @@ describe('ReferenceIndex', () => {
 	it('wraps topic previews inside their rows on a 320px phone', async () => {
 		await page.viewport(320, 700);
 		const view = await render(ReferenceIndex, { corpus });
+		addPageGutter(view.container);
 		try {
 			for (const link of document.querySelectorAll<HTMLElement>('.reference-topics a')) {
 				const row = link.getBoundingClientRect();
@@ -161,6 +163,7 @@ describe('ReferenceIndex', () => {
 	it.each([1200, 390])('keeps search and disclosure triggers stable at %ipx', async (width) => {
 		await page.viewport(width, 844);
 		const view = await render(ReferenceIndex, { corpus });
+		addPageGutter(view.container);
 		try {
 			const input = document.querySelector<HTMLInputElement>('#reference-search')!;
 			const toggle = document.querySelector<HTMLElement>('[aria-controls="reference-filters"]')!;

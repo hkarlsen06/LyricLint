@@ -266,3 +266,12 @@ export async function chooseOption(combobox: Element, name: string): Promise<voi
 	await userEvent.click(combobox);
 	await page.getByRole('option', { name, exact: true }).click();
 }
+
+/**
+ * Give a mounted component the side padding its page would. Rounded boxes reach
+ * a few pixels into that gutter (`.box-outset`), so a component flush to the
+ * viewport reads as overflow that no page shows.
+ */
+export function addPageGutter(container: HTMLElement): void {
+	container.style.paddingInline = 'var(--space-3)';
+}
