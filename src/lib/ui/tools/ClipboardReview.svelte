@@ -16,7 +16,7 @@
 		</p>
 		<pre aria-label={`${target} passage preview`}>{controller.snapshot.clipboardReview
 				.previewText}</pre>
-		<div class="tool-actions">
+		<div class="tool-actions box-outset--start">
 			<button type="button" class="button" onclick={() => controller.applyClipboardReview()}>
 				Apply as {target}
 			</button>

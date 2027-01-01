@@ -78,6 +78,7 @@
 
 {#snippet typePicker(section: SectionRecord)}
 	<Select
+		class="box-outset"
 		label="Section type"
 		placeholder="Type not set"
 		value={sectionType(section, model?.defaultLanguage ?? 'und') ?? ''}
@@ -124,8 +125,8 @@
 							</h2>
 							{#if performers}<p class="conversion-section__performers">{performers}</p>{/if}
 							{@render typePicker(section)}
-							<label>
-								Genius section label
+							<label class="box-outset">
+								<span class="box-label">Genius section label</span>
 								<input
 									value={parseDocument(section.header).sections[0]?.header?.rawNamePart ?? ''}
 									onchange={(event) => {
@@ -234,7 +235,7 @@
 											Merge into next section
 										</button>{/if}
 								</div>
-								<div class="tool-actions">
+								<div class="tool-actions box-outset--start">
 									<button
 										type="button"
 										class:button--contrast={removeId === section.id}

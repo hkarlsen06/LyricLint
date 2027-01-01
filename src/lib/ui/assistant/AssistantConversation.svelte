@@ -371,7 +371,11 @@
 								{#if call.name === 'read_scribe'}
 									<AssistantToolTurn {call} {assistant} decidable={decidable(message.id)} />
 								{:else if call.name === 'propose_edits'}
-									<div class="assistant-proposals" role="group" aria-label="Proposed 'scribe edits">
+									<div
+										class="assistant-proposals box-outset"
+										role="group"
+										aria-label="Proposed 'scribe edits"
+									>
 										{#each call.proposals as proposal (proposal.id)}
 											<AssistantProposalCard
 												{proposal}
@@ -381,14 +385,18 @@
 										{/each}
 									</div>
 								{:else if call.name === 'show_lyrics'}
-									<div class="assistant-proposals" role="group" aria-label="Referenced lyrics">
+									<div
+										class="assistant-proposals box-outset"
+										role="group"
+										aria-label="Referenced lyrics"
+									>
 										{#each call.references as reference (reference.id)}
 											<AssistantReferenceCard {reference} {assistant} />
 										{/each}
 									</div>
 								{:else}
 									<div
-										class="assistant-proposals"
+										class="assistant-proposals box-outset"
 										role="group"
 										aria-label="Proposed section-link changes"
 									>
@@ -443,7 +451,7 @@
 							</p>
 							<button
 								type="button"
-								class="button"
+								class="button box-outset--start"
 								disabled={assistant.busy}
 								onclick={() => {
 									transcript.pin();
@@ -504,7 +512,7 @@
 					</span>
 				{/if}
 			</p>
-			<div class="assistant-composer__field">
+			<div class="assistant-composer__field box-outset">
 				<label class="sr-only" for="assistant-question">Your question</label>
 				<textarea
 					id="assistant-question"
@@ -549,6 +557,8 @@
 	 * the only scrolling region; the composer stays at the foot while the privacy
 	 * disclosure belongs to the empty state above it. */
 	.assistant-conversation {
+		/* One distance for the cards, the bubble and the composer. */
+		--box-inset: var(--box-inset-panel);
 		display: flex;
 		min-height: 0;
 		flex: 1;
@@ -586,6 +596,7 @@
 
 	.assistant-turn[data-role='user'] .assistant-turn__text {
 		max-width: min(85%, 32rem);
+		margin-inline-end: calc(-1 * var(--box-inset));
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--radius-lg);
 		background: var(--color-fill-subtle);

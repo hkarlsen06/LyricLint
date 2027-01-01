@@ -136,6 +136,10 @@
 	--performer-copper-tint: oklch(30% 0.05 50);
 	--performer-slate-tint: oklch(30% 0.03 255);
 
+	/* Samples, runs, cards, figures and fields share a page, so they share the
+	   panel radius's distance. */
+	--box-inset: var(--box-inset-panel);
+
 	position: relative;
 	display: grid;
 	min-height: 100vh;
@@ -289,6 +293,12 @@
 	background: var(--color-surface);
 	list-style: none;
 	overflow: hidden;
+}
+
+/* Both boxes stand out from the prose column by the page's one distance. Two
+   classes, because `.site-prose ul` resets a run's margins. */
+.site :is(.site-run, .site-sample) {
+	margin-inline: calc(-1 * var(--box-inset));
 }
 
 .site-run > li + li {

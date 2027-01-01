@@ -311,7 +311,7 @@
 			<div class="linter-panel__bulk">
 				<button
 					type="button"
-					class="button linter-panel__bulk-action"
+					class="button linter-panel__bulk-action box-outset--start"
 					aria-describedby={bulkReachId}
 					onpointerenter={(event) => {
 						if (event.pointerType !== 'touch') bulkHovered = true;
@@ -704,7 +704,8 @@
 
 	.linter-panel__filters {
 		display: flex;
-		padding: 0 var(--panel-inset) var(--space-2);
+		/* The tiles are boxes under the heading, so they stand out from its line. */
+		padding: 0 calc(var(--panel-inset) - var(--box-inset)) var(--space-2);
 		gap: var(--space-1-5);
 		/* Chrome, like the tab strip it drops out of: the row is an extension of
 		   the tabs, not the first item in the list of diagnostics. */

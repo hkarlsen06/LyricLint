@@ -204,6 +204,20 @@
 			translate var(--duration-fast) var(--ease-out-quart);
 	}
 }
+/* Text above a rounded box, kept `--box-inset` (tokens.css) inside the box's
+   edge. `.box-label` is the text. Alone it moves in. `.box-outset` moves a box,
+   or a field together with its label, out by the same distance, which leaves the
+   label on the line the text around it keeps. `--start` is for a row of buttons
+   that ends short of the trailing edge. */
+.box-label {
+	padding-inline: var(--box-inset);
+}
+.box-outset {
+	margin-inline: calc(-1 * var(--box-inset));
+}
+.box-outset--start {
+	margin-inline-start: calc(-1 * var(--box-inset));
+}
 /* Form fields follow the button tier: the ring in `--shadow-control` is the
    resting boundary. */
 input,

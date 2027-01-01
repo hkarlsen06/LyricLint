@@ -563,3 +563,25 @@
 		--performer-slate-tint: oklch(30% 0.03 255);
 	}
 }
+
+/*
+ * Optical alignment of text with the rounded box under it. A corner pulls the
+ * box's visible edge in, so text flush with the box's true edge looks as if it
+ * hangs outside. `--box-inset` is how far apart the two edges stand.
+ *
+ * One of two things moves, and `controls.css` has a class for each: the text
+ * goes in (`.box-label`), or the box goes out into the gutter (`.box-outset`).
+ * DESIGN.md says which. A screen uses one distance, so boxes of two radii set
+ * `--box-inset` to the larger.
+ *
+ * Declared again wherever the radii are, because a custom property inherits its
+ * substituted value: a radius changed on `.workspace` would not reach a
+ * quotient already worked out on `:root`.
+ */
+:root,
+.app-shell,
+.workspace {
+	--box-inset-control: calc(var(--radius-control) / pi);
+	--box-inset-panel: calc(var(--radius-panel) / pi);
+	--box-inset: var(--box-inset-control);
+}

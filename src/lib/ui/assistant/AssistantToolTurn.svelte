@@ -55,7 +55,7 @@
 		{@render receipt("The assistant asked to read this 'scribe.")}
 	{:else}
 		<p>The assistant would like to read this 'scribe to answer your question.</p>
-		<div class="assistant-tool-turn__actions">
+		<div class="assistant-tool-turn__actions box-outset--start">
 			<button
 				type="button"
 				class="button button--contrast"

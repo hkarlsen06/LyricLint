@@ -271,7 +271,7 @@
 	     screen, and on a narrow one the layout's own control at the top of the
 	     page is the way back, and one of them would always be the second control for
 	     a move the reader already has. -->
-	<div class="site-actions">
+	<div class="site-actions box-outset--start">
 		<a class="button" href={resolve('workbench/')}>Check your lyrics</a>
 	</div>
 </main>

@@ -86,7 +86,7 @@
 		<!-- An example cites rules too, and its marks must not go inside the
 		     `pre`; they ride the block's own corner instead. Dropping them was
 		     how a cited rule's number went missing from a real answer. -->
-		<div class="assistant-example">
+		<div class="assistant-example box-outset">
 			<pre class="assistant-block assistant-block--example" dir="auto"><code>{block.text}</code
 				></pre>
 			{#if refs.length > 0}

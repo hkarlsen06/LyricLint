@@ -60,7 +60,7 @@
 
 	.docs-index__cards {
 		display: grid;
-		margin: 0;
+		margin: 0 calc(-1 * var(--box-inset));
 		padding: 0;
 		grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
 		gap: var(--space-3);

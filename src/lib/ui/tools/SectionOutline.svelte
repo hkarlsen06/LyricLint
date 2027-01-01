@@ -136,7 +136,10 @@
 		<ol>
 			{#each rows as row (row.key)}
 				{@const stanza = row.stanza}
-				<li aria-current={row.key === currentKey ? 'true' : undefined}>
+				<li
+					class:section-outline__row--tag={stanza}
+					aria-current={row.key === currentKey ? 'true' : undefined}
+				>
 					{#if stanza}
 						<Select
 							class="section-outline__tag"
@@ -221,6 +224,12 @@
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		gap: var(--space-2);
 		align-items: center;
+	}
+
+	/* A row that leads with its tag leads with a field, which stands out from the
+	   heading's line as every field in Song does. */
+	.section-outline__row--tag {
+		margin-inline-start: calc(-1 * (var(--rail) + var(--box-inset)));
 	}
 
 	/* The stanza the caret is in: a rail and heavier ink, never color alone. */

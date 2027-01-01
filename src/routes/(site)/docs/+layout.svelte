@@ -70,14 +70,15 @@
 	}
 
 	/* Pinned under the sticky masthead and scrolled on its own when the list
-	   outgrows the window. The inline padding keeps the search field's ring
-	   inside the scroll port; the negative margin keeps its edge on the gutter. */
+	   outgrows the window. The inline padding keeps the search field and the
+	   rows, which stand out from the text column, and the field's ring inside the
+	   scroll port; the negative margin keeps the text on the gutter's line. */
 	.docs__sidebar {
 		position: sticky;
 		inset-block-start: var(--header-height);
 		max-height: calc(100dvh - var(--header-height));
-		margin-inline: calc(-1 * var(--space-1));
-		padding: var(--space-7) var(--space-1) var(--space-5);
+		margin-inline: calc(-1 * var(--space-2));
+		padding: var(--space-7) var(--space-2) var(--space-5);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
@@ -103,6 +104,7 @@
 
 		.docs__bar {
 			display: flex;
+			margin-inline-start: calc(-1 * var(--box-inset));
 			padding-block-start: var(--space-4);
 		}
 

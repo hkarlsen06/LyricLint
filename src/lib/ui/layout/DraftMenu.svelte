@@ -159,7 +159,7 @@
 						void importLyrics();
 					}}
 				>
-					<p>Open {pendingLyrics.name}</p>
+					<p class="box-label">Open {pendingLyrics.name}</p>
 					<Select
 						label="Source format"
 						value={sourceProfile}
@@ -171,12 +171,14 @@
 					     has no control that changes it, so the form says the choice stays
 					     and promises nothing after it. -->
 					{#if pendingTimes}
-						<div class="draft-menu__times" role="status">
+						<div class="draft-menu__times box-label" role="status">
 							{#each pendingTimes as sentence (sentence)}<p>{sentence}</p>{/each}
 						</div>
-						<p>The 'scribe keeps this format.</p>
+						<p class="box-label">The 'scribe keeps this format.</p>
 					{:else}
-						<p>The lyrics open exactly as written, and the 'scribe keeps this format.</p>
+						<p class="box-label">
+							The lyrics open exactly as written, and the 'scribe keeps this format.
+						</p>
 					{/if}
 					<div class="tool-actions">
 						<button class="button button--contrast" type="submit" disabled={importing}>

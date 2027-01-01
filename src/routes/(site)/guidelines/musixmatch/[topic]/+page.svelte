@@ -59,7 +59,7 @@
 	{#each data.entries as entry (entry.id)}
 		<MusixmatchClause {entry} />
 	{/each}
-	<div class="site-actions">
+	<div class="site-actions box-outset--start">
 		<a class="button" href={resolve('/(app)/workbench')}>Check your lyrics</a>
 	</div>
 </main>

@@ -86,7 +86,7 @@
 						<p aria-live="polite">{finding.message}</p>
 					</div>
 					{#if finding.kind === 'section-type'}
-						<form onsubmit={save}>
+						<form class="box-outset" onsubmit={save}>
 							<Select
 								label="Musixmatch section type"
 								placeholder="Choose a section type"

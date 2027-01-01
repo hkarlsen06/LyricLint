@@ -314,7 +314,7 @@
 		LyricLint checks catch specific patterns in your text. Passing them does not verify every part
 		of a convention.
 	</p>
-	<div class="site-actions">
+	<div class="site-actions box-outset--start">
 		<a class="button" href={resolve('workbench/')}>Check your lyrics</a>
 	</div>
 </main>

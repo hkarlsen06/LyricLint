@@ -107,7 +107,7 @@
 
 <div class="reference-index" tabindex="-1">
 	{#if showProfileNavigation}
-		<nav aria-label="Guideline profile" class="guide-profiles">
+		<nav aria-label="Guideline profile" class="guide-profiles box-outset--start">
 			<a
 				class="button button--quiet"
 				href={resolve('/(site)/guidelines')}
@@ -126,23 +126,25 @@
 	{/if}
 	<search aria-label="Find transcription answers">
 		<label for="reference-search">What are you working on?</label>
-		<input
-			class="site-finder__search"
-			id="reference-search"
-			disabled={!ready}
-			type="search"
-			autocomplete="off"
-			spellcheck="false"
-			placeholder="Try two singers, an unclear word…"
-			value={filters.query}
-			oninput={(event) => setReferenceSearchQuery(event.currentTarget.value)}
-			onkeydown={(event) => {
-				if (event.key === 'Escape' && filters.query) {
-					event.preventDefault();
-					setReferenceSearchQuery('');
-				}
-			}}
-		/>
+		<div class="box-outset">
+			<input
+				class="site-finder__search"
+				id="reference-search"
+				disabled={!ready}
+				type="search"
+				autocomplete="off"
+				spellcheck="false"
+				placeholder="Try two singers, an unclear word…"
+				value={filters.query}
+				oninput={(event) => setReferenceSearchQuery(event.currentTarget.value)}
+				onkeydown={(event) => {
+					if (event.key === 'Escape' && filters.query) {
+						event.preventDefault();
+						setReferenceSearchQuery('');
+					}
+				}}
+			/>
+		</div>
 		<div class="reference-tools">
 			<button
 				type="button"
@@ -176,7 +178,7 @@
 	<div id="reference-filters" class="reference-filters" hidden={!filtersOpen}>
 		<Select
 			id="reference-content"
-			class="reference-select"
+			class="reference-select box-outset"
 			label="Show"
 			value={filters.scope}
 			options={scopeOptions}
@@ -184,7 +186,7 @@
 		/>
 		<Select
 			id="reference-topic"
-			class="reference-select"
+			class="reference-select box-outset"
 			label="Topic"
 			value={filters.topic || ALL_TOPICS}
 			options={topicOptions}
@@ -193,7 +195,7 @@
 		{#if filters.scope === 'rules'}
 			<fieldset>
 				<legend>Severity</legend>
-				<div class="reference-options">
+				<div class="reference-options box-outset">
 					{#each severityOrder.filter( (value) => corpus.some((doc) => doc.severity === value) ) as severity (severity)}
 						<button
 							type="button"
@@ -213,7 +215,7 @@
 			</fieldset>
 			<fieldset>
 				<legend>Fix type</legend>
-				<div class="reference-options">
+				<div class="reference-options box-outset">
 					{#each fixabilityOrder.filter( (value) => corpus.some((doc) => doc.fixability === value) ) as fixability (fixability)}
 						<button
 							type="button"

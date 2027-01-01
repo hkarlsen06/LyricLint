@@ -208,7 +208,7 @@
 <div class="panel-content linking-panel">
 	<h2 tabindex="-1" data-linking-heading>Link repeated sections</h2>
 	{#if outcome}
-		<div class="linking-outcome" role="group" aria-label="Last link change">
+		<div class="linking-outcome box-outset" role="group" aria-label="Last link change">
 			<p>{outcome.message}</p>
 			<div class="linking-outcome__actions">
 				{#each outcome.lines.slice(0, OUTCOME_LINES) as line (line)}
@@ -334,6 +334,7 @@
 
 <style>
 	.linking-panel {
+		--box-inset: var(--box-inset-panel);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-5);
@@ -466,6 +467,10 @@
 		gap: var(--space-2);
 		flex-wrap: wrap;
 	}
+	/* A filled button is a box like the receipt above; a quiet one is text. */
+	.linking-group__footer > button:first-child:not(.button--quiet) {
+		margin-inline-start: calc(-1 * var(--box-inset));
+	}
 	.linking-group__footer button {
 		white-space: normal;
 		text-align: start;
@@ -476,6 +481,7 @@
 		display: grid;
 		gap: var(--space-2);
 		margin: 0;
+		margin-inline-end: calc(-1 * var(--box-inset));
 		padding: 0;
 		list-style: none;
 	}

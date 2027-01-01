@@ -175,7 +175,7 @@
 	onkeydown={handleKeydown}
 	{@attach dismissOnOutside(onCancel)}
 >
-	<label for="ll-section-search">Section header</label>
+	<label class="box-label" for="ll-section-search">Section header</label>
 	<input
 		bind:this={input}
 		id="ll-section-search"

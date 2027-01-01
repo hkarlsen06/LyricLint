@@ -238,7 +238,7 @@
 					reference, not its original bytes.
 				</p>
 			{/if}
-			<div class="tool-actions">
+			<div class="tool-actions box-outset--start">
 				<button type="button" class="button" onclick={() => controller.exportScribe()}>
 					Export recovery Scribe
 				</button>
@@ -310,7 +310,7 @@
 				</div>
 			</SongFacts>
 			{#if geniusEditing}
-				<form class="genius-page-form" novalidate onsubmit={saveGeniusPage}>
+				<form class="genius-page-form box-outset" novalidate onsubmit={saveGeniusPage}>
 					<label class="sr-only" for="genius-page-url">Genius page link</label>
 					<input
 						id="genius-page-url"
@@ -330,11 +330,11 @@
 						{@attach focusField}
 					/>
 					<button type="submit" class="button">Save</button>
-					<p id="genius-page-error" class="danger-text" role="status">{geniusError}</p>
+					<p id="genius-page-error" class="danger-text box-label" role="status">{geniusError}</p>
 				</form>
 			{/if}
 			{#if controller.media?.pendingName || artwork}
-				<div class="tool-actions song-details__actions">
+				<div class="tool-actions box-outset--start song-details__actions">
 					{#if controller.media?.pendingName}
 						<button
 							type="button"
@@ -385,7 +385,7 @@
 								<p class="line-timing__lyric">{timing.text}</p>
 							</div>
 							<label for="current-line-time">Time in seconds</label>
-							<div class="line-timing__row">
+							<div class="line-timing__row box-outset">
 								<input
 									id="current-line-time"
 									type="number"
@@ -399,7 +399,7 @@
 									Set time
 								</button>
 							</div>
-							<div class="tool-actions">
+							<div class="tool-actions box-outset--start">
 								{#if timing.time !== undefined}
 									<button
 										type="button"
@@ -642,6 +642,8 @@
 	.export-list {
 		display: grid;
 		margin: 0;
+		/* The presses end where the fields above them do. */
+		margin-inline-end: calc(-1 * var(--box-inset));
 		padding: 0;
 		gap: var(--space-4);
 		list-style: none;

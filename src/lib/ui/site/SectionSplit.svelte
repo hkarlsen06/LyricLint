@@ -100,7 +100,10 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-gutter: stable;
-		padding-inline-end: var(--space-4);
+		/* The scroll port clips, so it reaches into the gutter for the fields and
+		   tiles that stand out from the text column. */
+		margin-inline-start: calc(-1 * var(--space-2));
+		padding-inline: var(--space-2) var(--space-4);
 	}
 	.guide-reader {
 		min-width: 0;
@@ -130,6 +133,7 @@
 			position: static;
 			max-height: none;
 			overflow: visible;
+			margin-inline-start: 0;
 			padding: 0;
 		}
 		.guide-layout--article .guide-sidebar {

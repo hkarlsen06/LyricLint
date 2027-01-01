@@ -107,22 +107,22 @@
 					<h3>Wording and retained annotations</h3>
 					{#if controller.profile === 'musixmatch'}<button
 							type="button"
-							class="button"
+							class="button box-outset--start"
 							onclick={() => controller.prepareInterpretation('genius')}
 						>
 							Interpret as Genius formatting
 						</button>{/if}
 					<p class="conversion-details__lyrics">{selectedText}</p>
-					<label>
-						{targetProfile === 'genius' ? 'Genius' : 'Musixmatch'} wording<textarea
-							bind:value={targetText}
-							rows="2"></textarea>
+					<label class="box-outset">
+						<span class="box-label">
+							{targetProfile === 'genius' ? 'Genius' : 'Musixmatch'} wording
+						</span><textarea bind:value={targetText} rows="2"></textarea>
 					</label>
 					<p>
 						This keeps a wording choice for the selected passage. It does not confirm its meaning or
 						compliance with the guidelines.
 					</p>
-					<div class="tool-actions">
+					<div class="tool-actions box-outset--start">
 						<button
 							type="button"
 							class="button"
@@ -144,10 +144,15 @@
 							Keep current wording
 						</button>
 					</div>
-					<label>Genius annotation ID<input inputmode="numeric" bind:value={annotationId} /></label>
+					<label class="box-outset">
+						<span class="box-label">Genius annotation ID</span><input
+							inputmode="numeric"
+							bind:value={annotationId}
+						/>
+					</label>
 					<button
 						type="button"
-						class="button"
+						class="button box-outset--start"
 						disabled={!/^\d+$/u.test(annotationId)}
 						onclick={() =>
 							controller.applyConversionAction({

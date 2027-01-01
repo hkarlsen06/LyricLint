@@ -374,7 +374,7 @@
 
 	.language-search {
 		display: grid;
-		margin: var(--space-2) var(--space-5) var(--space-3);
+		margin: var(--space-2) calc(var(--space-5) - var(--box-inset)) var(--space-3);
 		grid-template-columns: auto minmax(0, 1fr);
 		border: var(--border-width) solid transparent;
 		box-shadow: var(--shadow-control);

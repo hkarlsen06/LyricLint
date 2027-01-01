@@ -263,8 +263,8 @@
 							</h3>{/if}
 						{#if !focused}<p class="conversion-facts__lyrics">{selectedText}</p>{/if}
 						{#if !focused || parseQuantityInteger(selectedText) === undefined}
-							<label>
-								Exact whole-number value<input
+							<label class="box-outset">
+								<span class="box-label">Exact whole-number value</span><input
 									inputmode="numeric"
 									bind:value
 									aria-describedby={valueGuidance && !valueGuidance.ok
@@ -277,6 +277,7 @@
 								{valueGuidance.message}
 							</p>{/if}
 						<Select
+							class="box-outset"
 							label="How is this number used?"
 							value={usage}
 							options={usageOptions}
@@ -284,15 +285,18 @@
 						/>
 						{#if usage === 'ordinary-cardinal'}
 							<Select
+								class="box-outset"
 								label="How is it sung?"
 								value={pronunciation}
 								options={pronunciationOptions}
 								onchange={(next) => (pronunciation = next)}
 							/>
 							{#if pronunciation === 'whole-quantity' && wordingRequirement === 'required'}
-								<label>
-									Exact words as sung (required)<textarea bind:value={spokenForm} rows="4" required
-									></textarea>
+								<label class="box-outset">
+									<span class="box-label">Exact words as sung (required)</span><textarea
+										bind:value={spokenForm}
+										rows="4"
+										required></textarea>
 								</label>
 							{/if}
 							{#if pronunciation === 'whole-quantity'}<details class="disclosure">
@@ -302,12 +306,14 @@
 											: 'Use custom exact wording'}
 									</summary>
 									{#if wordingRequirement === 'optional'}
-										<label>
-											Exact words as sung<textarea bind:value={spokenForm} rows="4"></textarea>
+										<label class="box-outset">
+											<span class="box-label">Exact words as sung</span><textarea
+												bind:value={spokenForm}
+												rows="4"></textarea>
 										</label>
 									{/if}
-									<label>
-										Digit form, if applicable<input
+									<label class="box-outset">
+										<span class="box-label">Digit form, if applicable</span><input
 											bind:value={digitForm}
 											placeholder={quantitySourceDigits(selectedText, value)}
 										/>
@@ -315,6 +321,7 @@
 								</details>{/if}
 							{#if !focused}
 								<Select
+									class="box-outset"
 									label="Format for this decision"
 									value={target}
 									options={targetOptions}
@@ -323,7 +330,7 @@
 							{/if}
 							<button
 								type="button"
-								class="button"
+								class="button box-outset"
 								disabled={!candidate.canApply}
 								aria-expanded={!!currentQuantity}
 								aria-controls={`${id}-quantity`}
@@ -351,7 +358,7 @@
 									)}{:else}<p>{currentQuantity.message}</p>{/if}
 								{#if currentQuantity.canApply}<button
 										type="button"
-										class="button button--contrast"
+										class="button button--contrast box-outset--start"
 										onclick={() => save(currentQuantity!.action)}
 									>
 										Apply quantity
@@ -373,18 +380,29 @@
 							Confirm the types of two adjacent sections before placing an interval between them.
 						</p>{/if}
 					<Select
+						class="box-outset"
 						label="Between sections"
 						placeholder="Choose adjacent sections"
 						value={beforeId}
 						options={pairOptions}
 						onchange={(next) => (beforeId = next)}
 					/>
-					<div class="conversion-facts__interval-times">
+					<div class="conversion-facts__interval-times box-outset">
 						<label>
-							Starts at (seconds)<input type="number" min="0" step="0.001" bind:value={start} />
+							<span class="box-label">Starts at (seconds)</span><input
+								type="number"
+								min="0"
+								step="0.001"
+								bind:value={start}
+							/>
 						</label>
 						<label>
-							Ends at (seconds)<input type="number" min="0" step="0.001" bind:value={end} />
+							<span class="box-label">Ends at (seconds)</span><input
+								type="number"
+								min="0"
+								step="0.001"
+								bind:value={end}
+							/>
 						</label>
 					</div>
 					<label class="conversion-facts__check">
@@ -393,7 +411,7 @@
 					</label>
 					<button
 						type="button"
-						class="button"
+						class="button box-outset"
 						aria-expanded={!!currentInterval}
 						aria-controls={`${id}-interval`}
 						onclick={() => (intervalPreview = preview(intervalAction, intervalBasis))}
@@ -404,7 +422,7 @@
 						{#if currentInterval}<p>{currentInterval.message}</p>
 							{#if currentInterval.canApply}<button
 									type="button"
-									class="button button--contrast"
+									class="button button--contrast box-outset--start"
 									onclick={() => save(currentInterval!.action)}
 								>
 									Save instrumental interval

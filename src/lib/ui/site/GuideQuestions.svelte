@@ -77,7 +77,7 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-3);
-		margin: 0;
+		margin: 0 calc(-1 * var(--box-inset));
 		padding: 0;
 		list-style: none;
 	}

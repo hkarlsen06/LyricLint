@@ -55,7 +55,9 @@
 </script>
 
 <div class={['ui-select', compact && 'ui-select--compact', className]}>
-	<span id={labelId} class={['ui-select__label', labelHidden && 'sr-only']}>{label}</span>
+	<span id={labelId} class={['ui-select__label', labelHidden ? 'sr-only' : 'box-label']}>
+		{label}
+	</span>
 	<SelectPrimitive.Root
 		type="single"
 		bind:value={

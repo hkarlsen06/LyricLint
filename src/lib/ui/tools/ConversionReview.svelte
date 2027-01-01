@@ -290,8 +290,8 @@
 		{:else}
 			{#if request.kind === 'repeat'}
 				{#if sources.length}
-					<div class="conversion-review__source-field">
-						<span id={`${dialogId}-source-label`}>Earlier source section</span>
+					<div class="conversion-review__source-field box-outset">
+						<span class="box-label" id={`${dialogId}-source-label`}>Earlier source section</span>
 						<button
 							class="button"
 							type="button"
@@ -304,8 +304,8 @@
 							{source ? 'Change source version' : 'Choose the version to repeat'}
 						</button>
 					</div>
-					<label>
-						Copies to insert here<input
+					<label class="box-outset">
+						<span class="box-label">Copies to insert here</span><input
 							type="number"
 							min="1"
 							max="100"
@@ -318,8 +318,8 @@
 					<p>No earlier section is available. Use Edit in lyrics to replace the placeholder.</p>
 				{/if}
 			{:else}
-				<label>
-					Audible prefix (if any)<input
+				<label class="box-outset">
+					<span class="box-label">Audible prefix (if any)</span><input
 						bind:value={heardPrefix}
 						oninput={() => (listened = false)}
 					/>
@@ -338,7 +338,7 @@
 				</label>
 			{/if}
 			<div
-				class="conversion-review__actions"
+				class="conversion-review__actions box-outset"
 				class:conversion-review__actions--choice={request.kind === 'censor'}
 			>
 				{#if request.kind !== 'repeat' || sources.length}<button
@@ -404,6 +404,7 @@
 							{/if}
 						{/if}
 						<div
+							class="box-outset"
 							class:conversion-review__proposal-actions={request.kind === 'repeat' &&
 								excerpt(shown.text) !== shown.text}
 						>
@@ -468,6 +469,7 @@
 					<div class="repeat-dialog__navigation">
 						{#if copies > 1}
 							<Select
+								class="repeat-dialog__copy"
 								label="Go to copy"
 								compact
 								value={String(copyDestination)}
@@ -703,6 +705,9 @@
 	.repeat-dialog__navigation :global(.ui-select) {
 		grid-auto-flow: column;
 		align-items: center;
+	}
+	.repeat-dialog__navigation :global(.repeat-dialog__copy > .ui-select__label) {
+		padding-inline: 0;
 	}
 	.repeat-dialog__navigation :global(.ui-select .ui-select__trigger) {
 		font-size: var(--font-size-editor);

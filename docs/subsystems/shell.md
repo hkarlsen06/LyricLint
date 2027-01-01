@@ -412,7 +412,10 @@ Find a surface by what it shows, then open its file. Rows routed elsewhere name 
   edge: Review's heading, chips, bulk command, empty states and finding text, and the
   Song, Preferences, Linking, Performers and Retained details content. A finding row's
   fill reaches back toward the edge and its padding makes up the rest of the inset. A quiet
-  button standing alone under text is drawn flush with it.
+  button standing alone under text is drawn flush with it. A field, a severity chip and the
+  filled buttons stacked with them stand `--box-inset` outside that column (DESIGN.md, Spacing
+  and Shape), so their labels stay on it. Preferences and Performers have no label above a box
+  and keep their controls on the column.
 - Review's heading is the panel heading size. Its finding pager rides the heading's row at
   the far end: two arrows around a tabular `1 of 11`, the words `Previous` and `Next` kept
   in the buttons' accessible names and the tooltip naming each keystroke. Inside an opened phone finding there is no heading, and the pager rides the row of `All findings`, the way back to the list. Severity chips

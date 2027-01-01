@@ -60,6 +60,13 @@ The rule reference's pages are `--measure-reference` rather than the editor's me
 - Diagnostic severity is a distinct colored glyph on the meta line, without a chip background or border. Keep its word in the accessible tree and tooltip; the rule reference also shows the word visibly. `SeverityTag` owns both presentations.
 - A diagnostic states its facts on one line under the message: severity, line number, citation. Provenance is the link on that line, not a footer of block citations; the section cited and the verified date are the link's tooltip. One citation sits inline, two or more fold behind a `Sources` disclosure so the line stays one line. The line number is a small tabular tag; the citation is present but quiet (muted, unbolded, no underline, a greyscale favicon) until the pointer or focus reaches it, because the message and the decision lead a finding.
 - Every tool panel sets its text on `--panel-inset` from its content edge, so Review, Song, Preferences and the rest share one column.
+- Text above a rounded box stands `--box-inset` inside the box's edge, which is the box's radius divided by pi (`tokens.css`). Flush with the true edge, the text looks as if it hangs outside the corner. Look at the whole screen to decide which of the two moves:
+  - Where a heading or prose shares the label's line, the text stays on that line and the box goes out into the gutter on both sides (`.box-outset`, or `.box-outset--start` for a row of buttons that ends short). The tool panels with fields, the dialogs, the assistant and the site's reading pages do this.
+  - Where the label is the only text on its line, the label goes in (`.box-label`). The section picker and the drafts menu's import form do this.
+  - A label inside an outset field takes `.box-label` too, which puts it back on the shared line. `Select` does this for its own label.
+  - One screen uses one distance, set by its largest radius, so stacked boxes keep one edge. Filled buttons stacked with the fields follow them.
+  - Leave alone centred text, a box that runs edge to edge, a box with an icon or another control ahead of it, text that already has a larger inset, and a row whose fill reaches back past its text.
+  - A scroll port clips, so give it the room inside its own padding before a box stands out of it.
 - Circular icon targets use `--radius-round`.
 
 All ordinary buttons share the same control radius, height, padding, focus ring, disabled treatment, and state transition. A control may change emphasis through color or border, not through an unrelated silhouette.

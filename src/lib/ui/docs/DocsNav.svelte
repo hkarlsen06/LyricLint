@@ -54,7 +54,8 @@
 	/* Reads as the field it opens: the default tier's silhouette, its label at
 	   the start and the key that also opens it at the end. */
 	.docs-nav__search {
-		width: 100%;
+		width: auto;
+		margin-inline: calc(-1 * var(--box-inset));
 		justify-content: flex-start;
 		color: var(--color-text-muted);
 		font-weight: var(--font-weight-regular);
@@ -80,9 +81,10 @@
 		font-weight: var(--font-weight-semibold);
 	}
 
+	/* The rows' fills stand out from the group's name as the search field does. */
 	ul {
 		display: grid;
-		margin: 0;
+		margin: 0 calc(-1 * var(--box-inset));
 		padding: 0;
 		gap: var(--space-0-5);
 		list-style: none;

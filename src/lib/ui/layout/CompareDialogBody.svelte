@@ -166,10 +166,11 @@
 		<textarea
 			bind:this={pasteArea}
 			bind:value={pasted}
+			class="box-outset"
 			aria-label="The lyrics as the page has them"
 			placeholder="Paste the page's lyrics here"
 			spellcheck="false"></textarea>
-		<div class="compare-dialog__ask-actions">
+		<div class="compare-dialog__ask-actions box-outset--start">
 			<button
 				type="button"
 				class="button button--contrast"
@@ -194,7 +195,7 @@
 					Baseline from {baselineDate}.
 				{/if}
 			</p>
-			<div class="compare-dialog__ask-actions">
+			<div class="compare-dialog__ask-actions box-outset--start">
 				<button bind:this={baselineButton} type="button" class="button" onclick={changeBaseline}>
 					Change baseline
 				</button>

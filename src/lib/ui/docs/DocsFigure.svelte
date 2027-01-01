@@ -42,7 +42,7 @@
 </script>
 
 <figure class="docs-figure">
-	<div class="docs-figure__frame">
+	<div class="docs-figure__frame box-outset">
 		<!-- With a loop, the still is the loop's stand-in and the video carries the
 		     description, as on the landing page. -->
 		<img

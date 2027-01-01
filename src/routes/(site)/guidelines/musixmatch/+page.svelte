@@ -84,7 +84,7 @@
 	</p>
 	<div class="guide-practice">
 		<p>Already have some lyrics written down?</p>
-		<a class="button button--contrast" href={resolve('/(app)/workbench')}>
+		<a class="button button--contrast box-outset--start" href={resolve('/(app)/workbench')}>
 			Check your lyrics <ArrowUpRight size={16} aria-hidden="true" />
 		</a>
 	</div>
@@ -101,7 +101,7 @@
 		list-style: none;
 		padding: 0;
 		gap: var(--space-3);
-		margin-block: var(--space-4) var(--space-6);
+		margin: var(--space-4) calc(-1 * var(--box-inset)) var(--space-6);
 	}
 	.reference-questions li {
 		margin: 0;
@@ -131,7 +131,7 @@
 	.musixmatch-topics {
 		list-style: none;
 		padding: 0;
-		margin: var(--space-4) 0 var(--space-6);
+		margin: var(--space-4) calc(-1 * var(--box-inset)) var(--space-6);
 		display: grid;
 		gap: var(--space-2);
 	}
